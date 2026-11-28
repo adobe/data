@@ -3,6 +3,9 @@ import { linksScript } from './links-script.js';
 import { noteScript } from './note-script.js';
 import type { ArchitectureMap, ConnectSummary, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
 
+/** What drawing a module needs of the whole map: every system, for its columns, and every plugin, by `file#name`. */
+type Context = { readonly systems: readonly SystemSummary[]; readonly plugins: ReadonlyMap<string, PluginSummary> };
+
 const escape = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -74,7 +77,9 @@ svg.links .event .line { stroke-dasharray: 2 3; }
 svg.links .runs .line { stroke-dasharray: 6 3; }
 .connect { position: relative; padding: 2px 8px 4px; border: 1px solid #d08a2c; border-radius: 4px; background: #fff; font-size: 11.5px; }
 .connect .also { color: #666; }
-.connect .definitions { font-weight: 600; color: #444; cursor: pointer; }
+.connect .definitions, .connect .connected { font-weight: 600; color: #444; cursor: pointer; }
+.connect .connected.lit { color: #d08a2c; }
+.plugin.lit { border-width: 2px; margin: -1px; box-shadow: 0 0 0 2px rgba(208, 138, 44, 0.25); }
 .connect .definitions.lit { color: #8a4fc7; }
 .defined.lit { font-weight: 700; color: #8a4fc7; }
 .part.element.lit { border-width: 2px; margin: -1px; box-shadow: 0 0 0 2px rgba(138, 79, 199, 0.2); }
@@ -196,11 +201,14 @@ const nameIn = (id: string): string => id.slice(id.lastIndexOf('#') + 1);
  * What a plugin's `connect` does: the tags it defines and the plugins it connects, as text; and each event it listens
  * for, joined on the left by the elements' events of that name and on the right by the systems its handler runs.
  */
-const connectHtml = (plugin: PluginSummary, connect: ConnectSummary): string =>
+const connectHtml = (plugin: PluginSummary, connect: ConnectSummary, plugins: ReadonlyMap<string, PluginSummary>): string =>
     `<div class="connect"><div class="tag"${noteOf(plugin.file, connect.line, '', connect.source)}>connect</div>`
     + (connect.defines.length === 0 ? '' : `<div class="also">defines ${connect.definitions.map(definition =>
         `<span class="definitions" data-tags="${escape(definition.tags.join(' '))}"${noteOf(definition.file, definition.line, definition.doc, definition.source)}>${escape(definition.name)}</span> `).join('')}${connect.defines.map(tag => `<span class="defined" data-tag="${escape(tag)}">${escape(`<${tag}>`)}</span>`).join(' ')}</div>`)
-    + (connect.connects.length === 0 ? '' : `<div class="also">connects ${connect.connects.map(id => escape(nameIn(id))).join(', ')}</div>`)
+    + (connect.connects.length === 0 ? '' : `<div class="also">connects ${connect.connects.map(id => {
+        const connected = plugins.get(id);
+        return `<span class="connected" data-plugin="${escape(id)}"${connected === undefined ? '' : noteOf(connected.file, connected.line, connected.doc, connected.source)}>${escape(nameIn(id))}</span>`;
+    }).join(', ')}</div>`)
     + connect.listeners.map(listener =>
         `<div class="listener" data-event="${escape(listener.event)}" data-runs="${escape(listener.runs.map(run => run.system).join(' '))}"${noteOf(plugin.file, listener.line, '', listener.source)}>`
         + '<span class="port write"></span>'
@@ -210,15 +218,15 @@ const connectHtml = (plugin: PluginSummary, connect: ConnectSummary): string =>
     + '</div>';
 
 /** A plugin, the systems it adds, each in its own border, and what its `connect` does. */
-const pluginHtml = (plugin: PluginSummary, module: string): string =>
-    `<div class="plugin"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}`
-    + `${plugin.connect === undefined ? '' : connectHtml(plugin, plugin.connect)}</div>`;
+const pluginHtml = (plugin: PluginSummary, module: string, plugins: ReadonlyMap<string, PluginSummary>): string =>
+    `<div class="plugin" data-plugin="${escape(`${plugin.file}#${plugin.name}`)}"><div class="tag"${noteOf(plugin.file, plugin.line, plugin.doc, plugin.source)}>${escape(plugin.name)}</div>`
+    + `${plugin.systems.map(system => systemHtml(system, module)).join('')}${plugin.connect === undefined ? '' : connectHtml(plugin, plugin.connect, plugins)}</div>`;
 
 /** Whether a module shows anything of its own. */
 const hasInterface = (folder: Folder): boolean =>
     folder.declarations.length > 0 || folder.systems.length > 0 || folder.elements.length > 0 || folder.plugins.length > 0;
 
-const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): string => {
+const interfaceHtml = (folder: Folder, { systems, plugins }: Context): string => {
     if (!hasInterface(folder)) return '';
     const columns = columnsOf(folder.declarations, systems);
     /** A plugin's column: its leftmost system's. */
@@ -231,7 +239,7 @@ const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): strin
             + partHtml('resources', here.filter(each => each.kind === 'resource').map(each => declarationHtml(each, folder.path)))
             + (column === 0 ? folder.elements.map(element => elementHtml(element, folder.path)).join('') : '');
         const work = folder.systems.filter(system => systemColumn(system, columns) === column).map(system => systemHtml(system, folder.path)).join('')
-            + folder.plugins.filter(plugin => pluginColumn(plugin) === column).map(plugin => pluginHtml(plugin, folder.path)).join('');
+            + folder.plugins.filter(plugin => pluginColumn(plugin) === column).map(plugin => pluginHtml(plugin, folder.path, plugins)).join('');
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 1">${data}</div>`);
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 2">${work}</div>`);
     }
@@ -239,24 +247,27 @@ const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): strin
 };
 
 /** Folders left to right in their order, a feature's layers stacked top to bottom first. */
-const foldersHtml = (folders: readonly Folder[], systems: readonly SystemSummary[]): string => {
+const foldersHtml = (folders: readonly Folder[], context: Context): string => {
     if (folders.length === 0) return '';
-    const layers = folders.filter(folder => folder.layer).map(folder => folderHtml(folder, systems)).join('');
-    const rest = folders.filter(folder => !folder.layer).map(folder => folderHtml(folder, systems)).join('');
+    const layers = folders.filter(folder => folder.layer).map(folder => folderHtml(folder, context)).join('');
+    const rest = folders.filter(folder => !folder.layer).map(folder => folderHtml(folder, context)).join('');
     return `<div class="folders">${layers === '' ? '' : `<div class="layers">${layers}</div>`}${rest}</div>`;
 };
 
 /** A group is open, showing what it holds; a module exporting components, resources or systems is open, showing them, its own modules folded away. */
-const folderHtml = (folder: Folder, systems: readonly SystemSummary[]): string => {
-    if (!folder.module) return `<details class="group" open><summary>${escape(folder.name)}</summary>${foldersHtml(folder.folders, systems)}</details>`;
+const folderHtml = (folder: Folder, context: Context): string => {
+    if (!folder.module) return `<details class="group" open><summary>${escape(folder.name)}</summary>${foldersHtml(folder.folders, context)}</details>`;
     const inner = folder.folders.length === 0 ? ''
-        : `<details class="modules"><summary>${folder.folders.length} inside</summary>${foldersHtml(folder.folders, systems)}</details>`;
+        : `<details class="modules"><summary>${folder.folders.length} inside</summary>${foldersHtml(folder.folders, context)}</details>`;
     const shown = hasInterface(folder);
     return `<details class="module"${shown ? ' open' : ''} data-path="${escape(folder.path)}"><summary>${escape(folder.name)}</summary>`
-        + `${interfaceHtml(folder, systems)}${inner}</details>`;
+        + `${interfaceHtml(folder, context)}${inner}</details>`;
 };
 
 /** Every system of a folder and those in it. */
+/** Every plugin of a folder and those in it. */
+const pluginsIn = (folder: Folder): PluginSummary[] => [...folder.plugins, ...folder.folders.flatMap(pluginsIn)];
+
 const systemsIn = (folder: Folder): SystemSummary[] => [...folder.systems, ...folder.plugins.flatMap(plugin => plugin.systems), ...folder.folders.flatMap(systemsIn)];
 
 /**
@@ -272,7 +283,7 @@ export const htmlOf = (map: ArchitectureMap, source?: string): string => `<!doct
 </head>
 <body${source === undefined ? '' : ` data-source="${escape(source)}"`}>
 <h1>${escape(map.name)}</h1>
-${foldersHtml(map.root.folders, systemsIn(map.root))}
+${foldersHtml(map.root.folders, { systems: systemsIn(map.root), plugins: new Map(pluginsIn(map.root).map(plugin => [`${plugin.file}#${plugin.name}`, plugin])) })}
 <script type="application/json" id="architecture-map">${JSON.stringify(map).replace(/</g, '\\u003c')}</script>
 <script>${linksScript}</script>
 <script>${noteScript}</script>

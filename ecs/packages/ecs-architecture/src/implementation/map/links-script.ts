@@ -16,7 +16,8 @@
  * A link from a system outside a component's module that its \`public\` trait doesn't allow is red and dashed.
  *
  * Hovering a tag a \`connect\` defines bolds the element of that tag, and hovering an element bolds where it's defined;
- * hovering the elements layer's constant it defines them by bolds every element it names.
+ * hovering the elements layer's constant it defines them by bolds every element it names. Hovering a plugin a
+ * \`connect\` connects bolds that plugin, and hovering a plugin's name bolds where it's connected.
  *
  * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
  * stacked with it there.
@@ -295,6 +296,8 @@ document.addEventListener('mouseover', event => {
     for (const element of lit) element.classList.remove('lit');
     lit = tags.flatMap(tag => [...document.querySelectorAll('[data-tag="' + CSS.escape(tag) + '"]')]);
     if (hovered?.dataset.tags !== undefined) lit.push(hovered);
+    const plugin = (event.target.closest?.('.connected[data-plugin]') ?? event.target.closest?.('.plugin > .tag')?.parentElement)?.dataset.plugin;
+    if (plugin !== undefined) lit.push(...document.querySelectorAll('[data-plugin="' + CSS.escape(plugin) + '"]'));
     for (const element of lit) element.classList.add('lit');
 });
 document.addEventListener('mouseleave', () => highlight([]));

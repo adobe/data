@@ -10,7 +10,7 @@ import { elementsOf } from './implementation/map/elements.js';
 import { connectOf } from './implementation/map/connect.js';
 import type { ESTree } from 'vite';
 import { bindingOrigin } from './implementation/check/systems.js';
-import { exportedVariables } from './implementation/syntax.js';
+import { docOf, exportedVariables, lineOf, statementOf, textOf } from './implementation/syntax.js';
 import { basename, dirname } from './implementation/path.js';
 
 /** A component or resource a module declares in its public files: `label : string`. */
@@ -65,7 +65,17 @@ export type ConnectSummary = {
 };
 
 /** A plugin a module exports, with the systems it adds that this app declares, and what its `connect` does, if it has one. */
-export type PluginSummary = { readonly name: string; readonly systems: readonly SystemSummary[]; readonly connect?: ConnectSummary; readonly file: string };
+export type PluginSummary = {
+    readonly name: string;
+    readonly systems: readonly SystemSummary[];
+    readonly connect?: ConnectSummary;
+    /** Its doc comment, and its declaration's code as written. */
+    readonly doc: string;
+    readonly source: string;
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
+    readonly file: string;
+    readonly line: number;
+};
 
 /** A system a module exports. */
 export type SystemSummary = {
@@ -225,7 +235,12 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
             });
             const connect = properties.get('connect');
             const id = `${file}#${declarator.id.name}`;
-            return [{ name: declarator.id.name, systems, ...(connect === undefined ? {} : { connect: connectOf(graph, file, connect, each => pluginIds.has(each), id) }), file }];
+            const declaring = graph.moduleOf(file);
+            const statement = statementOf(declaring, declarator);
+            return [{
+                name: declarator.id.name, systems, ...(connect === undefined ? {} : { connect: connectOf(graph, file, connect, each => pluginIds.has(each), id) }),
+                doc: docOf(declaring, statement), source: textOf(declaring, statement), file, line: lineOf(declaring, statement),
+            }];
         }));
     const folderOf = (path: string): Folder => {
         const module = graph.componentSet.has(path);

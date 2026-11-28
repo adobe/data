@@ -1,0 +1,187 @@
+// © 2026 Adobe. MIT License. See /LICENSE for details.
+
+/**
+ * The page's script drawing each system's links, at 90 degrees around the boxes: from the read port of what it reads
+ * to its own read port, and from its write port to the write port of what it writes (black), adds (green) or removes
+ * (red). An end folded away joins the nearest box showing.
+ *
+ * Each link is routed on a grid of the lines just outside every box and the ports' stubs, by the cheapest path that
+ * crosses no box: its length, plus a cost per bend, and per stretch another link already took, so links spread apart.
+ */
+export const linksScript = `
+const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+svg.classList.add('links');
+document.body.append(svg);
+const margin = 6, stub = 12, bendCost = 24, sharedCost = 16, radius = 4;
+
+const shown = element => {
+    let target = element;
+    for (let folder = element.parentElement?.closest('details'); folder; folder = folder.parentElement?.closest('details')) {
+        if (!folder.open) target = folder.querySelector(':scope > summary') ?? folder;
+    }
+    return target;
+};
+const boxOf = element => {
+    const box = element.getBoundingClientRect();
+    return { left: box.left + scrollX, right: box.right + scrollX, top: box.top + scrollY, bottom: box.bottom + scrollY };
+};
+/** A port's point and the way a link leaves or enters it: -1 to the left, 1 to the right. */
+const portOf = (element, side) => {
+    const box = boxOf(shown(element));
+    return { x: Math.round(side < 0 ? box.left : box.right), y: Math.round((box.top + box.bottom) / 2), side };
+};
+
+class Heap {
+    items = [];
+    push(item) {
+        const items = this.items;
+        items.push(item);
+        for (let at = items.length - 1; at > 0;) {
+            const parent = (at - 1) >> 1;
+            if (items[parent].cost <= items[at].cost) break;
+            [items[parent], items[at]] = [items[at], items[parent]];
+            at = parent;
+        }
+    }
+    pop() {
+        const items = this.items, top = items[0], last = items.pop();
+        if (items.length > 0) {
+            items[0] = last;
+            for (let at = 0; ;) {
+                const left = at * 2 + 1, right = left + 1;
+                let least = at;
+                if (left < items.length && items[left].cost < items[least].cost) least = left;
+                if (right < items.length && items[right].cost < items[least].cost) least = right;
+                if (least === at) break;
+                [items[least], items[at]] = [items[at], items[least]];
+                at = least;
+            }
+        }
+        return top;
+    }
+}
+
+/** A router over the boxes showing: it finds each link's path, remembering the stretches taken. */
+const createRouter = (boxes, ends) => {
+    const blocks = boxes.map(box => ({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 }));
+    const values = (edges, extra) => {
+        const set = new Set(extra.map(Math.round));
+        for (const [low, high] of edges) { set.add(Math.round(low - margin)); set.add(Math.round(high + margin)); }
+        const sorted = [...set].sort((a, b) => a - b);
+        for (let at = 0; at + 1 < sorted.length; at++) if (sorted[at + 1] - sorted[at] > 4 * margin) set.add(Math.round((sorted[at] + sorted[at + 1]) / 2));
+        return [...set].sort((a, b) => a - b);
+    };
+    const xs = values(boxes.map(box => [box.left, box.right]), ends.map(end => end.x));
+    const ys = values(boxes.map(box => [box.top, box.bottom]), ends.map(end => end.y));
+    const xAt = new Map(xs.map((x, at) => [x, at])), yAt = new Map(ys.map((y, at) => [y, at]));
+    const open = new Map();
+    /** Whether the stretch between grid neighbours crosses no box. */
+    const free = (i, j, horizontal) => {
+        const key = i + ',' + j + (horizontal ? 'h' : 'v');
+        let value = open.get(key);
+        if (value === undefined) {
+            const x1 = xs[i], y1 = ys[j], x2 = horizontal ? xs[i + 1] : x1, y2 = horizontal ? y1 : ys[j + 1];
+            value = !blocks.some(block => block.left < Math.max(x1, x2) && Math.min(x1, x2) < block.right && block.top < Math.max(y1, y2) && Math.min(y1, y2) < block.bottom);
+            open.set(key, value);
+        }
+        return value;
+    };
+    const used = new Map();
+    const moves = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    return (from, to) => {
+        const start = [xAt.get(Math.round(from.x)), yAt.get(Math.round(from.y))], goal = [xAt.get(Math.round(to.x)), yAt.get(Math.round(to.y))];
+        const heuristic = (i, j) => Math.abs(xs[i] - xs[goal[0]]) + Math.abs(ys[j] - ys[goal[1]]);
+        const best = new Map(), came = new Map(), heap = new Heap();
+        const first = from.side > 0 ? 0 : 1;
+        const startKey = start[0] + ',' + start[1] + ',' + first;
+        best.set(startKey, 0);
+        heap.push({ i: start[0], j: start[1], move: first, spent: 0, cost: heuristic(start[0], start[1]) });
+        let found;
+        while (heap.items.length > 0) {
+            const node = heap.pop();
+            const key = node.i + ',' + node.j + ',' + node.move;
+            if (node.spent > (best.get(key) ?? Infinity)) continue;
+            if (node.i === goal[0] && node.j === goal[1]) { found = key; break; }
+            for (let move = 0; move < 4; move++) {
+                const [dx, dy] = moves[move];
+                if (dx === -moves[node.move][0] && dy === -moves[node.move][1]) continue;
+                const i = node.i + dx, j = node.j + dy;
+                if (i < 0 || j < 0 || i >= xs.length || j >= ys.length) continue;
+                if (!free(Math.min(i, node.i), Math.min(j, node.j), dy === 0)) continue;
+                const stretch = Math.min(i, node.i) + ',' + Math.min(j, node.j) + (dy === 0 ? 'h' : 'v');
+                const arriving = i === goal[0] && j === goal[1] && moves[move][0] !== (to.side < 0 ? 1 : -1) ? 2 * bendCost : 0;
+                const spent = node.spent + Math.abs(xs[i] - xs[node.i]) + Math.abs(ys[j] - ys[node.j])
+                    + (move === node.move ? 0 : bendCost) + (used.get(stretch) ?? 0) * sharedCost + arriving;
+                const next = i + ',' + j + ',' + move;
+                if (spent >= (best.get(next) ?? Infinity)) continue;
+                best.set(next, spent);
+                came.set(next, key);
+                heap.push({ i, j, move, spent, cost: spent + heuristic(i, j) });
+            }
+        }
+        if (found === undefined) return [from, { x: from.x, y: to.y }, to];
+        const points = [];
+        for (let key = found; key !== undefined; key = came.get(key)) {
+            const [i, j, move] = key.split(',').map(Number);
+            points.push({ x: xs[i], y: ys[j] });
+            const previous = came.get(key);
+            if (previous !== undefined) {
+                const [pi, pj] = previous.split(',').map(Number);
+                const stretch = Math.min(i, pi) + ',' + Math.min(j, pj) + (pj === j ? 'h' : 'v');
+                used.set(stretch, (used.get(stretch) ?? 0) + 1);
+            }
+        }
+        return points.reverse();
+    };
+};
+
+/** An SVG path through points, its corners rounded. */
+const pathOf = points => {
+    const corners = points.filter((point, at) => {
+        const before = points[at - 1], after = points[at + 1];
+        return before === undefined || after === undefined || !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
+    });
+    let d = 'M' + corners[0].x + ' ' + corners[0].y;
+    for (let at = 1; at < corners.length; at++) {
+        const point = corners[at], before = corners[at - 1], after = corners[at + 1];
+        if (after === undefined) { d += ' L' + point.x + ' ' + point.y; break; }
+        const r = Math.min(radius, Math.hypot(point.x - before.x, point.y - before.y) / 2, Math.hypot(after.x - point.x, after.y - point.y) / 2);
+        const inX = Math.sign(point.x - before.x), inY = Math.sign(point.y - before.y);
+        const outX = Math.sign(after.x - point.x), outY = Math.sign(after.y - point.y);
+        d += ' L' + (point.x - inX * r) + ' ' + (point.y - inY * r) + ' Q' + point.x + ' ' + point.y + ' ' + (point.x + outX * r) + ' ' + (point.y + outY * r);
+    }
+    return d;
+};
+
+const draw = () => {
+    svg.replaceChildren();
+    svg.setAttribute('width', document.documentElement.scrollWidth);
+    svg.setAttribute('height', document.documentElement.scrollHeight);
+    const links = [];
+    for (const system of document.querySelectorAll('.system[data-read]')) {
+        for (const kind of ['read', 'write', 'add', 'remove']) {
+            for (const key of (system.dataset[kind] ?? '').split(' ').filter(Boolean)) {
+                const row = document.querySelector('.declaration[data-key="' + CSS.escape(key) + '"]');
+                if (row === null) continue;
+                const from = kind === 'read' ? portOf(row.querySelector('.port.read'), 1) : portOf(system.querySelector('.port.write'), 1);
+                const to = kind === 'read' ? portOf(system.querySelector('.port.read'), -1) : portOf(row.querySelector('.port.write'), -1);
+                links.push({ kind, from, to });
+            }
+        }
+    }
+    const boxes = [...document.querySelectorAll('.part, .system')].filter(element => element.getClientRects().length > 0).map(boxOf);
+    const leave = end => ({ x: end.x + end.side * stub, y: end.y, side: end.side });
+    const route = createRouter(boxes, links.flatMap(link => [leave(link.from), leave(link.to)]));
+    for (const link of links) {
+        const start = leave(link.from), end = leave(link.to);
+        const points = [link.from, ...route(start, end), link.to];
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', pathOf(points));
+        path.classList.add(link.kind);
+        svg.append(path);
+    }
+};
+document.addEventListener('toggle', draw, true);
+addEventListener('resize', draw);
+draw();
+`;

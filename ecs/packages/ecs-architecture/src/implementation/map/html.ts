@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { linksScript } from './links-script.js';
 import type { ArchitectureMap, Declaration, Folder, SystemSummary } from '../../map.js';
 
 const escape = (text: string): string =>
@@ -148,50 +149,6 @@ const folderHtml = (folder: Folder, systems: readonly SystemSummary[]): string =
 
 /** Every system of a folder and those in it. */
 const systemsIn = (folder: Folder): SystemSummary[] => [...folder.systems, ...folder.folders.flatMap(systemsIn)];
-
-/**
- * Draws each system's links: from the read port of what it reads to its own, and from its write port to the write
- * port of what it writes (black), adds (green) or removes (red). An end folded away joins the nearest box showing.
- */
-const linksScript = `
-const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-svg.classList.add('links');
-document.body.append(svg);
-const shown = element => {
-    let target = element;
-    for (let folder = element.parentElement?.closest('details'); folder; folder = folder.parentElement?.closest('details')) {
-        if (!folder.open) target = folder.querySelector(':scope > summary') ?? folder;
-    }
-    return target;
-};
-const pointOf = (element, side) => {
-    const box = shown(element).getBoundingClientRect();
-    return { x: (side === 'left' ? box.left : box.right) + scrollX, y: box.top + box.height / 2 + scrollY };
-};
-const draw = () => {
-    svg.replaceChildren();
-    svg.setAttribute('width', document.documentElement.scrollWidth);
-    svg.setAttribute('height', document.documentElement.scrollHeight);
-    for (const system of document.querySelectorAll('.system[data-read]')) {
-        for (const kind of ['read', 'write', 'add', 'remove']) {
-            for (const key of (system.dataset[kind] ?? '').split(' ').filter(Boolean)) {
-                const row = document.querySelector('.declaration[data-key="' + CSS.escape(key) + '"]');
-                if (row === null) continue;
-                const from = kind === 'read' ? pointOf(row.querySelector('.port.read'), 'right') : pointOf(system.querySelector('.port.write'), 'right');
-                const to = kind === 'read' ? pointOf(system.querySelector('.port.read'), 'left') : pointOf(row.querySelector('.port.write'), 'left');
-                const bend = Math.min(60, 16 + Math.abs(to.x - from.x) / 3);
-                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                path.setAttribute('d', 'M' + from.x + ' ' + from.y + ' C' + (from.x + bend) + ' ' + from.y + ' ' + (to.x - bend) + ' ' + to.y + ' ' + to.x + ' ' + to.y);
-                path.classList.add(kind);
-                svg.append(path);
-            }
-        }
-    }
-};
-document.addEventListener('toggle', draw, true);
-addEventListener('resize', draw);
-draw();
-`;
 
 /** A map as one HTML page that needs nothing else: open it from disk. */
 export const htmlOf = (map: ArchitectureMap): string => `<!doctype html>

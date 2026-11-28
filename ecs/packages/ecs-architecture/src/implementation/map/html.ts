@@ -17,7 +17,6 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .declaration .kind { color: #888; margin-right: 6px; }
 .declaration .name { font-weight: 600; }
 .declaration .type { color: #7a3e9d; }
-.empty { color: #999; font-style: italic; }
 .modules { border-style: dotted; }
 `;
 
@@ -28,16 +27,14 @@ const declarationHtml = (declaration: Declaration): string =>
 const foldersHtml = (folders: readonly Folder[]): string =>
     folders.length === 0 ? '' : `<div class="folders">${folders.map(folderHtml).join('')}</div>`;
 
-/** A group is open, showing what it holds; a module shows its interface, its own modules folded away. */
+/** A group is open, showing what it holds; a module with an interface is open, showing it, its own modules folded away. */
 const folderHtml = (folder: Folder): string => {
     if (!folder.module) return `<details class="group" open><summary>${escape(folder.name)}</summary>${foldersHtml(folder.folders)}</details>`;
-    const declarations = folder.declarations.length === 0
-        ? '<div class="empty">no components or resources</div>'
-        : folder.declarations.map(declarationHtml).join('');
+    const declarations = folder.declarations.length === 0 ? '' : `<div class="interface">${folder.declarations.map(declarationHtml).join('')}</div>`;
     const inner = folder.folders.length === 0 ? ''
         : `<details class="modules"><summary>${folder.folders.length} inside</summary>${foldersHtml(folder.folders)}</details>`;
-    return `<details class="module" open data-path="${escape(folder.path)}"><summary>${escape(folder.name)}</summary>`
-        + `<div class="interface">${declarations}</div>${inner}</details>`;
+    return `<details class="module"${folder.declarations.length === 0 ? '' : ' open'} data-path="${escape(folder.path)}"><summary>${escape(folder.name)}</summary>`
+        + `${declarations}${inner}</details>`;
 };
 
 /** A map as one HTML page that needs nothing else: open it from disk. */

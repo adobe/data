@@ -3,10 +3,9 @@ import { loadParser } from '#parser';
 import type { Config } from './config.js';
 import { analyze, settingsOf } from './implementation/graph.js';
 import { declarationsOf } from './implementation/map/declarations.js';
-import { bindingOrigin, type Origin } from './implementation/check/systems.js';
 import type { AccessOf } from './implementation/map/access.js';
+import { keysIn } from './implementation/map/keys.js';
 import { systemsOf } from './implementation/map/systems.js';
-import { walk } from './implementation/syntax.js';
 import { basename, dirname } from './implementation/path.js';
 
 /** A component or resource a module declares in its public files: `label : string`. */
@@ -15,6 +14,8 @@ export type Declaration = {
     readonly name: string;
     /** Its `type`, as written. */
     readonly type: string;
+    /** What other modules may do with it, by its `public` trait: read and write it (`true`), only read or write it, or neither. */
+    readonly public: boolean | 'read' | 'write';
     /** The file declaring it, by its path in the source folder. */
     readonly file: string;
 };
@@ -67,28 +68,7 @@ export type ArchitectureMap = { readonly name: string; readonly root: Folder };
  */
 export const map = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureMap> => {
     const graph = analyze(files, settingsOf(config), await loadParser());
-    /** The keys an origin stands for: itself when it's a `Symbol()`, else the keys its initializer names, so far as they go. */
-    const keysAt = (origin: Origin, depth: number): string[] => {
-        for (const statement of graph.moduleOf(origin.file).program.body) {
-            const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
-            if (declaration?.type !== 'VariableDeclaration') continue;
-            for (const declarator of declaration.declarations) {
-                if (declarator.id.type !== 'Identifier' || declarator.id.name !== origin.name || declarator.init === null) continue;
-                const init = declarator.init;
-                if (init.type === 'CallExpression' && init.callee.type === 'Identifier' && init.callee.name === 'Symbol') return [`${origin.file}#${origin.name}`];
-                if (depth === 0) return [];
-                const names = new Set<string>();
-                walk(graph.moduleOf(origin.file), node => { if (node.type === 'Identifier' && node !== declarator.id) names.add(node.name); }, init);
-                return [...names].flatMap(each => keysIn(origin.file, each, depth - 1));
-            }
-        }
-        return [];
-    };
-    const keysIn = (file: string, local: string, depth: number): string[] => {
-        const origin = bindingOrigin(graph, file, local);
-        return origin === undefined ? [] : keysAt(origin, depth);
-    };
-    const keysOf = (file: string) => (names: readonly string[]): string[] => [...new Set(names.flatMap(each => keysIn(file, each, 2)))];
+    const keysOf = keysIn(graph);
     const held = new Set<string>(['.']);
     for (const module of graph.components) for (let dir = module; dir !== '.'; dir = dirname(dir)) held.add(dir);
     const childrenOf = new Map<string, string[]>();

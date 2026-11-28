@@ -23,7 +23,7 @@ describe('map', () => {
         expect(thing?.module).toBe(false);
         const model = thing?.folders[0];
         expect(model?.module).toBe(true);
-        expect(model?.declarations).toEqual([{ kind: 'component', name: 'size', type: 'number', file: 'features/thing/model/component.size.ts' }]);
+        expect(model?.declarations).toEqual([{ kind: 'component', name: 'size', type: 'number', public: true, file: 'features/thing/model/component.size.ts' }]);
         expect(model?.folders.map(folder => [folder.name, folder.declarations.map(declaration => `${declaration.kind} ${declaration.name} : ${declaration.type}`)]))
             .toEqual([['part', ['resource count : 0 | 1']]]);
     });

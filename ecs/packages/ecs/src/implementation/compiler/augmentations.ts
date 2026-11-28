@@ -794,6 +794,8 @@ export const augmentationInsertions = async (module: Module, host: AugmentationH
                         : fail(module, trait, `${key.name}'s traits are named, or keyed by a trait's \`Symbol()\` constant`);
                     if (name === "type") typeNode = value;
                     else if (name === "default") defaultNode = value;
+                    // Meta for the architecture's checks, which the world doesn't register.
+                    else if (name === "public") continue;
                     else {
                         const text = await valueText(value, `${key.name}'s trait`);
                         if (text.local !== undefined) at = Math.max(at, endOfLocal(text.local));

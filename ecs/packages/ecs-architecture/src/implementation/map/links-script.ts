@@ -10,6 +10,8 @@
  * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled; a read is
  * blue, a write black.
  *
+ * A link from a system outside a component's module that its \`public\` trait doesn't allow is red and dashed.
+ *
  * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
  * stacked with it there.
  */
@@ -200,7 +202,10 @@ const draw = () => {
                 if (row === null) continue;
                 const from = kind === 'read' ? portOf(row.querySelector('.port.read'), 1) : portOf(system.querySelector('.port.write'), 1);
                 const to = kind === 'read' ? portOf(system.querySelector('.port.read'), -1) : portOf(row.querySelector('.port.write'), -1);
-                links.push({ kind, from, to, key, system: system.dataset.system });
+                const owner = row.dataset.module, access = row.dataset.public;
+                const outside = owner !== system.dataset.module && !(system.dataset.module ?? '').startsWith(owner + '/');
+                const allowed = access === 'true' || (kind === 'read' ? access === 'read' : access === 'write');
+                links.push({ kind, from, to, key, system: system.dataset.system, violation: outside && !allowed });
             }
         }
     }
@@ -216,6 +221,7 @@ const draw = () => {
         group.dataset.key = link.key;
         group.dataset.system = link.system;
         group.classList.add(link.kind);
+        if (link.violation) group.classList.add('violation');
         for (const kind of ['line', 'hit']) {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', pathOf(points));

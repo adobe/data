@@ -30,6 +30,9 @@ const pair = Symbol("traitTest/pair");
 const cache = Symbol("traitTest/cache");
 const time = Symbol("traitTest/time");
 const sum = Symbol("traitTest/sum");
+const shown = Symbol("traitTest/shown");
+const hidden = Symbol("traitTest/hidden");
+const request = Symbol("traitTest/request");
 
 declare module '@adobe/ecs' {
     export interface Components {
@@ -41,17 +44,20 @@ declare module '@adobe/ecs' {
         [link]: { type: { readonly to: Entity; readonly weight: number } };
         [pair]: { type: readonly [number, number]; [gpuOnly]: true };
         [cache]: { type: number; [nonPersistent]: true };
+        [shown]: { type: number; public: "read" };
+        [hidden]: { type: number; public: false };
     }
     export interface Resources {
         [time]: { type: number; default: 0 };
         [sum]: { type: number; reduce: "+" };
+        [request]: { type: number; default: 0; public: "write" };
     }
 }
 
 // The build registers each as declared; the registry checks the built-in traits when it does.
 
 // Types filter components by their traits and value types.
-type Ours = typeof parent | typeof follows | typeof slot | typeof ready | typeof score | typeof link | typeof pair | typeof cache;
+type Ours = typeof parent | typeof follows | typeof slot | typeof ready | typeof score | typeof link | typeof pair | typeof cache | typeof shown | typeof hidden;
 check<Equal<Component<typeof parent>, Entity>>();
 check<Equal<Component<typeof link>, { readonly to: Entity; readonly weight: number }>>();
 check<Equal<Extract<Component.With<"reference">, Ours>, typeof parent | typeof follows>>();
@@ -60,6 +66,8 @@ check<Equal<Extract<Component.With<typeof gpuOnly>, Ours>, typeof pair>>();
 type Persisted = Exclude<Component.Key, Component.With<typeof nonPersistent>>;
 check<Equal<Extract<Persisted, Ours>, Exclude<Ours, typeof cache>>>();
 check<Equal<Resource<typeof time>, number>>();
+check<Equal<Extract<Component.With<"public", "read">, Ours>, typeof shown>>();
+check<Equal<Extract<Component.With<"public", false>, Ours>, typeof hidden>>();
 
 // Commands add and remove any component.
 export const issue = (commands: Commands, entity: Entity): void => {

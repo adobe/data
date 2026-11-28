@@ -71,4 +71,10 @@ export interface Traits<N extends Component.Key | Resource.Key> {
     readonly shared: N extends Component.Key
         ? Components[N] extends { readonly reference: unknown } ? never : IsComparable<Component<N>> extends true ? true : never
         : never;
+    /**
+     * What code outside the module declaring it may do with it: `true`, read and write it, as when it's left out;
+     * `"read"`, read it; `"write"`, write it; `false`, nothing, not even match by it. Meta only, which the world
+     * ignores: `@adobe/ecs-architecture` checks it.
+     */
+    readonly public: boolean | "read" | "write";
 }

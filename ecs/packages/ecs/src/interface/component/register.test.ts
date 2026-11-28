@@ -76,6 +76,9 @@ describe("registering a component", () => {
         expect(declarationOf(badReference)).toBe(undefined);
         expect(kindOf(badReference)).toBe(undefined);
     });
+    it("accepts public, meta the world ignores", () => {
+        expect(() => register(Symbol("typesComponentTest/readable"), { type: { type: "number" }, public: "read" })).not.toThrow();
+    });
     it("rejects a default that isn't one of its type's values, however it's given", () => {
         expect(() => register(Symbol("typesComponentTest/tallHeight"), { type: { type: "number", precision: 1 }, default: "tall" })).toThrow("its default, tall, isn't one of its type's values");
         expect(() => register(Symbol("typesComponentTest/lowLevel"), { type: { type: "integer", minimum: 1, maximum: 9 }, default: 0 })).toThrow("isn't one of its type's values");

@@ -50,6 +50,16 @@ describe("augmentationInsertions", () => {
         expect(await passed(`${keys("frame")}declare module "@adobe/ecs" {\n    interface Components { [frame]: { type: Uint8Array; length: 4 } }\n}`)).toMatch(/only a resource is a typed array/);
     });
 
+    test("leaves public out of what it registers: meta the architecture's checks read", async () => {
+        expect(await registrations(`${keys("done", "request")}declare module "@adobe/ecs" {
+    interface Components { [done]: { type: boolean; public: "read" } }
+    interface Resources { [request]: { type: number; default: 0; public: false } }
+}`)).toEqual([
+            `declare$(done, "component", { type: {"type":"boolean"} });`,
+            `declare$(request, "resource", { type: {"type":"number"}, default: 0 });`,
+        ]);
+    });
+
     test("registers each component and resource with the schema of its type", async () => {
         expect(await registrations(`${keys("position", "done", "label", "speed", "count")}declare module "@adobe/ecs" {
     interface Components { [position]: { type: Vec3 }; [done]: { type: boolean }; [label]: { type: string } }

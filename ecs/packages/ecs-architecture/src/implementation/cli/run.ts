@@ -77,7 +77,7 @@ const runCheck = async (options: readonly string[], source: string, config: Conf
     const format = at < 0 ? 'text' : options[at + 1];
     if (format !== 'text' && format !== 'github' && format !== 'json') return { output: `Unknown format ${format}: text, github or json.\n`, code: 2 };
     const files = filesOf(source);
-    const violations = await check(files, config);
+    const violations = await check(files, config, await loadBuildAccess());
     const code = violations.length === 0 ? 0 : 1;
     if (format === 'json') return { output: `${JSON.stringify(violations, null, 2)}\n`, code };
     if (format === 'github') {

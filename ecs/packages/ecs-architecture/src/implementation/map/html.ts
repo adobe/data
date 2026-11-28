@@ -21,6 +21,7 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
 .declaration { position: relative; }
 .port { position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: 1.5px solid currentColor; border-radius: 50%; background: #fff; }
+.port.closed { border-style: dotted; opacity: 0.45; }
 .port.write { left: -13px; }
 .port.read { right: -13px; }
 .part.components { color: #3b6fd8; }
@@ -42,6 +43,7 @@ svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
+svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; opacity: 1; }
 svg.links.front .hit { display: none; }
 .declaration .name { font-weight: 600; }
 .declaration .type { color: #7a3e9d; }
@@ -52,11 +54,15 @@ svg.links.front .hit { display: none; }
 `;
 
 /** A component or resource, systems writing it joining it on the left and those reading it on the right. */
-const declarationHtml = (declaration: Declaration): string =>
-    `<div class="declaration" data-key="${escape(`${declaration.file}#${declaration.name}`)}" title="${escape(declaration.file)}">`
-    + '<span class="port write" title="written here"></span>'
-    + `<span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span>`
-    + '<span class="port read" title="read here"></span></div>';
+const declarationHtml = (declaration: Declaration, module: string): string => {
+    const writable = declaration.public === true || declaration.public === 'write';
+    const readable = declaration.public === true || declaration.public === 'read';
+    return `<div class="declaration" data-key="${escape(`${declaration.file}#${declaration.name}`)}" data-module="${escape(module)}"`
+        + ` data-public="${String(declaration.public)}" title="${escape(declaration.file)}">`
+        + `<span class="port write${writable ? '' : ' closed'}" title="${writable ? 'written here' : 'written only by its module'}"></span>`
+        + `<span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span>`
+        + `<span class="port read${readable ? '' : ' closed'}" title="${readable ? 'read here' : 'read only by its module'}"></span></div>`;
+};
 
 const matchHtml = (query: NonNullable<SystemSummary['query']>): string =>
     [...query.with.map(escape), ...query.not.map(key => `<span class="not">!${escape(key)}</span>`), ...(query.where ? ['where …'] : [])].join(', ');
@@ -66,10 +72,10 @@ const accessAttributes = (system: SystemSummary): string =>
     system.access === undefined ? ''
         : (['read', 'write', 'add', 'remove'] as const).map(kind => ` data-${kind}="${escape(system.access?.[kind].join(' ') ?? '')}"`).join('');
 
-/** A system, what it reads joining it on the left and what it writes, adds and removes leaving on the right. */
-const systemHtml = (system: SystemSummary): string =>
-    `<div class="system"${accessAttributes(system)} title="${escape(system.file)}"><span class="port read"></span><span class="name">${escape(system.name)}</span>`
-    + (system.input === undefined ? '' : `<span class="input">(${escape(system.input)})</span>`)
+/** A system, its input without `readonly`, as every input is immutable; what it reads joining it on the left and what it writes, adds and removes leaving on the right. */
+const systemHtml = (system: SystemSummary, module: string): string =>
+    `<div class="system"${accessAttributes(system)} data-module="${escape(module)}" title="${escape(system.file)}"><span class="port read"></span><span class="name">${escape(system.name)}</span>`
+    + (system.input === undefined ? '' : `<span class="input">(${escape(system.input.replace(/\breadonly\s+/g, ''))})</span>`)
     + (system.query === undefined ? '' : ` <span class="match">[${matchHtml(system.query)}]</span>`)
     + (system.systems === undefined ? '' : ` <span class="match">→ ${system.systems.map(escape).join(', ')}</span>`)
     + '<span class="port write"></span></div>';
@@ -132,9 +138,9 @@ const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): strin
     const cells: string[] = [];
     for (let column = 0; column < count; column++) {
         const here = folder.declarations.filter(each => columns.get(keyOf(each)) === column);
-        const data = partHtml('components', here.filter(each => each.kind === 'component').map(declarationHtml))
-            + partHtml('resources', here.filter(each => each.kind === 'resource').map(declarationHtml));
-        const work = folder.systems.filter(system => systemColumn(system, columns) === column).map(systemHtml).join('');
+        const data = partHtml('components', here.filter(each => each.kind === 'component').map(each => declarationHtml(each, folder.path)))
+            + partHtml('resources', here.filter(each => each.kind === 'resource').map(each => declarationHtml(each, folder.path)));
+        const work = folder.systems.filter(system => systemColumn(system, columns) === column).map(system => systemHtml(system, folder.path)).join('');
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 1">${data}</div>`);
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 2">${work}</div>`);
     }

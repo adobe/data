@@ -2,7 +2,7 @@
 
 /**
  * The page's script showing notes: hovering what has one shows its doc comment beside it; clicking it shows it in
- * full, its file, doc comment and code highlighted as TypeScript, until a click elsewhere or Escape. A system's source
+ * full, its file, linked to its line in VS Code, doc comment and code highlighted as TypeScript, until a click elsewhere or Escape. A system's source
  * shows in the window's bottom right corner; a component's or resource's record of traits, or an element's class or
  * property, beside it, to its right, or to its left where the window ends.
  */
@@ -70,7 +70,16 @@ const showNote = element => {
     const file = document.createElement('div'), doc = document.createElement('div'), code = document.createElement('pre');
     file.className = 'file';
     doc.className = 'doc';
-    file.textContent = element.dataset.file;
+    const source = document.body.dataset.source;
+    const where = element.dataset.file + ':' + element.dataset.line;
+    if (source === undefined) file.textContent = where;
+    else {
+        const link = document.createElement('a');
+        const path = source.split(String.fromCharCode(92)).join('/');
+        link.href = 'vscode://file' + encodeURI((path.startsWith('/') ? '' : '/') + path + '/' + element.dataset.file) + ':' + element.dataset.line;
+        link.textContent = where;
+        file.append(link);
+    }
     doc.textContent = element.dataset.doc;
     highlight(element.dataset.code ?? '', code);
     note.replaceChildren(file, ...(element.dataset.doc ? [doc] : []), code);

@@ -73,6 +73,9 @@ export const statementOf = (module: Module, node: Node): Node => {
     return at;
 };
 
+/** The line a node starts on, counted from 1. */
+export const lineOf = (module: Module, node: Node): number => module.text.slice(0, startOf(module, node)).split('\n').length;
+
 /** The first line of a node's text. */
 export const firstLine = (module: Module, node: Node): string => textOf(module, node).split('\n')[0] ?? '';
 

@@ -23,8 +23,9 @@ export type Declaration = {
     readonly doc: string;
     /** Its record of traits as written: \`[done]: { type: boolean }\`. */
     readonly record: string;
-    /** The file declaring it, by its path in the source folder. */
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
+    readonly line: number;
 };
 
 /** A custom element a module exports: its class, the tag it's defined as, and the properties code may set on it. */
@@ -34,9 +35,10 @@ export type ElementSummary = {
     /** The class's doc comment. */
     readonly doc: string;
     /** Each property code may set, its superclasses' included, by its type as written, with its doc comment. */
-    readonly properties: readonly { readonly name: string; readonly type: string; readonly doc: string }[];
-    /** The file declaring it, by its path in the source folder. */
+    readonly properties: readonly { readonly name: string; readonly type: string; readonly doc: string; readonly file: string; readonly line: number }[];
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
+    readonly line: number;
 };
 
 /** A plugin a module exports, with the systems it adds that its module declares. */
@@ -62,8 +64,9 @@ export type SystemSummary = {
     readonly access?: { readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[] };
     /** The type of the input it's run with, as written. */
     readonly input?: string;
-    /** The file declaring it, by its path in the source folder. */
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
+    readonly line: number;
 };
 
 /**

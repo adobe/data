@@ -95,7 +95,7 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const out = join(folder, at < 0 ? join('dist', 'architecture.html') : options[at + 1] ?? '');
     const manifest: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
     const name = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : undefined;
-    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config, await loadBuildAccess()));
+    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config, await loadBuildAccess()), source);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, html);
     return { output: `wrote ${relative(folder, out)}\n`, code: 0 };

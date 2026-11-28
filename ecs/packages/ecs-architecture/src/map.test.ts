@@ -24,7 +24,7 @@ describe('map', () => {
         const model = thing?.folders[0];
         expect(model?.module).toBe(true);
         expect(model?.declarations).toEqual([{
-            kind: 'component', name: 'size', type: 'number', public: true, doc: 'How big.', record: '[size]: { type: number };', file: 'features/thing/model/component.size.ts',
+            kind: 'component', name: 'size', type: 'number', public: true, doc: 'How big.', record: '[size]: { type: number };', file: 'features/thing/model/component.size.ts', line: 6,
         }]);
         expect(model?.folders.map(folder => [folder.name, folder.declarations.map(declaration => `${declaration.kind} ${declaration.name} : ${declaration.type}`)]))
             .toEqual([['part', ['resource count : 0 | 1']]]);
@@ -46,7 +46,8 @@ describe('map', () => {
         const systems = root.folders[0]?.systems ?? [];
         expect(systems[0]?.doc).toBe('Moves.');
         expect(systems[2]?.source).toBe('export const frame = System.create({ systems: [move, spawn] });');
-        expect(systems.map(({ file: _, doc: __, source: ___, ...system }) => system)).toEqual([
+        expect(systems[0]?.line).toBe(3);
+        expect(systems.map(({ file: _, doc: __, source: ___, line: ____, ...system }) => system)).toEqual([
             { name: 'move', runs: 'gpu kernel', query: { with: ['velocity', 'position'], not: ['hidden'], where: false } },
             { name: 'spawn', runs: 'system', input: '{ readonly count: number }' },
             { name: 'frame', runs: 'group', systems: ['move', 'spawn'] },

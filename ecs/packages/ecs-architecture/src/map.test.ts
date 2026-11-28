@@ -11,6 +11,7 @@ describe('map', () => {
             'features/thing/model/index.ts': "export * from './component.size.js';\n",
             'features/thing/model/component.size.ts': component('size', 'number'),
             'features/thing/model/internal/component.hidden.ts': component('hidden', 'true'),
+            'features/thing/model/system.grow.ts': component('mass', 'number').replace('export const', 'const'),
             'features/thing/model/part/index.ts': "export * from './resource.count.js';\n",
             'features/thing/model/part/resource.count.ts':
                 "export const count = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Resources {\n        [count]: { type: 0 | 1; default: 0 };\n    }\n}\n",

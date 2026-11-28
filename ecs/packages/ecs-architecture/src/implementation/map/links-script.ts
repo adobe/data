@@ -10,6 +10,8 @@
  * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled; a read is
  * blue, a write black.
  *
+ * An element's event runs the systems its handlers run: a dashed orange link from the event to each.
+ *
  * A link from a system outside a component's module that its \`public\` trait doesn't allow is red and dashed.
  *
  * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
@@ -210,6 +212,14 @@ const draw = () => {
         }
     }
     const visible = selector => [...document.querySelectorAll(selector)].filter(element => element.getClientRects().length > 0).map(boxOf);
+    for (const { event, system: id } of JSON.parse(document.body.dataset.triggers ?? '[]')) {
+        const system = document.querySelector('.system[data-id="' + CSS.escape(id) + '"]');
+        if (system === null) continue;
+        system.dataset.system ??= String(systemId++);
+        for (const row of document.querySelectorAll('.declaration[data-event="' + CSS.escape(event) + '"]')) {
+            links.push({ kind: 'trigger', from: portOf(row.querySelector('.port.read'), 1), to: portOf(system.querySelector('.port.read'), -1), key: row.dataset.key, system: system.dataset.system, violation: false });
+        }
+    }
     const boxes = visible('.part, .system, details > summary, details.module:not([open])');
     const modules = visible('details.module[open]');
     const leave = end => ({ x: end.x + end.side * stub, y: end.y, side: end.side });

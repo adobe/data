@@ -7,6 +7,7 @@ import type { AccessOf } from './implementation/map/access.js';
 import { keysIn } from './implementation/map/keys.js';
 import { declaratorIn, systemAt, systemsOf } from './implementation/map/systems.js';
 import { elementsOf } from './implementation/map/elements.js';
+import { triggersIn } from './implementation/map/triggers.js';
 import { bindingOrigin } from './implementation/check/systems.js';
 import { exportedVariables } from './implementation/syntax.js';
 import { basename, dirname } from './implementation/path.js';
@@ -21,7 +22,7 @@ export type Declaration = {
     readonly public: boolean | 'read' | 'write';
     /** The doc comment of its key. */
     readonly doc: string;
-    /** Its record of traits as written: \`[done]: { type: boolean }\`. */
+    /** Its record of traits as written: `[done]: { type: boolean }`. */
     readonly record: string;
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
@@ -36,6 +37,8 @@ export type ElementSummary = {
     readonly doc: string;
     /** Each property code may set, its superclasses' included, by its type as written, with its doc comment. */
     readonly properties: readonly { readonly name: string; readonly type: string; readonly doc: string; readonly file: string; readonly line: number }[];
+    /** Each event it dispatches, by name, with its detail's type as written and its doc comment. */
+    readonly events: readonly { readonly name: string; readonly detail: string; readonly doc: string; readonly file: string; readonly line: number }[];
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
     readonly line: number;
@@ -92,8 +95,11 @@ export type Folder = {
     readonly folders: readonly Folder[];
 };
 
-/** An application's source as nested folders and the modules they hold. */
-export type ArchitectureMap = { readonly name: string; readonly root: Folder };
+/** An event that runs a system: its name, and the system by `file#name`. */
+export type Trigger = { readonly event: string; readonly system: string };
+
+/** An application's source as nested folders and the modules they hold, and which systems its elements' events run. */
+export type ArchitectureMap = { readonly name: string; readonly root: Folder; readonly triggers: readonly Trigger[] };
 
 /**
  * The map of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path in that
@@ -200,5 +206,5 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
             folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };
-    return { name, root: folderOf('.') };
+    return { name, root: folderOf('.'), triggers: triggersIn(graph) };
 };

@@ -57,15 +57,61 @@ const tagsIn = (module: Module): Map<string, string> => {
     return tags;
 };
 
-/** The custom elements a file exports: each class extending another, with the properties its code may set. */
+type Event = ElementSummary['events'][number];
+
+/** The detail an event's type carries: `T` of `CustomEvent<T>`, else the type as written. */
+const detailOf = (module: Module, type: ESTree.TSType): string =>
+    type.type === 'TSTypeReference' && type.typeName.type === 'Identifier' && type.typeName.name === 'CustomEvent' && type.typeArguments?.params[0] !== undefined
+        ? textOf(module, type.typeArguments.params[0]) : textOf(module, type);
+
+/** The events a module adds to `HTMLElementEventMap`: its own members, and those of the event maps it extends there. */
+const eventsIn = (module: Module, file: string): Event[] => {
+    const events: Event[] = [];
+    const add = (members: readonly ESTree.TSSignature[]): void => {
+        for (const member of members) {
+            if (member.type !== 'TSPropertySignature' || member.key.type !== 'Literal' || typeof member.key.value !== 'string' || member.typeAnnotation === null) continue;
+            events.push({ name: member.key.value, detail: detailOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), file, line: lineOf(module, member) });
+        }
+    };
+    /** The members of the type literal a type alias or interface of the module named `name` declares. */
+    const membersOf = (name: string): readonly ESTree.TSSignature[] => {
+        let found: readonly ESTree.TSSignature[] = [];
+        walk(module, node => {
+            if (node.type === 'TSTypeAliasDeclaration' && node.id.name === name && node.typeAnnotation.type === 'TSTypeLiteral') found = node.typeAnnotation.members;
+            else if (node.type === 'TSInterfaceDeclaration' && node.id.name === name) found = node.body.body;
+        });
+        return found;
+    };
+    walk(module, node => {
+        if (node.type !== 'TSInterfaceDeclaration' || node.id.name !== 'HTMLElementEventMap') return;
+        add(node.body.body);
+        for (const heritage of node.extends) if (heritage.expression.type === 'Identifier') add(membersOf(heritage.expression.name));
+    });
+    return events;
+};
+
+/**
+ * The custom elements a file exports: each class extending another, with the properties its code may set and the
+ * events its file, and its superclasses' files, add to `HTMLElementEventMap`, which it dispatches.
+ */
 export const elementsOf = (graph: Graph, file: string): ElementSummary[] => {
     const module = graph.moduleOf(file);
     const tags = tagsIn(module);
+    /** The events of a class's file and of its superclasses' files. */
+    const eventsOf = (classFile: string, name: string, seen = new Set<string>()): Event[] => {
+        if (seen.has(classFile)) return [];
+        seen.add(classFile);
+        const declaration = classIn(graph.moduleOf(classFile), name);
+        const inherited = declaration?.superClass?.type === 'Identifier' ? bindingOrigin(graph, classFile, declaration.superClass.name) : undefined;
+        const own = eventsIn(graph.moduleOf(classFile), classFile);
+        const names = new Set(own.map(event => event.name));
+        return [...(inherited === undefined ? [] : eventsOf(inherited.file, inherited.name, seen).filter(event => !names.has(event.name))), ...own];
+    };
     return module.program.body.flatMap((statement): ElementSummary[] => {
         const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : undefined;
         if (declaration?.type !== 'ClassDeclaration' || declaration.id === null || declaration.superClass === null) return [];
         const name = declaration.id.name;
         const tag = tags.get(name);
-        return [{ name, ...(tag === undefined ? {} : { tag }), doc: docOf(module, statementOf(module, declaration)), line: lineOf(module, declaration), properties: propertiesOf(graph, file, name), file }];
+        return [{ name, ...(tag === undefined ? {} : { tag }), doc: docOf(module, statementOf(module, declaration)), line: lineOf(module, declaration), properties: propertiesOf(graph, file, name), events: eventsOf(file, name), file }];
     });
 };

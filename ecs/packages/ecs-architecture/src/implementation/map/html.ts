@@ -6,7 +6,7 @@ import type { ArchitectureMap, Declaration, ElementSummary, Folder, PluginSummar
 const escape = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** What the hover panel shows of something: its file, doc comment and code, as \`data-\` attributes. */
+/** What the hover panel shows of something: its file, doc comment and code, as `data-` attributes. */
 const noteOf = (file: string, line: number, doc: string, code: string): string =>
     ` data-file="${escape(file)}" data-line="${line}" data-doc="${escape(doc)}" data-code="${escape(code)}"`;
 
@@ -68,6 +68,9 @@ svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
+svg.links .trigger { stroke: #d08a2c; }
+svg.links .trigger .line { stroke-dasharray: 6 3; }
+.declaration.event > .name { font-style: italic; color: #b06d12; }
 svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; opacity: 1; }
 svg.links.front .hit { display: none; }
 .declaration .name { font-weight: 600; }
@@ -99,7 +102,7 @@ const accessAttributes = (system: SystemSummary): string =>
 
 /** A system, its input without `readonly`, as every input is immutable; what it reads joining it on the left and what it writes, adds and removes leaving on the right. */
 const systemHtml = (system: SystemSummary, module: string): string =>
-    `<div class="system"${accessAttributes(system)} data-module="${escape(module)}"${noteOf(system.file, system.line, system.doc, system.source)}><span class="port read"></span><span class="name">${escape(system.name)}</span>`
+    `<div class="system"${accessAttributes(system)} data-id="${escape(`${system.file}#${system.name}`)}" data-module="${escape(module)}"${noteOf(system.file, system.line, system.doc, system.source)}><span class="port read"></span><span class="name">${escape(system.name)}</span>`
     + (system.input === undefined ? '' : `<span class="input">(${escape(system.input.replace(/\breadonly\s+/g, ''))})</span>`)
     + (system.query === undefined ? '' : ` <span class="match">[${matchHtml(system.query)}]</span>`)
     + (system.systems === undefined ? '' : ` <span class="match">→ ${system.systems.map(escape).join(', ')}</span>`)
@@ -163,6 +166,11 @@ const elementHtml = (element: ElementSummary, module: string): string =>
         `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true"${noteOf(property.file, property.line, property.doc, `${property.name}: ${property.type}`)}>`
         + '<span class="port write"></span>'
         + `<span class="name">${escape(property.name)}</span> : <span class="type">${escape(property.type)}</span></div>`).join('')
+    + element.events.map(event =>
+        `<div class="declaration event" data-key="${escape(`${element.file}#${element.name}!${event.name}`)}" data-event="${escape(event.name)}" data-module="${escape(module)}" data-public="true"`
+        + `${noteOf(event.file, event.line, event.doc, `"${event.name}": CustomEvent<${event.detail}>`)}>`
+        + `<span class="name">${escape(event.name)}</span>${event.detail === 'null' ? '' : ` : <span class="type">${escape(event.detail.replace(/\breadonly\s+/g, ''))}</span>`}`
+        + '<span class="port read"></span></div>').join('')
     + '</div>';
 
 /** A plugin and the systems it adds, each in its own border. */
@@ -225,7 +233,7 @@ export const htmlOf = (map: ArchitectureMap, source?: string): string => `<!doct
 <title>${escape(map.name)} architecture</title>
 <style>${style}</style>
 </head>
-<body${source === undefined ? '' : ` data-source="${escape(source)}"`}>
+<body${source === undefined ? '' : ` data-source="${escape(source)}"`} data-triggers="${escape(JSON.stringify(map.triggers))}">
 <h1>${escape(map.name)}</h1>
 ${foldersHtml(map.root.folders, systemsIn(map.root))}
 <script type="application/json" id="architecture-map">${JSON.stringify(map).replace(/</g, '\\u003c')}</script>

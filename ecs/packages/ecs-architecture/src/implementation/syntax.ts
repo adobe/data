@@ -60,13 +60,13 @@ const startOf = (module: Module, node: Node): number => {
 /** A node's source text. */
 export const textOf = (module: Module, node: Node): string => module.text.slice(startOf(module, node), node.end);
 
-/** The doc comment just before a node, its \`/** *\/\` and each line's leading \`*\` removed: '' without one. */
+/** The doc comment just before a node, without its opening and closing marks or each line's leading `*`: '' without one. */
 export const docOf = (module: Module, node: Node): string => {
     const found = /\/\*\*([\s\S]*?)\*\/\s*$/.exec(module.text.slice(0, startOf(module, node)));
     return found?.[1] === undefined ? '' : found[1].split('\n').map(line => line.replace(/^\s*\* ?/, '')).join('\n').trim();
 };
 
-/** The statement of a module's body holding a node: its declaration and \`export\` included. */
+/** The statement of a module's body holding a node: its declaration and `export` included. */
 export const statementOf = (module: Module, node: Node): Node => {
     let at = node;
     for (let parent = module.parents.get(at); parent !== undefined && parent !== module.program; parent = module.parents.get(at)) at = parent;

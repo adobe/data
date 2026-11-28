@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, System, World } from "../index.js";
+import { Entity, Query, System, World } from "../index.js";
 
 const parent = Symbol();
 const offset = Symbol();
@@ -16,12 +16,12 @@ declare module "@adobe/ecs" {
     }
 }
 
-const place = System.create({ components: { with: [offset, placed] }, up: { through: parent } }, (row, { up }) => {
+const place = System.create({ components: { query: Query.create({ with: [offset, placed] }) }, up: { through: parent } }, (row, { up }) => {
     row[placed] = (up === null ? 0 : up[placed]) + row[offset];
 });
 
 const where: string[] = [];
-const read = System.create({ readonly: true, components: { with: [label, placed] } }, row => {
+const read = System.create({ readonly: true, components: { query: Query.create({ with: [label, placed] }) } }, row => {
     where.push(`${row[label]} at ${row[placed]}`);
 });
 

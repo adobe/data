@@ -3,12 +3,13 @@ import { describe, expect, it } from "vitest";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 import { edit, probe, scene, threadProbe, value } from "./entity-lookups.test-helper.js";
 import { gpu } from "./gpu.test-helper.js";
 
 /** Writes every `value` on the GPU, which stamps its whole column at once. */
-const bumpOnGpu = System.create({ kernel: "gpu", components: { with: [value] } }, row => {
+const bumpOnGpu = System.create({ kernel: "gpu", components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });
 

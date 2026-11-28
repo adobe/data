@@ -334,7 +334,7 @@ export const createRegistrar = (state: State): Registrar => {
         return record.schedule;
     };
 
-    /** A leaf's runner; for one forgotten, as a removed system is, one that runs nothing: stopped, or `removedRunner`. */
+    /** A leaf's runner; for one forgotten, as an exited system is, one that runs nothing: stopped, or `removedRunner`. */
     const runnerOf = (leaf: Leaf): Runner => runners.get(leaf) ?? removedRunner;
 
     const forget = (systems: readonly Definition[]): (() => void) => {

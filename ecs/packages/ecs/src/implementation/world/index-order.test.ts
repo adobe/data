@@ -6,6 +6,7 @@ import { always } from "../../interface/resources/always.js";
 import { clock } from "../../interface/resources/clock.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, type CreatedWorld } from "./create.js";
 import { backToBack } from "./loop.js";
 import type { U32 } from "../../interface/math/index.js";
@@ -27,27 +28,27 @@ declare module "@adobe/ecs" {
 }
 
 /** By lane, then rank, of the entities that have a weight. */
-const ranked = Index.create({ key: [lane, rank], sorted: true, components: { with: [weight] } });
+const ranked = Index.create({ key: [lane, rank], sorted: true, query: Query.create({ with: [weight] }) });
 
 /** Each row's lane and rank as one number, in the order rows ran. */
 let order: number[] = [];
-const visit = System.create({ components: { with: [lane, rank] }, order: ranked }, row => {
+const visit = System.create({ components: { query: Query.create({ with: [lane, rank] }) }, order: ranked }, row => {
     order.push(row[lane] * 1000 + row[rank]);
 });
-const visitChanged = System.create({ components: { with: [lane, rank], changed: [weight] }, order: ranked }, row => {
+const visitChanged = System.create({ components: { query: Query.create({ with: [lane, rank] }), changed: [weight] }, order: ranked }, row => {
     order.push(row[lane] * 1000 + row[rank]);
 });
 /** A kernel spawning a marker for each row in turn, so the markers' entities, in order, are the rows' order. */
-const markEach = System.create({ kernel: true, components: { with: [lane, rank] }, order: ranked }, (row, { commands }) => {
+const markEach = System.create({ kernel: true, components: { query: Query.create({ with: [lane, rank] }) }, order: ranked }, (row, { commands }) => {
     commands.spawn([marker])({ [marker]: row[lane] * 1000 + row[rank] });
 });
-const markChanged = System.create({ kernel: true, components: { with: [lane, rank], changed: [weight] }, order: ranked }, (row, { commands }) => {
+const markChanged = System.create({ kernel: true, components: { query: Query.create({ with: [lane, rank] }), changed: [weight] }, order: ranked }, (row, { commands }) => {
     commands.spawn([marker])({ [marker]: row[lane] * 1000 + row[rank] });
 });
 const keepTicking = System.create({}, () => {});
 
 /** Changes the weight of every row whose weight ends in 3, a tenth of them. */
-const nudge = System.create({ components: { with: [weight] } }, row => {
+const nudge = System.create({ components: { query: Query.create({ with: [weight] }) } }, row => {
     if (row[weight] % 10 === 3) row[weight] = row[weight] + 1;
 });
 
@@ -63,8 +64,8 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
 
 /** The lane and rank of every entity holding a weight, sorted by them, then by entity: the index's order. */
 const expected = async (world: CreatedWorld, only?: (weighed: number) => boolean): Promise<number[]> => {
-    const entities = await Observe.toPromise(Observe.select(world, { required: [lane, rank, weight] }));
-    const rows = await Promise.all(entities.map(async entity => ({ entity, values: await Observe.toPromise(Observe.entity(world, entity, { required: [lane, rank, weight] })) })));
+    const entities = await Observe.toPromise(Observe.select(world, Query.create({ with: [lane, rank, weight] })));
+    const rows = await Promise.all(entities.map(async entity => ({ entity, values: await Observe.toPromise(Observe.entity(world, entity, Query.create({ with: [lane, rank, weight] }))) })));
     return rows
         .flatMap(({ entity, values }) => values === null || (only !== undefined && !only(values[weight])) ? [] : [{ entity, key: values[lane] * 1000 + values[rank] }])
         .sort((a, b) => a.key - b.key || (a.entity >>> 0) - (b.entity >>> 0))
@@ -72,7 +73,7 @@ const expected = async (world: CreatedWorld, only?: (weighed: number) => boolean
 };
 
 const markerValues: number[] = [];
-const readMarkers = System.create({ readonly: true, components: { with: [marker] } }, row => { markerValues.push(row[marker]); });
+const readMarkers = System.create({ readonly: true, components: { query: Query.create({ with: [marker] }) } }, row => { markerValues.push(row[marker]); });
 
 /** Markers' values in the order they were spawned: their archetype's rows', in storage order. */
 const markers = async (world: CreatedWorld): Promise<number[]> => {
@@ -100,7 +101,7 @@ describe("systems ordering their rows by a sorted index", () => {
         expect(order).toEqual(await expected(world, weighed => weighed % 10 === 4));
         expect(order.length).toBeGreaterThan(100);
         // Most rows change: the index is scanned rather than the rows' positions sorted.
-        await world.run(System.create({ components: { with: [weight] } }, row => { row[weight] = row[weight] + 2; }));
+        await world.run(System.create({ components: { query: Query.create({ with: [weight] }) } }, row => { row[weight] = row[weight] + 2; }));
         order = [];
         await world.run(visitChanged);
         expect(order).toEqual(await expected(world));

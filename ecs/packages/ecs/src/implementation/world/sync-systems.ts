@@ -12,9 +12,10 @@ import { asEntity, indexOf, locate } from './entities.js';
 import { createContext, rowBinder, type Context } from './rows.js';
 import { idOf, type Key, type State } from './state.js';
 import type { Queued } from './synchronize.js';
-import type { Essential, ReadonlyType } from '../../interface/component/value.js';
-import type { RemovedSystem } from '../../interface/system/sync-system.js';
-import { declaredOf, declaresTrait, newestKeyOf, threadOf, threadOfDeclaration } from '../../interface/registry/index.js';
+import type { ReadonlyType } from '../../interface/component/value.js';
+import type { EnteredSystem, ExitedSystem } from '../../interface/system/sync-system.js';
+import { declaredOf, declaresTrait, labelOf, newestKeyOf, threadOf, threadOfDeclaration } from '../../interface/registry/index.js';
+import { holdsValuesOf } from './where.js';
 import type { ResolvedChanges } from '../../interface/system/sync-system.js';
 import type { Layout } from '../../interface/registry/layout.js';
 import type { TaskChannel } from './remote-systems.js';
@@ -36,6 +37,13 @@ export type SyncSystemRunner = {
     readonly resourceWatches: number[];
     /** By archetype id: 1 if it matches, 2 if not, 0 until known. */
     readonly matches: number[];
+    /** For an exited or entered system whose query has a `where`: whether an archetype holds its values, and by archetype id the generation `matches` is of. */
+    readonly holds: ((archetype: Archetype) => boolean) | null;
+    readonly generations: number[];
+    /** For an entered system: whether it has yet to run for every entity it matches, as it does at the first sync point it's active at. */
+    initial: boolean;
+    /** For an entered system, while a sync point applies: the entities that start matching, which it runs for once it applied. */
+    readonly entering: number[];
     readonly context: Context;
     /** A new buffer each sync point it issues commands in, since the last one is queued for the next. */
     readonly target: { buffer: CommandBuffer };
@@ -46,7 +54,7 @@ export type SyncSystemRunner = {
     /** The indexes its lookups go through, held for the world's life. */
     readonly indexes: IndexLookups;
     /** Where a joined thread fills its thread: its stops go to that thread's stop lists, and it runs there. */
-    remote: RemoteRemovedSystem | null;
+    remote: RemoteExitedSystem | null;
 };
 
 /** Before a sync point's sync systems run, or every live match's once the world is disposed: refreshes the indexes they look up through. */
@@ -55,24 +63,23 @@ export const refreshSyncSystemIndexes = (state: State): void => {
 };
 
 /** A sync system placed on a joined thread: its channel, and what its stop lists hold. */
-export type RemoteRemovedSystem = StopsOf & { readonly channel: TaskChannel };
+export type RemoteExitedSystem = StopsOf & { readonly channel: TaskChannel };
 
-export const isSyncSystem = (value: { readonly kind: string }): value is SyncSystem => value.kind === "removed" || value.kind === "changes";
+export const isSyncSystem = (value: { readonly kind: string }): value is SyncSystem => value.kind === "exited" || value.kind === "entered" || value.kind === "changes";
 
 export const createSyncSystemRunner = (state: State, syncSystem: SyncSystem): SyncSystemRunner => {
     const { declaration } = syncSystem;
-    const query = syncSystem.kind === "removed" ? syncSystem.declaration.components : undefined;
+    const query = syncSystem.kind === "changes" ? undefined : syncSystem.declaration.components;
     const reads = query?.read ?? [];
-    // By default every component that isn't derived, including ones a world first meets later; never resources, nor
+    // By default every component, including ones a world first meets later; never resources, nor
     // the objects a joined thread fills, whose storage here holds only tags.
-    const everyComponent = (id: number): boolean => !state.derived[id] && !state.resources.has(id) && state.remote[id] === undefined;
+    const everyComponent = (id: number): boolean => !state.resources.has(id) && state.remote[id] === undefined;
     let watches = everyComponent;
     const resourceWatches: number[] = [];
     if (syncSystem.kind === "changes") {
         const { watch } = syncSystem.declaration;
         followResources(state, watch, resourceWatches);
         if (watch.components !== true) {
-            // `System.changes` rejected derived components.
             const listed = new Set(watch.components.map(key => idOf(state, key)));
             const traits = watch.componentTraits;
             if (traits.length === 0) watches = id => listed.has(id);
@@ -86,9 +93,11 @@ export const createSyncSystemRunner = (state: State, syncSystem: SyncSystem): Sy
     const target = { buffer: createBuffer() };
     const commands = createCommands(state, target);
     // One on another thread than the world's runs there after the sync point, so it issues none, wherever it runs.
-    const thread = syncSystem.kind === "removed" ? threadOf(syncSystem.declaration, "Removed system", syncSystem.name) : null;
+    const thread = syncSystem.kind === "exited" ? threadOf(syncSystem.declaration, "Exited system", syncSystem.name) : null;
     const commanding = thread === null || thread === "world";
     const indexes = acquireLookups(state, declaration.lookup);
+    const holds = query?.where === undefined ? null : holdsValuesOf(state, query.where, true);
+    if (typeof holds === "symbol") throw new Error(`${syncSystem.kind === "exited" ? "Exited" : "Entered"} system "${syncSystem.name}": its query's where names "${labelOf(holds)}", which isn't a shared component.`);
     // Followed for the world's life, as sync systems are; their ticks start before the next run.
     for (const key of indexWatchesOf(declaration.lookup)) state.watchesPending.push(idOf(state, key));
     return {
@@ -98,6 +107,10 @@ export const createSyncSystemRunner = (state: State, syncSystem: SyncSystem): Sy
         watches,
         resourceWatches,
         matches: [],
+        holds,
+        generations: [],
+        initial: syncSystem.kind === "entered",
+        entering: [],
         context: createContext(state, declaration, commanding ? { commands, indexes: indexes.byName } : { indexes: indexes.byName }),
         target,
         commands,
@@ -139,7 +152,7 @@ export const followResources = (state: State, watch: ResolvedChanges["watch"], i
  */
 export const placeSyncSystem = (state: State, runner: SyncSystemRunner, channel: TaskChannel | null): void => {
     const { syncSystem } = runner;
-    if (channel === null || syncSystem.kind !== "removed") {
+    if (channel === null || syncSystem.kind !== "exited") {
         runner.remote = null;
         return;
     }
@@ -186,10 +199,13 @@ export const placeSyncSystem = (state: State, runner: SyncSystemRunner, channel:
 
 const matches = (runner: SyncSystemRunner, archetype: Archetype): boolean => {
     let known = runner.matches[archetype.id] ?? 0;
-    if (known === 0) {
+    // An archetype reclaimed and reused holds other shared values, so a `where` matches it again.
+    if (known === 0 || (runner.holds !== null && runner.generations[archetype.id] !== archetype.generation)) {
         const { storageById } = archetype;
-        known = !archetype.resource && runner.required.every(id => storageById[id] !== undefined) && runner.excluded.every(id => storageById[id] === undefined) ? 1 : 2;
+        known = !archetype.resource && runner.required.every(id => storageById[id] !== undefined) && runner.excluded.every(id => storageById[id] === undefined)
+            && (runner.holds === null || runner.holds(archetype)) ? 1 : 2;
         runner.matches[archetype.id] = known;
+        if (runner.holds !== null) runner.generations[archetype.id] = archetype.generation;
     }
     return known === 1;
 };
@@ -233,13 +249,13 @@ const stops = (state: State, runner: SyncSystemRunner, entry: number): Archetype
 };
 
 /** A sync system a joined thread runs: its stops, staged for the thread's stop list. */
-const stageStops = (state: State, runner: SyncSystemRunner, remote: RemoteRemovedSystem): void => {
+const stageStops = (state: State, runner: SyncSystemRunner, remote: RemoteExitedSystem): void => {
     for (let entry = 0; entry < state.plan.count; entry++) if (stops(state, runner, entry) !== null) remote.entries.push(entry);
     if (remote.entries.length > 0) remote.channel.stops.staged.push(remote);
 };
 
 /** Each entity that stops matching, its body run against its row before apply. */
-const runStops = (state: State, runner: SyncSystemRunner, leaf: RemovedSystem, errors: Thrown[]): void => {
+const runStops = (state: State, runner: SyncSystemRunner, leaf: ExitedSystem, errors: Thrown[]): void => {
     // Rows and contexts are built to each sync system's declaration, so its body accepts them.
     const syncSystem: Untyped = leaf;
     const { plan, entities } = state;
@@ -251,12 +267,16 @@ const runStops = (state: State, runner: SyncSystemRunner, leaf: RemovedSystem, e
         if (entries === undefined) byArchetype.set(from, entries = []);
         entries.push(entry);
     }
+    if (byArchetype.size === 0) return;
+    state.syncSystemsRan?.add(leaf);
     const bind = rowBinder(state, runner.reads, [], runner.optional);
+    const context = runner.context.value;
     for (const [archetype, stopped] of byArchetype) {
         const row = bind(archetype);
         for (const entry of stopped) {
             row.index = entities.row[indexOf(plan.entity[entry])];
-            guarded(state, errors, leaf, () => syncSystem.body(row.value, runner.context.value));
+            try { syncSystem.body(row.value, context); }
+            catch (error) { errors.push({ syncSystem: leaf, error }); }
         }
     }
 };
@@ -282,11 +302,11 @@ export const commandValue = (state: State, queued: readonly Queued[], entry: num
 
 export const isMissing = (value: unknown): boolean => value === missing;
 
-/** A watched component's newest key: watched components are registered and not derived, so they're essential. */
-const essential = (state: State, id: number): Essential => newestKeyOf(state.keys[id]) as Essential;
+/** A watched component's newest key: watched ids are registered components. */
+const componentKeyOf = (state: State, id: number): Component.Key => newestKeyOf(state.keys[id]) as Component.Key;
 
 /** A group of a change set, as it's built. */
-type Grouped = { from: Essential[] | null; to: Essential[] | null; added: Essential[]; removed: Essential[]; replaced: Essential[]; entities: Entity[] };
+type Grouped = { from: Component.Key[] | null; to: Component.Key[] | null; added: Component.Key[]; removed: Component.Key[]; replaced: Component.Key[]; entities: Entity[] };
 
 /** No components, shared by every group that replaces none. */
 const none: readonly number[] = [];
@@ -298,14 +318,14 @@ const noResourceChanges: readonly ResourceChange[] = [];
  * The sync point's structural changes to a changes system's components, grouped by how they changed, and of
  * `written`, the resources it watches, and of `rows`, the components written through rows that it watches.
  */
-const changesOf = (state: State, runner: SyncSystemRunner, queued: readonly Queued[], written: readonly ResourceChange[], rows: readonly number[]): ChangeSet<Essential, Resource.Key> => {
+const changesOf = (state: State, runner: SyncSystemRunner, queued: readonly Queued[], written: readonly ResourceChange[], rows: readonly number[]): ChangeSet<Component.Key, Resource.Key> => {
     const { plan, archetypes, entities } = state;
     const { watches } = runner;
-    const names = (archetype: Archetype | null): Essential[] | null =>
-        archetype === null ? null : archetype.components.filter(watches).map(id => essential(state, id));
+    const names = (archetype: Archetype | null): Component.Key[] | null =>
+        archetype === null ? null : archetype.components.filter(watches).map(id => componentKeyOf(state, id));
     const groups = new Map<string, Grouped>();
     /** By `from` and `to` archetype ids: the watched components on each side, and those added and removed. */
-    const pairs = new Map<number, { readonly before: Essential[] | null; readonly after: Essential[] | null; readonly added: Essential[]; readonly removed: Essential[] }>();
+    const pairs = new Map<number, { readonly before: Component.Key[] | null; readonly after: Component.Key[] | null; readonly added: Component.Key[]; readonly removed: Component.Key[] }>();
     const pairOf = (from: Archetype | null, to: Archetype | null) => {
         const key = ((from?.id ?? -1) + 1) * 0x200000 + (to?.id ?? -1) + 1;
         let pair = pairs.get(key);
@@ -366,7 +386,7 @@ const changesOf = (state: State, runner: SyncSystemRunner, queued: readonly Queu
         if (replaced.length > 0 || added.length > 0 || removed.length > 0) {
             const key = `${from?.id ?? -1}:${to?.id ?? -1}:${replaced.join(",")}`;
             group = groups.get(key) ?? null;
-            if (group === null) groups.set(key, group = { from: before, to: after, added, removed, replaced: replaced.map(id => essential(state, id)), entities: [] });
+            if (group === null) groups.set(key, group = { from: before, to: after, added, removed, replaced: replaced.map(id => componentKeyOf(state, id)), entities: [] });
             group.entities.push(asEntity(entity));
         }
         lastFrom = undefined;
@@ -416,15 +436,15 @@ const changesOf = (state: State, runner: SyncSystemRunner, queued: readonly Queu
     };
     const resources = written.length === 0 || runner.resourceWatches.length === 0 ? noResources
         : written.filter(change => runner.resourceWatches.includes(change.id)).map(({ id, previous, next }) => ({ key: newestKeyOf(state.keys[id]), previous, next }));
-    const writtenRows = rows.length === 0 ? noRows : rows.filter(watches).map(id => essential(state, id));
+    const writtenRows = rows.length === 0 ? noRows : rows.filter(watches).map(id => componentKeyOf(state, id));
     return {
         groups: [...groups.values()],
         written: writtenRows,
         // Stored values match each resource's registered schema, so they have its type.
-        resources: resources as ChangeSet<Essential, Resource.Key>["resources"],
+        resources: resources as ChangeSet<Component.Key, Resource.Key>["resources"],
         // Stored and commanded values match each component's registered schema, so they have its type.
-        previous: <K extends Essential>(entity: Entity, key: K) => (bornHere(entity) ? null : live(entity, idOf(state, key))) as ReadonlyType<K> | null,
-        next: <K extends Essential>(entity: Entity, key: K) => next(entity, idOf(state, key)) as ReadonlyType<K> | null,
+        previous: <K extends Component.Key>(entity: Entity, key: K) => (bornHere(entity) ? null : live(entity, idOf(state, key))) as ReadonlyType<K> | null,
+        next: <K extends Component.Key>(entity: Entity, key: K) => next(entity, idOf(state, key)) as ReadonlyType<K> | null,
     };
 };
 
@@ -448,15 +468,16 @@ export const runSyncSystems = (state: State, queued: readonly Queued[], born: Ma
     try {
         for (const runner of state.syncSystems) {
             const { syncSystem, remote } = runner;
+            if (syncSystem.kind === "entered") continue;
             if (remote !== null) {
                 stageStops(state, runner, remote);
                 continue;
             }
             runner.context.bind();
-            if (syncSystem.kind === "removed") runStops(state, runner, syncSystem, errors);
+            if (syncSystem.kind === "exited") runStops(state, runner, syncSystem, errors);
             else {
                 // The context is built to the sync system's declaration, so its body accepts it.
-                const changes: { body(changes: ChangeSet<Essential, Resource.Key>, context: object): void } = syncSystem;
+                const changes: { body(changes: ChangeSet<Component.Key, Resource.Key>, context: object): void } = syncSystem;
                 guarded(state, errors, syncSystem, () => changes.body(changesOf(state, runner, queued, written, rows), runner.context.value));
             }
             if (runner.target.buffer.count > 0) {
@@ -485,29 +506,132 @@ export const runSyncSystems = (state: State, queued: readonly Queued[], born: Ma
     return errors;
 };
 
-/** A removed system on the world's thread runs for every live entity it matches, as at its release or the world's disposal. */
-export const runRemovedForEvery = (state: State, runner: SyncSystemRunner): Thrown[] => {
+/** An exited system on the world's thread runs for every live entity it matches, as at its release or the world's disposal. */
+export const runExitedForEvery = (state: State, runner: SyncSystemRunner): Thrown[] => {
     const errors: Thrown[] = [];
     const { syncSystem: leaf } = runner;
-    if (leaf.kind !== "removed") return errors;
+    if (leaf.kind === "exited") runEveryMatch(state, runner, leaf, errors);
+    return errors;
+};
+
+/** Runs an exited or entered system's body for every live entity it matches. */
+const runEveryMatch = (state: State, runner: SyncSystemRunner, leaf: ExitedSystem | EnteredSystem, errors: Thrown[]): void => {
+    // Rows and contexts are built to each sync system's declaration, so its body accepts them.
     const syncSystem: Untyped = leaf;
     runner.context.bind();
     const bind = rowBinder(state, runner.reads, [], runner.optional);
+    const context = runner.context.value;
     for (const archetype of state.archetypes) {
         if (archetype.count === 0 || !matches(runner, archetype)) continue;
+        state.syncSystemsRan?.add(leaf);
         const row = bind(archetype);
         for (let index = 0; index < archetype.count; index++) {
             row.index = index;
-            guarded(state, errors, leaf, () => syncSystem.body(row.value, runner.context.value));
+            try { syncSystem.body(row.value, context); }
+            catch (error) { errors.push({ syncSystem: leaf, error }); }
+        }
+    }
+};
+
+/** At disposal: every exited system runs for every live entity it matches, so the handles they release are. */
+export const runExitedForAll = (state: State): Thrown[] => {
+    const errors: Thrown[] = [];
+    // A joined thread runs its own, once it hears the world is disposed.
+    for (const runner of state.syncSystems) if (runner.remote === null) errors.push(...runExitedForEvery(state, runner));
+    return errors;
+};
+
+/** Whether an entry's entity starts matching an entered system: alive after the sync point, and matching then but not before, or with a required component replaced. */
+const starts = (state: State, runner: SyncSystemRunner, entry: number): boolean => {
+    const { plan, archetypes } = state;
+    if (plan.despawned[entry] === 1 || !matches(runner, archetypes[plan.to[entry]])) return false;
+    const from = fromOf(state, entry);
+    if (from === null || !matches(runner, from)) return true;
+    return plan.fresh.size > 0 && (plan.fresh.get(entry)?.some(id => runner.required.includes(id)) ?? false);
+};
+
+/**
+ * Before a sync point applies, while its plan holds where each entity goes: lists, for each entered system, the entities
+ * that start matching it, spawned or moved into a match, and alive after. One yet to run for every entity it matches
+ * lists none, since it runs for all of them.
+ */
+export const stageEntered = (state: State, born: Map<number, number>): void => {
+    const { plan, archetypes, entered } = state;
+    state.born = born;
+    try {
+        for (const runner of entered) {
+            if (runner.initial) continue;
+            const { entering } = runner;
+            for (let entry = 0; entry < plan.count; entry++) if (starts(state, runner, entry)) entering.push(plan.entity[entry]);
+            // Batch spawns no command touched, which have no entry.
+            for (const [id, first] of born) {
+                const archetype = archetypes[id];
+                if (!matches(runner, archetype)) continue;
+                for (let row = first; row < archetype.count; row++) {
+                    const entity = archetype.entities[row];
+                    if ((plan.slots[indexOf(entity)] ?? -1) < 0) entering.push(entity);
+                }
+            }
+        }
+    }
+    finally {
+        state.born = null;
+    }
+};
+
+/**
+ * Once a sync point applied: each entered system, in order, runs for the entities it listed, or, at the first sync point
+ * it's active at, for every entity it matches, against their rows as they are now. Their commands queue for the next
+ * sync point. Returns the errors they threw.
+ */
+export const runEntered = (state: State): Thrown[] => {
+    const errors: Thrown[] = [];
+    const { entities, archetypes } = state;
+    for (const runner of state.entered) {
+        const { syncSystem: leaf, entering } = runner;
+        if (leaf.kind !== "entered") continue;
+        if (runner.indexes.uses.length > 0) refreshUses(state, runner.indexes.uses);
+        if (runner.initial) {
+            runner.initial = false;
+            runEveryMatch(state, runner, leaf, errors);
+        }
+        else if (entering.length > 0) {
+            // Rows and contexts are built to each sync system's declaration, so its body accepts them.
+            const syncSystem: Untyped = leaf;
+            runner.context.bind();
+            state.syncSystemsRan?.add(leaf);
+            const context = runner.context.value;
+            const bind = rowBinder(state, runner.reads, [], runner.optional);
+            let bound = archetypes[entities.archetype[indexOf(entering[0])]];
+            let row = bind(bound);
+            for (let k = 0; k < entering.length; k++) {
+                const index = indexOf(entering[k]);
+                const archetype = archetypes[entities.archetype[index]];
+                if (archetype !== bound) {
+                    row = bind(archetype);
+                    bound = archetype;
+                }
+                row.index = entities.row[index];
+                try { syncSystem.body(row.value, context); }
+                catch (error) { errors.push({ syncSystem: leaf, error }); }
+            }
+            entering.length = 0;
+        }
+        if (runner.target.buffer.count > 0) {
+            state.queued.push({ buffer: runner.target.buffer, guarded: true });
+            runner.target.buffer = createBuffer();
         }
     }
     return errors;
 };
 
-/** At disposal: every removed system runs for every live entity it matches, so the handles they release are. */
-export const runRemovedForAll = (state: State): Thrown[] => {
-    const errors: Thrown[] = [];
-    // A joined thread runs its own, once it hears the world is disposed.
-    for (const runner of state.syncSystems) if (runner.remote === null) errors.push(...runRemovedForEvery(state, runner));
-    return errors;
+/** Whether an entered system has yet to run for every entity it matches, which makes a sync point due. */
+export const enteredPending = (state: State): boolean => {
+    for (let k = 0; k < state.entered.length; k++) if (state.entered[k].initial) return true;
+    return false;
+};
+
+/** Empties every entered system's list, after a sync point that failed before they ran. */
+export const clearEntered = (state: State): void => {
+    for (const runner of state.entered) runner.entering.length = 0;
 };

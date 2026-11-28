@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -23,11 +24,11 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Writes every value: until something observes `value`, its stamps are muted. */
-const bump = System.create({ kernel: true, components: { with: [value] } }, row => {
+const bump = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });
 
-const watch = System.create({ kernel: true, components: { with: [seen], changed: [value] }, after: [bump] }, row => {
+const watch = System.create({ kernel: true, components: { query: Query.create({ with: [seen] }), changed: [value] }, after: [bump] }, row => {
     row[seen] = row[seen] + 1;
 });
 
@@ -37,7 +38,7 @@ export const observedOnWorkers = async (wasm: boolean): Promise<readonly (readon
     try {
         await world.run(seed);
         await world.run(bump);
-        const seenAll = async (): Promise<number[]> => [...new Set((await readEach(world, await select(world, { required: [seen] }), seen)).map(each => each ?? -1))];
+        const seenAll = async (): Promise<number[]> => [...new Set((await readEach(world, await select(world, Query.create({ with: [seen] })), seen)).map(each => each ?? -1))];
         // New observers see everything once.
         await world.run(watch);
         await world.run(watch);

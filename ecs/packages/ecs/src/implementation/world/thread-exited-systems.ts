@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { RemovedSystem } from '../../interface/system/sync-system.js';
+import type { ExitedSystem } from '../../interface/system/sync-system.js';
 import { labelOf } from '../../interface/registry/index.js';
 import { objectLayout, viewsOf, type Layout } from '../../interface/registry/layout.js';
 import { writeOf } from './archetype.js';
@@ -9,6 +9,7 @@ import { deliveredTags, logRanThroughWord, logStopsWord, nullTag, ownTag, slotTa
 import { deliveredValue, resourceValueOf, stagedValue, type Mirror, type Previously } from './mirror.js';
 import type { WorkerError } from './protocol.js';
 import { rowBinderOf, type Row, type RowArchetype, type RowHost, type RowStorage } from './rows.js';
+import { holdsTextsOf } from './where.js';
 import {
     archetypesAt, blockGroupsWord, blockHeaderBytes, blockNextWord, blockSyncWord, columnBytes, entitiesAt, groupBytesWord, groupCountWord,
     groupIndexWord, resourceOffsetsOf, rowsAt, tagsAt, valuesAt,
@@ -16,17 +17,17 @@ import {
 import type { Key } from './state.js';
 import type { StringStore } from './strings.js';
 
-// A joined thread's removed systems (threads.md, "Removed systems on other threads"): as it replays each sync, before that sync's
+// A joined thread's exited systems (threads.md, "Exited systems on other threads"): as it replays each sync, before that sync's
 // entries apply, it runs them for the sync's stop list, reading the linear structs the world copied there and its own
 // objects at the rows the stops name, then stores the sync it ran its stops through.
 
-/** A storage of a joined thread's view, as its removed systems' rows read it. */
+/** A storage of a joined thread's view, as its exited systems' rows read it. */
 type StopStorage = RowStorage & { readonly component: number };
 /** An archetype of a joined thread's view, as its systems see it. */
 type StopArchetype = RowArchetype & { readonly components: readonly number[]; readonly resource: boolean; readonly storageById: readonly (StopStorage | undefined)[] };
 
-/** What a joined thread gives its removed systems. */
-export type ThreadRemovedSystemsHost<A extends StopArchetype> = {
+/** What a joined thread gives its exited systems. */
+export type ThreadExitedSystemsHost<A extends StopArchetype> = {
     readonly mirror: Mirror;
     /** Views of the memory, again once it grew. */
     readonly refresh: () => ArrayBufferLike;
@@ -39,7 +40,7 @@ export type ThreadRemovedSystemsHost<A extends StopArchetype> = {
     readonly resourceRow: () => { readonly archetype: A; readonly row: number } | null;
     /** The records strings' columns name: a stop list's copies, for its strings. */
     readonly strings: StringStore;
-    /** Posts what removed systems threw, by their index here, which the world reports out of band. */
+    /** Posts what exited systems threw, by their index here, which the world reports out of band. */
     readonly failed: (errors: readonly (readonly [number, WorkerError])[]) => void;
 };
 
@@ -49,11 +50,13 @@ const errorOf = (error: unknown): WorkerError =>
 const noTicks = new Float64Array(0);
 const noTags = new Uint32Array(0);
 
-/** One removed system here: what it matches and reads, its row binder, and its context. */
-type ThreadRemovedSystem = {
-    readonly leaf: RemovedSystem;
+/** One exited system here: what it matches and reads, its row binder, and its context. */
+type ThreadExitedSystem = {
+    readonly leaf: ExitedSystem;
     readonly required: readonly number[];
     readonly excluded: readonly number[];
+    /** With a `where`: whether an archetype holds its values. */
+    readonly holds: ((archetype: RowArchetype) => boolean) | null;
     /** Its reads by component: objects, with their starts, linear structs, with their layouts, and constants. */
     readonly objects: readonly number[];
     readonly starts: readonly unknown[];
@@ -79,12 +82,12 @@ const columnStorage = (component: number, layout: Layout, views: RowStorage["vie
 });
 
 /**
- * The removed systems the world places on this thread, with what they run against: stop lists as the thread replays them,
+ * The exited systems the world places on this thread, with what they run against: stop lists as the thread replays them,
  * and every row they match once the world is disposed.
  */
-export const createThreadRemovedSystems = <A extends StopArchetype>(host: ThreadRemovedSystemsHost<A>) => {
+export const createThreadExitedSystems = <A extends StopArchetype>(host: ThreadExitedSystemsHost<A>) => {
     const { mirror } = host;
-    const syncSystems: (ThreadRemovedSystem | null | undefined)[] = [];
+    const syncSystems: (ThreadExitedSystem | null | undefined)[] = [];
     /** The newest block run, which the next block's offset is read from; 0 before the first. */
     let anchor = 0;
     /** The sync whose stops ran through, as stored. */
@@ -102,7 +105,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         f64 = new Float64Array(latest, 0, latest.byteLength >> 3);
     };
 
-    const create = (leaf: RemovedSystem): ThreadRemovedSystem => {
+    const create = (leaf: ExitedSystem): ThreadExitedSystem => {
         const { components, resources } = leaf.declaration;
         const reads = components.read ?? [];
         const objects: number[] = [];
@@ -180,12 +183,13 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
             });
             Object.defineProperty(value, "resources", { value: values, enumerable: true });
         }
-        // Method parameters are bivariant, so the runtime can see any removed system's body with erased parameter types.
+        // Method parameters are bivariant, so the runtime can see any exited system's body with erased parameter types.
         const untyped: { body(row: object, context: object): void } = leaf;
         return {
             leaf, objects, starts, linear, layouts, constants, constantLayouts,
             required: [...new Set([...reads, ...components.has ?? []])].filter(key => !(components.optional ?? []).includes(key)).map(host.numberOf),
             excluded: (components.not ?? []).map(host.numberOf),
+            holds: components.where === undefined ? null : holdsTextsOf(host.numberOf, components.where),
             optional: (components.optional ?? []).map(host.numberOf),
             bind: rowBinderOf<RowArchetype>(host.rows, host.numberOf, reads, [], components.optional),
             context: value,
@@ -225,13 +229,13 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         };
     };
 
-    /** Records the removed systems the world places here; one this thread never imported fails each group of its stops. */
-    const setup = (placed: readonly { readonly index: number; readonly leaf: RemovedSystem | null }[]): void => {
+    /** Records the exited systems the world places here; one this thread never imported fails each group of its stops. */
+    const setup = (placed: readonly { readonly index: number; readonly leaf: ExitedSystem | null }[]): void => {
         for (const { index, leaf } of placed) syncSystems[index] = leaf === null ? null : create(leaf);
     };
 
     /** Runs a body, keeping what it throws. */
-    const guarded = (index: number, syncSystem: ThreadRemovedSystem, row: Row): void => {
+    const guarded = (index: number, syncSystem: ThreadExitedSystem, row: Row): void => {
         try {
             syncSystem.body(row.value, syncSystem.context);
         }
@@ -253,7 +257,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         return tag >= deliveredTags ? deliveredValue(mirror, tag, previous) : stagedValue(mirror, (tag - slotTags) >>> 0, previous);
     };
 
-    /** Whether every removed system a block names was set up here, as null for one this thread never imported. */
+    /** Whether every exited system a block names was set up here, as null for one this thread never imported. */
     const known = (block: number): boolean => {
         const groups = u32[(block >> 2) + blockGroupsWord];
         let group = block + blockHeaderBytes;
@@ -264,7 +268,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         return true;
     };
 
-    /** Runs each group of a block: the bodies of its removed system for its stops, over a row reading the block's columns. */
+    /** Runs each group of a block: the bodies of its exited system for its stops, over a row reading the block's columns. */
     const runBlock = (block: number, old: Previously | null): void => {
         const groups = u32[(block >> 2) + blockGroupsWord];
         let group = block + blockHeaderBytes;
@@ -275,7 +279,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
             const syncSystem = syncSystems[index];
             if (syncSystem === null || syncSystem === undefined) {
                 // Set up, as null, for one this thread never imported.
-                errors.push([index, errorOf(new Error(`A removed system the world placed on this thread isn't one this thread imported, so ${count === 1 ? "a stop" : `${count} stops`} didn't run.`))]);
+                errors.push([index, errorOf(new Error(`An exited system the world placed on this thread isn't one this thread imported, so ${count === 1 ? "a stop" : `${count} stops`} didn't run.`))]);
                 group += bytes;
                 continue;
             }
@@ -366,7 +370,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
     /**
      * Runs the stop lists of every sync through `sync` not run yet, in order, then stores it as ran through: with
      * `old`, after the log lapped, reading this thread's objects as they were before the rebuild. False, having stopped
-     * before it, at a block naming a removed system whose setup hasn't arrived yet.
+     * before it, at a block naming an exited system whose setup hasn't arrived yet.
      */
     const through = (sync: number, old: Previously | null): boolean => {
         views();
@@ -397,7 +401,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         return Atomics.load(u32, (anchor >> 2) + blockNextWord) !== 0;
     };
 
-    /** Runs the removed system at `index` for every row it matches, reading this thread's objects there. */
+    /** Runs the exited system at `index` for every row it matches, reading this thread's objects there. */
     const everyRow = (index: number): void => {
         const syncSystem = syncSystems[index];
         if (syncSystem === null || syncSystem === undefined) return;
@@ -407,6 +411,7 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
             if (archetype === undefined || archetype.resource) continue;
             const { components } = archetype;
             if (!syncSystem.required.every(component => components.includes(component)) || syncSystem.excluded.some(component => components.includes(component))) continue;
+            if (syncSystem.holds !== null && !syncSystem.holds(archetype)) continue;
             const count = host.countOf(archetype);
             if (count === 0) continue;
             const row = syncSystem.bind(archetype);
@@ -417,14 +422,14 @@ export const createThreadRemovedSystems = <A extends StopArchetype>(host: Thread
         }
     };
 
-    /** Once the world is disposed: every removed system runs for every row it matches. */
+    /** Once the world is disposed: every exited system runs for every row it matches. */
     const all = (): void => {
         views();
         for (let index = 0; index < syncSystems.length; index++) everyRow(index);
         report();
     };
 
-    /** Once the world removed the removed system at `index`, and the stops published before ran: it runs for every row it matches, then is dropped. */
+    /** Once the world removed the exited system at `index`, and the stops published before ran: it runs for every row it matches, then is dropped. */
     const release = (index: number): void => {
         views();
         everyRow(index);

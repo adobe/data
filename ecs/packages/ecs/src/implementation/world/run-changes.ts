@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Component } from '../../interface/component/component.js';
 import type { Entity } from '../../interface/entity/entity.js';
-import type { Essential, ReadonlyType } from '../../interface/component/value.js';
+import type { ReadonlyType } from '../../interface/component/value.js';
 import type { ChangeSet } from '../../interface/system/sync-system-body.js';
 import type { Resource } from '../../interface/resource/resource.js';
 import { isLeaf, newestKeyOf, scheduleOf, type Definition, type Leaf } from '../../interface/registry/index.js';
@@ -23,8 +24,8 @@ export type Recording = {
     readonly resources: ReadonlyMap<Key, unknown>;
 };
 
-/** Every component but derived ones and the objects a joined thread fills, as a changes system watches by default. */
-const watched = (state: State, id: number): boolean => !state.derived[id] && !state.resources.has(id) && state.remote[id] === undefined;
+/** Every component but the objects a joined thread fills, as a changes system watches by default. */
+const watched = (state: State, id: number): boolean => !state.resources.has(id) && state.remote[id] === undefined;
 
 const noValues: ReadonlyMap<number, unknown> = new Map();
 const noWritten: readonly never[] = [];
@@ -91,18 +92,18 @@ export const recordPlan = (state: State, recording: Recording, queued: readonly 
     }
 };
 
-/** A watched component's newest key: watched components are registered and not derived, so they're essential. */
-const keyOf = (state: State, id: number): Essential => newestKeyOf(state.keys[id]) as Essential;
+/** A watched component's newest key: watched ids are registered components. */
+const componentKeyOf = (state: State, id: number): Component.Key => newestKeyOf(state.keys[id]) as Component.Key;
 
 /** A group of a change set, as it's built. */
-type Grouped = { from: Essential[] | null; to: Essential[] | null; added: Essential[]; removed: Essential[]; replaced: Essential[]; entities: Entity[] };
+type Grouped = { from: Component.Key[] | null; to: Component.Key[] | null; added: Component.Key[]; removed: Component.Key[]; replaced: Component.Key[]; entities: Entity[] };
 
 /**
  * The run's change set once its last sync point applied: each entity grouped by the watched components it had before
  * the run and has after, those it gained and lost, and those adds gave a value it had before and after, with their
  * values then and now; and each resource its systems write or reduce into whose value changed.
  */
-export const changesOf = (state: State, recording: Recording): ChangeSet<Essential, Resource.Key> => {
+export const changesOf = (state: State, recording: Recording): ChangeSet<Component.Key, Resource.Key> => {
     const { archetypes, entities } = state;
     const groups = new Map<string, Grouped>();
     const after = new Map<number, ReadonlyMap<number, unknown>>();
@@ -120,9 +121,9 @@ export const changesOf = (state: State, recording: Recording): ChangeSet<Essenti
         }
         const name = `${before?.join(",") ?? "-"}|${ids?.join(",") ?? "-"}|${replaced.join(",")}`;
         let group = groups.get(name);
-        const keys = (list: readonly number[] | null): Essential[] | null => list === null ? null : list.map(id => keyOf(state, id));
+        const keys = (list: readonly number[] | null): Component.Key[] | null => list === null ? null : list.map(id => componentKeyOf(state, id));
         if (group === undefined) {
-            groups.set(name, group = { from: keys(before), to: keys(ids), added: added.map(id => keyOf(state, id)), removed: removed.map(id => keyOf(state, id)), replaced: replaced.map(id => keyOf(state, id)), entities: [] });
+            groups.set(name, group = { from: keys(before), to: keys(ids), added: added.map(id => componentKeyOf(state, id)), removed: removed.map(id => componentKeyOf(state, id)), replaced: replaced.map(id => componentKeyOf(state, id)), entities: [] });
         }
         group.entities.push(asEntity(entity));
     }
@@ -133,7 +134,7 @@ export const changesOf = (state: State, recording: Recording): ChangeSet<Essenti
         // A key the run's systems name is a resource's.
         if (!sameValue(previous, next)) resources.push({ key: newestKeyOf(key) as Resource.Key, previous, next });
     }
-    const valueOf = (values: ReadonlyMap<number, unknown> | undefined, key: Essential): unknown => {
+    const valueOf = (values: ReadonlyMap<number, unknown> | undefined, key: Component.Key): unknown => {
         const id = metIdOf(state, key);
         return id !== undefined && values?.has(id) === true ? values.get(id) : null;
     };
@@ -142,9 +143,9 @@ export const changesOf = (state: State, recording: Recording): ChangeSet<Essenti
         // Values written to rows aren't followed for a run's own changes.
         written: noWritten,
         // Values read from storage match each key's registered schema, so they have its type.
-        resources: resources as ChangeSet<Essential, Resource.Key>["resources"],
-        previous: <K extends Essential>(entity: Entity, key: K) => valueOf(recording.before.get(entity)?.values, key) as ReadonlyType<K> | null,
-        next: <K extends Essential>(entity: Entity, key: K) => valueOf(after.get(entity), key) as ReadonlyType<K> | null,
+        resources: resources as ChangeSet<Component.Key, Resource.Key>["resources"],
+        previous: <K extends Component.Key>(entity: Entity, key: K) => valueOf(recording.before.get(entity)?.values, key) as ReadonlyType<K> | null,
+        next: <K extends Component.Key>(entity: Entity, key: K) => valueOf(after.get(entity), key) as ReadonlyType<K> | null,
     };
 };
 

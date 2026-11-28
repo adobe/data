@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { count, read, readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
@@ -35,7 +36,7 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
 });
 
 /** One spawn per row, from a kernel. */
-const fromKernel = System.create({ kernel: true, components: { with: [index] } }, (row, { commands }) => {
+const fromKernel = System.create({ kernel: true, components: { query: Query.create({ with: [index] }) } }, (row, { commands }) => {
     commands.spawn(spawned)({ [value]: row[index] });
 });
 
@@ -45,25 +46,25 @@ const fromMain = System.create({ before: [fromKernel] }, ({ commands }) => {
 });
 
 /** Spawns, then adds to and removes from what it spawned, in the same kernel and tick. */
-const spawnAndEdit = System.create({ kernel: true, components: { with: [index] } }, (row, { commands }) => {
+const spawnAndEdit = System.create({ kernel: true, components: { query: Query.create({ with: [index] }) } }, (row, { commands }) => {
     const entity = commands.spawn([value, flag, made])({ [value]: row[index] });
     commands.add(entity, extra, row[index] * 10);
     commands.remove(entity, flag);
 });
 
 /** A spawn with a tuple, and an object component left to its start. */
-const withObjects = System.create({ kernel: true, components: { with: [index] } }, (row, { commands }) => {
+const withObjects = System.create({ kernel: true, components: { query: Query.create({ with: [index] }) } }, (row, { commands }) => {
     commands.spawn([value, position, name, made])({ [value]: row[index], [position]: [row[index], -row[index]] });
 });
 
-const despawnMade = System.create({ components: { with: [made] } }, (row, { commands }) => { commands.despawn(row.entity); });
+const despawnMade = System.create({ components: { query: Query.create({ with: [made] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
 
 const added = { seen: 0 };
-const countAdded = System.create({ components: { added: [value], with: [made] } }, () => { added.seen++; });
+const countAdded = System.create({ components: { query: Query.create({ with: [made] }), added: [value] } }, () => { added.seen++; });
 
 /** Each made entity's value, in storage order. */
 const madeValues: number[] = [];
-const readMade = System.create({ readonly: true, components: { with: [value, made] } }, row => { madeValues.push(row[value]); });
+const readMade = System.create({ readonly: true, components: { query: Query.create({ with: [value, made] }) } }, row => { madeValues.push(row[value]); });
 const valuesOf = async (world: ReturnType<typeof createWorld>): Promise<number[]> => {
     madeValues.length = 0;
     await world.run(readMade);
@@ -90,7 +91,7 @@ describe("kernel spawns", () => {
         await world.run(frame);
         expect(await valuesOf(world)).toEqual([100, 101, 102, 0, 1, 2, 3]);
         await world.run(frame);
-        expect(await count(world, { required: [made] })).toBe(14);
+        expect(await count(world, Query.create({ with: [made] }))).toBe(14);
         await world.dispose();
     });
 
@@ -98,11 +99,11 @@ describe("kernel spawns", () => {
         const world = createWorld({ [workers]: 0 });
         await world.run(seed, { count: 3 });
         await world.run(spawnAndEdit);
-        const entities = await select(world, { required: [made] });
+        const entities = await select(world, Query.create({ with: [made] }));
         expect(entities).toHaveLength(3);
         expect(await readEach(world, entities, extra)).toEqual([0, 10, 20]);
         expect(await readEach(world, entities, value)).toEqual([0, 1, 2]);
-        expect(await count(world, { required: [flag] })).toBe(0);
+        expect(await count(world, Query.create({ with: [flag] }))).toBe(0);
         added.seen = 0;
         await world.run(countAdded);
         expect(added.seen).toBe(3);
@@ -113,7 +114,7 @@ describe("kernel spawns", () => {
         const world = createWorld({ [workers]: 0 });
         await world.run(seed, { count: 2 });
         await world.run(withObjects);
-        const entities = await select(world, { required: [made] });
+        const entities = await select(world, Query.create({ with: [made] }));
         expect(await readEach(world, entities, position)).toEqual([[0, -0], [1, -1]]);
         expect(await readEach(world, entities, name)).toEqual([null, null]);
         expect(await readEach(world, entities, value)).toEqual([0, 1]);
@@ -127,7 +128,7 @@ describe("kernel spawns", () => {
         const seen = new Set<number>();
         for (let run = 0; run < 50; run++) {
             await world.run(fromKernel);
-            const entities = await select(world, { required: [made] });
+            const entities = await select(world, Query.create({ with: [made] }));
             expect(entities).toHaveLength(3);
             for (const entity of entities) seen.add(indexOf(entity));
             await world.run(despawnMade);

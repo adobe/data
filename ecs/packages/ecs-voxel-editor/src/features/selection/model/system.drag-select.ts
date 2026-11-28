@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, type Vec3 } from "@adobe/ecs";
+import { Query, System, type Vec3 } from "@adobe/ecs";
 import { camera, type Ray } from "../../camera/model/index.js";
 import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, sizeUnlocked, voxelAt } from "../../voxels/model/index.js";
 import { SelectedFace } from "./archetype.selected-face.js";
@@ -20,7 +20,7 @@ import type { Face } from "./internal/type.face.js";
  * covered that this one doesn't are put back.
  */
 export const dragSelect: System<Move> = System.create({
-    lookup: { models: { with: [model, size, scale], optional: [sizeUnlocked] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
+    lookup: { models: { query: Query.create({ with: [model, size, scale] }), optional: [sizeUnlocked] }, instances: { query: Query.create({ with: [...Instance] }) }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
 }, ({ lookup, resources, commands }, input: Move) => {
     const current = resources[drag];
     if (current === null) return;

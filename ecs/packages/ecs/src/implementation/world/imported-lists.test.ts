@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { count, read, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { ember, marked, Spark } from "./imported-lists.test-helper.js";
@@ -20,13 +21,13 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Spawns and adds through lists another module declares, naming one of their keys only through the list. */
-const ignite = System.create({ kernel: true, components: { with: [heat] } }, (row, { commands }) => {
+const ignite = System.create({ kernel: true, components: { query: Query.create({ with: [heat] }) } }, (row, { commands }) => {
     commands.spawn(Spark)({ [ember]: row[heat] * 2 });
     commands.add(row.entity, Lists.Marks, { [ember]: row[heat] });
 });
 
 /** Declares an imported list, and removes through one. */
-const cool = System.create({ kernel: true, components: { with: [ember, ...Lists.Spark] } }, (row, { commands }) => {
+const cool = System.create({ kernel: true, components: { query: Query.create({ with: [ember, ...Lists.Spark] }) } }, (row, { commands }) => {
     if (row[ember] > 4) commands.remove(row.entity, Spark);
 });
 
@@ -35,10 +36,10 @@ it("kernels spawn, add, remove and declare through lists imported from another m
     await using world = createWorld({ [workers]: 0 });
     await world.run(seed);
     await world.run(ignite);
-    const sparks = await select(world, { required: Spark });
+    const sparks = await select(world, Query.create({ with: Spark }));
     expect((await Promise.all(sparks.map(entity => read(world, entity, ember)))).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([4, 10]);
-    expect(await count(world, { required: [heat, ...Lists.Marks] })).toBe(2);
+    expect(await count(world, Query.create({ with: [heat, ...Lists.Marks] }))).toBe(2);
     await world.run(cool);
-    expect(await count(world, { required: Spark })).toBe(1);
-    expect(await count(world, { required: [marked] })).toBe(2);
+    expect(await count(world, Query.create({ with: Spark }))).toBe(1);
+    expect(await count(world, Query.create({ with: [marked] }))).toBe(2);
 });

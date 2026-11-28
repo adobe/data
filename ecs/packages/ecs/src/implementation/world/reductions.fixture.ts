@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readResource } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -36,7 +37,7 @@ const spawn = System.create({}, ({ commands }) => {
     }
 });
 
-const reduce = System.create({ kernel: true, components: { with: [weight] } }, (row, { reduce }) => {
+const reduce = System.create({ kernel: true, components: { query: Query.create({ with: [weight] }) } }, (row, { reduce }) => {
     reduce[count](1);
     reduce[sum](row[weight]);
     reduce[largest](row[weight]);

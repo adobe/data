@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type F32, gpuDevice, System, World, workers } from "@adobe/ecs";
+import { type F32, gpuDevice, Query, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import * as Device from "../device/public.js";
 import * as Frame from "../frame/public.js";
@@ -18,16 +18,16 @@ declare module "@adobe/ecs" {
 }
 
 const spawnCounter = System.create(({ commands }) => { commands.spawn([counter])({ [counter]: 0 }); });
-const count = System.create({ kernel: "gpu", components: { with: [counter] }, after: [Frame.update] }, row => { row[counter] = row[counter] + 1; });
+const count = System.create({ kernel: "gpu", components: { query: Query.create({ with: [counter] }) }, after: [Frame.update] }, row => { row[counter] = row[counter] + 1; });
 let counted = 0;
-const readCount = System.create({ components: { with: [counter] }, after: [count] }, row => { counted = row[counter]; });
+const readCount = System.create({ components: { query: Query.create({ with: [counter] }) }, after: [count] }, row => { counted = row[counter]; });
 
 /** Paints the top two rows of every surface's target red, before the count. */
-const paintTop = System.render({ components: { with: [Surface.canvas] }, shader: { accessors: {} }, after: [Frame.update], before: [count, Frame.present] }, ({ device, encoder }, { resources }) => {
+const paintTop = System.render({ query: Query.create({ with: [Surface.canvas] }), shader: { accessors: {} }, after: [Frame.update], before: [count, Frame.present] }, ({ device, encoder }, { resources }) => {
     for (const target of resources[Target.states]?.values() ?? []) paintRows(device, encoder, target.color, 0, 2, bytesIn(target.format, [255, 0, 0, 255]));
 });
 /** Paints the bottom two rows green, once the count was read back. */
-const paintBottom = System.render({ components: { with: [Surface.canvas] }, shader: { accessors: {} }, after: [readCount], before: [Frame.present] }, ({ device, encoder }, { resources }) => {
+const paintBottom = System.render({ query: Query.create({ with: [Surface.canvas] }), shader: { accessors: {} }, after: [readCount], before: [Frame.present] }, ({ device, encoder }, { resources }) => {
     for (const target of resources[Target.states]?.values() ?? []) paintRows(device, encoder, target.color, 2, 2, bytesIn(target.format, [0, 255, 0, 255]));
 });
 

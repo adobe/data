@@ -8,6 +8,7 @@ import { backToBack } from "./loop.js";
 import type { FromRemoteObjectsWorker, ToRemoteObjectsWorker } from "./remote-objects-worker.fixture.js";
 import { churn, seed, serial, type Observers, type Watched } from "./remote-objects.test-helper.js";
 
+import { Query } from "../../interface/query/query-type.js";
 /**
  * Scenarios of objects a joined worker fills, run built in node and from source in chromium: the worker watches an
  * entity whose objects change and move every tick, while the world here applies sync points back to back.
@@ -47,7 +48,7 @@ export const watchedWhileApplying = async (count: number, observers: Observers):
     const driver = backToBack();
     const world = createWorld({ [workers]: 0, [always]: true }, { loop: driver });
     await world.run(seed);
-    const [entity] = await Observe.toPromise(Observe.select(world, { required: [serial], where: { [serial]: 0 } }));
+    const [entity] = await Observe.toPromise(Observe.select(world, Query.create({ with: [serial], where: { [serial]: 0 } })));
     const worker = start();
     const { port1, port2 } = new MessageChannel();
     const shared = world.share(port1);

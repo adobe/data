@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { it } from "vitest";
-import { Entity, System, type World } from "@adobe/ecs";
+import { Entity, Query, System, type World } from "@adobe/ecs";
 import { toggleAll } from "./features/todos/features/completion/model/index.js";
 import { filter, setFilter } from "./features/todos/features/filter/model/index.js";
 import { addGenerated } from "./features/todos/features/generate/model/index.js";
@@ -96,7 +96,7 @@ const forceLayout = (): void => {
 };
 
 /** Marks every other todo done, for filters to hide half the rows. */
-const halfDone = System.create({ components: { with: [done] } }, item => {
+const halfDone = System.create({ components: { query: Query.create({ with: [done] }) } }, item => {
     item[done] = item.entity % 2 === 0;
 });
 

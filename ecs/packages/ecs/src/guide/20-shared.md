@@ -12,11 +12,11 @@ chunk's units share an archetype.
 - Assigning a shared component is a type error. `commands.add` with another value
   [moves the entity](20-shared.ts#L49-L53) to that value's archetype, creating it if needed.
 
-**`where`** keeps a system to the archetypes whose shared values pass:
+A system's query's **`where`** and its **`filter`** keep it to the archetypes whose shared values pass:
 
 - A value passes the archetypes holding an equal one: [`where: { [cell]: [4, 0] }`](20-shared.ts#L77-L79) counts only
   the chunk the step's crossing units move into.
-- A predicate of the value and the resources passes those it returns `true` for: [`draw`](20-shared.ts#L58-L65) visits
+- A `filter` predicate of the value and the resources passes those it returns `true` for: [`draw`](20-shared.ts#L58-L65) visits
   only the chunks the camera sees.
 
 A predicate runs once per archetype as the archetype appears, and again for every archetype only after a resource it

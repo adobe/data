@@ -20,7 +20,7 @@ export const logPublishedWord = 4;
 export const logSyncWord = 5;
 /** The offset of the thread's first stop list (`stop-lists.ts`), 0 before one is written. */
 export const logStopsWord = 6;
-/** The sync the thread ran its stops through, which it stores once its removed systems ran for every stop through it. */
+/** The sync the thread ran its stops through, which it stores once its exited systems ran for every stop through it. */
 export const logRanThroughWord = 7;
 /**
  * While a tail is in flight on the thread, 1, and the sync it names, which the thread's replay stops at so the tail's

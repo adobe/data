@@ -8,6 +8,7 @@ import { Observe } from "../../observe/index.js";
 import { caption, changes, countWritten, crowd, flagCrowd, giveKept, kept, objectsThere, paintLengthThere, paintReader, paintThere, paintsTogether, scenario, spawnKept, uid, unflagCrowd, write } from "./thread-systems.test-helper.js";
 import { catchOutOfBand, followTicks, reportOf, runOutcome, runReported } from "./outcomes.test-helper.js";
 
+import { Query } from "../../interface/query/query-type.js";
 // Systems on a joined thread, with the world and the thread on this one, joined through a MessageChannel.
 
 /** The first value an observer gives that `accept` takes. */
@@ -65,7 +66,7 @@ describe("systems on a joined thread", () => {
         expect(given.dropped).toBe(1);
         const spawned = await runReported(world, spawnKept);
         expect(spawned.failures.map(failure => [failure.name, failure.message])).toEqual([["spawnKept", '"threadSystemsTest/kept" is a string, which only the world\'s thread writes, so a command on another thread gives it only its start.']]);
-        expect(await Observe.toPromise(Observe.count(world, { required: [kept] }))).toBe(0);
+        expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [kept] })))).toBe(0);
         await remote.dispose();
         await world.dispose();
     });
@@ -107,9 +108,9 @@ describe("systems on a joined thread", () => {
         await leaving;
         expect(report.failures.map(failure => [failure.kind, failure.name, failure.message])).toEqual([["thread", "write", 'Thread "threadSystemsTest" is gone, so its systems don\'t run.']]);
         expect(report.skipped).toEqual(["write"]);
-        const [entity] = await Observe.toPromise(Observe.select(world, { required: [uid] }));
+        const [entity] = await Observe.toPromise(Observe.select(world, Query.create({ with: [uid] })));
         expect(await runReported(world, write)).toEqual({ failures: [], skipped: [], dropped: 0, warnings: [] });
-        expect(await Observe.toPromise(Observe.entity(world, entity, { required: [caption] }))).toEqual({ [caption]: { text: "written" } });
+        expect(await Observe.toPromise(Observe.entity(world, entity, Query.create({ with: [caption] })))).toEqual({ [caption]: { text: "written" } });
         await world.dispose();
     });
     it("fail every system of a task the thread can't view the memory for, its first and a later one, rather than report they ran", async () => {

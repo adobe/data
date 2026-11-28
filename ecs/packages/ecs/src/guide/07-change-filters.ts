@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, World } from "../index.js";
+import { Query, System, World } from "../index.js";
 
 const score = Symbol();
 const shown = Symbol();
@@ -27,16 +27,16 @@ const load = System.create({ resources: { changed: [level] } }, ({ resources, co
     commands.spawn([score, shown, boss])({ [score]: 0, [shown]: -1 });
     for (let i = 0; i < resources[level]; i++) commands.spawn([score, shown])({ [score]: 0, [shown]: -1 });
 });
-const show = System.create({ components: { with: [score, shown], changed: [score] } }, row => {
+const show = System.create({ components: { query: Query.create({ with: [score, shown] }), changed: [score] } }, row => {
     row[shown] = row[score];
     console.log("showing", row[score]);
 });
-const bump = System.create({ components: { with: [score, boss] } }, row => {
+const bump = System.create({ components: { query: Query.create({ with: [score, boss] }) } }, row => {
     row[score] += 10;
 });
 
 let loaded = 0;
-const countLoaded = System.create({ readonly: true, components: { with: [shown] } }, () => {
+const countLoaded = System.create({ readonly: true, components: { query: Query.create({ with: [shown] }) } }, () => {
     loaded += 1;
 });
 

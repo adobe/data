@@ -1,11 +1,11 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Component } from "../../interface/component/component.js";
 import { describe, expect, it } from "vitest";
-import type { Essential } from "../../interface/component/value.js";
 import { Entity } from "../../interface/entity/entity.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import type { Commands } from "../../interface/system/commands.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import { Observe } from "../../observe/index.js";
@@ -23,7 +23,6 @@ const health = Symbol("commandsTest/health");
 const label = Symbol("commandsTest/label");
 const tag = Symbol("commandsTest/tag");
 const other = Symbol("commandsTest/other");
-const slot = Symbol("commandsTest/slot");
 // Never declared, so never registered.
 const unregistered = Symbol("commandsTest/unregistered");
 const level = Symbol("commandsTest/level");
@@ -40,7 +39,6 @@ declare module "@adobe/ecs" {
         [label]: { type: string | null };
         [tag]: { type: true };
         [other]: { type: true };
-        [slot]: { type: number; derived: true };
         [bit0]: { type: true };
         [bit1]: { type: true };
         [bit2]: { type: true };
@@ -50,7 +48,6 @@ declare module "@adobe/ecs" {
         [level]: { type: number };
     }
 }
-Component.derive(slot, { from: [other, score] });
 
 const unit = [position, score, tag] as const;
 const made = [score, tag] as const;
@@ -58,24 +55,24 @@ const marks = [other, label] as const;
 
 /** Every component of these tests an entity has, or `null` if it is dead. */
 const components = (world: World, entity: Entity) =>
-    Observe.toPromise(Observe.entity(world, entity, { optional: [position, score, health, label, tag, other, slot, bit0, bit1, bit2, bit3] }));
+    Observe.toPromise(Observe.entity(world, entity, Query.create({}), { optional: [position, score, health, label, tag, other, bit0, bit1, bit2, bit3] }));
 
 /** Spawns and adds with literal values, which the plugin passes positionally, from one site over several lists. */
 const literals: Entity[] = [];
 const spawnLiterals = System.create({}, ({ commands }) => {
     for (let i = 0; i < 6; i++) literals.push(commands.spawn(i % 3 === 0 ? defaulted : i % 3 === 1 ? made : [score, label])({ [score]: i }));
 });
-const addLiterals = System.create({ components: { with: [score], not: [health] } }, (row, { commands }) => {
+const addLiterals = System.create({ components: { query: Query.create({ with: [score], not: [health] }) } }, (row, { commands }) => {
     commands.add(row.entity, [health, label], { [label]: "x", [health]: 5 });
 });
 
-const spawnFrom = System.create({ kernel: true, components: { with: [score], not: [tag, other] } }, (row, { commands }) => {
+const spawnFrom = System.create({ kernel: true, components: { query: Query.create({ with: [score], not: [tag, other] }) } }, (row, { commands }) => {
     commands.spawn(made)({ [score]: row[score] + 10 });
 });
-const mark = System.create({ kernel: true, components: { with: [tag], not: [other] } }, (row, { commands }) => {
+const mark = System.create({ kernel: true, components: { query: Query.create({ with: [tag], not: [other] }) } }, (row, { commands }) => {
     commands.add(row.entity, marks, {});
 });
-const unmark = System.create({ kernel: true, components: { with: [other] } }, (row, { commands }) => {
+const unmark = System.create({ kernel: true, components: { query: Query.create({ with: [other] }) } }, (row, { commands }) => {
     commands.remove(row.entity, marks);
 });
 const defaulted = [score, label, tag] as const;
@@ -96,7 +93,7 @@ const withCommands = () => {
 describe("spawn", () => {
     it("spawns exactly the components listed, through lists declared as const, made at runtime and inline", async () => {
         const { world, run } = withCommands();
-        const plain: readonly Essential[] = [score, tag];
+        const plain: readonly Component.Key[] = [score, tag];
         const spawned: Entity[] = [];
         await run(commands => {
             spawned.push(commands.spawn(unit)({ [position]: [1, 2, 3], [score]: 4 }));
@@ -110,7 +107,7 @@ describe("spawn", () => {
     });
     it("spawns a list made at runtime as it is at each spawn, though it changed since the last", async () => {
         const { world, run } = withCommands();
-        const changing: Essential[] = [score];
+        const changing: Component.Key[] = [score];
         const spawned: Entity[] = [];
         await run(commands => { spawned.push(commands.spawn(changing)({ [score]: 1 })); });
         changing.push(tag);
@@ -151,7 +148,7 @@ describe("spawn", () => {
     it("spawns a list made at runtime in each world that uses it", async () => {
         const first = withCommands();
         const second = withCommands();
-        const shared: readonly Essential[] = [score, tag];
+        const shared: readonly Component.Key[] = [score, tag];
         const spawned: Entity[] = [];
         for (let round = 0; round < 2; round++) {
             await first.run(commands => { spawned.push(commands.spawn(shared)({ [score]: 1 })); });
@@ -221,12 +218,11 @@ describe("spawn", () => {
         const { world, run } = withCommands();
         const tried = (list: readonly unknown[]) => run(commands => { Reflect.apply(commands.spawn, commands, [list]); });
         await expect(tried([score, unregistered])).rejects.toThrow(`"commandsTest/unregistered" has no registered schema`);
-        await expect(tried([score, slot])).rejects.toThrow("is derived, so only its derivations add and remove it");
         await expect(tried([level])).rejects.toThrow(`"commandsTest/level" is a resource, not a component`);
         await expect(tried([score, score])).rejects.toThrow(`lists "commandsTest/score" twice`);
         await expect(tried(["commandsTest/score"])).rejects.toThrow("a component's key is a symbol");
         // Nothing spawned.
-        expect(await count(world, {})).toBe(0);
+        expect(await count(world, Query.create({}))).toBe(0);
         await world.dispose();
     });
 });
@@ -245,14 +241,14 @@ describe("literal values in a system's body", () => {
 });
 
 /** Three adds of one component to each row, by systems ordered first to third, the second adding twice. */
-const first = System.create({ kernel: true, components: { with: [position] } }, (row, { commands }) => {
+const first = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row, { commands }) => {
     commands.add(row.entity, score, 1);
 });
-const second = System.create({ components: { with: [position] }, after: [first] }, (row, { commands }) => {
+const second = System.create({ components: { query: Query.create({ with: [position] }) }, after: [first] }, (row, { commands }) => {
     commands.add(row.entity, score, 2);
     commands.add(row.entity, score, 3);
 });
-const third = System.create({ kernel: true, components: { with: [position] }, after: [second] }, (row, { commands }) => {
+const third = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) }, after: [second] }, (row, { commands }) => {
     commands.add(row.entity, score, 4);
 });
 
@@ -266,7 +262,7 @@ describe("add and remove", () => {
             commands.add(entity, tag);
             commands.add(entity, [health, label, other], { [health]: 100 });
         });
-        expect(await components(world, entity)).toEqual({ [position]: [0, 0, 0], [score]: 2, [tag]: true, [health]: 100, [label]: null, [other]: true, [slot]: 0 });
+        expect(await components(world, entity)).toEqual({ [position]: [0, 0, 0], [score]: 2, [tag]: true, [health]: 100, [label]: null, [other]: true });
         await run(commands => { commands.add(entity, [score, health], { [score]: 3, [health]: 4 }); });
         expect(await readEntity(world, entity, [score, health])).toEqual({ [score]: 3, [health]: 4 });
         await world.dispose();
@@ -286,7 +282,7 @@ describe("add and remove", () => {
         let entity = Entity.none;
         await run(commands => { entity = commands.spawn([position, score, tag, other, health])({ [position]: [0, 0, 0], [score]: 1, [health]: 100 }); });
         await run(commands => { commands.remove(entity, tag); });
-        expect(await components(world, entity)).toEqual({ [position]: [0, 0, 0], [score]: 1, [other]: true, [health]: 100, [slot]: 0 });
+        expect(await components(world, entity)).toEqual({ [position]: [0, 0, 0], [score]: 1, [other]: true, [health]: 100 });
         await run(commands => { commands.remove(entity, [other, health]); });
         expect(await components(world, entity)).toEqual({ [position]: [0, 0, 0], [score]: 1 });
         await world.dispose();
@@ -295,7 +291,6 @@ describe("add and remove", () => {
         const { world, run } = withCommands();
         let entity = Entity.none;
         await run(commands => { entity = commands.spawn([score])({ [score]: 1 }); });
-        await expect(run(commands => { Reflect.apply(commands.add, commands, [entity, slot, 1]); })).rejects.toThrow("is derived");
         await expect(run(commands => { Reflect.apply(commands.add, commands, [entity, [score, unregistered], {}]); })).rejects.toThrow("has no registered schema");
         await expect(run(commands => { Reflect.apply(commands.remove, commands, [entity, [level]]); })).rejects.toThrow("is a resource, not a component");
         // A kernel's command names a list declared in another module as if it were one component.
@@ -311,8 +306,8 @@ describe("add and remove", () => {
         });
         const added: Entity[] = [];
         const changed: Entity[] = [];
-        const watchAdded = System.create({ components: { with: [score], added: [tag] } }, row => { added.push(row.entity); });
-        const watchChanged = System.create({ components: { with: [score], changed: [position] } }, row => { changed.push(row.entity); });
+        const watchAdded = System.create({ components: { query: Query.create({ with: [score] }), added: [tag] } }, row => { added.push(row.entity); });
+        const watchChanged = System.create({ components: { query: Query.create({ with: [score] }), changed: [position] } }, row => { changed.push(row.entity); });
         const watch = System.create({ systems: [watchAdded, watchChanged] });
         await world.run(watch);
         added.length = changed.length = 0;
@@ -332,7 +327,7 @@ describe("add and remove", () => {
             expect(await read(world, spawned[i], score)).toBe(i % 5 === 0 ? null : i);
             expect(await read(world, spawned[i], tag)).toBe(i % 4 < 2 ? true : null);
         }
-        expect(await select(world, { required: [tag, other] })).toEqual(expect.arrayContaining(spawned.filter((_, i) => i % 4 === 1)));
+        expect(await select(world, Query.create({ with: [tag, other] }))).toEqual(expect.arrayContaining(spawned.filter((_, i) => i % 4 === 1)));
         await world.dispose();
     });
 });
@@ -373,13 +368,13 @@ describe("kernels", () => {
         const { world, run } = withCommands();
         await run(commands => { for (let i = 0; i < 3; i++) commands.spawn([score])({ [score]: i }); });
         await world.run(spawnFrom);
-        const spawned = await select(world, { required: [score, tag] });
+        const spawned = await select(world, Query.create({ with: [score, tag] }));
         expect(await Promise.all(spawned.map(entity => components(world, entity)))).toEqual([10, 11, 12].map(value => ({ [score]: value, [tag]: true })));
         await world.run(mark);
-        expect(await Promise.all(spawned.map(entity => components(world, entity)))).toEqual([10, 11, 12].map(value => ({ [score]: value, [tag]: true, [other]: true, [label]: null, [slot]: 0 })));
+        expect(await Promise.all(spawned.map(entity => components(world, entity)))).toEqual([10, 11, 12].map(value => ({ [score]: value, [tag]: true, [other]: true, [label]: null })));
         await world.run(unmark);
-        expect(await count(world, { required: [other] })).toBe(0);
-        expect(await count(world, { required: [tag, score] })).toBe(3);
+        expect(await count(world, Query.create({ with: [other] }))).toBe(0);
+        expect(await count(world, Query.create({ with: [tag, score] }))).toBe(3);
         await world.dispose();
     });
 });

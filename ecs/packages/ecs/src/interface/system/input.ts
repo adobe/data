@@ -38,10 +38,10 @@ export type ReturnsNoPromise<B> = B extends (...parameters: never[]) => infer R
 
 type NoPromise = { readonly "error: a body returns no promise; start the work, and finish it in a later run": true };
 
-/** What `run` takes after a system: nothing, or one value; nothing at all for a changes or removed system, input `never`. */
+/** What `run` takes after a system: nothing, or one value; nothing at all for a changes, exited or entered system, input `never`. */
 export type Input<I> = [I] extends [never] ? never : [I] extends [undefined] ? [] : [input: I];
 
-/** Whether any of a composite's members is a changes or removed system, or a composite holding one. */
+/** Whether any of a composite's members is a changes, exited or entered system, or a composite holding one. */
 export type HoldsSyncSystem<T> = T extends readonly [infer S, ...infer R] ? [S] extends [System<never>] ? true : HoldsSyncSystem<R> : false;
 
 /** A member's input fields, or `unknown` without input. */

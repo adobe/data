@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type I32, Index, System, type Vec2, World } from "../index.js";
+import { type I32, Index, Query, System, type Vec2, World } from "../index.js";
 
 const cell = Symbol();
 const crowded = Symbol();
@@ -17,14 +17,14 @@ declare module "@adobe/ecs" {
     }
 }
 
-const grid = Index.create({ key: [cell], components: { with: [crowded] } });
+const grid = Index.create({ key: [cell], query: Query.create({ with: [crowded] }) });
 
-const count = System.create({ components: { with: [cell, crowded] }, lookup: { at: { index: grid } } }, (row, { lookup }) => {
+const count = System.create({ components: { query: Query.create({ with: [cell, crowded] }) }, lookup: { at: { index: grid } } }, (row, { lookup }) => {
     const [x, y] = row[cell];
     row[crowded] = lookup.at([x, y]).length;
 });
 
-const byScore = Index.create({ key: [score], sorted: true, components: { with: [player] } });
+const byScore = Index.create({ key: [score], sorted: true, query: Query.create({ with: [player] }) });
 
 const leaders = System.create({ readonly: true, lookup: { scores: { index: byScore } } }, ({ lookup }) => {
     const winners: string[] = [];
@@ -33,21 +33,21 @@ const leaders = System.create({ readonly: true, lookup: { scores: { index: bySco
     return winners;
 });
 
-const list = System.create({ readonly: true, components: { with: [player, score] }, order: byScore }, row => {
+const list = System.create({ readonly: true, components: { query: Query.create({ with: [player, score] }) }, order: byScore }, row => {
     console.log(row[player], row[score]);
 });
 
-const byServerId = Index.create({ key: [serverId], unique: true, components: { with: [player] } });
+const byServerId = Index.create({ key: [serverId], unique: true, query: Query.create({ with: [player] }) });
 const find = System.create({ lookup: { byId: { index: byServerId } } }, ({ lookup }, input: { readonly id: number }) =>
     lookup.byId(input.id)?.[player] ?? null);
 
-const players = Index.create({ key: [], components: { with: [player] } });
+const players = Index.create({ key: [], query: Query.create({ with: [player] }) });
 const countPlayers = System.create({ readonly: true, lookup: { players: { index: players, changed: true } } }, ({ lookup }) => {
     console.log("players", lookup.players().length);
 });
 
 const crowds: number[] = [];
-const readCrowds = System.create({ readonly: true, components: { with: [crowded] } }, row => {
+const readCrowds = System.create({ readonly: true, components: { query: Query.create({ with: [crowded] }) } }, row => {
     crowds.push(row[crowded]);
 });
 

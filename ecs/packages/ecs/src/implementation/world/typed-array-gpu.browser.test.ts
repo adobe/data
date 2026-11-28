@@ -4,6 +4,7 @@ import type { F32 } from "../../interface/math/f32/index.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { Commands } from "../../interface/system/commands.js";
 import { createWorld } from "./create.js";
 import { gpu } from "./gpu.test-helper.js";
@@ -50,17 +51,17 @@ const withCommands = async (onGpu: boolean) => {
 };
 
 /** Writes each row's level at its cell, beyond the ends doing nothing. */
-const paint = System.create({ kernel: "gpu", components: { with: [cell, level] } }, (row, { resources }) => { resources[levels][row[cell]] = row[level]; });
+const paint = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { resources[levels][row[cell]] = row[level]; });
 /** Copies each cell's level, NaN past the end, into the row. */
-const sample = System.create({ kernel: "gpu", components: { with: [cell, level] } }, (row, { resources }) => { row[level] = resources[levels][row[cell]] + 0.5; });
+const sample = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { row[level] = resources[levels][row[cell]] + 0.5; });
 /** Each of sixteen rows writes its own byte, next to the others' in the words they share. */
-const mark = System.create({ kernel: "gpu", components: { with: [cell] } }, (row, { resources }) => { resources[cells][row[cell]] = row[cell] + 100; });
-const clamp = System.create({ kernel: "gpu", components: { with: [cell, level] } }, (row, { resources }) => { resources[clamped][row[cell]] = row[level]; });
+const mark = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => { resources[cells][row[cell]] = row[cell] + 100; });
+const clamp = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { resources[clamped][row[cell]] = row[level]; });
 
 /** Sets the row's word to every bit. */
-const fill = System.create({ kernel: "gpu", components: { with: [cell] } }, (row, { resources }) => { resources[words][row[cell]] = 0xFFFFFFFF; });
+const fill = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => { resources[words][row[cell]] = 0xFFFFFFFF; });
 /** Copies the row's word to the next, through a local, and its low bit flipped to the one after. */
-const copy = System.create({ kernel: "gpu", components: { with: [cell] } }, (row, { resources }) => {
+const copy = System.create({ kernel: "gpu", components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => {
     const value = resources[words][row[cell]];
     resources[words][row[cell] + 1] = value;
     resources[words][row[cell] + 2] = resources[words][row[cell]] ^ 1;
@@ -88,7 +89,7 @@ const outcome = async (onGpu: boolean) => {
     await world.run(paint);
     const painted = [...await readResource(world, levels)];
     await world.run(sample);
-    const entities = await select(world, { required: [cell, level] });
+    const entities = await select(world, Query.create({ with: [cell, level] }));
     const sampled = await readEach(world, entities, level);
     const { run: runMarks, world: marked } = await withCommands(onGpu);
     await runMarks(commands => { for (let i = 0; i < 16; i++) commands.spawn([cell])({ [cell]: i }); });

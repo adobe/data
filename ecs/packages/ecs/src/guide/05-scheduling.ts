@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, World } from "../index.js";
+import { Query, System, World } from "../index.js";
 
 const health = Symbol();
 const damage = Symbol();
@@ -16,36 +16,36 @@ declare module "@adobe/ecs" {
 }
 
 const spawn = System.create(({ commands }) => { commands.spawn([health, damage])({ [health]: 10, [damage]: 4 }); });
-const hit = System.create({ components: { with: [damage, health] } }, row => {
+const hit = System.create({ components: { query: Query.create({ with: [damage, health] }) } }, row => {
     row[health] -= row[damage];
 });
-const heal = System.create({ components: { with: [health] }, after: [hit] }, row => {
+const heal = System.create({ components: { query: Query.create({ with: [health] }) }, after: [hit] }, row => {
     row[health] = Math.min(row[health] * 2, 10);
 });
 const frame = System.create([heal, hit]);
 
-const read = System.create({ readonly: true, components: { with: [health] } }, row => {
+const read = System.create({ readonly: true, components: { query: Query.create({ with: [health] }) } }, row => {
     console.log("health", row[health]);
 });
 
 // Phases: systems that do nothing.
 const update = System.create(() => {});
 const render = System.create({ after: [update] }, () => {});
-const poison = System.create({ components: { with: [health] }, during: [update] }, row => {
+const poison = System.create({ components: { query: Query.create({ with: [health] }) }, during: [update] }, row => {
     row[health] -= 1;
 });
-const report = System.create({ components: { with: [health] }, during: [render] }, row => {
+const report = System.create({ components: { query: Query.create({ with: [health] }) }, during: [render] }, row => {
     console.log("health as it renders", row[health]);
 });
 const phased = System.create([report, poison, update, render]);
 
 // Ordering by a resource: before every other system that uses it.
 const harden = System.create({ before: [difficulty] }, ({ resources }) => { resources[difficulty] = 2; });
-const scale = System.create({ components: { with: [damage] } }, (row, { resources }) => {
+const scale = System.create({ components: { query: Query.create({ with: [damage] }) } }, (row, { resources }) => {
     row[damage] = 4 * resources[difficulty];
 });
 const tuned = System.create([scale, harden]);
-const readDamage = System.create({ readonly: true, components: { with: [damage] } }, row => {
+const readDamage = System.create({ readonly: true, components: { query: Query.create({ with: [damage] }) } }, row => {
     console.log("damage", row[damage]);
 });
 

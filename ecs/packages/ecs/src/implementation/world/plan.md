@@ -79,4 +79,4 @@ All of the runtime lives here. The only export is `create`, which moves here fro
 
 ## Deferred
 
-Builtins, changes and removed systems, derivations, the ESLint rule, and GPU.
+Builtins, changes and exited systems, the ESLint rule, and GPU.

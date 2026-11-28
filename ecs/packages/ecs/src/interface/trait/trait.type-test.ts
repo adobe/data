@@ -5,19 +5,18 @@ import { Resource } from '../resource/resource.js';
 import type { Commands } from '../system/commands.js';
 import type { IsStruct } from '../schema/is-struct.js';
 import type { Components } from '../component/types.js';
-import type { Derived, Essential } from '../component/value.js';
 import type { Reduced } from '../resource/reduction.js';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
 const check = <_T extends true>() => { };
 
-// Traits other packages define: one only linear components take, one derived components don't need.
+// Traits other packages define: one only linear components take, one components within a host don't need.
 const gpuOnly = Symbol("traitTest/gpuOnly");
 const nonPersistent = Symbol("traitTest/nonPersistent");
 declare module '@adobe/ecs' {
     export interface Traits<N> {
         readonly [gpuOnly]: N extends Component.Key ? (IsStruct<Component<N>> extends true ? true : never) : never;
-        readonly [nonPersistent]: N extends Component.Key ? (Components[N] extends { readonly derived: true } ? never : true) : true;
+        readonly [nonPersistent]: N extends Component.Key ? (Components[N] extends { readonly within: Component.Key } ? never : true) : true;
     }
 }
 
@@ -36,7 +35,7 @@ declare module '@adobe/ecs' {
     export interface Components {
         [parent]: { type: Entity; reference: "owner" };
         [follows]: { type: Entity; reference: "weak" };
-        [slot]: { type: number; derived: true; default: 0 };
+        [slot]: { type: number; default: 0 };
         [ready]: { type: true; within: typeof slot };
         [score]: { type: number };
         [link]: { type: { readonly to: Entity; readonly weight: number } };
@@ -57,21 +56,16 @@ check<Equal<Component<typeof parent>, Entity>>();
 check<Equal<Component<typeof link>, { readonly to: Entity; readonly weight: number }>>();
 check<Equal<Extract<Component.With<"reference">, Ours>, typeof parent | typeof follows>>();
 check<Equal<Extract<Component.With<"reference", "owner">, Ours>, typeof parent>>();
-check<Equal<Extract<Derived, Ours>, typeof slot>>();
 check<Equal<Extract<Component.With<typeof gpuOnly>, Ours>, typeof pair>>();
-type Persisted = Exclude<Essential, Component.With<typeof nonPersistent>>;
-check<Equal<Extract<Persisted, Ours>, Exclude<Ours, typeof slot | typeof cache>>>();
+type Persisted = Exclude<Component.Key, Component.With<typeof nonPersistent>>;
+check<Equal<Extract<Persisted, Ours>, Exclude<Ours, typeof cache>>>();
 check<Equal<Resource<typeof time>, number>>();
 
-// Commands add and remove only essential components.
+// Commands add and remove any component.
 export const issue = (commands: Commands, entity: Entity): void => {
     commands.add(entity, [score, parent], { [score]: 1, [parent]: entity });
     commands.remove(entity, score);
-    // @ts-expect-error derived components are added only by derivations
     commands.spawn([slot])({ [slot]: 1 });
-    // @ts-expect-error derived components are added only by derivations
-    commands.add(entity, slot, 1);
-    // @ts-expect-error derived components are removed only by derivations
     commands.remove(entity, slot);
 };
 

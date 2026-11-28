@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System } from "@adobe/ecs";
+import { Query, System } from "@adobe/ecs";
 import { editing, model, modelName, size, sizeUnlocked, unlockedModels } from "../../../voxels/model/index.js";
 import { modelSize } from "./resource.model-size.js";
 
@@ -7,7 +7,7 @@ import { modelSize } from "./resource.model-size.js";
 export const bindModelSize: System = System.create({
     readonly: true,
     resources: { is: [modelSize], changed: [modelSize, editing] },
-    lookup: { models: { with: [model, modelName, size], optional: [sizeUnlocked] }, unlocked: { index: unlockedModels, changed: true } },
+    lookup: { models: { query: Query.create({ with: [model, modelName, size] }), optional: [sizeUnlocked] }, unlocked: { index: unlockedModels, changed: true } },
 }, ({ resources, lookup }) => {
     const row = lookup.models(resources[editing].model);
     if (row === null) return;

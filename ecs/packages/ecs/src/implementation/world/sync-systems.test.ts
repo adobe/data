@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Component } from "../../interface/component/component.js";
 import { describe, expect, it } from "vitest";
 import { identify } from "../../interface/registry/ids.test-helper.js";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, recorderOf } from "./create.js";
 import { count, read, readEach, readResource, select } from "./reads.test-helper.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -19,7 +19,7 @@ const released = Symbol("syncSystemsTest/released");
 const late = Symbol("syncSystemsTest/late");
 const level = Symbol("syncSystemsTest/level");
 const written = Symbol("syncSystemsTest/written");
-// Each test's changes and removed systems match components of their own.
+// Each test's changes, exited and entered systems match components of their own.
 const counted = Symbol("syncSystemsTest/counted");
 const pendingHandle = Symbol("syncSystemsTest/pendingHandle");
 const respawned = Symbol("syncSystemsTest/respawned");
@@ -34,7 +34,7 @@ declare module "@adobe/ecs" {
         [handle]: { type: number };
         [hidden]: { type: true };
         [source]: { type: number };
-        [slot]: { type: number; derived: true };
+        [slot]: { type: number; within: typeof source };
         [parent]: { type: Entity; reference: "owner" };
         [label]: { type: string };
         [late]: { type: number };
@@ -53,8 +53,6 @@ declare module "@adobe/ecs" {
 }
 
 
-Component.derive(slot, { from: [source] });
-
 let steps: ((commands: System.Commands) => void)[] = [];
 const edit = System.create({}, ({ commands }, input: { readonly step: number }) => {
     steps[input.step]?.(commands);
@@ -64,10 +62,10 @@ const step = (world: ReturnType<typeof createWorld>) => (run: (commands: System.
     return world.run(edit, { step: steps.length - 1 });
 };
 
-describe("removed systems", () => {
+describe("exited systems", () => {
     it("run for each entity that stops matching, by any cause, reading its values before the sync point applies", async () => {
         const seen: [Entity, number][] = [];
-        const release = System.removed({ components: { with: [handle], not: [hidden] } }, row => { seen.push([row.entity, row[handle]]); });
+        const release = System.exited({ query: Query.create({ with: [handle], not: [hidden] }) }, row => { seen.push([row.entity, row[handle]]); });
         const world = createWorld({ [workers]: 0 });
         world.add(release);
         const run = step(world);
@@ -90,31 +88,33 @@ describe("removed systems", () => {
         await world.dispose();
     });
 
-    it("run for derivations' and references' removals too, and at disposal for every live match", async () => {
+    it("run for within's and references' removals too, and at disposal for every live match", async () => {
         const seen: number[] = [];
-        const release = System.removed({ components: { with: [slot, source] } }, row => { seen.push(row[source]); });
+        const release = System.exited({ query: Query.create({ with: [slot] }) }, row => { seen.push(row[slot]); });
         const world = createWorld({ [workers]: 0 });
         world.add(release);
         const run = step(world);
-        let root = Entity.none, child = Entity.none;
+        let root = Entity.none, child = Entity.none, loose = Entity.none;
         await run(commands => {
-            root = commands.spawn([source])({ [source]: 1 });
-            child = commands.spawn([source, parent])({ [source]: 2, [parent]: root });
-            commands.spawn([source])({ [source]: 3 });
+            root = commands.spawn([source, slot])({ [source]: 0, [slot]: 1 });
+            child = commands.spawn([source, slot, parent])({ [source]: 0, [slot]: 2, [parent]: root });
+            commands.spawn([source, slot])({ [source]: 0, [slot]: 3 });
+            loose = commands.spawn([source, slot])({ [source]: 0, [slot]: 4 });
         });
-        await run(commands => commands.despawn(root));
-        expect(seen.sort()).toEqual([1, 2]);
+        await run(commands => {
+            commands.despawn(root);
+            commands.remove(loose, source);
+        });
+        expect(seen.sort()).toEqual([1, 2, 4]);
         expect(await read(world, child, source)).toBeNull();
+        expect(await read(world, loose, slot)).toBeNull();
         await world.dispose();
-        expect(seen.sort()).toEqual([1, 2, 3]);
+        expect(seen.sort()).toEqual([1, 2, 3, 4]);
     });
 
     it("write resources at the sync point, queue commands for the next one, and see lookups as they were", async () => {
         const found: (number | null)[] = [];
-        const release = System.removed({
-            components: { with: [counted] },
-            lookup: { handles: { with: [counted] } },
-        }, (row, { resources, lookup, commands }) => {
+        const release = System.exited({ query: Query.create({ with: [counted] }), lookup: { handles: { query: Query.create({ with: [counted] }) } } }, (row, { resources, lookup, commands }) => {
             resources[released] += 1;
             found.push(lookup.handles(row.entity)?.[counted] ?? null);
             commands.spawn([label])({ [label]: `after ${row[counted]}` });
@@ -127,19 +127,19 @@ describe("removed systems", () => {
         await run(commands => commands.despawn(a));
         expect(found).toEqual([5]);
         expect(await readResource(world, released)).toBe(1);
-        expect(await count(world, { required: [label] })).toBe(0);
+        expect(await count(world, Query.create({ with: [label] }))).toBe(0);
         await run(() => {});
-        expect(await count(world, { required: [label] })).toBe(1);
+        expect(await count(world, Query.create({ with: [label] }))).toBe(1);
         await world.dispose();
     });
 
     it("leave their commands for the next run's sync point, even when that run first adds resources", async () => {
         let other = Entity.none;
-        const release = System.removed({ components: { with: [pendingHandle] } }, (_, { commands }) => { commands.despawn(other); });
+        const release = System.exited({ query: Query.create({ with: [pendingHandle] }) }, (_, { commands }) => { commands.despawn(other); });
         const reads = System.create({}, ({ resources }) => { void resources[level]; });
         // Read after every run, as a read through a run of its own would apply the commands left for it.
         let seen: string | null = null;
-        const watch = System.create({ readonly: true, lookup: { labels: { with: [label] } } }, ({ lookup }) => {
+        const watch = System.create({ readonly: true, lookup: { labels: { query: Query.create({ with: [label] }) } } }, ({ lookup }) => {
             seen = lookup.labels(other)?.[label] ?? null;
         });
         const world = createWorld({ [workers]: 0 });
@@ -156,7 +156,7 @@ describe("removed systems", () => {
     });
 
     it("keep reservations they make apart from the indexes their sync point frees", async () => {
-        const respawn = System.removed({ components: { with: [respawned] } }, (row, { commands }) => {
+        const respawn = System.exited({ query: Query.create({ with: [respawned] }) }, (row, { commands }) => {
             commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });
         });
         const world = createWorld({ [workers]: 0 });
@@ -166,7 +166,7 @@ describe("removed systems", () => {
         await run(commands => { for (let i = 0; i < 8; i++) first.push(commands.spawn([respawned])({ [respawned]: i })); });
         await run(commands => { for (const entity of first) commands.despawn(entity); });
         await run(commands => { for (let i = 0; i < 8; i++) commands.spawn([respawned])({ [respawned]: 1000 + i }); });
-        const live = await select(world, { required: [respawned] });
+        const live = await select(world, Query.create({ with: [respawned] }));
         expect(new Set(live).size).toBe(16);
         expect((await readEach(world, live, respawned)).sort((x, y) => (x ?? 0) - (y ?? 0)))
             .toEqual([100, 101, 102, 103, 104, 105, 106, 107, 1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007]);
@@ -175,9 +175,9 @@ describe("removed systems", () => {
 
     it("run in their order, and a throw still applies the sync point and is reported", async () => {
         const order: string[] = [];
-        const second = System.removed({ components: { with: [ordered] } }, () => { order.push("second"); });
-        const first = System.removed({ components: { with: [ordered] }, before: [second] }, () => { order.push("first"); });
-        const throwing = System.removed({ components: { with: [ordered] } }, () => { throw new Error("sync system failed"); });
+        const second = System.exited({ query: Query.create({ with: [ordered] }) }, () => { order.push("second"); });
+        const first = System.exited({ query: Query.create({ with: [ordered] }), before: [second] }, () => { order.push("first"); });
+        const throwing = System.exited({ query: Query.create({ with: [ordered] }) }, () => { throw new Error("sync system failed"); });
         const world = createWorld({ [workers]: 0 });
         world.add(System.create([second, first, throwing]));
         recorderOf(world);
@@ -191,43 +191,43 @@ describe("removed systems", () => {
         expect(order).toEqual(["first", "second"]);
         expect(await read(world, a, handle)).toBeNull();
         const writer = (name: "writerA" | "writerB") =>
-            System.removed({ components: { with: [writing] } }, (_, { resources }) => { resources[written] = 1; });
+            System.exited({ query: Query.create({ with: [writing] }) }, (_, { resources }) => { resources[written] = 1; });
         world.add(writer("writerA"));
         expect(() => world.add(writer("writerB"))).toThrow("order them with before or after");
         await world.dispose();
     });
 });
 
-describe("a removed system declared again the same, as a module evaluated again declares it", () => {
+describe("an exited system declared again the same, as a module evaluated again declares it", () => {
     it("keeps its place in each world, and runs its new body once", async () => {
         const seen: string[] = [];
-        const first = System.removed(identify({ components: { with: [reloaded] } }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("first"); });
+        const first = System.exited(identify({ query: Query.create({ with: [reloaded] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("first"); });
         const world = createWorld({ [workers]: 0 });
         world.add(first);
         let entity = Entity.none;
         await step(world)(commands => { entity = commands.spawn([reloaded])({ [reloaded]: 1 }); });
-        const again = System.removed(identify({ components: { with: [reloaded] } }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("again"); });
+        const again = System.exited(identify({ query: Query.create({ with: [reloaded] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("again"); });
         expect(again).toBe(first);
         await step(world)(commands => { commands.despawn(entity); });
         expect(seen).toEqual(["again"]);
-        expect(() => System.removed(identify({ components: { with: [handle] } }, "syncSystemsTest/sync-systems.ts#reloaded"), () => {})).toThrow("reload the page");
+        expect(() => System.exited(identify({ query: Query.create({ with: [handle] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => {})).toThrow("reload the page");
         await world.dispose();
     });
 });
 
-describe("a removed system added after a world has entities it matches", () => {
+describe("an exited system added after a world has entities it matches", () => {
     it("releases them at disposal", async () => {
         const world = createWorld({ [workers]: 0 });
         await step(world)(commands => { commands.spawn([disposing])({ [disposing]: 4 }); });
         const seen: number[] = [];
-        world.add(System.removed({ components: { with: [disposing] } }, row => { seen.push(row[disposing]); }));
+        world.add(System.exited({ query: Query.create({ with: [disposing] }) }, row => { seen.push(row[disposing]); }));
         await world.dispose();
         expect(seen).toEqual([4]);
     });
 });
 
 describe("changes systems", () => {
-    it("watch by default every component that isn't derived, including ones first used later, and no resources", async () => {
+    it("watch by default every component, including ones first used later, and no resources", async () => {
         const seen: unknown[] = [];
         const watch = System.changes({  }, (changes, { resources }) => {
             void resources[level];

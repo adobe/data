@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, World } from "../index.js";
+import { Query, System, World } from "../index.js";
 
 const volume = Symbol();
 const levels = Symbol();
@@ -17,7 +17,7 @@ declare module "@adobe/ecs" {
 }
 
 // Runs on audio, where levels lives.
-const mix = System.create({ components: { with: [volume] } }, (row, { resources }) => {
+const mix = System.create({ components: { query: Query.create({ with: [volume] }) } }, (row, { resources }) => {
     resources[levels] = new Map([...resources[levels], [`voice ${row.entity}`, row[volume]]]);
 });
 

@@ -1113,7 +1113,8 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         holdings.gpu = gpu;
         if (orderedRender !== null) return runOrderedRender(gpu, tick, orderedRender);
         const group = declaration.shader?.group ?? 0;
-        const tables = matches.filter(archetype => archetype.count > 0).map(archetype => {
+        // Its query's `where` keeps it to the archetypes passing; without one, every match.
+        const tables = runList.slice(0, runCount).filter(archetype => archetype.count > 0).map(archetype => {
             words[0] = archetype.count;
             accessors.forEach((accessor, k) => {
                 const storage = archetype.storageById[idOf(state, accessor.component)];
@@ -1292,7 +1293,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
             runInput = args;
             if (indexed && kernel !== null) indexParameters = kernel.refreshIndexes(lastRun);
             if (placement === "render") {
-                refreshMatches();
+                refreshRunList();
                 runRender(tick);
                 return chunks;
             }

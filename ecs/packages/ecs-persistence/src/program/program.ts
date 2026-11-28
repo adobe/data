@@ -18,7 +18,7 @@ export type NamingTrait = { readonly [T in keyof Traits<Keyed>]: T extends symbo
 
 /**
  * The keys of `declarations` with the trait `by`, by the name it gives each, or why one can't be saved: the trait's
- * value isn't a string, or the key isn't data, is derived, or has a name another has.
+ * value isn't a string, or the key isn't data or has a name another has.
  */
 const namedIn = <K extends symbol>(declarations: ReadonlyMap<K, Component.Declared>, kind: string, by: symbol): ReadonlyMap<string, Persisted<K>> | string => {
     const named = new Map<string, Persisted<K>>();
@@ -27,7 +27,6 @@ const namedIn = <K extends symbol>(declarations: ReadonlyMap<K, Component.Declar
         if (name === undefined) continue;
         if (typeof name !== "string") return `A ${kind}'s value of the trait isn't a name: ${String(name)}.`;
         if (declaration.type === undefined) return `The ${kind} the trait names "${name}" isn't data: it has no schema.`;
-        if (declaration.derived === true) return `The ${kind} the trait names "${name}" is derived, which its derivation derives again once its entity is loaded.`;
         if (named.has(name)) return `The trait names two ${kind}s "${name}".`;
         named.set(name, { name, key, schema: declaration.type });
     }

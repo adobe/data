@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import type { F32, I32, U32 } from "../../interface/math/index.js";
 import { definitionOf } from "../../interface/registry/index.js";
 import { workers } from "../../interface/resources/workers.js";
+import { Query } from "../../interface/query/query-type.js";
 import { System } from "../../interface/system/system.js";
 import { kernelOf } from "./attach-kernel.js";
 import { createWorld } from "./create.js";
@@ -39,7 +40,7 @@ const spawn = System.create({}, ({ commands }, input: { readonly pattern: number
 });
 
 /** Two draws in each arm, more than the interleaved loop runs for every group, taken by rows whose step is a tenth. */
-const steer = System.create({ kernel: true, components: { with: [state, direction] } }, row => {
+const steer = System.create({ kernel: true, components: { query: Query.create({ with: [state, direction] }) } }, row => {
     const value = row[state];
     if (value.step % 10 === 0) {
         if (value.rng[0] > value.rng[1]) {
@@ -69,7 +70,7 @@ it("runs large arms four rows at a time, skipped where no row of a group takes t
             await world.run(spawn, { pattern });
             await world.run(steer);
             await world.run(steer);
-            const entities = await select(world, { required: [state] });
+            const entities = await select(world, Query.create({ with: [state] }));
             results.push([await readEach(world, entities, state), await readEach(world, entities, direction)]);
         }
         expect([pattern, results[1]]).toEqual([pattern, results[0]]);

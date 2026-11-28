@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import type { Commands } from "../../interface/system/commands.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import { Observe } from "../../observe/index.js";
@@ -40,20 +41,20 @@ const withCommands = () => {
 };
 
 const alive = async (world: World, entity: Entity): Promise<boolean> =>
-    (await Observe.toPromise(Observe.entity(world, entity, { optional: [amount] }))) !== null;
+    (await Observe.toPromise(Observe.entity(world, entity, Query.create({}), { optional: [amount] }))) !== null;
 
 const aliveEach = (world: World, entities: readonly Entity[]): Promise<boolean[]> => Promise.all(entities.map(entity => alive(world, entity)));
 
-const removeTagged = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.remove(row.entity, tagged); });
-const addTagged = System.create({ components: { with: [amount], not: [tagged] } }, (row, { commands }) => { commands.add(row.entity, tagged); });
-const removePoint = System.create({ kernel: true, components: { with: [point, amount] } }, (row, { commands }) => { commands.remove(row.entity, point); });
-const addPoint = System.create({ kernel: true, components: { with: [amount], not: [point] } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: -row[amount] }); });
-const addConstant = System.create({ kernel: true, components: { with: [amount], not: [point] } }, (row, { commands }) => { commands.add(row.entity, point, { x: 7, y: -7 }); });
-const despawnTagged = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.despawn(row.entity); });
+const removeTagged = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.remove(row.entity, tagged); });
+const addTagged = System.create({ components: { query: Query.create({ with: [amount], not: [tagged] }) } }, (row, { commands }) => { commands.add(row.entity, tagged); });
+const removePoint = System.create({ kernel: true, components: { query: Query.create({ with: [point, amount] }) } }, (row, { commands }) => { commands.remove(row.entity, point); });
+const addPoint = System.create({ kernel: true, components: { query: Query.create({ with: [amount], not: [point] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: -row[amount] }); });
+const addConstant = System.create({ kernel: true, components: { query: Query.create({ with: [amount], not: [point] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: 7, y: -7 }); });
+const despawnTagged = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
 
 /** The amounts of the rows a system with `changed: [point]` passes. */
 const changedPoints: number[] = [];
-const readChanged = System.create({ components: { with: [point, amount], changed: [point] } }, row => { changedPoints.push(row[amount]); });
+const readChanged = System.create({ components: { query: Query.create({ with: [point, amount] }), changed: [point] } }, row => { changedPoints.push(row[amount]); });
 
 const spawnMany = (commands: Commands, entities: Entity[], count: number, offset = 0): void => {
     for (let i = 0; i < count; i++) entities.push(commands.spawn([tagged, amount, point, note])({ [amount]: offset + i, [point]: { x: offset + i, y: 0 }, [note]: { text: `n${offset + i}` } }));
@@ -65,15 +66,15 @@ describe("commands naming a whole archetype", () => {
         const entities: Entity[] = [];
         await run(commands => spawnMany(commands, entities, 100));
         await world.run(removeTagged);
-        expect([await count(world, { required: [tagged] }), await count(world, { required: [amount] })]).toEqual([0, 100]);
+        expect([await count(world, Query.create({ with: [tagged] })), await count(world, Query.create({ with: [amount] }))]).toEqual([0, 100]);
         expect(await readEach(world, entities, amount)).toEqual(entities.map((_, i) => i));
         expect(await read(world, entities[42], note)).toEqual({ text: "n42" });
         await world.run(removePoint);
-        expect(await count(world, { required: [point] })).toBe(0);
+        expect(await count(world, Query.create({ with: [point] }))).toBe(0);
         await world.run(addPoint);
         expect(await readEach(world, entities, point)).toEqual(entities.map((_, i) => ({ x: i, y: -i })));
         await world.run(addTagged);
-        expect(await count(world, { required: [tagged, point, note] })).toBe(100);
+        expect(await count(world, Query.create({ with: [tagged, point, note] }))).toBe(100);
         expect(await readEach(world, entities, note)).toEqual(entities.map((_, i) => ({ text: `n${i}` })));
         await world.dispose();
     });
@@ -87,7 +88,7 @@ describe("commands naming a whole archetype", () => {
             spawnMany(commands, second, 50);
         });
         await world.run(removeTagged);
-        expect(await count(world, { required: [amount, point, note], not: [tagged] })).toBe(80);
+        expect(await count(world, Query.create({ with: [amount, point, note], not: [tagged] }))).toBe(80);
         expect(await readEach(world, [...first, ...second], amount)).toEqual([...first.map((_, i) => 1000 + i), ...second.map((_, i) => i)]);
         await world.dispose();
     });
@@ -96,7 +97,7 @@ describe("commands naming a whole archetype", () => {
         const { world, run } = withCommands();
         const entities: Entity[] = [];
         await run(commands => spawnMany(commands, entities, 40));
-        const removeThenMore = System.create({ components: { with: [tagged, amount] } }, (row, { commands }) => {
+        const removeThenMore = System.create({ components: { query: Query.create({ with: [tagged, amount] }) } }, (row, { commands }) => {
             commands.remove(row.entity, tagged);
             if (row[amount] === 39) {
                 commands.add(entities[3], extra);
@@ -104,15 +105,15 @@ describe("commands naming a whole archetype", () => {
             }
         });
         await world.run(removeThenMore);
-        expect([await count(world, { required: [tagged] }), await count(world, { required: [extra] }), await alive(world, entities[5])]).toEqual([0, 1, false]);
+        expect([await count(world, Query.create({ with: [tagged] })), await count(world, Query.create({ with: [extra] })), await alive(world, entities[5])]).toEqual([0, 1, false]);
         expect(await read(world, entities[3], extra)).toBe(true);
         await world.run(addTagged);
         await run(commands => {
             for (const entity of entities) if (entity !== entities[5]) commands.remove(entity, tagged);
-            commands.despawnWhere({ with: [amount], where: { [amount]: { "<": 10 } } });
+            commands.despawnWhere(Query.create({ with: [amount], where: { [amount]: { "<": 10 } } }));
         });
         expect(await aliveEach(world, entities)).toEqual(entities.map((_, i) => i >= 10));
-        expect(await count(world, { required: [tagged] })).toBe(0);
+        expect(await count(world, Query.create({ with: [tagged] }))).toBe(0);
         await world.dispose();
     });
 
@@ -129,7 +130,7 @@ describe("commands naming a whole archetype", () => {
             for (const entity of moved) commands.remove(entity, extra);
             for (const entity of leaving) commands.remove(entity, tagged);
         });
-        expect([await count(world, { required: [tagged, amount], not: [extra] }), await count(world, { required: [amount], not: [tagged] })]).toEqual([20, 20]);
+        expect([await count(world, Query.create({ with: [tagged, amount], not: [extra] })), await count(world, Query.create({ with: [amount], not: [tagged] }))]).toEqual([20, 20]);
         expect(await readEach(world, [...moved, ...leaving], amount)).toEqual([...moved.map((_, i) => i), ...leaving.map((_, i) => 100 + i)]);
         await run(commands => {
             for (let i = 0; i < 20; i++) arriving.push(commands.spawn([tagged, amount, point])({ [amount]: 200 + i, [point]: { x: 0, y: 0 } }));
@@ -138,7 +139,7 @@ describe("commands naming a whole archetype", () => {
             for (const entity of arriving) commands.remove(entity, point);
             for (const entity of moved) commands.despawn(entity);
         });
-        expect([await count(world, { required: [tagged, amount], not: [point, extra] }), ...await aliveEach(world, moved)]).toEqual([20, ...moved.map(() => false)]);
+        expect([await count(world, Query.create({ with: [tagged, amount], not: [point, extra] })), ...await aliveEach(world, moved)]).toEqual([20, ...moved.map(() => false)]);
         expect(await readEach(world, arriving, amount)).toEqual(arriving.map((_, i) => 200 + i));
         await world.dispose();
     });
@@ -182,11 +183,11 @@ describe("commands naming a whole archetype", () => {
         const { world, run } = withCommands();
         const entities: Entity[] = [];
         await run(commands => spawnMany(commands, entities, 30));
-        const replace = System.create({ components: { with: [tagged, amount] } }, (row, { commands }) => { commands.add(row.entity, amount, row[amount] * 2); });
-        const removeAbsent = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.remove(row.entity, extra); });
+        const replace = System.create({ components: { query: Query.create({ with: [tagged, amount] }) } }, (row, { commands }) => { commands.add(row.entity, amount, row[amount] * 2); });
+        const removeAbsent = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.remove(row.entity, extra); });
         await world.run(replace);
         await world.run(removeAbsent);
-        expect(await count(world, { required: [tagged, amount, point, note] })).toBe(30);
+        expect(await count(world, Query.create({ with: [tagged, amount, point, note] }))).toBe(30);
         expect(await readEach(world, entities, amount)).toEqual(entities.map((_, i) => i * 2));
         await world.dispose();
     });

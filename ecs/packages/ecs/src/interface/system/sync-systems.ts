@@ -14,16 +14,18 @@ import type { Component } from '../component/component.js';
 import type { Elsewhere, OneThread, ThreadedBy, ThreadsOf } from './threads.js';
 import type { ChangeSet, Context, Row, Watched, WatchedResources, WatchListed } from './sync-system-body.js';
 import type { ChangesDeclaration, Declaration, SyncSystemValue } from './sync-system-declaration.js';
-import type { ChangesSystem, RemovedSystem, Resolved, ResolvedChanges } from './sync-system.js';
+import type { ChangesSystem, EnteredSystem, ExitedSystem, Resolved, ResolvedChanges } from './sync-system.js';
 import { accessOf, compact, lookupsLists, resourceUses, type Access } from './resolve.js';
+import { requireArchetypeQuery, requiredBy } from '../query/declaration.js';
 import type { System } from './system.js';
+import type { Known } from './known.js';
 
 /**
- * A removed system on another thread than the world's runs there after the sync point, which doesn't wait for it: it
+ * An exited system on another thread than the world's runs there after the sync point, which doesn't wait for it: it
  * looks up nothing, and, which its constructor checks, writes no resources.
  */
 type Remote<D> = true extends Elsewhere<ThreadsOf<D>>
-    ? ([keyof Property<D, "lookup">] extends [never] ? {} : { readonly "error: a removed system on another thread than the world's looks up nothing": true })
+    ? ([keyof Property<D, "lookup">] extends [never] ? {} : { readonly "error: an exited system on another thread than the world's looks up nothing": true })
     : {};
 
 /** A changes system runs on the world's thread, in the sync point: it watches and reads no other thread's objects. */
@@ -33,14 +35,19 @@ type OnWorld<D extends ChangesDeclaration> = true extends Elsewhere<ThreadsOf<D>
 
 type Key = symbol;
 
-/** What its body reads of its row and lookups, and reads and writes of resources, is inferred. */
-type Inferred = { readonly resources?: never };
+/** An entered system runs on the world's thread, after the sync point: it reads no other thread's objects. */
+type EnteredOnWorld<D> = true extends Elsewhere<ThreadsOf<D>>
+    ? { readonly "error: an entered system reads only the world's thread's objects; joined threads don't run entered systems yet": true }
+    : {};
 
-/** What every changes and removed system's declaration holds as the world takes it: its lookups' and resources' lists from what the build inferred. */
+/** What its body reads of its row and lookups, and reads and writes of resources, is inferred. */
+type Inferred = { readonly resources?: never; readonly read?: never; readonly write?: never; readonly has?: never };
+
+/** What every sync system's declaration holds as the world takes it: its lookups' and resources' lists from what the build inferred. */
 const resolveShared = (what: string, declared: Declaration | ChangesDeclaration, access: Access) => {
     const uses = resourceUses(what, access, undefined);
     if (uses.reduce.length > 0) throw new Error(`${what} reduces into resources; only systems contribute to a reduction.`);
-    const lookup = lookupsLists(declared.lookup, access);
+    const lookup = lookupsLists(what, declared.lookup, access);
     return {
         ...lookup === undefined ? {} : { lookup },
         resources: compact({ read: uses.read, write: uses.write }),
@@ -49,14 +56,21 @@ const resolveShared = (what: string, declared: Declaration | ChangesDeclaration,
     };
 };
 
-/** A removed system's row lists: what its body reads, the rest of `with` only required. Throws for a body writing its row, which holds values from before. */
-const componentReads = (what: string, components: Declaration["components"], access: Access): Resolved["components"] => {
+/**
+ * An exited or entered system's row lists: what its body reads, the rest of what its query requires only required,
+ * and its query's `where`. Throws for a body writing its row, which is read-only, or a query that isn't an archetype
+ * query.
+ */
+const componentReads = (what: string, declared: Declaration, access: Access, readOnly: string): Resolved["components"] => {
+    const query = requireArchetypeQuery(what, declared.query);
+    const required = requiredBy(query);
     const written = access.components?.write[0];
-    if (written !== undefined) throw new Error(`${what} writes "${labelOf(written)}" of its row, which is read-only: it holds the values from before the entity stopped matching.`);
-    // Optional components are read where the entity had them, and never decide a stop.
-    const optional = (components.optional ?? []).filter(key => !(components.with ?? []).includes(key));
-    const read = access.components?.read ?? [...components.with ?? [], ...optional];
-    return compact({ read, has: (components.with ?? []).filter(key => !read.includes(key)), optional, not: components.not });
+    if (written !== undefined) throw new Error(`${what} writes "${labelOf(written)}" of its row, which is read-only: ${readOnly}`);
+    // Optional components are read where the entity has them, and never decide a match.
+    const optional = (declared.optional ?? []).filter(key => !required.includes(key));
+    const read = access.components?.read ?? [...required, ...optional];
+    const where = Object.getOwnPropertySymbols(query.where).length === 0 ? undefined : query.where;
+    return { ...compact({ read, has: required.filter(key => !read.includes(key)), optional, not: query.not }), ...where === undefined ? {} : { where } };
 };
 
 /** Throws if a resource is in both `read` and `write`, or a reduced one is written. */
@@ -70,57 +84,90 @@ const checkResources = (what: string, resources: { readonly read?: readonly Key[
     }
 };
 
-/** Throws for `before` or `after` naming what isn't a changes or removed system: only those run in sync points. */
+/** Throws for `before` or `after` naming what isn't a sync system: only those run in sync points. */
 const checkOrdered = (what: string, declaration: { readonly before?: readonly SyncSystemValue[]; readonly after?: readonly SyncSystemValue[] }): void => {
     for (const other of [...declaration.before ?? [], ...declaration.after ?? []]) {
-        if (syncSystemOf(other) === undefined) throw new Error(`${what} is ordered with "${String(other.name)}", which isn't a changes or removed system; those are ordered only with each other.`);
+        if (syncSystemOf(other) === undefined) throw new Error(`${what} is ordered with "${String(other.name)}", which isn't a changes, exited or entered system; those are ordered only with each other.`);
     }
 };
 
 /**
- * Declares a removed system and returns it; nothing runs. Added to a world, from its next sync point on it runs for
- * each entity that stops matching its components, inside the sync point, before it applies; and once removed, or the
+ * Declares an exited system and returns it; nothing runs. Added to a world, from its next sync point on it runs for
+ * each entity that stops matching its query, inside the sync point, before it applies; and once removed, or the
  * world disposed, for each entity it still matches. It runs on the thread its object components and resources live
  * on: on another than the world's, after the sync point, issuing no commands. `run` doesn't take it. Throws if it
  * names a component or resource that isn't registered as one, lists a resource in both `read` and `write`, writes a
  * reduced one, uses object values of different threads, writes resources or looks up entities on another thread than
- * the world's, or is ordered with what isn't a changes or removed system.
+ * the world's, or is ordered with what isn't a changes, exited or entered system.
  */
-export const removed = <const D extends Declaration>(
-    declared: D & Inferred & { readonly components: { readonly read?: never; readonly has?: never } } & OneThread<ThreadsOf<D>, ThreadedBy<D>> & Remote<D>,
+export const exited = <const D extends Declaration>(
+    declared: D & Inferred & Known<D, Declaration> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & Remote<D>,
     body: (row: Row<D>, context: Context<D>) => void,
 ): System<never> => {
     const id = takeIdOfDeclaration(declared);
     const name = nameOf(declared, id, "system");
-    const what = `Removed system "${name}"`;
+    const what = `Exited system "${name}"`;
     const access = accessOf(what, declared);
     const declaration: Resolved = {
         ...resolveShared(what, declared, access),
-        components: componentReads(what, declared.components, access),
+        components: componentReads(what, declared, access, "it holds the values from before the entity stopped matching."),
     };
-    const syncSystem: RemovedSystem = { kind: "removed", name, declaration, body };
+    const syncSystem: ExitedSystem = { kind: "exited", name, declaration, body };
     checkResources(what, declaration.resources);
-    const thread = threadOf(declaration, "Removed system", name);
+    const thread = threadOf(declaration, "Exited system", name);
     if (thread !== null && thread !== "world") {
         const elsewhere = `one on another thread than the world's runs after the sync point, so it`;
         if ((declaration.resources?.write?.length ?? 0) > 0) throw new Error(`${what} runs on thread "${thread}" and writes resources; ${elsewhere} writes none.`);
         if (Object.keys(declaration.lookup ?? {}).length > 0) throw new Error(`${what} runs on thread "${thread}" and looks up other entities; ${elsewhere} looks up none.`);
     }
     checkOrdered(what, declaration);
-    requireRegistered("Removed system", name, "component", declaration.components.has);
-    requireRegistered("Removed system", name, "component", declaration.components.not);
+    checkMatched("Exited system", name, declaration);
+    return claimSyncSystem(syncSystem, id);
+};
+
+/** Throws for a component of an exited or entered system's query or lookups that isn't registered, or a lookup that can't be used. */
+const checkMatched = (what: "Exited system" | "Entered system", name: string, declaration: Resolved): void => {
+    requireRegistered(what, name, "component", declaration.components.has);
+    requireRegistered(what, name, "component", declaration.components.not);
     for (const lookupName in declaration.lookup) {
-        checkLookup("Removed system", name, lookupName, declaration.lookup[lookupName]);
+        checkLookup(what, name, lookupName, declaration.lookup[lookupName]);
         const lookup = declaration.lookup[lookupName];
-        requireRegistered("Removed system", name, "component", "has" in lookup ? lookup.has : undefined);
-        requireRegistered("Removed system", name, "component", "not" in lookup ? lookup.not : undefined);
+        requireRegistered(what, name, "component", "has" in lookup ? lookup.has : undefined);
+        requireRegistered(what, name, "component", "not" in lookup ? lookup.not : undefined);
     }
+};
+
+/**
+ * Declares an entered system and returns it; nothing runs. Added to a world, it runs once for each entity it already
+ * matches, at the next sync point, and from then on for each entity that starts matching its query at a sync point,
+ * spawned or moved into a match, and is alive after it, once the sync point applied, reading the row as it is then.
+ * Its commands apply at the next sync point. It runs on the world's thread. `run` doesn't take it. Throws as `exited`
+ * does, and for one reading objects on another thread than the world's.
+ */
+export const entered = <const D extends Declaration>(
+    declared: D & Inferred & Known<D, Declaration> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & EnteredOnWorld<D>,
+    body: (row: Row<D>, context: Context<D>) => void,
+): System<never> => {
+    const id = takeIdOfDeclaration(declared);
+    const name = nameOf(declared, id, "system");
+    const what = `Entered system "${name}"`;
+    const access = accessOf(what, declared);
+    const declaration: Resolved = {
+        ...resolveShared(what, declared, access),
+        components: componentReads(what, declared, access, "write it with commands, which apply at the next sync point."),
+    };
+    const syncSystem: EnteredSystem = { kind: "entered", name, declaration, body };
+    checkResources(what, declaration.resources);
+    const thread = threadOf(declaration, "Entered system", name);
+    if (thread !== null && thread !== "world") throw new Error(`${what} reads objects on thread "${thread}"; an entered system runs on the world's thread, and joined threads don't run entered systems yet.`);
+    checkOrdered(what, declaration);
+    checkMatched("Entered system", name, declaration);
     return claimSyncSystem(syncSystem, id);
 };
 
 const isList = (watch: NonNullable<ChangesDeclaration["watch"]>): watch is Extract<ChangesDeclaration["watch"], readonly unknown[]> => Array.isArray(watch);
 
-/** What a changes system watches, sorted by kind. Throws for a key that's neither of the kinds it's listed as, or derived. */
+/** What a changes system watches, sorted by kind. Throws for a key that's neither of the kinds it's listed as. */
 const watchOf = (what: string, watch: ChangesDeclaration["watch"]): ResolvedChanges["watch"] => {
     const components: symbol[] = [];
     const componentTraits: symbol[] = [];
@@ -137,7 +184,6 @@ const watchOf = (what: string, watch: ChangesDeclaration["watch"]): ResolvedChan
             if (kinds.includes("resource")) resourceTraits.push(key);
             return;
         }
-        if (declarationOf(key)?.derived === true) throw new Error(`${what} watches "${labelOf(key)}", which is derived; it sees only components user code adds and removes.`);
         (kind === "component" ? components : resources).push(key);
     };
     if (watch === undefined) return { components: true, componentTraits, resources, resourceTraits };
@@ -155,9 +201,11 @@ const watchOf = (what: string, watch: ChangesDeclaration["watch"]): ResolvedChan
  * Declares a changes system and returns it; nothing runs. Added to a world, from its next sync point on it runs in
  * each sync point, before it applies, with its structural changes to the components it watches, the resources it
  * watches written since its last one, and the components it watches written through rows since then. A row write of a
- * watched component makes a sync point due, so a run writing only that still reports it. It runs on the world's thread. `run` doesn't take it. Throws as `removed`
- * does, for a watched component that isn't registered or is derived, a watched key that's neither a component nor a
- * resource, and for one watching or reading another thread's values.
+ * watched component makes a sync point due, so a run writing only that still reports it. It runs on the world's
+ * thread. `run` doesn't take it. Throws if it names a resource or looked-up component that isn't registered, lists a
+ * resource in both `read` and `write`, writes a reduced one, is ordered with what isn't a changes, exited or entered
+ * system, watches a key that's neither a component, resource nor trait of the kind it's listed as, or watches or reads
+ * another thread's values.
  */
 export const changes = <const D extends ChangesDeclaration>(
     declared: D & Inferred & OnWorld<D>,

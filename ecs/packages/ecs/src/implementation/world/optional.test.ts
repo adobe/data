@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, Index, System, workers } from "../../index.js";
+import { Entity, Index, Query, System, workers } from "../../index.js";
 import { kernelOf } from "./attach-kernel.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
@@ -31,17 +31,17 @@ const spawn = System.create(({ commands }) => {
 });
 
 // Moves what has a velocity, and leaves the rest where they are.
-const move = System.create({ components: { with: [position], optional: [velocity] } }, row => {
+const move = System.create({ components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     const speed = row[velocity];
     if (speed !== undefined) row[position] += speed;
 });
 
 /** As `move`, asserted a kernel. */
-const moveKernel = System.create({ kernel: true, components: { with: [position], optional: [velocity] } }, row => {
+const moveKernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     const speed = row[velocity];
     if (speed !== undefined) row[position] += speed;
 });
-const writeKernel = System.create({ kernel: true, components: { with: [position], optional: [velocity] } }, row => {
+const writeKernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     row[velocity] = row[position];
 });
 
@@ -61,33 +61,33 @@ const spawnPointing = System.create(({ commands }) => {
     commands.spawn([other, order])({ [other]: moving, [order]: 0 });
 });
 const copySpeed = System.create({
-    kernel: false, components: { with: [other, order] }, lookup: { target: { with: [position], optional: [velocity] } },
+    kernel: false, components: { query: Query.create({ with: [other, order] }) }, lookup: { target: { query: Query.create({ with: [position] }), optional: [velocity] } },
 }, (row, { lookup }) => {
     const found = lookup.target(row[other]);
     if (found !== null) row[order] = found[velocity] === undefined ? -found[position] : found[velocity];
 });
 const copySpeedKernel = System.create({
-    kernel: true, components: { with: [other, order] }, lookup: { target: { with: [position], optional: [velocity] } },
+    kernel: true, components: { query: Query.create({ with: [other, order] }) }, lookup: { target: { query: Query.create({ with: [position] }), optional: [velocity] } },
 }, (row, { lookup }) => {
     const found = lookup.target(row[other]);
     if (found !== null) row[order] = found[velocity] === undefined ? -found[position] : found[velocity];
 });
 const speeds: number[] = [];
-const readSpeeds = System.create({ readonly: true, components: { with: [other, order] } }, row => { speeds.push(row[order]); });
+const readSpeeds = System.create({ readonly: true, components: { query: Query.create({ with: [other, order] }) } }, row => { speeds.push(row[order]); });
 
-/** What removed systems read of rows that stopped, on the world's thread and on the markers'. */
+/** What exited systems read of rows that stopped, on the world's thread and on the markers'. */
 const stopped: string[] = [];
 const stoppedThere: string[] = [];
-export const removedHere = System.removed({ components: { with: [position, order], optional: [velocity] } }, row => {
+export const removedHere = System.exited({ query: Query.create({ with: [position, order] }), optional: [velocity] }, row => {
     stopped.push(`${row[position]}:${row[velocity] ?? "none"}`);
 });
-export const removedThere = System.removed({ components: { with: [position, marker], optional: [velocity] } }, row => {
+export const removedThere = System.exited({ query: Query.create({ with: [position, marker] }), optional: [velocity] }, row => {
     stoppedThere.push(`${row[position]}:${row[velocity] ?? "none"}:${row[marker] === null ? "null" : "marked"}`);
 });
-const despawnAll = System.create({ components: { with: [position] } }, (row, { commands }) => { commands.despawn(row.entity); });
+const despawnAll = System.create({ components: { query: Query.create({ with: [position] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
 
 let seen: (readonly [number, number | undefined, string | undefined])[] = [];
-const read = System.create({ readonly: true, components: { with: [position], optional: [velocity, label] } }, row => {
+const read = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity, label] } }, row => {
     seen.push([row[position], row[velocity], row[label]]);
 });
 const sorted = () => [...seen].sort((a, b) => a[0] - b[0]);
@@ -99,25 +99,25 @@ const spawnMarked = System.create(({ commands }) => {
     commands.spawn([position, velocity, marker])({ [position]: 10, [velocity]: 5 });
 });
 // Placed on the markers' thread by reading them.
-const there = System.create({ components: { with: [position, marker], optional: [velocity] } }, row => {
+const there = System.create({ components: { query: Query.create({ with: [position, marker] }), optional: [velocity] } }, row => {
     if (row[marker] === null) row[position] = row[velocity] ?? -1;
 });
 
 // On the markers' thread too, reading the row's own entity through a lookup with an optional component.
-const lookedThere = System.create({ components: { with: [position, marker] }, lookup: { self: { with: [position], optional: [velocity] } } }, (row, { lookup }) => {
+const lookedThere = System.create({ components: { query: Query.create({ with: [position, marker] }) }, lookup: { self: { query: Query.create({ with: [position] }), optional: [velocity] } } }, (row, { lookup }) => {
     if (row[marker] === null) row[position] = lookup.self(row.entity)?.[velocity] ?? -1;
 });
 // An observer system there reads copies of rows across archetypes, which tell which have the optional component.
 let watched: (readonly [number, number | undefined])[] = [];
-const watchThere = System.create({ readonly: true, components: { with: [position], optional: [velocity] } }, row => {
+const watchThere = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     watched.push([row[position], row[velocity]]);
 });
 // A tail there: it writes only its thread's objects, so it runs after the sync point, reading copies of rows.
-const labelThere = System.create({ components: { with: [position, marker], optional: [velocity] } }, row => {
+const labelThere = System.create({ components: { query: Query.create({ with: [position, marker] }), optional: [velocity] } }, row => {
     row[marker] = { text: `${row[position]}:${row[velocity] ?? "none"}` };
 });
 const labels: string[] = [];
-const readLabels = System.create({ components: { with: [marker] } }, row => { labels.push(row[marker]?.text ?? "null"); });
+const readLabels = System.create({ components: { query: Query.create({ with: [marker] }) } }, row => { labels.push(row[marker]?.text ?? "null"); });
 
 /** A world shared with a thread on this one, which claims the thread markers live on. */
 const joined = async (): Promise<{ readonly world: CreatedWorld; readonly remote: Awaited<ReturnType<typeof join>> }> => {
@@ -147,12 +147,12 @@ const spawnApart = System.create(({ commands }) => {
 });
 const nearSeen: unknown[] = [];
 const farSeen: unknown[] = [];
-const fromFar = System.create({ kernel: false, components: { with: [near], optional: [far] } }, row => {
+const fromFar = System.create({ kernel: false, components: { query: Query.create({ with: [near] }), optional: [far] } }, row => {
     const value = row[far];
     nearSeen.push(value);
     row[near] = value ?? -1;
 });
-const fromNear = System.create({ kernel: false, components: { with: [far], optional: [near] } }, row => {
+const fromNear = System.create({ kernel: false, components: { query: Query.create({ with: [far] }), optional: [near] } }, row => {
     const at = row[near];
     farSeen.push([at, row[far]]);
     if (at !== undefined) row[near] = row[far];
@@ -160,13 +160,13 @@ const fromNear = System.create({ kernel: false, components: { with: [far], optio
 const spawnStamped = System.create(({ commands }) => {
     commands.spawn([mark, near])({ [mark]: 0, [near]: 1 });
 });
-const markEither = System.create({ kernel: true, components: { with: [mark], optional: [near, far] } }, row => {
+const markEither = System.create({ kernel: true, components: { query: Query.create({ with: [mark] }), optional: [near, far] } }, row => {
     if (row[near] !== undefined) row[mark] = 1;
     if (row[far] !== undefined) row[mark] = 2;
 });
 const marked: number[] = [];
-const watchStamped = System.create({ readonly: true, components: { with: [mark], changed: [mark] } }, row => { marked.push(row[mark]); });
-const clearNear = System.create({ kernel: false, components: { with: [mark], optional: [near] } }, row => {
+const watchStamped = System.create({ readonly: true, components: { query: Query.create({ with: [mark] }), changed: [mark] } }, row => { marked.push(row[mark]); });
+const clearNear = System.create({ kernel: false, components: { query: Query.create({ with: [mark] }), optional: [near] } }, row => {
     if (row[near] !== undefined) row[near] = undefined;
 });
 
@@ -184,7 +184,7 @@ describe("optional components", () => {
     });
 
     it("are written where an entity has one, and fail their system where it doesn't", async () => {
-        const write = System.create({ components: { with: [position], optional: [velocity] } }, row => {
+        const write = System.create({ components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
             row[velocity] = row[position];
         });
         await using world = inline();
@@ -195,8 +195,8 @@ describe("optional components", () => {
 
     it("pass change filters on other components, and are stamped changed when written", async () => {
         const changed: number[] = [];
-        const watch = System.create({ readonly: true, components: { with: [velocity], changed: [velocity] } }, row => { changed.push(row[velocity]); });
-        const speedUp = System.create({ components: { with: [position], optional: [velocity] } }, row => {
+        const watch = System.create({ readonly: true, components: { query: Query.create({ with: [velocity] }), changed: [velocity] } }, row => { changed.push(row[velocity]); });
+        const speedUp = System.create({ components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
             const speed = row[velocity];
             if (speed !== undefined && row[position] > 50) row[velocity] = speed + 1;
         });
@@ -212,7 +212,7 @@ describe("optional components", () => {
     it("run in an index's order across archetypes that have them and don't", async () => {
         const byOrder = Index.create({ key: [order], sorted: true });
         const ordered: (number | undefined)[] = [];
-        const list = System.create({ readonly: true, components: { with: [position], optional: [velocity] }, order: byOrder }, row => {
+        const list = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity] }, order: byOrder }, row => {
             ordered.push(row[velocity]);
         });
         await using world = inline();
@@ -222,8 +222,8 @@ describe("optional components", () => {
     });
 
     it("conflict with systems using them as members do", () => {
-        const writes = System.create({ components: { with: [position], optional: [velocity] } }, row => { row[velocity] = 0; });
-        const reads = System.create({ components: { with: [velocity, position] } }, row => { row[position] = row[velocity]; });
+        const writes = System.create({ components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => { row[velocity] = 0; });
+        const reads = System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, row => { row[position] = row[velocity]; });
         expect(() => System.create([writes, reads])).toThrow();
     });
 
@@ -284,7 +284,7 @@ describe("optional components", () => {
         }
     });
 
-    it("are read by removed systems where an entity had them, never deciding a stop", async () => {
+    it("are read by exited systems where an entity had them, never deciding a stop", async () => {
         await using world = inline();
         world.add(removedHere);
         await world.run(spawn);
@@ -293,7 +293,7 @@ describe("optional components", () => {
         expect(stopped.sort()).toEqual(["100:50", "10:5", "1:none"]);
     });
 
-    it("are read by removed systems on a joined thread where an entity had them", async () => {
+    it("are read by exited systems on a joined thread where an entity had them", async () => {
         const { world, remote } = await joined();
         world.add(removedThere);
         await world.run(spawnMarked);

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -30,7 +31,7 @@ const spawn = System.create({}, ({ commands }) => {
     spawned = [];
     for (let i = 0; i < 100; i++) spawned.push(commands.spawn([heat, rate])({ [heat]: i, [rate]: 1 }));
 });
-const warm = System.create({ kernel: "gpu", components: { with: [rate, heat] } }, row => {
+const warm = System.create({ kernel: "gpu", components: { query: Query.create({ with: [rate, heat] }) } }, row => {
     row[heat] = row[heat] + row[rate] * 100;
 });
 
@@ -47,7 +48,7 @@ describe("observers of GPU kernels' writes", () => {
         const world = createWorld({ [workers]: 0, [gpuDevice]: await device() });
         await world.run(spawn);
         const seen: unknown[] = [];
-        const stop = entity(world, spawned[1], { required: [heat] })(value => seen.push(value));
+        const stop = entity(world, spawned[1], Query.create({ with: [heat] }))(value => seen.push(value));
         await settle(world);
         expect(seen).toEqual([{ [heat]: 1 }]);
         await world.run(warm);
@@ -56,8 +57,8 @@ describe("observers of GPU kernels' writes", () => {
         // Nothing observes heat during this run, so its writes stay on the GPU, and a first value waits for the readback.
         await world.run(warm);
         const later: unknown[] = [];
-        entity(world, spawned[2], { required: [heat] })(value => later.push(value));
-        expect(await toPromise(entity(world, spawned[3], { required: [heat] }))).toEqual({ [heat]: 203 });
+        entity(world, spawned[2], Query.create({ with: [heat] }))(value => later.push(value));
+        expect(await toPromise(entity(world, spawned[3], Query.create({ with: [heat] })))).toEqual({ [heat]: 203 });
         await settle(world);
         expect(later).toEqual([{ [heat]: 202 }]);
         await world.dispose();
@@ -67,12 +68,12 @@ describe("observers of GPU kernels' writes", () => {
         const world = createWorld({ [workers]: 0, [gpuDevice]: await device() });
         await world.run(spawn);
         const counts: number[] = [];
-        count(world, { required: [heat], where: { [heat]: { ">=": 100 } } })(value => counts.push(value));
+        count(world, Query.create({ with: [heat], where: { [heat]: { ">=": 100 } } }))(value => counts.push(value));
         await settle(world);
         await world.run(warm);
         expect(counts).toEqual([0, 100]);
         await world.run(warm);
-        const hot = await toPromise(select(world, { required: [heat], where: { [heat]: { ">=": 250 } } }));
+        const hot = await toPromise(select(world, Query.create({ with: [heat], where: { [heat]: { ">=": 250 } } })));
         expect(new Set(hot)).toEqual(new Set(spawned.slice(50)));
         await world.dispose();
     });
@@ -83,9 +84,9 @@ describe("observers of GPU kernels' writes", () => {
         await world.run(warm);
         const running = world.run(warm);
         const seen: unknown[] = [];
-        entity(world, spawned[0], { required: [heat] })(value => seen.push(value));
+        entity(world, spawned[0], Query.create({ with: [heat] }))(value => seen.push(value));
         const counts: number[] = [];
-        count(world, { required: [heat], where: { [heat]: { ">=": 50 } } })(value => counts.push(value));
+        count(world, Query.create({ with: [heat], where: { [heat]: { ">=": 50 } } }))(value => counts.push(value));
         await running;
         // Queued after the first values, so they've come by its end.
         await world.run(idle);

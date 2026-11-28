@@ -6,7 +6,7 @@ import { resolveBinding, type Link } from './link.js';
 import type { Module, ModuleBinding } from './module-scope.js';
 import { frameIn } from './module-value.js';
 
-// What a `where` predicate may read: its value, the world's resources, literals, and module-scope constants and pure
+// What a `filter` predicate may read: its value, the world's resources, literals, and module-scope constants and pure
 // functions. The world runs it as written whenever a resource it reads changed, so anything else that may change, a
 // module variable, a closure over a function's state or a global, would make its cached result wrong.
 
@@ -55,7 +55,7 @@ const freeNames = (fn: Node): ReadonlyMap<string, Node> => {
     }
     const free = new Map<string, Node>();
     const visit = (node: Node, parent: Node | undefined): void => {
-        if (node.type === "ThisExpression") fail(node, "a where predicate reads its value and resources, never this");
+        if (node.type === "ThisExpression") fail(node, "a filter predicate reads its value and resources, never this");
         if (node.type === "Identifier" && !isName(node, parent) && !declared.has(node.name) && !free.has(node.name)) free.set(node.name, node);
         for (const child of children(node)) visit(child, node);
     };
@@ -116,7 +116,7 @@ const checkEffects = (fn: Node, global: (name: string) => boolean, imported: (na
     };
     const written = (target: Node): void => {
         if (target.type === "MemberExpression") {
-            if (!isOwn(target)) fail(target, `a where predicate writes through ${textOf(rootOf(target))}, which it only reads`);
+            if (!isOwn(target)) fail(target, `a filter predicate writes through ${textOf(rootOf(target))}, which it only reads`);
             return;
         }
         if (target.type === "ObjectPattern" || target.type === "ArrayPattern" || target.type === "AssignmentPattern" || target.type === "RestElement") {
@@ -126,7 +126,7 @@ const checkEffects = (fn: Node, global: (name: string) => boolean, imported: (na
     };
     const visit = (node: Node): void => {
         switch (node.type) {
-            case "ImportExpression": return fail(node, "a where predicate imports a module, which may run anything");
+            case "ImportExpression": return fail(node, "a filter predicate imports a module, which may run anything");
             case "AssignmentExpression": written(node.left); break;
             case "UpdateExpression": written(node.argument); break;
             case "UnaryExpression": if (node.operator === "delete") written(node.argument); break;
@@ -136,7 +136,7 @@ const checkEffects = (fn: Node, global: (name: string) => boolean, imported: (na
                 if (object.type === "Identifier" && !declared.has(object.name) && global(object.name)) {
                     const members = pureMembers.get(object.name);
                     const name = memberName(node);
-                    if (members !== undefined && (name === null || !members.has(name))) fail(node, `a where predicate reads ${textOf(node)}, which isn't pure`);
+                    if (members !== undefined && (name === null || !members.has(name))) fail(node, `a filter predicate reads ${textOf(node)}, which isn't pure`);
                 }
                 break;
             }
@@ -148,7 +148,7 @@ const checkEffects = (fn: Node, global: (name: string) => boolean, imported: (na
                     // A namespace global's members are pure where they're read, above.
                     const free = root === callee.object && root.type === "Identifier" && !declared.has(root.name);
                     const namespace = free && ((global(root.name) && pureMembers.has(root.name)) || imported(root.name));
-                    if (!namespace && mutates(name)) fail(callee, `a where predicate calls ${textOf(callee)}, which may change what it reads`);
+                    if (!namespace && mutates(name)) fail(callee, `a filter predicate calls ${textOf(callee)}, which may change what it reads`);
                 }
                 break;
             }
@@ -183,11 +183,11 @@ export const checkPredicate = (fn: Node, module: Module, link: Link | null, oute
             return kind === "import" || kind === "importNamespace";
         });
         for (const [name, reference] of freeNames(node)) {
-            if (around.has(name)) fail(reference, `a where predicate reads ${name}, which a function around it declares and may change; read only its value, resources and module-scope constants`);
+            if (around.has(name)) fail(reference, `a filter predicate reads ${name}, which a function around it declares and may change; read only its value, resources and module-scope constants`);
             const binding = at.bindings.get(name);
             if (binding === undefined) {
                 if (pureGlobals.has(name)) continue;
-                fail(reference, `a where predicate reads the global ${name}, which may change; read only its value, resources and module-scope constants`);
+                fail(reference, `a filter predicate reads the global ${name}, which may change; read only its value, resources and module-scope constants`);
             }
             else definition(reference, name, binding, at);
         }
@@ -198,45 +198,45 @@ export const checkPredicate = (fn: Node, module: Module, link: Link | null, oute
                 const { init } = binding;
                 if (isLiteral(init) || isSymbolCall(init)) return;
                 if (init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression") {
-                    if (init.async || init.generator) fail(reference, `a where predicate calls ${name}, which isn't a plain function`);
+                    if (init.async || init.generator) fail(reference, `a filter predicate calls ${name}, which isn't a plain function`);
                     return void within(reference, frameIn(at, name), () => check(init, at, new Set()));
                 }
-                return fail(reference, `a where predicate reads ${name}, which holds values that may change; read only its value, resources and module-scope constants`);
+                return fail(reference, `a filter predicate reads ${name}, which holds values that may change; read only its value, resources and module-scope constants`);
             }
             case "function": {
                 const { node } = binding;
-                if (!isNamed(node)) return fail(reference, `a where predicate calls ${name}, which the build can't read`);
+                if (!isNamed(node)) return fail(reference, `a filter predicate calls ${name}, which the build can't read`);
                 return void within(reference, frameIn(at, name), () => check(node, at, new Set()));
             }
             case "import": case "importNamespace": {
                 if (link === null) {
                     if (packageSpecifier(binding.specifier)) return;
-                    return fail(reference, `a where predicate reads ${name}, imported from a module this build doesn't read`);
+                    return fail(reference, `a filter predicate reads ${name}, imported from a module this build doesn't read`);
                 }
                 const resolved = resolveBinding(link, at, name, binding);
                 if (resolved.kind === "namespace" || (resolved.kind === "binding" && link.packages.packagePathOf(resolved.module.file)?.startsWith("interface/") === true)) {
                     // The package's own namespaces and functions are fixed.
                     if (resolved.kind === "namespace" ? link.packages.packagePathOf(resolved.file)?.startsWith("interface/") === true : true) return;
-                    return fail(reference, `a where predicate reads the namespace ${name}, whose members the build doesn't check`);
+                    return fail(reference, `a filter predicate reads the namespace ${name}, whose members the build doesn't check`);
                 }
-                if (resolved.kind === "error") return fail(reference, `a where predicate reads ${name}, which the build can't read: ${resolved.error}`);
+                if (resolved.kind === "error") return fail(reference, `a filter predicate reads ${name}, which the build can't read: ${resolved.error}`);
                 return void within(reference, frameIn(resolved.module, resolved.name), () => definition(reference, resolved.name, resolved.binding, resolved.module));
             }
             case "other":
-                return fail(reference, `a where predicate reads ${name}, a module variable that may change; read only its value, resources and module-scope constants`);
+                return fail(reference, `a filter predicate reads ${name}, a module variable that may change; read only its value, resources and module-scope constants`);
         }
     };
     check(fn, module, outer);
 };
 
-/** The predicates of a declaration's `components.where`: each value that's a function in place or a module function by name. */
+/** The predicates of a declaration's `components.filter`: each value that's a function in place or a module function by name. */
 export const predicatesOf = (declaration: ObjectExpression, module: Module): readonly Node[] => {
     const components = declaration.properties.find(property => property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === "components");
     if (components?.type !== "Property" || components.value.type !== "ObjectExpression") return [];
-    const where = components.value.properties.find(property => property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === "where");
-    if (where?.type !== "Property" || where.value.type !== "ObjectExpression") return [];
+    const filter = components.value.properties.find(property => property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === "filter");
+    if (filter?.type !== "Property" || filter.value.type !== "ObjectExpression") return [];
     const predicates: Node[] = [];
-    for (const property of where.value.properties) {
+    for (const property of filter.value.properties) {
         if (property.type !== "Property") continue;
         const { value } = property;
         if (isFunction(value)) predicates.push(value);

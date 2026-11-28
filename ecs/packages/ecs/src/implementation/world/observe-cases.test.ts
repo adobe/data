@@ -3,11 +3,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "../index.js";
 import { Observe } from "../../observe/index.js";
 import { settle } from "./observe.test-helper.js";
 import { catchOutOfBand, runReported } from "./outcomes.test-helper.js";
 import type { F32 } from "../../interface/math/index.js";
+
+type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
+const typeCheck = <_T extends true>() => { };
 
 // The observer factories of `src/observe`. Each case subscribes, settles, then expects, so it holds whenever a first
 // value comes.
@@ -35,7 +39,7 @@ const raise = System.create({}, ({ resources }, input: { readonly by: number }) 
 });
 const touchOther = System.create({}, ({ resources }) => { resources[other] += 1; });
 const spawn = System.create({}, ({ commands }) => { commands.spawn([weight])({ [weight]: 2 }); });
-const sum = System.create({ components: { with: [weight] } }, (row, { reduce }) => { reduce[total](row[weight]); });
+const sum = System.create({ components: { query: Query.create({ with: [weight] }) } }, (row, { reduce }) => { reduce[total](row[weight]); });
 const keep = System.create({}, ({ resources }) => { resources[level] = resources[level] + 0; });
 
 /** Errors thrown out of band while `catching` runs, as uncaught errors would be, caught instead. */
@@ -80,12 +84,12 @@ declare module "@adobe/ecs" {
 let target = Entity.none;
 const create = System.create({}, ({ commands }) => { target = commands.spawn([weight, heat])({ [weight]: 1, [heat]: 0 }); });
 const despawn = System.create({}, ({ commands }) => { commands.despawn(target); });
-const weigh = System.create({ components: { with: [weight], not: [filler] } }, row => {
+const weigh = System.create({ components: { query: Query.create({ with: [weight], not: [filler] }) } }, row => {
     row[weight] += 1;
     row[weight] += 1;
 });
-const warm = System.create({ components: { with: [heat] } }, row => { row[heat] += 1; });
-const double = System.create({ kernel: true, components: { with: [heat] } }, row => { row[heat] = row[heat] * 2 + 1; });
+const warm = System.create({ components: { query: Query.create({ with: [heat] }) } }, row => { row[heat] += 1; });
+const double = System.create({ kernel: true, components: { query: Query.create({ with: [heat] }) } }, row => { row[heat] = row[heat] * 2 + 1; });
 const addTag = System.create({}, ({ commands }) => { commands.add(target, tag, true); });
 const removeTag = System.create({}, ({ commands }) => { commands.remove(target, tag); });
 const removeWeight = System.create({}, ({ commands }) => { commands.remove(target, weight); });
@@ -118,10 +122,10 @@ const swap = System.create({}, ({ commands }) => {
 });
 const mark = System.create({}, ({ commands }) => { commands.add(roster[0], marker, true); });
 const leave = System.create({}, ({ commands }) => { commands.despawn(roster[1]); });
-const score10 = System.create({ components: { with: [score] } }, row => { row[score] += 10; });
-const nudge = System.create({ components: { with: [score] } }, row => { row[score] += 0; });
-const invert = System.create({ components: { with: [score] } }, row => { row[score] = -row[score]; });
-const invertKernel = System.create({ kernel: true, components: { with: [score] } }, row => { row[score] = 0 - row[score]; });
+const score10 = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] += 10; });
+const nudge = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] += 0; });
+const invert = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = -row[score]; });
+const invertKernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => { row[score] = 0 - row[score]; });
 /** Swaps the bench like `swap`, then despawns more entities than the journal holds, so it drops the swap's entries. */
 const swapAndCrowd = System.create({}, ({ commands }) => {
     commands.add(roster[0], benched, true);
@@ -145,9 +149,15 @@ declare module "@adobe/ecs" {
 
 
 const coarse = Symbol("observeCasesTest/coarse");
+const spot = Symbol("observeCasesTest/spot");
+const title = Symbol("observeCasesTest/title");
+const side = Symbol("observeCasesTest/side");
 declare module "@adobe/ecs" {
     interface Components {
+        [side]: { type: "left" | "right"; shared: true };
         [coarse]: { type: F32 };
+        [spot]: { type: { readonly x: number; readonly y: number } };
+        [title]: { type: string };
     }
 }
 // Kept at 32 bits, so a 64-bit bound may fall between two values it keeps.
@@ -155,7 +165,7 @@ let coarseValues: readonly number[] = [];
 const spawnCoarse = System.create({}, ({ commands }) => {
     for (const each of coarseValues) commands.spawn([coarse])({ [coarse]: each });
 });
-const shiftCoarse = System.create({ components: { with: [coarse] } }, row => { row[coarse] = row[coarse] + 0.1; });
+const shiftCoarse = System.create({ components: { query: Query.create({ with: [coarse] }) } }, row => { row[coarse] = row[coarse] + 0.1; });
 
 type Condition = number | { readonly "<"?: number; readonly ">"?: number; readonly "<="?: number; readonly ">="?: number; readonly "=="?: number; readonly "!="?: number };
 
@@ -302,7 +312,7 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { required: [weight], optional: [tag] })(value => seen.push(value));
+        entity(world, target, Query.create({ with: [weight] }), { optional: [tag] })(value => seen.push(value));
         await settle(world);
         expect(seen).toEqual([{ [weight]: 1 }]);
         await world.run(weigh);
@@ -315,7 +325,7 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { optional: [flag] })(value => seen.push(value));
+        entity(world, target, Query.create({}), { optional: [flag] })(value => seen.push(value));
         await settle(world);
         await world.run(addFlag);
         await world.run(warm);
@@ -326,7 +336,7 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { required: [weight], optional: [heat, tag] })(value => seen.push(value));
+        entity(world, target, Query.create({ with: [weight] }), { optional: [heat, tag] })(value => seen.push(value));
         await settle(world);
         await world.run(addTag);
         await world.run(removeWeight);
@@ -340,7 +350,7 @@ describe("observing entities", () => {
         await world.run(create);
         const despawned = target;
         const seen: unknown[] = [];
-        entity(world, despawned, { required: [heat] })(value => seen.push(value));
+        entity(world, despawned, Query.create({ with: [heat] }))(value => seen.push(value));
         await settle(world);
         await world.run(despawn);
         await world.run(create);
@@ -349,7 +359,7 @@ describe("observing entities", () => {
         await world.run(warm);
         expect(seen).toEqual([{ [heat]: 0 }, null]);
         const reused: unknown[] = [];
-        entity(world, target, { required: [heat] })(value => reused.push(value));
+        entity(world, target, Query.create({ with: [heat] }))(value => reused.push(value));
         await settle(world);
         await world.run(warm);
         expect(reused).toEqual([{ [heat]: 1 }, { [heat]: 2 }]);
@@ -360,7 +370,7 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { optional: [weight, heat, tag] })(value => seen.push(value));
+        entity(world, target, Query.create({}), { optional: [weight, heat, tag] })(value => seen.push(value));
         await settle(world);
         await world.run(warm);
         await world.run(addTag);
@@ -383,7 +393,7 @@ describe("observing entities", () => {
         await world.run(create);
         await world.run(double);
         const seen: unknown[] = [];
-        entity(world, target, { required: [heat] })(value => seen.push(value));
+        entity(world, target, Query.create({ with: [heat] }))(value => seen.push(value));
         await settle(world);
         await world.run(double);
         await world.run(weigh);
@@ -396,11 +406,11 @@ describe("observing entities", () => {
         await world.run(create);
         const seen: string[] = [];
         let stopSecond = (): void => {};
-        entity(world, target, { required: [weight] })(value => {
+        entity(world, target, Query.create({ with: [weight] }))(value => {
             seen.push(`first ${value?.[weight]}`);
             if (value !== null && value[weight] > 1) stopSecond();
         });
-        stopSecond = entity(world, target, { required: [weight] })(value => seen.push(`second ${value?.[weight]}`));
+        stopSecond = entity(world, target, Query.create({ with: [weight] }))(value => seen.push(`second ${value?.[weight]}`));
         await settle(world);
         expect((await runReported(world, weigh)).failures).toEqual([]);
         expect((await runReported(world, weigh)).failures).toEqual([]);
@@ -412,8 +422,8 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { required: [weight] })(value => {
-            if (value?.[weight] === 3) entity(world, target, { required: [weight] })(later => seen.push(later));
+        entity(world, target, Query.create({ with: [weight] }))(value => {
+            if (value?.[weight] === 3) entity(world, target, Query.create({ with: [weight] }))(later => seen.push(later));
         });
         await settle(world);
         await world.run(weigh);
@@ -425,10 +435,10 @@ describe("observing entities", () => {
         await using world = createWorld();
         await world.run(create);
         const seen: unknown[] = [];
-        entity(world, target, { required: [weight] })(value => {
+        entity(world, target, Query.create({ with: [weight] }))(value => {
             if (value !== null && value[weight] > 1) throw new Error("observer failed");
         });
-        entity(world, target, { required: [weight] })(value => seen.push(value));
+        entity(world, target, Query.create({ with: [weight] }))(value => seen.push(value));
         await settle(world);
         using reported = catchOutOfBand();
         await world.run(weigh);
@@ -441,9 +451,9 @@ describe("observing entities", () => {
         await world.run(create);
         const seen: unknown[] = [];
         const subscribe = System.create({}, () => {
-            entity(world, target, { required: [weight] })(value => seen.push(value));
+            entity(world, target, Query.create({ with: [weight] }))(value => seen.push(value));
         });
-        const later = System.create({ components: { with: [weight] }, after: [subscribe] }, row => { row[weight] += 2; });
+        const later = System.create({ components: { query: Query.create({ with: [weight] }) }, after: [subscribe] }, row => { row[weight] += 2; });
         await world.run(System.create({ systems: [subscribe, later] }));
         await settle(world);
         await world.run(warm);
@@ -456,7 +466,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [score], not: [benched] })(entities => seen.push(entities));
+        select(world, Query.create({ with: [score], not: [benched] }))(entities => seen.push(entities));
         await settle(world);
         expect(seen).toEqual([[roster[0], roster[1]]]);
         await world.run(join);
@@ -469,7 +479,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         let notified = 0;
-        select(world, { required: [score], not: [benched] })(() => notified++);
+        select(world, Query.create({ with: [score], not: [benched] }))(() => notified++);
         await settle(world);
         await world.run(score10);
         await world.run(mark);
@@ -481,7 +491,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [score], not: [benched] })(entities => seen.push(entities));
+        select(world, Query.create({ with: [score], not: [benched] }))(entities => seen.push(entities));
         await settle(world);
         await world.run(swap);
         expect(seen.map(entities => new Set(entities))).toEqual([new Set([roster[0], roster[1]]), new Set([roster[1], roster[2]])]);
@@ -491,7 +501,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: number[] = [];
-        count(world, { required: [score] })(value => seen.push(value));
+        count(world, Query.create({ with: [score] }))(value => seen.push(value));
         await settle(world);
         await world.run(leave);
         await world.run(score10);
@@ -503,7 +513,7 @@ describe("observing queries", () => {
         await world.run(players);
         await world.run(crowdUp);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [score], not: [benched] })(entities => seen.push(entities));
+        select(world, Query.create({ with: [score], not: [benched] }))(entities => seen.push(entities));
         await settle(world);
         await world.run(swapAndCrowd);
         expect(seen.map(entities => new Set(entities))).toEqual([new Set([roster[0], roster[1]]), new Set([roster[1], roster[2]])]);
@@ -513,7 +523,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [score], where: { [score]: { ">": 1 } } })(entities => seen.push(entities));
+        select(world, Query.create({ with: [score], where: { [score]: { ">": 1 } } }))(entities => seen.push(entities));
         await settle(world);
         await world.run(nudge);
         await world.run(invert);
@@ -526,7 +536,7 @@ describe("observing queries", () => {
         await world.run(players);
         await world.run(invertKernel);
         const seen: number[] = [];
-        count(world, { required: [score], where: { [score]: { ">": 0 } } })(value => seen.push(value));
+        count(world, Query.create({ with: [score], where: { [score]: { ">": 0 } } }))(value => seen.push(value));
         await settle(world);
         await world.run(invertKernel);
         await world.run(nudge);
@@ -538,7 +548,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [score], order: { [score]: false } })(entities => seen.push(entities));
+        select(world, Query.create({ with: [score] }), { order: { [score]: false } })(entities => seen.push(entities));
         await settle(world);
         await world.run(score10);
         await world.run(invert);
@@ -550,9 +560,9 @@ describe("observing queries", () => {
         await world.run(raise, { by: 1 });
         await world.run(players);
         const seen: number[] = [];
-        count(world, {})(value => seen.push(value));
+        count(world, Query.create({}))(value => seen.push(value));
         const selected: (readonly Entity[])[] = [];
-        select(world, { not: [benched] })(entities => selected.push(entities));
+        select(world, Query.create({ not: [benched] }))(entities => selected.push(entities));
         await settle(world);
         expect(seen).toEqual([3]);
         expect(selected).toEqual([[roster[0], roster[1]]]);
@@ -562,7 +572,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         await world.run(players);
         const seen: number[] = [];
-        count(world, { required: [score], not: [benched] })(value => seen.push(value));
+        count(world, Query.create({ with: [score], not: [benched] }))(value => seen.push(value));
         await settle(world);
         await world.run(swap);
         await world.run(join);
@@ -574,9 +584,9 @@ describe("observing queries", () => {
         await world.run(players);
         const seen: number[] = [];
         const subscribe = System.create({}, () => {
-            count(world, { required: [score], where: { [score]: { "<": 0 } } })(value => seen.push(value));
+            count(world, Query.create({ with: [score], where: { [score]: { "<": 0 } } }))(value => seen.push(value));
         });
-        const later = System.create({ components: { with: [score] }, after: [subscribe] }, row => { row[score] = -row[score]; });
+        const later = System.create({ components: { query: Query.create({ with: [score] }) }, after: [subscribe] }, row => { row[score] = -row[score]; });
         await world.run(System.create({ systems: [subscribe, later] }));
         await settle(world);
         expect(seen).toEqual([3]);
@@ -585,11 +595,11 @@ describe("observing queries", () => {
     it("reports one that throws during a run, and stops one stopped", async () => {
         await using world = createWorld();
         await world.run(players);
-        count(world, { required: [score, benched] })(value => {
+        count(world, Query.create({ with: [score, benched] }))(value => {
             if (value > 1) throw new Error("observer failed");
         });
         const seen: number[] = [];
-        const stop = count(world, { required: [score, benched] })(value => seen.push(value));
+        const stop = count(world, Query.create({ with: [score, benched] }))(value => seen.push(value));
         await settle(world);
         using reported = catchOutOfBand();
         await world.run(bench);
@@ -604,7 +614,7 @@ describe("observing queries", () => {
         await using world = createWorld();
         ranks = [5, 3, 9, 0, 7, 1].map((value, index) => [value, 0, index % 2 === 0]);
         await world.run(rankAll);
-        const all = await toPromise(select(world, { required: [rank] }));
+        const all = await toPromise(select(world, Query.create({ with: [rank] })));
         expect(all).toEqual([...ranked].sort(byIndex));
     });
 
@@ -616,9 +626,9 @@ describe("observing queries", () => {
         const zeros = ranked.filter(entity => ranks[ranked.indexOf(entity)][0] === 0);
         const ones = ranked.filter(entity => ranks[ranked.indexOf(entity)][0] === 1);
         for (const ascending of [true, false]) {
-            const sorted = await toPromise(select(world, { required: [rank], order: { [rank]: ascending } }));
+            const sorted = await toPromise(select(world, Query.create({ with: [rank] }), { order: { [rank]: ascending } }));
             expect(sorted).toEqual(ascending ? [...zeros, ...ones] : [...ones, ...zeros]);
-            const paged = await toPromise(select(world, { required: [rank], order: { [rank]: ascending }, page: { offset: 1, limit: 3 } }));
+            const paged = await toPromise(select(world, Query.create({ with: [rank] }), { order: { [rank]: ascending }, page: { offset: 1, limit: 3 } }));
             expect(paged).toEqual(sorted.slice(1, 4));
         }
     });
@@ -630,7 +640,7 @@ describe("observing a page of a query", () => {
         ranks = [5, 3, 9, 0, 7, 1, 8, 2, 6, 4].map(value => [value, 0, false]);
         await world.run(rankAll);
         const byRank = [3, 5, 7, 1, 9, 0, 8, 4, 6, 2].map(index => ranked[index]);
-        const page = (offset: number, limit: number): Promise<readonly Entity[]> => toPromise(select(world, { required: [rank], order: { [rank]: true }, page: { offset, limit } }));
+        const page = (offset: number, limit: number): Promise<readonly Entity[]> => toPromise(select(world, Query.create({ with: [rank] }), { order: { [rank]: true }, page: { offset, limit } }));
         expect(await page(0, 3)).toEqual(byRank.slice(0, 3));
         expect(await page(3, 3)).toEqual(byRank.slice(3, 6));
         expect(await page(9, 3)).toEqual(byRank.slice(9));
@@ -642,12 +652,12 @@ describe("observing a page of a query", () => {
         await using world = createWorld();
         ranks = [5, 3, 9, 0, 7, 1, 8, 2, 6, 4].map((value, index) => [value, 0, index % 3 === 0]);
         await world.run(rankAll);
-        let all = await toPromise(select(world, { required: [rank], where: { [rank]: { ">": 1 } } }));
-        let paged = await toPromise(select(world, { required: [rank], where: { [rank]: { ">": 1 } }, page: { offset: 2, limit: 4 } }));
+        let all = await toPromise(select(world, Query.create({ with: [rank], where: { [rank]: { ">": 1 } } })));
+        let paged = await toPromise(select(world, Query.create({ with: [rank], where: { [rank]: { ">": 1 } } }), { page: { offset: 2, limit: 4 } }));
         expect(all).toHaveLength(8);
         expect(paged).toEqual(all.slice(2, 6));
-        all = await toPromise(select(world, { required: [rank] }));
-        paged = await toPromise(select(world, { required: [rank], page: { offset: 7, limit: 2 } }));
+        all = await toPromise(select(world, Query.create({ with: [rank] })));
+        paged = await toPromise(select(world, Query.create({ with: [rank] }), { page: { offset: 7, limit: 2 } }));
         expect(paged).toEqual(all.slice(7, 9));
     });
 
@@ -656,7 +666,7 @@ describe("observing a page of a query", () => {
         ranks = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(value => [value, 0, false]);
         await world.run(rankAll);
         const seen: (readonly Entity[])[] = [];
-        select(world, { required: [rank], order: { [rank]: true }, page: { offset: 1, limit: 3 } })(entities => seen.push(entities));
+        select(world, Query.create({ with: [rank] }), { order: { [rank]: true }, page: { offset: 1, limit: 3 } })(entities => seen.push(entities));
         await settle(world);
         reranks = [[8, 7.5], [9, 20]];
         await world.run(rerank);
@@ -681,11 +691,11 @@ describe("observing a page of a query", () => {
         await world.run(rankAll);
         const order = { [rank]: true, [second]: false };
         let full: readonly Entity[] = [];
-        select(world, { required: [rank, second], order })(entities => { full = entities; });
+        select(world, Query.create({ with: [rank, second] }), { order })(entities => { full = entities; });
         const pages = [[0, 10], [0, 1], [7, 25], [123, 60], [290, 40], [0, 300], [0, 1000], [350, 5], [40, 0]];
         const latest = pages.map((): readonly Entity[] => []);
         pages.forEach(([offset, limit], index) => {
-            select(world, { required: [rank, second], order, page: { offset, limit } })(entities => { latest[index] = entities; });
+            select(world, Query.create({ with: [rank, second] }), { order, page: { offset, limit } })(entities => { latest[index] = entities; });
         });
         await settle(world);
         const check = (): void => pages.forEach(([offset, limit], index) => expect(latest[index]).toEqual(full.slice(offset, offset + limit)));
@@ -700,11 +710,11 @@ describe("observing a page of a query", () => {
         }
         for (const ascending of [false, true]) {
             const one = { [rank]: ascending };
-            full = await toPromise(select(world, { required: [rank], order: one }));
-            expect(await toPromise(select(world, { required: [rank], order: one, page: { offset: 13, limit: 77 } }))).toEqual(full.slice(13, 90));
-            const filtered = await toPromise(select(world, { required: [rank], where: { [rank]: { "<": 4 } }, order: one }));
+            full = await toPromise(select(world, Query.create({ with: [rank] }), { order: one }));
+            expect(await toPromise(select(world, Query.create({ with: [rank] }), { order: one, page: { offset: 13, limit: 77 } }))).toEqual(full.slice(13, 90));
+            const filtered = await toPromise(select(world, Query.create({ with: [rank], where: { [rank]: { "<": 4 } } }), { order: one }));
             expect(filtered).toEqual(full.filter(entity => current[ranked.indexOf(entity)] < 4));
-            expect(await toPromise(select(world, { required: [rank], where: { [rank]: { "<": 4 } }, order: one, page: { offset: 5, limit: 20 } }))).toEqual(filtered.slice(5, 25));
+            expect(await toPromise(select(world, Query.create({ with: [rank], where: { [rank]: { "<": 4 } } }), { order: one, page: { offset: 5, limit: 20 } }))).toEqual(filtered.slice(5, 25));
         }
     });
 
@@ -717,14 +727,14 @@ describe("observing a page of a query", () => {
         const counts = conditions.map(() => -1);
         const selections = conditions.map((): readonly Entity[] => []);
         conditions.forEach((condition, k) => {
-            count(world, { required: [coarse], where: { [coarse]: condition } })(value => { counts[k] = value; });
-            select(world, { required: [coarse], where: { [coarse]: condition } })(value => { selections[k] = value; });
+            count(world, Query.create({ with: [coarse], where: { [coarse]: condition } }))(value => { counts[k] = value; });
+            select(world, Query.create({ with: [coarse], where: { [coarse]: condition } }))(value => { selections[k] = value; });
         });
         await settle(world);
         for (let round = 0; round < 3; round++) {
             // What each condition passes of every value, read one by one.
-            const all = await toPromise(select(world, { required: [coarse] }));
-            const values = await Promise.all(all.map(async each => (await toPromise(entity(world, each, { required: [coarse] })))?.[coarse] ?? Number.NaN));
+            const all = await toPromise(select(world, Query.create({ with: [coarse] })));
+            const values = await Promise.all(all.map(async each => (await toPromise(entity(world, each, Query.create({ with: [coarse] }))))?.[coarse] ?? Number.NaN));
             conditions.forEach((condition, k) => {
                 const passing = all.filter((_, i) => passesCondition(values[i], condition));
                 expect([k, counts[k]]).toEqual([k, passing.length]);
@@ -734,19 +744,62 @@ describe("observing a page of a query", () => {
         }
     });
 
-    it("leaves count the total", async () => {
-        await using world = createWorld();
-        ranks = [0, 1, 2, 3, 4].map(value => [value, 0, false]);
-        await world.run(rankAll);
-        // Not a literal, so its page passes the type: count ignores it.
-        const paged = { required: [rank], page: { offset: 1, limit: 2 } } as const;
-        expect(await toPromise(count(world, paged))).toBe(5);
-    });
-
     it("throws when subscribing with an offset or limit that isn't a non-negative integer", async () => {
         await using world = createWorld();
         for (const page of [{ offset: -1, limit: 1 }, { offset: 1.5, limit: 1 }, { offset: 0, limit: -1 }, { offset: 0, limit: Number.NaN }]) {
-            expect(() => select(world, { required: [rank], page })(() => {})).toThrow("page");
+            expect(() => select(world, Query.create({ with: [rank] }), { page })(() => {})).toThrow("page");
         }
+    });
+});
+
+describe("observing a query's row where", () => {
+    const spots = [[0, 1, "b"], [1, 1, "a"], [2, 5, "ab"], [3, 1, "c"]] as const;
+    const spawnSpots = System.create(({ commands }) => {
+        for (const [x, y, text] of spots) commands.spawn([spot, title])({ [spot]: { x, y }, [title]: text });
+    });
+
+    it("matches part of a struct, comparisons of strings and !=, its where's keys required", async () => {
+        await using world = createWorld({ [workers]: 0 });
+        await world.run(spawnSpots);
+        const all = await toPromise(select(world, Query.create({ with: [spot] })));
+        expect(await toPromise(select(world, Query.create({ where: { [spot]: { y: 1 } } })))).toEqual([all[0], all[1], all[3]]);
+        expect(await toPromise(select(world, Query.create({ where: { [spot]: { y: 1, x: { "!=": 1 } } } })))).toEqual([all[0], all[3]]);
+        expect(await toPromise(select(world, Query.create({ where: { [title]: { ">=": "a", "<": "b" } } }), { order: { [title]: false } }))).toEqual([all[2], all[1]]);
+        expect(await toPromise(count(world, Query.create({ where: { [title]: { "==": "c" } } })))).toBe(1);
+        expect(await toPromise(count(world, Query.create({ with: [spot], where: { [title]: { "!=": "c" } } })))).toBe(3);
+    });
+
+    it("throws for a row query given to an entity observer", async () => {
+        await using world = createWorld({ [workers]: 0 });
+        // @ts-expect-error an entity's query is an archetype query
+        expect(() => entity(world, Entity.none, Query.create({ where: { [title]: "a" } }))).toThrow("Observe.entity takes an archetype query");
+    });
+});
+
+describe("observing an entity through a query's where", () => {
+    let steps: ((commands: System.Commands) => void)[] = [];
+    const edit = System.create({}, ({ commands }, input: { readonly step: number }) => { steps[input.step]?.(commands); });
+    const step = (world: ReturnType<typeof createWorld>, run: (commands: System.Commands) => void) => {
+        steps = [...steps, run];
+        return world.run(edit, { step: steps.length - 1 });
+    };
+
+    it("gives its values while its archetype holds the where's values, and null otherwise", async () => {
+        await using world = createWorld({ [workers]: 0 });
+        let subject = Entity.none;
+        await step(world, commands => { subject = commands.spawn([title, side], { [side]: "left" })({ [title]: "a" }); });
+        const observed = entity(world, subject, Query.create({ with: [title], where: { [side]: "left" } }));
+        const values: unknown[] = [];
+        const stop = observed(value => {
+            if (value !== null) typeCheck<Equal<[typeof value[typeof title], typeof value[typeof side]], [string, "left" | "right"]>>();
+            values.push(value);
+        });
+        await settle(world);
+        await step(world, commands => { commands.add(subject, side, "right"); });
+        await settle(world);
+        await step(world, commands => { commands.add(subject, side, "left"); });
+        await settle(world);
+        stop();
+        expect(values).toEqual([{ [title]: "a", [side]: "left" }, null, { [title]: "a", [side]: "left" }]);
     });
 });

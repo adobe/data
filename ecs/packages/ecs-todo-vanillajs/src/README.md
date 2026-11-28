@@ -70,7 +70,7 @@ which build on it; every view builds on the root's `view`. Each feature's view e
 within `root`, and its `connect`, which defines its elements and listens for their events on the root. `todosView`
 composes its sub-features' plugins, so the app creates the world with the page's element as `root` and starts the one
 plugin: `Plugin.start(world, [todosView], { [root]: element })`. Registration happens as modules
-load, so a feature's components, derivations and indexes exist wherever one of its modules is imported. Elements are
+load, so a feature's components and indexes exist wherever one of its modules is imported. Elements are
 defined by the plugins rather than as their modules load: the package's `sideEffects: false` lets a bundle drop a
 module imported only for that.
 
@@ -145,7 +145,7 @@ What the current API does and doesn't offer the DOM path, each with the change i
   can't tell rows apart. The sample attaches the entity to the element where the row is given its todo, under a symbol
   only `attach` holds, which costs one property write per row bound and nothing per run. *No change needed.*
 - **A binding helper can't be typed** from the public types. A generic `bindProperties(element, { label, done })`
-  builds `components: { read: [element, ...keys] }` with keys widened to `keyof Components`, and `System.create`
+  builds `components: { query: Query.create({ with: [element, ...keys] }) }` with keys widened to `keyof Components`, and `System.create`
   rejects it: `Property '"error: its object components and resources live on different threads"' is missing`, since
   any component might be on another thread; its body then reads by `Reflect`. *Proposal:* none unless bindings get
   their own constructor; a binding is four to six lines.

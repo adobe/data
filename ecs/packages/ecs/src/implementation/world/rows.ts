@@ -13,6 +13,7 @@ import { resourceCell } from './resources.js';
 import { labelOf } from '../../interface/registry/names.js';
 import { idOf, type Key, type State } from './state.js';
 import { tablesReader } from './tables-read.js';
+import { holdsValuesOf } from './where.js';
 import { combine, contributed, identityOf, type ReductionTarget } from './reductions.js';
 import { createIndexLookup, type Since } from './index-lookups.js';
 import type { WorldIndex } from './indexes.js';
@@ -365,6 +366,9 @@ const createMatcher = (state: State, lookup: SystemLookupLists) => {
     // What it reads but its optional components, which an entity it finds may lack.
     const optional = ids("optional" in lookup ? lookup.optional : undefined);
     const required = read.filter(id => !optional.includes(id));
+    const where = "where" in lookup ? lookup.where : undefined;
+    const holds = where === undefined ? null : holdsValuesOf(state, where, true);
+    if (typeof holds === "symbol") throw new Error(`A lookup's query's where names "${labelOf(holds)}", which isn't a shared component.`);
     const matcher = {
         read,
         archetype: null as Archetype | null,
@@ -377,6 +381,7 @@ const createMatcher = (state: State, lookup: SystemLookupLists) => {
             for (let i = 0; i < required.length; i++) if (storageById[required[i]] === undefined) return -1;
             for (let i = 0; i < has.length; i++) if (storageById[has[i]] === undefined) return -1;
             for (let i = 0; i < not.length; i++) if (storageById[not[i]] !== undefined) return -1;
+            if (holds !== null && !holds(archetype)) return -1;
             const row = state.entities.row[index];
             // While sync systems run, rows spawned in the same sync point aren't alive yet.
             if (state.born !== null && row >= (state.born.get(archetype.id) ?? Infinity)) return -1;

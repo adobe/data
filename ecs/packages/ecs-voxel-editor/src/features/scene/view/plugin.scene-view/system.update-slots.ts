@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System } from "@adobe/ecs";
+import { Query, System } from "@adobe/ecs";
 import { layer } from "../../../materials/model/index.js";
 import { material, paint, paintedFaces, voxel } from "../../../voxels/model/index.js";
 import { materialSlot } from "./component.material-slot.js";
@@ -10,7 +10,7 @@ import { refreshMaterialTable } from "./system.refresh-material-table.js";
 
 /** Keeps each voxel's slots its material's and its paint's, as either, its painted faces, the mode or the table changes. */
 export const updateSlots: System = System.create({
-    components: { with: [voxel, material, paint, paintedFaces, materialSlot, paintSlot], changed: [material, paint, paintedFaces] },
+    components: { query: Query.create({ with: [voxel, material, paint, paintedFaces, materialSlot, paintSlot] }), changed: [material, paint, paintedFaces] },
     resources: { is: [materialTable], changed: [materialTable, layer] },
     after: [bindMaterialTable, refreshMaterialTable],
 }, (row, { resources }) => {

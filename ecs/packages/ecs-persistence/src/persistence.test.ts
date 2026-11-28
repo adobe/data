@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Component, Entity, System, World, workers, type Schema, type Vec3 } from "@adobe/ecs";
+import { Entity, Query, type Schema, System, type Vec3, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { decode } from "./decode.js";
 import { encode } from "./encode.js";
@@ -11,9 +11,8 @@ import { watch } from "./watch.js";
 const document = Symbol();
 /** Saved in the user's settings, under its name. */
 const settings = Symbol();
-/** Traits that can't be saved by: one whose value isn't a name, one on a derived component, one naming two alike. */
+/** Traits that can't be saved by: one whose value isn't a name, one naming two alike. */
 const counted = Symbol();
-const derivedOnly = Symbol();
 const clashing = Symbol();
 const position = Symbol();
 const health = Symbol();
@@ -35,7 +34,6 @@ const motto = Symbol();
 const unsaved = Symbol();
 const tool = Symbol();
 const zoom = Symbol();
-const glow = Symbol();
 const filter = Symbol();
 const focused = Symbol();
 declare module "@adobe/ecs" {
@@ -46,7 +44,6 @@ declare module "@adobe/ecs" {
         readonly [document]: string;
         readonly [settings]: string;
         readonly [counted]: number;
-        readonly [derivedOnly]: string;
         readonly [clashing]: string;
     }
     interface Components {
@@ -65,7 +62,6 @@ declare module "@adobe/ecs" {
         [link]: { type: { readonly to: Entity; readonly weight: number }; [document]: "link" };
         [friends]: { type: readonly Entity[]; [document]: "friends" };
         [scratch]: { type: number; [clashing]: "vitals" };
-        [glow]: { type: number; derived: true; [derivedOnly]: "glow" };
     }
     interface Resources {
         [score]: { type: number; default: 0; [document]: "score" };
@@ -80,7 +76,6 @@ declare module "@adobe/ecs" {
     }
 }
 
-Component.derive(glow, { from: [health] });
 
 const inline = () => World.create({ [workers]: 0 });
 
@@ -91,7 +86,7 @@ type Seen = {
 };
 
 const rows: Seen[] = [];
-const readAll = System.create({ readonly: true, components: { with: [name], optional: [position, health, level, alive, color, tags, inventory, seen, team, parent, target, link, friends, scratch] } }, row => {
+const readAll = System.create({ readonly: true, components: { query: Query.create({ with: [name] }), optional: [position, health, level, alive, color, tags, inventory, seen, team, parent, target, link, friends, scratch] } }, row => {
     rows.push({
         name: row[name], entity: row.entity,
         values: {
@@ -277,7 +272,7 @@ describe("persistence", () => {
     it("takes the entities a query matches, each loaded without a weak reference to an entity outside them", async () => {
         await using world = inline();
         await world.run(scene);
-        const pointers = await taken({ world, by: document, with: [target] });
+        const pointers = await taken({ world, by: document, query: Query.create({ with: [target] }) });
         await using other = inline();
         const spawned = await spawn({ world: other, snapshot: decoded(encode(pointers)) });
         expect("failure" in spawned).toBe(false);
@@ -347,7 +342,6 @@ describe("persistence", () => {
         };
         expect(await failure("document")).toBe("`by` is the key of the trait to save by, a symbol.");
         expect(await failure(counted)).toBe("A component's value of the trait isn't a name: 1.");
-        expect(await failure(derivedOnly)).toBe(`The component the trait names "glow" is derived, which its derivation derives again once its entity is loaded.`);
         expect(await failure(clashing)).toBe(`The trait names two components "vitals".`);
         expect(decode(encode(await taken({ world, by: document })), { by: clashing })).toEqual({ failure: `The trait names two components "vitals".` });
         // Types only: the trait's value is a name, the trait an application's own, and decode takes it too.

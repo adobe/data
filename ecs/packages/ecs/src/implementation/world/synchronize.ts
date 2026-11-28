@@ -12,13 +12,13 @@ import { refreshDirectories } from './directories.js';
 import { createArrivals, logArrival } from './arrivals.js';
 import { noteEdge, noteEmptied, noteResourceLeft, reclaimEmptied } from './reclaim.js';
 import { beginStructure, countChanged, endStructure, flushDirectory } from './layout-directory.js';
-import { beginLog, deliveredTag, logAppend, logMove, logSet, logSwap, publishLog, startTag, tagOf } from './move-log.js';
+import { beginLog, deliveredTag, logAppend, logMove, logSet, logSwap, publishLog, tagOf } from './move-log.js';
 import { record } from './journal.js';
 import { indexOf, kill, locate, materialize, recycle, release, reserved, unreserve, type Reserved } from './entities.js';
 import { activate } from './activate.js';
-import { refreshSyncSystemIndexes, runSyncSystems, type Thrown } from './sync-systems.js';
+import { clearEntered, enteredPending, refreshSyncSystemIndexes, runEntered, runSyncSystems, stageEntered, type Thrown } from './sync-systems.js';
 import { settleStops } from './stop-lists.js';
-import { closureOf, derives, gainsOf } from './structure.js';
+import { closureOf } from './structure.js';
 import type { Plan } from './plan.js';
 import type { MoveLog } from './move-log.js';
 import { archetypeOf, movesOf, sharedNumberOf, withComponents, withoutComponent, withShared, type State } from './state.js';
@@ -355,10 +355,10 @@ const clearArchetypes = (state: State): void => {
     }
 };
 
-/** The archetype an entity planned into `archetype` ends up in once derived. */
+/** The archetype an entity planned into `archetype` ends up in once components whose host is absent are dropped. */
 const closedOf = (state: State, archetype: Archetype): Archetype => {
     const cached = state.structure.closures[archetype.id] ?? -1;
-    return cached >= 0 ? state.archetypes[cached] : closureOf(state.structure, state.derived, archetype, (components, shared) => archetypeOf(state, components, shared), state.archetypes);
+    return cached >= 0 ? state.archetypes[cached] : closureOf(state.structure, archetype, (components, shared) => archetypeOf(state, components, shared), state.archetypes);
 };
 
 /**
@@ -652,9 +652,9 @@ const settleBlocks = (state: State, queued: readonly Queued[], planning: Plannin
 
 /**
  * Whether a sync point keeps commands naming a whole archetype as blocks: where it keeps nothing reading each change, as
- * `despawnWhere` emptying archetypes needs, and derives nothing, whose closures entries take.
+ * `despawnWhere` emptying archetypes needs, and declares nothing `within` a host, whose closures entries take.
  */
-const blocks = (state: State): boolean => clearsWhole(state) && !derives(state.structure) && !state.structure.rederive;
+const blocks = (state: State): boolean => clearsWhole(state) && !state.structure.within;
 
 /**
  * Plan: the net change for each entity, in issue order. Commands against dead entities do nothing. Reference values
@@ -668,7 +668,7 @@ const planOf = (state: State, queued: readonly Queued[], written: Written, born:
         grown.set(plan.clearing);
         plan.clearing = grown;
     }
-    const planning: Planning = { within: derives(structure), references: structure.referenceIds.length > 0, empty: archetypeOf(state, []).id, written, born };
+    const planning: Planning = { within: structure.within, references: structure.referenceIds.length > 0, empty: archetypeOf(state, []).id, written, born };
     const blocking = blocks(state);
     for (let b = 0; b < queued.length; b++) {
         const { buffer } = queued[b];
@@ -760,18 +760,6 @@ const writeRange = (buffer: CommandBuffer, start: number, end: number, to: Arche
             storage.chunkAdded[toRow >> chunkShift] = tick;
         }
     }
-};
-
-/** Writes a derived component's default into a row it starts in, stamped as added. */
-export const writeDefault = (state: State, storage: Storage, row: number, tick: number): void => {
-    // A joined thread's object starts there, as the row's move or append says.
-    // One start per world, never one per row: values are replaced whole, so a shared start is never changed.
-    if (storage.remote === null) writeCell(storage, row, state.starts[storage.component]);
-    else storage.tags[row] = startTag;
-    if (!storage.ticked) return;
-    storage.added[row] = storage.changed[row] = tick;
-    storage.blockAdded[row >> blockShift] = storage.blockChanged[row >> blockShift] = tick;
-    storage.chunkAdded[row >> chunkShift] = storage.chunkChanged[row >> chunkShift] = tick;
 };
 
 /** Writes the values an entry's commands give into its row, in issue order. */
@@ -945,10 +933,9 @@ const noteArrivals = (state: State, from: Archetype | null, to: Archetype, first
 
 /**
  * The second pass: each pair's entries arrive as one block of rows at the end of their target, which presizing made
- * room for. The pair resolves once the cells its archetypes share and the derived components the target adds, and
- * copies them column by column; then each entry's values are written and its entity placed.
+ * room for. The pair resolves once the cells its archetypes share, and copies them column by column; then each entry's values are written and its entity placed.
  */
-const arrive = (state: State, queued: readonly Queued[], tick: number, deriving: boolean): void => {
+const arrive = (state: State, queued: readonly Queued[], tick: number): void => {
     const { entities, archetypes, plan } = state;
     const { pairs } = plan;
     const { order } = pairs;
@@ -967,13 +954,6 @@ const arrive = (state: State, queued: readonly Queued[], tick: number, deriving:
             if (state.arrivals || state.claimed) logArrival(state.arrivalRing ??= createArrivals(state.memory), from.id, to.id, tick);
         }
         if (state.claimed) noteArrivals(state, from, to, first, count, toStart);
-        // Rows are reused after swap-removes, so a derived component starting here gets its default written.
-        if (deriving) {
-            for (const id of gainsOf(state.structure, state.derived, from, to)) {
-                const storage = to.storageById[id];
-                if (storage !== undefined) for (let k = 0; k < count; k++) writeDefault(state, storage, toStart + k, tick);
-            }
-        }
         for (let k = 0; k < count; k++) {
             const entry = order[first + k];
             const index = indexOf(plan.entity[entry]);
@@ -1039,21 +1019,6 @@ const merged = (carried: Reserved | null, reservations: Reserved): Reserved => {
     reused.set(carried.reused);
     reused.set(reservations.reused, carried.reused.length);
     return { reused, firstNew: Math.min(carried.firstNew, reservations.firstNew) };
-};
-
-/** Every live entity whose archetype's closure differs gets an entry, after derivations were registered. */
-const rederive = (state: State): void => {
-    const { structure, archetypes } = state;
-    structure.rederive = false;
-    for (const archetype of [...archetypes]) {
-        if (archetype.resource || archetype.count === 0) continue;
-        const closed = closureOf(structure, state.derived, archetype, (components, shared) => archetypeOf(state, components, shared), archetypes);
-        if (closed === archetype) continue;
-        for (let row = 0; row < archetype.count; row++) {
-            const entity = archetype.entities[row];
-            if (state.plan.slots[indexOf(entity)] < 0) addEntry(state, entity, indexOf(entity), archetype.id, archetype.id);
-        }
-    }
 };
 
 /** The queued buffers, leaving the spare list, empty, to queue the next sync point's; they're the spare from now on. */
@@ -1153,21 +1118,23 @@ export const dropUnselecting = (state: State): boolean => {
 /** The queue a sync point takes while nothing is queued, shared, since none is written to. */
 const noneQueued: readonly Queued[] = [];
 
-/** Whether a sync point would apply anything: commands queued, entities reserved or carried, derivations to derive again, or failures to give. */
+/** Whether a sync point would apply anything: commands queued, entities reserved or carried, or failures to give. */
 export const syncPending = (state: State, queued: readonly Queued[] = state.queued): boolean =>
-    anyCommands(queued) || reserved(state.entities) || state.carried !== null || state.structure.rederive
+    anyCommands(queued) || reserved(state.entities) || state.carried !== null
     // Failures for its run, as a gone thread's stops it never ran are.
     || state.unplaced.length > 0
     // A watched resource written, which its changes systems see at a sync point.
     || (state.resourcesSeen.size > 0 && resourcesWritten(state))
     // A watched component written through a row.
-    || (state.rowsWatched.length > 0 && rowsWritten(state));
+    || (state.rowsWatched.length > 0 && rowsWritten(state))
+    // An entered system activated since, which runs for every entity it matches.
+    || (state.entered.length > 0 && enteredPending(state));
 
 /**
  * The first half of a sync point: commits batch spawns, plans every command, cascades references and closes the plan
- * under derivations. Nothing that exists moves yet, so the GPU can read back what the plan disturbs before `applySync`.
- * Returns false when there's nothing to apply. An `isolated` one applies only the queued buffers, without batches,
- * re-deriving or sync systems, for registration's own changes between runs.
+ * under `within`. Nothing that exists moves yet, so the GPU can read back what the plan disturbs before `applySync`.
+ * Returns false when there's nothing to apply. An `isolated` one applies only the queued buffers, without batches
+ * or sync systems, for registration's own changes between runs.
  */
 export const prepareSync = (state: State, isolated = false): boolean => {
     if (!isolated) activate(state);
@@ -1209,17 +1176,16 @@ const preparePending = (state: State, queued: readonly Queued[], isolated: boole
         state.carried = null;
         const tick = ++state.tick;
         for (let k = 0; k < state.logs.length; k++) beginLog(state.logs[k], tick);
-        const deriving = derives(structure);
-        const close = (archetype: Archetype): Archetype => closureOf(structure, state.derived, archetype, (components, shared) => archetypeOf(state, components, shared), state.archetypes);
+        const { within } = structure;
+        const close = (archetype: Archetype): Archetype => closureOf(structure, archetype, (components, shared) => archetypeOf(state, components, shared), state.archetypes);
         const { born } = plan;
         // Before the plan, so commands against staged entities find them, and before any growth, which copies `count`
         // rows.
-        if (!isolated) plan.spawned += commitBatches(state, tick, born, deriving ? close : null);
-        plan.spawned += commitStaged(state, queued, tick, born, deriving ? close : null);
+        if (!isolated) plan.spawned += commitBatches(state, tick, born, within ? close : null);
+        plan.spawned += commitStaged(state, queued, tick, born, within ? close : null);
         const written: Written = [];
         planOf(state, queued, written, born);
-        if (structure.rederive && !isolated) rederive(state);
-        if (deriving) for (let entry = 0; entry < plan.count; entry++) if (plan.despawned[entry] === 0) plan.to[entry] = close(state.archetypes[plan.to[entry]]).id;
+        if (within) for (let entry = 0; entry < plan.count; entry++) if (plan.despawned[entry] === 0) plan.to[entry] = close(state.archetypes[plan.to[entry]]).id;
         let index: IndexChanges | null = null;
         if (structure.referenceIds.length > 0) {
             linkBorn(state, born, written, tick);
@@ -1235,7 +1201,7 @@ const preparePending = (state: State, queued: readonly Queued[], isolated: boole
                 for (let row = first; row < archetype.count; row++) record(state.journal, indexOf(archetype.entities[row]), state.entities.length);
             }
         }
-        state.syncing = { queued, reservations, reserved: state.entities.length, tick, born, index, deriving, isolated, unreserved };
+        state.syncing = { queued, reservations, reserved: state.entities.length, tick, born, index, isolated, unreserved };
     }
     catch (error) {
         // The next sync point's leak scan frees reservations whose spawns this one dropped.
@@ -1268,7 +1234,7 @@ const nothingThrown: readonly Thrown[] = [];
 export const applySync = (state: State): readonly Thrown[] => {
     const syncing = state.syncing;
     if (syncing === null) return nothingThrown;
-    const { queued, reservations, tick, born, index, deriving, isolated, unreserved } = syncing;
+    const { queued, reservations, tick, born, index, isolated, unreserved } = syncing;
     const tableLength = syncing.reserved;
     const { plan } = state;
     let errors = nothingThrown;
@@ -1281,8 +1247,11 @@ export const applySync = (state: State): readonly Thrown[] => {
             // Sync systems reserve entities for their spawns; the next sync point accounts for them.
             if (reserved(state.entities)) state.carried = materialize(state.memory, state.entities);
         }
+        // Entered systems run once it applied, for the entities its plan starts matching them.
+        const entering = state.entered.length > 0 && !isolated;
+        if (entering) stageEntered(state, born);
         sort(state, queued, tick);
-        arrive(state, queued, tick, deriving);
+        arrive(state, queued, tick);
         if (plan.pairs.leaving > 0) {
             if (state.claimed) for (let entry = plan.count - 1; entry >= 0; entry--) leaveLogged(state, entry);
             else for (let entry = plan.count - 1; entry >= 0; entry--) leave(state, entry);
@@ -1300,6 +1269,11 @@ export const applySync = (state: State): readonly Thrown[] => {
             for (const index of reservations.reused) if (leaked(index)) release(state.entities, index);
             for (let index = reservations.firstNew; index < tableLength; index++) if (leaked(index)) release(state.entities, index);
         }
+        if (entering) {
+            const thrown = runEntered(state);
+            if (thrown.length > 0) errors = errors.length === 0 ? thrown : [...errors, ...thrown];
+            if (reserved(state.entities)) state.carried = merged(state.carried, materialize(state.memory, state.entities));
+        }
         recycle(state.memory, state.entities);
         state.syncs++;
         // Archetypes of shared values left empty are reclaimed once they stayed so, and those the resource entity left
@@ -1309,6 +1283,7 @@ export const applySync = (state: State): readonly Thrown[] => {
         if (state.sharing || state.emptied.length > 0) reclaimEmptied(state);
     }
     finally {
+        if (state.entered.length > 0) clearEntered(state);
         cleanUp(state, queued);
     }
     // Only after a sync point that applied, so a failing one keeps its own error.

@@ -4,6 +4,7 @@ import type { Entity } from "../../interface/entity/entity.js";
 import { Index } from "../../interface/indexes/index-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, type CreatedWorld } from "./create.js";
 import type { U32 } from "../../interface/math/index.js";
 
@@ -31,7 +32,7 @@ declare module "@adobe/ecs" {
 }
 
 const groups = [0, 1, 2];
-const byGroup = Index.create({ key: [group], components: { with: [serial], not: [hidden] } });
+const byGroup = Index.create({ key: [group], query: Query.create({ with: [serial], not: [hidden] }) });
 
 /** What a reader saw: each bucket's length, or each bucket's rows as entity index and serial, in order. */
 let lengths: number[] = [];
@@ -54,7 +55,7 @@ const readRows = System.create({ lookup: { byGroup: { index: byGroup } } }, ({ l
 /** Each reader row's bucket's serials, each times its position plus one: a sum that tells the order. */
 const orderSum = System.create({
     kernel: true,
-    components: { with: [reads, sum] },
+    components: { query: Query.create({ with: [reads, sum] }) },
     lookup: { byGroup: { index: byGroup } },
 }, (row, { lookup }) => {
     const list = lookup.byGroup(row[reads]);
@@ -63,7 +64,7 @@ const orderSum = System.create({
     row[sum] = total;
 });
 const orderSumByHand = System.create({
-    components: { with: [reads, sumByHand] },
+    components: { query: Query.create({ with: [reads, sumByHand] }) },
     lookup: { byGroup: { index: byGroup } },
 }, (row, { lookup }) => {
     const list = lookup.byGroup(row[reads]);
@@ -72,7 +73,7 @@ const orderSumByHand = System.create({
     row[sumByHand] = total;
 });
 let sums: { kernel: number[]; byHand: number[] } = { kernel: [], byHand: [] };
-const readSums = System.create({ components: { with: [reads, sum, sumByHand] } }, row => {
+const readSums = System.create({ components: { query: Query.create({ with: [reads, sum, sumByHand] }) } }, row => {
     sums.kernel[row[reads]] = row[sum];
     sums.byHand[row[reads]] = row[sumByHand];
 });

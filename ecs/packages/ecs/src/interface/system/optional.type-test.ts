@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from '../entity/entity.js';
 import { System } from './system.js';
+import { Query } from '../query/query-type.js';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
 const check = <_T extends true>() => { };
@@ -18,7 +19,7 @@ declare module '@adobe/ecs' {
 }
 
 // An optional component is its value, or undefined where an entity lacks it.
-System.create({ components: { with: [position], optional: [velocity, pilot] } }, row => {
+System.create({ components: { query: Query.create({ with: [position] }), optional: [velocity, pilot] } }, row => {
     check<Equal<typeof row[typeof velocity], number | undefined>>();
     const speed = row[velocity];
     if (speed !== undefined) row[position] += speed;
@@ -28,22 +29,22 @@ System.create({ components: { with: [position], optional: [velocity, pilot] } },
 });
 
 // A CPU kernel reads them as a body run as written does; GPU kernels don't read components an archetype may lack yet.
-System.create({ kernel: true, components: { with: [position], optional: [velocity] } }, row => { void row[velocity]; });
+System.create({ kernel: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => { void row[velocity]; });
 System.create({
     // @ts-expect-error a GPU kernel can't have optional components yet
     kernel: "gpu",
-    components: { with: [position], optional: [velocity] },
+    components: { query: Query.create({ with: [position] }), optional: [velocity] },
 }, row => { void row[velocity]; });
 
 // An observer system reads its optional components and writes nothing.
-System.create({ readonly: true, components: { with: [position], optional: [velocity] } }, row => {
+System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     void row[velocity];
     // @ts-expect-error an observer system's row is read-only
     row[velocity] = 1;
 });
 
 // A lookup by entity's optional component is its value, or undefined where the entity lacks it.
-System.create({ components: { with: [pilot] }, lookup: { pilots: { with: [position], optional: [velocity] } } }, (row, { lookup }) => {
+System.create({ components: { query: Query.create({ with: [pilot] }) }, lookup: { pilots: { query: Query.create({ with: [position] }), optional: [velocity] } } }, (row, { lookup }) => {
     const found = lookup.pilots(row[pilot]);
     if (found === null) return;
     check<Equal<typeof found[typeof position], number>>();

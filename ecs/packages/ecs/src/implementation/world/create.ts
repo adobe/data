@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Component } from '../../interface/component/component.js';
 import type { SyncSystem } from '../../interface/system/sync-system.js';
-import type { Derivation } from '../../interface/component/derivation.js';
 import { definitionOf, syncSystemOf, syncSystemsOf, requireDefinition, type Definition } from '../../interface/registry/index.js';
 import type { World } from '../../interface/world/world.js';
 import type { Input } from '../../interface/system/input.js';
@@ -13,7 +13,7 @@ import { gpuDevice } from '../../interface/resources/gpu-device.js';
 import { workers } from '../../interface/resources/workers.js';
 import { createGpu } from './gpu.js';
 import { readCell, writeCell } from './cells.js';
-import { runRemovedForAll, refreshSyncSystemIndexes, type Thrown } from './sync-systems.js';
+import { runExitedForAll, refreshSyncSystemIndexes, type Thrown } from './sync-systems.js';
 import { startWatches } from './indexes.js';
 import { clean as cleanReport, execute, prepareFusion, type ExecuteContext } from './execute.js';
 import { groupOnWorkers, groupSetup, liveGroups, loadGroup, type FusedGroup } from './fusion.js';
@@ -34,7 +34,7 @@ import { refreshDirectories } from './directories.js';
 import { createRegistrar, type Registration } from './register.js';
 import type { Schedule } from '../../interface/registry/schedule.js';
 import { ensureResources, findResource, initialOf, setResource } from './resources.js';
-import { activate, addedResourcesChanged, ensureAddedResources, syncSystemCrossing, placeSyncSystems, releaseRemovedSystems, reorderRunners, type Ensured } from './activate.js';
+import { activate, addedResourcesChanged, ensureAddedResources, syncSystemCrossing, placeSyncSystems, releaseDroppedSyncSystems, reorderRunners, type Ensured } from './activate.js';
 import { orderSyncSystems } from './sync-system-order.js';
 import { isObserver, isWorldWritten, kindOf, scheduleOf, type Composite } from '../../interface/registry/index.js';
 import { always } from '../../interface/resources/always.js';
@@ -47,7 +47,6 @@ import { presetLevelsOf } from './lists.js';
 import { createState, defaultOf, idOf, reside, startTicking, type Key } from './state.js';
 import { asksForChanges, changesOf, resourcesWrittenBy, startRecording, takesInput } from './run-changes.js';
 import type { ChangeSet } from '../../interface/system/sync-system-body.js';
-import type { Essential } from '../../interface/component/value.js';
 import type { Resource } from '../../interface/resource/resource.js';
 import { indexOf } from './entities.js';
 import { touchedHeld } from './up.js';
@@ -926,7 +925,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
             // A system registers in the world the first time it runs here.
             if (registrar.registered(definition) === undefined) {
                 const held = syncSystemsOf(definition);
-                if (held.length > 0) throw new Error(`System "${definition.name}" holds "${held[0].name}", a changes or removed system, which runs in sync points while it's added; add the composite to the world rather than run it.`);
+                if (held.length > 0) throw new Error(`System "${definition.name}" holds "${held[0].name}", a changes, exited or entered system, which runs in sync points while it's added; add the composite to the world rather than run it.`);
                 registration = registrar.register(definition);
             }
         }
@@ -1042,7 +1041,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     };
 
     function run<I, R>(system: System<I, R>, ...input: Input<NoInfer<I>>): Promise<R>;
-    function run<I, R>(system: System<I, R>, ...input: [...Input<NoInfer<I>>, options: { readonly changes: true }]): Promise<ChangeSet<Essential, Resource.Key>>;
+    function run<I, R>(system: System<I, R>, ...input: [...Input<NoInfer<I>>, options: { readonly changes: true }]): Promise<ChangeSet<Component.Key, Resource.Key>>;
     function run(system: System<unknown, unknown>, ...args: readonly unknown[]): Promise<unknown> {
         // Options come last, so a run not asking for changes reads one value more.
         const { length } = args;
@@ -1062,7 +1061,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     }
 
     /**
-     * The values added that hold changes or removed systems, each with those it holds; the world's sync systems are those
+     * The values added that hold changes, exited or entered systems, each with those it holds; the world's sync systems are those
      * of all of them. And every sync system added, in the order it was first added, which orders those `before` and
      * `after` leave unordered.
      */
@@ -1088,12 +1087,12 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
         reorderRunners(state);
     };
 
-    /** Between runs: the sync systems no longer added stop, a removed system running for every entity it still matches. */
-    const releaseRemoved = async (): Promise<void> => {
+    /** Between runs: the sync systems no longer added stop, an exited system running for every entity it still matches. */
+    const releaseDropped = async (): Promise<void> => {
         if (!state.syncSystems.some(runner => !state.added.includes(runner.syncSystem))) return;
         await drainTails();
         if (state.gpu?.anyAhead() === true) await state.gpu.readback();
-        for (const { syncSystem, error } of releaseRemovedSystems(state)) outOfBand.report(failureOf("sync system", syncSystem, error));
+        for (const { syncSystem, error } of releaseDroppedSyncSystems(state)) outOfBand.report(failureOf("sync system", syncSystem, error));
     };
 
     const world: CreatedWorld = {
@@ -1130,7 +1129,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
             if (next !== null) {
                 holding.splice(at, 1);
                 setSyncSystems(next.order, next.ordered);
-                void enqueue(releaseRemoved);
+                void enqueue(releaseDropped);
             }
             if (change === null || definition === null) return;
             let forgotten: readonly Definition[];
@@ -1161,13 +1160,13 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
                 // Per-query sync systems release what every live entity they match holds, reading the GPU's writes first.
                 let errors: Thrown[] = [];
                 try {
-                    // A removed system added since the last run still releases what the world's entities hold.
+                    // An exited system added since the last run still releases what the world's entities hold.
                     ensureAddedResources(state, ensured);
                     activate(state);
                     if (state.syncSystems.length > 0) {
                         if (state.gpu?.anyAhead() === true) await state.gpu.readback();
                         refreshSyncSystemIndexes(state);
-                        errors = runRemovedForAll(state);
+                        errors = runExitedForAll(state);
                     }
                 }
                 finally {

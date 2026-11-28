@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Index, System, World, always, workers } from "../../index.js";
+import { always, Index, Query, System, workers, World } from "../../index.js";
 import { createWorld } from "./create.js";
 import { collect } from "./lifetime.test-helper.js";
 import { catchOutOfBand, followTicks, runRan } from "./outcomes.test-helper.js";
@@ -30,7 +30,7 @@ const spawn = System.create(({ commands }) => {
 const raise = System.create(({ resources }) => {
     resources[level] += 1;
 });
-const count = System.create({ readonly: true, components: { with: [amount] } }, () => {
+const count = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }) } }, () => {
     counted++;
 });
 let counted = 0;
@@ -54,7 +54,7 @@ describe("a run", () => {
     it("resolves to nothing for row systems, composites and bodies returning nothing, and for a skipped body", async () => {
         await using world = inline();
         await world.run(spawn);
-        expect(await world.run(System.create({ components: { with: [amount] } }, row => row[amount]))).toBeUndefined();
+        expect(await world.run(System.create({ components: { query: Query.create({ with: [amount] }) } }, row => row[amount]))).toBeUndefined();
         expect(await world.run(System.create([readLevel, raise]))).toBeUndefined();
         expect(await world.run(raise)).toBeUndefined();
         const whenChanged = System.create({ readonly: true, resources: { changed: [level] } }, ({ resources }) => resources[level]);
@@ -240,7 +240,7 @@ describe("a body returning a promise", () => {
         // Not async, which the build refuses, but returning a promise all the same.
         const started = (): Promise<void> => Promise.resolve();
         // @ts-expect-error a body returns no promise, a row system's neither
-        const eachRow = System.create({ components: { with: [amount] } }, () => {
+        const eachRow = System.create({ components: { query: Query.create({ with: [amount] }) } }, () => {
             rows++;
             return started();
         });
@@ -331,10 +331,10 @@ describe("out-of-band reports", () => {
     it("aren't made again for a row system whose change filter passed no row between its failures", async () => {
         using reported = catchOutOfBand();
         await using world = inline();
-        const failsOnChange = System.create({ readonly: true, components: { with: [amount], changed: [amount] } }, () => {
+        const failsOnChange = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }), changed: [amount] } }, () => {
             throw new Error("row failed");
         });
-        const bump = System.create({ components: { with: [amount] } }, row => {
+        const bump = System.create({ components: { query: Query.create({ with: [amount] }) } }, row => {
             row[amount] += 1;
         });
         world.add(failsOnChange);
@@ -366,7 +366,7 @@ describe("what a run gathers for tests", () => {
             return links;
         };
         expect(await runRan(world, System.create(chainOf(64, [])))).toEqual({ systems: 64, workers: 0, joined: 0, main: true, gpu: false });
-        const reads = System.create({ after: [spawn], components: { with: [amount] } }, row => {
+        const reads = System.create({ after: [spawn], components: { query: Query.create({ with: [amount] }) } }, row => {
             counted += row[amount];
         });
         expect(await runRan(world, System.create([spawn, reads, ...chainOf(8, [reads])]))).toEqual({ systems: 10, workers: 0, joined: 0, main: true, gpu: false });

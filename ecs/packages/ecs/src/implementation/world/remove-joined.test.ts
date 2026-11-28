@@ -79,7 +79,7 @@ const held = async (world: CreatedWorld, remote: World): Promise<readonly [numbe
     [(await world.tables()).joined[0] ?? 0, tablesOf.get(remote)?.().systems ?? -1];
 
 /**
- * What both threads hold once they agree on `expected`, or after 200 ticks: the thread drops a removed system as its
+ * What both threads hold once they agree on `expected`, or after 200 ticks: the thread drops an exited system as its
  * message arrives, and the world places its index again once the thread's answer does.
  */
 const settled = async (world: CreatedWorld, remote: World, ticks: (count: number) => Promise<void>, expected: readonly [number, number]): Promise<readonly [number, number]> => {

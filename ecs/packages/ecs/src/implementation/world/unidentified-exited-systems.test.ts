@@ -4,17 +4,18 @@ import { System, workers } from "../../index.js";
 import { createWorld, join } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 
-const held = Symbol("unidentifiedRemovedSystems/held");
+import { Query } from "../../interface/query/query-type.js";
+const held = Symbol("unidentifiedExitedSystems/held");
 declare module "@adobe/ecs" {
-    interface Threads { unidentifiedRemovedSystems: true }
-    interface Components { [held]: { type: { readonly text: string } | null; thread: "unidentifiedRemovedSystems" } }
+    interface Threads { unidentifiedExitedSystems: true }
+    interface Components { [held]: { type: { readonly text: string } | null; thread: "unidentifiedExitedSystems" } }
 }
 
 const nothing = System.create(() => {});
 const spawn = System.create(({ commands }) => { commands.spawn([held])({ [held]: null }); });
 const seen: unknown[] = [];
-/** A removed system reading the thread's objects, made where the build gives it no id. */
-const unidentified = (): System<never> => System.removed({ components: { with: [held] } }, row => { seen.push(row[held]); });
+/** An exited system reading the thread's objects, made where the build gives it no id. */
+const unidentified = (): System<never> => System.exited({ query: Query.create({ with: [held] }) }, row => { seen.push(row[held]); });
 
 /** `"joined"` once a share or join resolved, or the message it rejected with. */
 const outcomeOf = (promise: Promise<unknown>): Promise<string> => promise.then(() => "joined", (error: unknown) => error instanceof Error ? error.message : String(error));
@@ -28,13 +29,13 @@ const shared = async (added: readonly System<never>[] = []) => {
     for (const system of added) world.add(system);
     const channel = new MessageChannel();
     const sharing = outcomeOf(world.share(channel.port1));
-    const joining = join(channel.port2, { threads: ["unidentifiedRemovedSystems"] });
+    const joining = join(channel.port2, { threads: ["unidentifiedExitedSystems"] });
     const joined = await outcomeOf(joining);
     const remote = joined === "joined" ? await joining : null;
     return { world, remote, shared: await sharing, joined };
 };
 
-describe("a removed system without an id on a thread a joined thread fills", () => {
+describe("an exited system without an id on a thread a joined thread fills", () => {
     // Added after the claim, so the claim is made; the next run reports it once and the world goes on without it.
     it("fails once, in a report, and leaves the world running", async () => {
         const { world, remote, shared: share } = await shared();

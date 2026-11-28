@@ -6,6 +6,7 @@ export { Index } from './indexes/index-type.js';
 export * from './math/index.js';
 export { Plugin } from './plugin/plugin.js';
 export * from './resources/index.js';
+export { Query, type RowQuery } from './query/query-type.js';
 export { Resource } from './resource/resource.js';
 export type { Schema } from './schema/schema.js';
 export { System } from './system/system.js';

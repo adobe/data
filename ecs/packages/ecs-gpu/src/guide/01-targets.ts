@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Mat4x4, System, World } from "@adobe/ecs";
+import { Entity, Mat4x4, Query, System, World } from "@adobe/ecs";
 import { Target, View } from "../index.js";
 
 let screen = Entity.none;
@@ -10,16 +10,16 @@ const spawnScreen = System.create(({ commands }) => {
     commands.spawn([View.target, View.viewport, View.projection])({ [View.target]: screen, [View.viewport]: [0.5, 0, 0.5, 1], [View.projection]: Mat4x4.identity });
 });
 
-const listTargets = System.create({ readonly: true, components: { with: [Target.options, Target.size] } }, row => {
+const listTargets = System.create({ readonly: true, components: { query: Query.create({ with: [Target.options, Target.size] }) } }, row => {
     console.log("target", row[Target.size], "samples", row[Target.options].sampleCount);
 });
 
-const listViews = System.create({ readonly: true, components: { with: [View.target, View.viewport] } }, row => {
+const listViews = System.create({ readonly: true, components: { query: Query.create({ with: [View.target, View.viewport] }) } }, row => {
     console.log("view of", row[View.target] === screen ? "screen" : "another", "at", row[View.viewport]);
 });
 
 let views = 0;
-const countViews = System.create({ readonly: true, components: { with: [View.target] } }, () => {
+const countViews = System.create({ readonly: true, components: { query: Query.create({ with: [View.target] }) } }, () => {
     views += 1;
 });
 

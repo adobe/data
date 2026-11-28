@@ -4,6 +4,7 @@ import { Entity } from '../entity/entity.js';
 import type { Vec2 } from '../math/index.js';
 import type { Traits } from '../trait/types.js';
 import { System } from './system.js';
+import { Query } from '../query/query-type.js';
 import { Index } from '../indexes/index-type.js';
 import type { Commands } from './commands.js';
 import type { InvalidDeclarations } from '../world/declarations.js';
@@ -64,8 +65,6 @@ check<Equal<Traits<typeof owner>["shared"], never>>();
 // A shared value lives in shared memory, so it has no thread.
 check<Equal<Traits<typeof team>["thread"], never>>();
 check<Equal<Traits<typeof tags>["thread"], never>>();
-// Derivations derive only what has no value of its own to choose an archetype by.
-check<Equal<Traits<typeof team>["derived"], never>>();
 check<Equal<Traits<typeof camera>["shared"], never>>();
 // Every declaration above holds.
 check<Equal<Extract<InvalidDeclarations, { readonly key: Ours }>, never>>();
@@ -105,7 +104,7 @@ export const spawn = (commands: Commands): Entity => {
 };
 
 // A row reads a shared component as its archetype's value, and never assigns it: commands.add moves the entity.
-export const read = System.create({ components: { with: [team, health] } }, (row, { commands }) => {
+export const read = System.create({ components: { query: Query.create({ with: [team, health] }) } }, (row, { commands }) => {
     const value: "red" | "blue" = row[team];
     // Its plain value type, read-only.
     check<Equal<typeof row[typeof team], "red" | "blue">>();
@@ -115,18 +114,18 @@ export const read = System.create({ components: { with: [team, health] } }, (row
     commands.add(row.entity, team, "blue");
     commands.remove(row.entity, team);
 });
-System.create({ components: { with: [cell, position] } }, row => {
+System.create({ components: { query: Query.create({ with: [cell, position] }) } }, row => {
     const [x, y] = row[cell];
     row[position] = [x, y];
 });
-System.create({ components: { with: [health], optional: [team] } }, row => {
+System.create({ components: { query: Query.create({ with: [health] }), optional: [team] } }, row => {
     const value: "red" | "blue" | undefined = row[team];
     check<Equal<typeof row[typeof team], "red" | "blue" | undefined>>();
     void value;
     // @ts-expect-error nor an optional one
     row[team] = "red";
 });
-System.create({ readonly: true, components: { with: [team] } }, row => {
+System.create({ readonly: true, components: { query: Query.create({ with: [team] }) } }, row => {
     check<Equal<typeof row[typeof team], "red" | "blue">>();
 });
 
@@ -134,48 +133,43 @@ System.create({ readonly: true, components: { with: [team] } }, row => {
 // world's resources.
 export const visible = System.create({
     components: {
-        with: [position],
-        where: {
-            [cell]: ([x, y], { resources }) => Math.abs(x - resources[camera].x) + Math.abs(y - resources[camera].y) <= resources[camera].radius,
-            [team]: "red",
-        },
+        query: Query.create({ with: [position], where: { [team]: "red" } }),
+        filter: { [cell]: ([x, y], { resources }) => Math.abs(x - resources[camera].x) + Math.abs(y - resources[camera].y) <= resources[camera].radius },
     },
 }, row => {
     void row[position];
 });
-System.create({ components: { with: [health], where: { [level]: value => value > 1 } } }, () => {});
+System.create({ components: { query: Query.create({ with: [health] }), filter: { [level]: value => value > 1 } } }, () => {});
 System.create({
     components: {
-        with: [health],
-        // @ts-expect-error where names only shared components
-        where: { [health]: 1 },
+        // @ts-expect-error a system's query matches whole archetypes, so its where names only shared components
+        query: Query.create({ with: [health], where: { [health]: 1 } }),
     },
 }, () => {});
 System.create({
     components: {
-        with: [health],
         // @ts-expect-error a value is of the component's type
-        where: { [team]: "green" },
+        query: Query.create({ with: [health], where: { [team]: "green" } }),
     },
 }, () => {});
 System.create({
     components: {
-        with: [health],
+        query: Query.create({ with: [health] }),
         // @ts-expect-error a predicate returns whether the value passes
-        where: { [level]: value => value },
+        filter: { [level]: value => value },
     },
 }, () => {});
 System.create({
     components: {
-        with: [health],
+        query: Query.create({ with: [health] }),
         // @ts-expect-error a predicate reads resources only
-        where: { [level]: (value, { commands }) => value > 0 && commands !== undefined },
+        filter: { [level]: (value, { commands }) => value > 0 && commands !== undefined },
     },
 }, () => {});
 
 // A shared component has no column: no index keys by it, and no render system's accessor reads it.
-Index.create({ key: [health], components: { with: [team] } });
-// @ts-expect-error a key part is a value each entity holds; filter by a shared component with where
+Index.create({ key: [health], query: Query.create({ with: [team] }) });
+// @ts-expect-error a key part is a value each entity holds, never a shared component's
 Index.create({ key: [level] });
 System.render({
     shader: {
@@ -186,20 +180,18 @@ System.render({
     },
 }, () => {});
 
-// where keeps rows unordered across archetypes.
+// A query's where keeps rows unordered across archetypes.
 System.create({
     components: {
-        with: [health],
         // @ts-expect-error not with up, order or a target
-        where: { [team]: "red" },
+        query: Query.create({ with: [health], where: { [team]: "red" } }),
     },
     up: { through: owner },
 }, () => {});
 System.create({
     components: {
-        with: [health],
         // @ts-expect-error not with up, order or a target
-        where: { [team]: "red" },
+        query: Query.create({ with: [health], where: { [team]: "red" } }),
     },
     target: "entity",
 }, (_row, _context, _input: { readonly entity: Entity }) => {});

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, World, workers } from "@adobe/ecs";
+import { Query, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { position } from "../../../../../model/component.position.js";
 import { gpuData } from "../../../../gpu/model/component.gpu-data.js";
@@ -15,7 +15,7 @@ describe("clearEntities", () => {
         }));
         await world.run(clearEntities);
         let left = 0;
-        for (const component of [gpuData, position] as const) await world.run(System.create({ readonly: true, components: { with: [component] } }, () => { left++; }));
+        for (const component of [gpuData, position] as const) await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [component] }) } }, () => { left++; }));
         expect(left).toBe(0);
         await world.dispose();
     });

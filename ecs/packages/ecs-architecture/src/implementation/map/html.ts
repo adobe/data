@@ -47,6 +47,13 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .note .file { font: 11px system-ui, sans-serif; color: #888; }
 .note .doc { margin: 4px 0; white-space: pre-wrap; font: 12px/1.45 system-ui, sans-serif; color: #333; }
 .note pre { margin: 4px 0 0; font: 11.5px/1.45 ui-monospace, monospace; white-space: pre; color: #222; }
+.note .comment { color: #6a737d; font-style: italic; }
+.note .string { color: #22863a; }
+.note .number { color: #005cc5; }
+.note .keyword { color: #d73a49; }
+.note .type { color: #6f42c1; }
+.note .key { color: #005cc5; }
+.note .name { color: #24292e; }
 svg.links { position: absolute; z-index: 1; top: 0; left: 0; pointer-events: none; overflow: visible; }
 svg.links path { fill: none; }
 svg.links .line { stroke-width: 1.25; opacity: 0.6; }

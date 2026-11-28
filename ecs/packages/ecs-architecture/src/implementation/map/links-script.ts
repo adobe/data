@@ -15,7 +15,7 @@
  * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
  * stacked with it there.
  */
-export const linksScript = `
+export const linksScript = `{
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 svg.classList.add('links');
 document.body.append(svg);
@@ -268,4 +268,4 @@ document.addEventListener('mouseleave', () => highlight([]));
 document.addEventListener('toggle', draw, true);
 addEventListener('resize', draw);
 draw();
-`;
+}`;

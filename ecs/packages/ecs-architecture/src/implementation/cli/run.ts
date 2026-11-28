@@ -1,8 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../check.js';
+import { map } from '../../map.js';
+import { htmlOf } from '../map/html.js';
 import type { Config } from '../../config.js';
 import type { Violation } from '../../violation.js';
 import { agentFiles, claudeRules, copilotInstructions, parseRule, type RuleSource } from '../agents.js';
@@ -14,6 +16,7 @@ export type Outcome = { readonly output: string; readonly code: number };
 const usage = `Usage: ecs-architecture <command> [options], in the app's package folder
 
   check [--format text|github|json]   report what breaks the standard, 1 if anything does
+  map [--out <file>]                  write the source's folders and modules as one HTML page, dist/architecture.html
   agents [--check]                    write the agent rules at the repository's root, or say which are out of date
 `;
 
@@ -23,9 +26,10 @@ export const run = async (args: readonly string[], folder: string): Promise<Outc
     const read = readConfig(folder);
     if (typeof read === 'string') return { output: `${read}\n`, code: 2 };
     const source = join(folder, read.source ?? 'src');
-    if (command === 'check' && !existsSync(source)) return { output: `No source folder ${source}: set "ecsArchitecture.source" in package.json.\n`, code: 2 };
+    if ((command === 'check' || command === 'map') && !existsSync(source)) return { output: `No source folder ${source}: set "ecsArchitecture.source" in package.json.\n`, code: 2 };
     switch (command) {
         case 'check': return runCheck(options, source, read);
+        case 'map': return runMap(options, folder, source, read);
         case 'agents': return runAgents(options.includes('--check'), read.agents === undefined ? repositoryOf(folder) : join(folder, read.agents));
         default: return { output: usage, code: command === undefined || command === '--help' ? 0 : 2 };
     }
@@ -83,6 +87,17 @@ const runCheck = async (options: readonly string[], source: string, config: Conf
     if (violations.length === 0) return { output: `architecture ok: ${Object.keys(files).length} files, no violations\n`, code };
     const listed = violations.map(violation => `${violation.file}\n  [${violation.rule}] ${violation.problem}\n  fix: ${violation.fix}\n`).join('\n');
     return { output: `${listed}\n${violations.length} violation(s). The standard is node_modules/@adobe/ecs-architecture/standard.md.\n`, code };
+};
+
+const runMap = async (options: readonly string[], folder: string, source: string, config: Config): Promise<Outcome> => {
+    const at = options.indexOf('--out');
+    const out = join(folder, at < 0 ? join('dist', 'architecture.html') : options[at + 1] ?? '');
+    const manifest: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
+    const name = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : undefined;
+    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config));
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(out, html);
+    return { output: `wrote ${relative(folder, out)}\n`, code: 0 };
 };
 
 /** The rule sources in a package's `rules` folder. */

@@ -17,15 +17,12 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .data { min-width: 12em; }
 .data, .work { display: flex; flex-direction: column; gap: 6px; }
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
-.part > .title { font: 600 11px system-ui, sans-serif; color: #888; text-transform: uppercase; letter-spacing: 0.04em; }
+.part.components { border-color: #3b6fd8; }
+.part.resources { border-color: #2e9e6a; }
+.system { border: 1px solid #d08a2c; border-radius: 4px; padding: 2px 8px; background: #fff; }
 .declaration .name { font-weight: 600; }
 .declaration .type { color: #7a3e9d; }
 .modules { border-style: dotted; }
-.system .runs { display: inline-block; min-width: 5.5em; margin-right: 6px; padding: 0 4px; border-radius: 3px; background: #e4e4e4; color: #444; font-size: 11px; text-align: center; }
-.system .runs.kernel, .system .runs.gpu-kernel { background: #ffe1b3; color: #7a4a00; }
-.system .runs.render { background: #d7f0d7; color: #1d5e1d; }
-.system .runs.entered, .system .runs.exited, .system .runs.changes { background: #e8dcf7; color: #4f2a85; }
-.system .runs.group { background: #d9e6f7; color: #24497a; }
 .system .name { font-weight: 600; }
 .system .input, .system .match { color: #666; }
 .system .not { color: #b03030; }
@@ -38,22 +35,21 @@ const matchHtml = (query: NonNullable<SystemSummary['query']>): string =>
     [...query.with.map(escape), ...query.not.map(key => `<span class="not">!${escape(key)}</span>`), ...(query.where ? ['where …'] : [])].join(', ');
 
 const systemHtml = (system: SystemSummary): string =>
-    `<div class="system" title="${escape(system.file)}"><span class="runs ${system.runs.replace(' ', '-')}">${system.runs}</span>`
-    + `<span class="name">${escape(system.name)}</span>`
+    `<div class="system" title="${escape(system.file)}"><span class="name">${escape(system.name)}</span>`
     + (system.input === undefined ? '' : `<span class="input">(${escape(system.input)})</span>`)
     + (system.query === undefined ? '' : ` <span class="match">[${matchHtml(system.query)}]</span>`)
     + (system.systems === undefined ? '' : ` <span class="match">→ ${system.systems.map(escape).join(', ')}</span>`)
     + '</div>';
 
-/** A titled part of a module's interface, or nothing when it holds nothing. */
-const partHtml = (title: string, lines: readonly string[]): string =>
-    lines.length === 0 ? '' : `<div class="part"><div class="title">${title}</div>${lines.join('')}</div>`;
+/** A part of a module's interface, its kind by its border's color, or nothing when it holds nothing. */
+const partHtml = (kind: string, lines: readonly string[]): string =>
+    lines.length === 0 ? '' : `<div class="part ${kind}">${lines.join('')}</div>`;
 
-/** A module's interface: its data on the left, components over resources, and on the right the systems changing it. */
+/** A module's interface: its data on the left, components over resources, and on the right the systems changing it, each in its own border. */
 const interfaceHtml = (folder: Folder): string => {
-    const data = partHtml('Components', folder.declarations.filter(each => each.kind === 'component').map(declarationHtml))
-        + partHtml('Resources', folder.declarations.filter(each => each.kind === 'resource').map(declarationHtml));
-    const work = partHtml('Systems', folder.systems.map(systemHtml));
+    const data = partHtml('components', folder.declarations.filter(each => each.kind === 'component').map(declarationHtml))
+        + partHtml('resources', folder.declarations.filter(each => each.kind === 'resource').map(declarationHtml));
+    const work = folder.systems.map(systemHtml).join('');
     if (data === '' && work === '') return '';
     return `<div class="interface"><div class="data">${data}</div>${work === '' ? '' : `<div class="work">${work}</div>`}</div>`;
 };

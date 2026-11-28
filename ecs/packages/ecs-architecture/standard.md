@@ -95,6 +95,10 @@ feature, and of its sub-features, import them, and they add no systems to an app
   sit above it, with what fills it, such as a loop pushing into an array the export reads. A function declared beneath
   and called as the module loads may call other hoisted functions and read `var`s and imports, but a `const`, `let` or
   `class` it reads sits above the call: beneath it, it isn't initialized yet. (check)
+- **A component's or resource's `public` trait says what other modules may do with it:** left out, or `true`, read and
+  write it; `"read"`, only read it, matching by it included; `"write"`, only write it, adding and removing included;
+  `false`, nothing, not even match by it. Its declaring module, and the modules inside it, do anything. What a system
+  reads and writes is the build's inference. (check)
 - **A query, `query.<name>.ts`, exports a module-scope `Query.create({ ... })` or `Query.and(a, b)`, its type left
   inferred:** annotated `Query`, it loses the declaration rows are typed by. The build reads its components from it.
   (check)
@@ -170,6 +174,11 @@ feature, and of its sub-features, import them, and they add no systems to an app
   a world, run by name or order against; the rest are the parts of their plugin or composite. (check)
 - **A model system never names a view system.** Order them with the view system's `before` or `after`, or with a
   phase: an empty system that systems written apart run `during`, and what needs their result runs `after`.
+- **Only a view's or ports' plugin has a `connect`:** the model runs headless, so it has nothing outside the world to
+  connect to. (check)
+- **An event handler that runs a system is in a plugin's `connect`,** which returns what removes it: a call of `on`,
+  `once`, `listen` or `addEventListener` whose handler calls `world.run` anywhere else, but in a test, is a violation.
+  An element's own listeners, on its insides, run no system. (check)
 - **The values a connection needs are names of `PluginConfig`,** declared by the module that uses them, and
   `Plugin.start` asks for each once. A value systems need too, such as the app's root element, is also a resource, under
   the same key: `main` gives it to both.

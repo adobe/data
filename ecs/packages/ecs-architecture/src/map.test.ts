@@ -71,8 +71,8 @@ describe('map', () => {
         expect(features[2]?.folders.map(folder => [folder.name, folder.layer])).toEqual([['model', true], ['elements', true], ['view', true]]);
     });
 
-    it('lists elements\' properties and events, the element properties view systems get and set, and the systems events run', async () => {
-        const { root, triggers } = await map({
+    it('lists elements\' properties and events, the element properties view systems get and set, and the events a plugin\'s connect runs systems for', async () => {
+        const { root } = await map({
             'elements/index.ts': "export * from './element.base-list.ts';\n".replace('.ts', '.js'),
             'elements/element.base-list.ts': [
                 'export class BaseList extends HTMLElement {',
@@ -102,6 +102,6 @@ describe('map', () => {
             .toEqual([['base-list', [['count', true, true], ['range', true, false]], [['list-range', 'CustomEvent<number>']]]]);
         const draw = view?.plugins[0]?.systems[0];
         expect(draw?.name).toBe('draw');
-        expect(triggers).toEqual([{ event: 'list-range', system: 'view/plugin.list-view.ts#draw' }]);
+        expect(view?.plugins[0]?.connect?.listeners.map(listener => [listener.event, listener.runs])).toEqual([['list-range', [{ system: 'view/plugin.list-view.ts#draw', name: 'draw', input: '' }]]]);
     });
 });

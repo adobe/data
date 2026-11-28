@@ -7,7 +7,8 @@ import type { AccessOf } from './implementation/map/access.js';
 import { keysIn } from './implementation/map/keys.js';
 import { declaratorIn, systemAt, systemsOf, type ElementAccess } from './implementation/map/systems.js';
 import { elementsOf } from './implementation/map/elements.js';
-import { triggersIn } from './implementation/map/triggers.js';
+import { connectOf } from './implementation/map/connect.js';
+import type { ESTree } from 'vite';
 import { bindingOrigin } from './implementation/check/systems.js';
 import { exportedVariables } from './implementation/syntax.js';
 import { basename, dirname } from './implementation/path.js';
@@ -44,8 +45,25 @@ export type ElementSummary = {
     readonly line: number;
 };
 
-/** A plugin a module exports, with the systems it adds that its module declares. */
-export type PluginSummary = { readonly name: string; readonly systems: readonly SystemSummary[]; readonly file: string };
+/**
+ * What a plugin's `connect` does: each event it listens for, with the systems its handler runs, by `file#name`, and the
+ * input it gives each, by its fields' names; the tags it defines elements as; and the plugins it connects, by `file#name`.
+ */
+export type ConnectSummary = {
+    readonly listeners: readonly {
+        readonly event: string;
+        readonly runs: readonly { readonly system: string; readonly name: string; readonly input: string }[];
+        readonly source: string;
+        readonly line: number;
+    }[];
+    readonly defines: readonly string[];
+    readonly connects: readonly string[];
+    readonly source: string;
+    readonly line: number;
+};
+
+/** A plugin a module exports, with the systems it adds that this app declares, and what its `connect` does, if it has one. */
+export type PluginSummary = { readonly name: string; readonly systems: readonly SystemSummary[]; readonly connect?: ConnectSummary; readonly file: string };
 
 /** A system a module exports. */
 export type SystemSummary = {
@@ -95,11 +113,8 @@ export type Folder = {
     readonly folders: readonly Folder[];
 };
 
-/** An event that runs a system: its name, and the system by `file#name`. */
-export type Trigger = { readonly event: string; readonly system: string };
-
-/** An application's source as nested folders and the modules they hold, and which systems its elements' events run. */
-export type ArchitectureMap = { readonly name: string; readonly root: Folder; readonly triggers: readonly Trigger[] };
+/** An application's source as nested folders and the modules they hold. */
+export type ArchitectureMap = { readonly name: string; readonly root: Folder };
 
 /**
  * The map of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path in that
@@ -174,20 +189,41 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
             element.properties.filter(property => property[how] && names.includes(property.name)).map(property => `${id}.${property.name}`));
     };
     /** The plugins a module's file exports: each `{ systems: [...] }` value, with the systems it lists that are declared in this app. */
+    /** A plugin's value, a plugin being an exported object literal with `systems` or `connect`; its properties by name. */
+    const pluginValue = (declarator: ESTree.VariableDeclarator): ReadonlyMap<string, ESTree.Expression> | undefined => {
+        const init = declarator.init;
+        if (declarator.id.type !== 'Identifier' || init?.type !== 'ObjectExpression') return undefined;
+        const properties = new Map<string, ESTree.Expression>();
+        for (const property of init.properties) {
+            if (property.type === 'Property' && !property.computed && property.key.type === 'Identifier') properties.set(property.key.name, property.value);
+        }
+        return properties.has('systems') || properties.has('connect') ? properties : undefined;
+    };
+    /** Every plugin a module exports, by `file#name`. */
+    const pluginIds = new Set<string>();
+    for (const module of graph.components) {
+        for (const file of graph.rootFiles(module)) {
+            for (const variable of exportedVariables(graph.moduleOf(file))) {
+                for (const declarator of variable.declarations) if (declarator.id.type === 'Identifier' && pluginValue(declarator) !== undefined) pluginIds.add(`${file}#${declarator.id.name}`);
+            }
+        }
+    }
+    /** The plugins a module's file exports, each with the systems it lists that are declared in this app, and what its `connect` does. */
     const pluginsIn = (file: string, setsOf: ElementAccess): PluginSummary[] =>
         exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap((declarator): PluginSummary[] => {
-            const init = declarator.init;
-            if (declarator.id.type !== 'Identifier' || init?.type !== 'ObjectExpression') return [];
-            const listed = init.properties.find(property => property.type === 'Property' && !property.computed && property.key.type === 'Identifier' && property.key.name === 'systems');
-            if (listed?.type !== 'Property' || listed.value.type !== 'ArrayExpression') return [];
-            const systems = listed.value.elements.flatMap(element => {
+            const properties = pluginValue(declarator);
+            if (declarator.id.type !== 'Identifier' || properties === undefined) return [];
+            const listed = properties.get('systems');
+            const systems = (listed?.type === 'ArrayExpression' ? listed.elements : []).flatMap(element => {
                 if (element?.type !== 'Identifier') return [];
                 const origin = bindingOrigin(graph, file, element.name);
                 const found = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
                 const system = origin === undefined || found === undefined ? undefined : systemAt(graph.moduleOf(origin.file), origin.file, found, accessOf, keysOf(origin.file), setsOf);
                 return system === undefined ? [] : [system];
             });
-            return [{ name: declarator.id.name, systems, file }];
+            const connect = properties.get('connect');
+            const id = `${file}#${declarator.id.name}`;
+            return [{ name: declarator.id.name, systems, ...(connect === undefined ? {} : { connect: connectOf(graph, file, connect, each => pluginIds.has(each), id) }), file }];
         }));
     const folderOf = (path: string): Folder => {
         const module = graph.componentSet.has(path);
@@ -207,5 +243,5 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
             folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };
-    return { name, root: folderOf('.'), triggers: triggersIn(graph) };
+    return { name, root: folderOf('.') };
 };

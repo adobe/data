@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { linksScript } from './links-script.js';
 import { noteScript } from './note-script.js';
-import type { ArchitectureMap, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
+import type { ArchitectureMap, ConnectSummary, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
 
 const escape = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -69,8 +69,18 @@ svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
-svg.links .trigger { stroke: #d08a2c; }
-svg.links .trigger .line { stroke-dasharray: 6 3; }
+svg.links .event, svg.links .runs { stroke: #d08a2c; }
+svg.links .event .line { stroke-dasharray: 2 3; }
+svg.links .runs .line { stroke-dasharray: 6 3; }
+.connect { position: relative; padding: 2px 8px 4px; border: 1px solid #d08a2c; border-radius: 4px; background: #fff; font-size: 11.5px; }
+.connect .also { color: #666; }
+.listener { position: relative; color: #d08a2c; cursor: pointer; }
+.listener > span:not(.port) { color: #222; }
+.listener > .name { font-style: italic; color: #b06d12; }
+.listener .runs { font-weight: 600; }
+.listener .input { color: #666; }
+.listener .port.write { left: -13px; }
+.listener .port.read { right: -13px; }
 .declaration.event > .name { font-style: italic; color: #b06d12; }
 svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; opacity: 1; }
 svg.links.front .hit { display: none; }
@@ -175,9 +185,29 @@ const elementHtml = (element: ElementSummary, module: string): string =>
         + '<span class="port read"></span></div>').join('')
     + '</div>';
 
-/** A plugin and the systems it adds, each in its own border. */
+/** The name a plugin's id, `file#name`, ends in. */
+const nameIn = (id: string): string => id.slice(id.lastIndexOf('#') + 1);
+
+/**
+ * What a plugin's `connect` does: the tags it defines and the plugins it connects, as text; and each event it listens
+ * for, joined on the left by the elements' events of that name and on the right by the systems its handler runs.
+ */
+const connectHtml = (plugin: PluginSummary, connect: ConnectSummary): string =>
+    `<div class="connect"><div class="tag"${noteOf(plugin.file, connect.line, '', connect.source)}>connect</div>`
+    + (connect.defines.length === 0 ? '' : `<div class="also">defines ${connect.defines.map(tag => escape(`<${tag}>`)).join(' ')}</div>`)
+    + (connect.connects.length === 0 ? '' : `<div class="also">connects ${connect.connects.map(id => escape(nameIn(id))).join(', ')}</div>`)
+    + connect.listeners.map(listener =>
+        `<div class="listener" data-event="${escape(listener.event)}" data-runs="${escape(listener.runs.map(run => run.system).join(' '))}"${noteOf(plugin.file, listener.line, '', listener.source)}>`
+        + '<span class="port write"></span>'
+        + `<span class="name">${escape(listener.event)}</span>`
+        + (listener.runs.length === 0 ? '' : ` → ${listener.runs.map(run => `<span class="runs">${escape(run.name)}</span>${run.input === '' ? '' : `<span class="input">(${escape(run.input)})</span>`}`).join(', ')}`)
+        + '<span class="port read"></span></div>').join('')
+    + '</div>';
+
+/** A plugin, the systems it adds, each in its own border, and what its `connect` does. */
 const pluginHtml = (plugin: PluginSummary, module: string): string =>
-    `<div class="plugin"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}</div>`;
+    `<div class="plugin"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}`
+    + `${plugin.connect === undefined ? '' : connectHtml(plugin, plugin.connect)}</div>`;
 
 /** Whether a module shows anything of its own. */
 const hasInterface = (folder: Folder): boolean =>
@@ -235,7 +265,7 @@ export const htmlOf = (map: ArchitectureMap, source?: string): string => `<!doct
 <title>${escape(map.name)} architecture</title>
 <style>${style}</style>
 </head>
-<body${source === undefined ? '' : ` data-source="${escape(source)}"`} data-triggers="${escape(JSON.stringify(map.triggers))}">
+<body${source === undefined ? '' : ` data-source="${escape(source)}"`}>
 <h1>${escape(map.name)}</h1>
 ${foldersHtml(map.root.folders, systemsIn(map.root))}
 <script type="application/json" id="architecture-map">${JSON.stringify(map).replace(/</g, '\\u003c')}</script>

@@ -10,7 +10,8 @@
  * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled; a read is
  * blue, a write black.
  *
- * An element's event runs the systems its handlers run: a dashed orange link from the event to each.
+ * A plugin's \`connect\` listens for events and runs systems: a dotted orange link from each element's event of a name
+ * to the listener for it, and a dashed one from the listener to each system it runs.
  *
  * A link from a system outside a component's module that its \`public\` trait doesn't allow is red and dashed.
  *
@@ -212,12 +213,18 @@ const draw = () => {
         }
     }
     const visible = selector => [...document.querySelectorAll(selector)].filter(element => element.getClientRects().length > 0).map(boxOf);
-    for (const { event, system: id } of JSON.parse(document.body.dataset.triggers ?? '[]')) {
-        const system = document.querySelector('.system[data-id="' + CSS.escape(id) + '"]');
-        if (system === null) continue;
-        system.dataset.system ??= String(systemId++);
-        for (const row of document.querySelectorAll('.declaration[data-event="' + CSS.escape(event) + '"]')) {
-            links.push({ kind: 'trigger', from: portOf(row.querySelector('.port.read'), 1), to: portOf(system.querySelector('.port.read'), -1), key: row.dataset.key, system: system.dataset.system, violation: false });
+    let listenerId = 0;
+    for (const listener of document.querySelectorAll('.listener')) {
+        listener.dataset.system ??= 'listener' + listenerId++;
+        const key = 'listener:' + listener.dataset.system;
+        for (const row of document.querySelectorAll('.declaration[data-event="' + CSS.escape(listener.dataset.event) + '"]')) {
+            links.push({ kind: 'event', from: portOf(row.querySelector('.port.read'), 1), to: portOf(listener.querySelector('.port.write'), -1), key: row.dataset.key, system: listener.dataset.system, violation: false });
+        }
+        for (const id of (listener.dataset.runs ?? '').split(' ').filter(Boolean)) {
+            const system = document.querySelector('.system[data-id="' + CSS.escape(id) + '"]');
+            if (system === null) continue;
+            system.dataset.system ??= String(systemId++);
+            links.push({ kind: 'runs', from: portOf(listener.querySelector('.port.read'), 1), to: portOf(system.querySelector('.port.read'), -1), key, system: system.dataset.system, violation: false });
         }
     }
     const boxes = visible('.part, .system, details > summary, details.module:not([open])');
@@ -251,6 +258,8 @@ const linksAt = event => {
         const stacked = linksThrough(event.pageX, event.pageY);
         return stacked.includes(link) ? stacked : [link, ...stacked];
     }
+    const listener = target.closest?.('.listener[data-system]');
+    if (listener) return [...svg.querySelectorAll('g')].filter(group => group.dataset.system === listener.dataset.system || group.dataset.key === 'listener:' + listener.dataset.system);
     const system = target.closest?.('.system[data-system]');
     if (system) return [...svg.querySelectorAll('g[data-system="' + system.dataset.system + '"]')];
     const row = target.closest?.('.declaration[data-key]');

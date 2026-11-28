@@ -171,7 +171,7 @@ const elementHtml = (element: ElementSummary, module: string): string =>
     + element.events.map(event =>
         `<div class="declaration event" data-key="${escape(`${element.file}#${element.name}!${event.name}`)}" data-event="${escape(event.name)}" data-module="${escape(module)}" data-public="true"`
         + `${noteOf(event.file, event.line, event.doc, `"${event.name}": ${event.type}`)}>`
-        + `<span class="name">${escape(event.name)}</span> : <span class="type">${escape(event.type.replace(/\breadonly\s+/g, ''))}</span>`
+        + `<span class="name">${escape(event.name)}</span> : <span class="type">${escape(event.type.replace(/\breadonly\s+/g, '').replace(/^CustomEvent<\s*null\s*>$/, 'CustomEvent'))}</span>`
         + '<span class="port read"></span></div>').join('')
     + '</div>';
 

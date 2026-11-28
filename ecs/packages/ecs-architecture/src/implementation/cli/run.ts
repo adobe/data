@@ -4,6 +4,7 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../check.js';
 import { map } from '../../map.js';
+import { loadBuildAccess } from '../map/build-access.js';
 import { htmlOf } from '../map/html.js';
 import type { Config } from '../../config.js';
 import type { Violation } from '../../violation.js';
@@ -94,7 +95,7 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const out = join(folder, at < 0 ? join('dist', 'architecture.html') : options[at + 1] ?? '');
     const manifest: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
     const name = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : undefined;
-    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config));
+    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config, await loadBuildAccess()));
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, html);
     return { output: `wrote ${relative(folder, out)}\n`, code: 0 };

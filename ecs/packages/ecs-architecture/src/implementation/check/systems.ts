@@ -9,7 +9,7 @@ import type { Imports } from './imports.js';
 
 
 /** A declaration: the file declaring it and its name there. */
-type Origin = { readonly file: string; readonly name: string };
+export type Origin = { readonly file: string; readonly name: string };
 
 /** The declaration a module's export `name` is, through its re-exports. */
 const exportOrigin = (graph: Graph, file: string, name: string, seen = new Set<string>()): Origin | undefined => {
@@ -40,7 +40,7 @@ const exportOrigin = (graph: Graph, file: string, name: string, seen = new Set<s
 };
 
 /** The declaration a name bound in a module is: one of its own, or what it imports it from. */
-const bindingOrigin = (graph: Graph, file: string, local: string, seen = new Set<string>()): Origin | undefined => {
+export const bindingOrigin = (graph: Graph, file: string, local: string, seen = new Set<string>()): Origin | undefined => {
     for (const statement of graph.moduleOf(file).program.body) {
         if (statement.type !== 'ImportDeclaration') continue;
         const specifier = statement.specifiers.find((each): each is ESTree.ImportSpecifier => each.type === 'ImportSpecifier' && each.local.name === local);

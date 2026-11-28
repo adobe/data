@@ -2,6 +2,10 @@
 import type { ESTree } from 'vite';
 import type { SystemSummary } from '../../map.js';
 import { exportedVariables, textOf, type Module, type Node } from '../syntax.js';
+import type { AccessOf } from './access.js';
+
+/** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
+export type KeysOf = (names: readonly string[]) => string[];
 
 type Expression = ESTree.Expression;
 type ObjectExpression = Extract<Node, { readonly type: 'ObjectExpression' }>;
@@ -48,7 +52,7 @@ const matchOf = (module: Module, declaration: ObjectExpression): Expression | un
 };
 
 /** The systems a file exports, each made by a call of `System.create`, `render`, `entered`, `exited` or `changes`. */
-export const systemsOf = (module: Module, file: string): SystemSummary[] =>
+export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf): SystemSummary[] =>
     exportedVariables(module).flatMap(variable => variable.declarations.flatMap((declarator): SystemSummary[] => {
         const call = declarator.init;
         if (declarator.id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return [];
@@ -60,12 +64,16 @@ export const systemsOf = (module: Module, file: string): SystemSummary[] =>
         const input = annotation?.type === 'TSTypeReference' ? annotation.typeArguments?.params[0] : undefined;
         const match = declaration === undefined ? undefined : matchOf(module, declaration);
         const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
+        const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
         return [{
             name: declarator.id.name,
             runs: runsOf(property.name, declaration),
             ...(match === undefined ? {} : { query: queryOf(module, match) }),
             ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
             ...(input === undefined ? {} : { input: textOf(module, input) }),
+            ...(used === undefined || keysOf === undefined ? {} : {
+                access: { read: keysOf(used.read), write: keysOf(used.write), add: keysOf(used.add), remove: keysOf(used.remove) },
+            }),
             file,
         }];
     }));

@@ -25,7 +25,9 @@ Run in the app's package folder:
 
 - `ecs-architecture map [--out <file>]` writes the source as one HTML page, `dist/architecture.html` by default, that
   opens from disk with nothing else. Each folder holding a module is a box you fold: a folder with an `index.ts` is a
-  module, listing the components and resources its public files declare as `name : type`, with the modules inside it
+  module, listing the components and resources its public files declare as `name : type`, and the systems they export
+  with how each runs (a plain, readonly, kernel, GPU kernel, render, entered, exited or changes system, or a group), its
+  input and what its query matches. A module with none of these starts folded, and the modules inside any module are
   folded away; any other folder groups what's under it. An app adds `"architecture": "ecs-architecture map"` to its
   scripts. The page embeds the map as JSON in `<script id="architecture-map">`.
 
@@ -35,7 +37,8 @@ An app's tests can run both, `agents` with `--check`, so CI fails once the sourc
 
 `check(files, config?)` takes every `.ts` and `.md` file of the source folder, by its path there, to its text, and
 resolves to the violations the command reports. `map(files, name, config?)` takes the same files and resolves to
-the map `ecs-architecture map` draws: the folders holding modules, nested, and each module's components and resources. It reads no file and writes none. In node they parse
+the map `ecs-architecture map` draws: the folders holding modules, nested, and each module's components, resources
+and systems. It reads no file and writes none. In node they parse
 with the app's Vite; in a browser, built by Vite, with oxc's WebAssembly parser, `@oxc-parser/binding-wasm32-wasip1`,
 which the app installs to run them there. It loads its parser on the first call.
 

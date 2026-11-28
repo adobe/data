@@ -27,4 +27,24 @@ describe('map', () => {
         expect(model?.folders.map(folder => [folder.name, folder.declarations.map(declaration => `${declaration.kind} ${declaration.name} : ${declaration.type}`)]))
             .toEqual([['part', ['resource count : 0 | 1']]]);
     });
+
+    it('lists the systems a module exports, how each runs and what it matches', async () => {
+        const { root } = await map({
+            'model/index.ts': "export * from './system.move.js';\n",
+            'model/system.move.ts': [
+                "import { Query, System } from '@adobe/ecs';",
+                "export const move: System = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [velocity, position], not: [hidden] }) } }, row => {});",
+                "export const spawn: System<{ readonly count: number }> = System.create({}, () => {});",
+                "export const frame = System.create({ systems: [move, spawn] });",
+                "export const shown = System.entered({ query: visible }, () => {});",
+                "const hiddenOne = System.create({}, () => {});",
+            ].join('\n'),
+        }, 'app');
+        expect(root.folders[0]?.systems.map(({ file: _, ...system }) => system)).toEqual([
+            { name: 'move', runs: 'gpu kernel', query: { with: ['velocity', 'position'], not: ['hidden'], where: false } },
+            { name: 'spawn', runs: 'system', input: '{ readonly count: number }' },
+            { name: 'frame', runs: 'group', systems: ['move', 'spawn'] },
+            { name: 'shown', runs: 'entered', query: { with: ['visible'], not: [], where: false } },
+        ]);
+    });
 });

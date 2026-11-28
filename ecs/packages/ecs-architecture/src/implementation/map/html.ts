@@ -34,10 +34,14 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .system .port.read { left: -6px; right: auto; }
 .system .port.write { right: -6px; left: auto; }
 svg.links { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
-svg.links path { fill: none; stroke-width: 1.25; opacity: 0.75; }
+svg.links path { fill: none; }
+svg.links .line { stroke-width: 1.25; opacity: 0.6; }
+svg.links .hit { stroke: transparent; stroke-width: 9; pointer-events: stroke; }
+svg.links .hot .line { stroke-width: 3; opacity: 1; }
 svg.links .read, svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
+svg.links g.hot .hit { stroke: transparent; }
 .declaration .name { font-weight: 600; }
 .declaration .type { color: #7a3e9d; }
 .modules { border-style: dotted; }

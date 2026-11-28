@@ -6,14 +6,16 @@
  * (red). An end folded away joins the nearest box showing.
  *
  * Each link is routed on a grid of the lines just outside every box and the ports' stubs, by the cheapest path that
- * crosses no box: its length, plus a cost per bend, per stretch another link already took, so links spread apart, and
- * for crossing a module's border and running inside one, so links stay outside modules until they turn in to a port.
+ * crosses no box: its length, plus a cost per bend, and for crossing a module's border and running inside one, so links
+ * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled.
+ *
+ * Hovering a component or resource, a system, or a link brings the links it has to the front, thicker.
  */
 export const linksScript = `
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 svg.classList.add('links');
 document.body.append(svg);
-const margin = 6, stub = 12, bendCost = 24, sharedCost = 16, crossCost = 2000, sideCrossCost = 40, insideCost = 60, insideSideCost = 4, radius = 4;
+const margin = 6, stub = 12, bendCost = 24, crossCost = 2000, sideCrossCost = 40, insideCost = 60, insideSideCost = 4, radius = 4;
 
 const shown = element => {
     let target = element;
@@ -62,7 +64,7 @@ class Heap {
     }
 }
 
-/** A router over the boxes showing: it finds each link's path, remembering the stretches taken. */
+/** A router over the boxes showing: it finds each link's path. */
 const createRouter = (boxes, modules, ends) => {
     const blocks = boxes.map(box => ({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 }));
     const values = (edges, extra) => {
@@ -109,7 +111,6 @@ const createRouter = (boxes, modules, ends) => {
         }
         return value;
     };
-    const used = new Map();
     const moves = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     return (from, to) => {
         const start = [xAt.get(Math.round(from.x)), yAt.get(Math.round(from.y))], goal = [xAt.get(Math.round(to.x)), yAt.get(Math.round(to.y))];
@@ -131,10 +132,9 @@ const createRouter = (boxes, modules, ends) => {
                 const i = node.i + dx, j = node.j + dy;
                 if (i < 0 || j < 0 || i >= xs.length || j >= ys.length) continue;
                 if (!free(Math.min(i, node.i), Math.min(j, node.j), dy === 0)) continue;
-                const stretch = Math.min(i, node.i) + ',' + Math.min(j, node.j) + (dy === 0 ? 'h' : 'v');
                 const arriving = i === goal[0] && j === goal[1] && moves[move][0] !== (to.side < 0 ? 1 : -1) ? 2 * bendCost : 0;
                 const spent = node.spent + Math.abs(xs[i] - xs[node.i]) + Math.abs(ys[j] - ys[node.j])
-                    + tollOf(Math.min(i, node.i), Math.min(j, node.j), dy === 0) + (move === node.move ? 0 : bendCost) + (used.get(stretch) ?? 0) * sharedCost + arriving;
+                    + tollOf(Math.min(i, node.i), Math.min(j, node.j), dy === 0) + (move === node.move ? 0 : bendCost) + arriving;
                 const next = i + ',' + j + ',' + move;
                 if (spent >= (best.get(next) ?? Infinity)) continue;
                 best.set(next, spent);
@@ -147,12 +147,6 @@ const createRouter = (boxes, modules, ends) => {
         for (let key = found; key !== undefined; key = came.get(key)) {
             const [i, j, move] = key.split(',').map(Number);
             points.push({ x: xs[i], y: ys[j] });
-            const previous = came.get(key);
-            if (previous !== undefined) {
-                const [pi, pj] = previous.split(',').map(Number);
-                const stretch = Math.min(i, pi) + ',' + Math.min(j, pj) + (pj === j ? 'h' : 'v');
-                used.set(stretch, (used.get(stretch) ?? 0) + 1);
-            }
         }
         return points.reverse();
     };
@@ -181,14 +175,16 @@ const draw = () => {
     svg.setAttribute('width', document.documentElement.scrollWidth);
     svg.setAttribute('height', document.documentElement.scrollHeight);
     const links = [];
+    let systemId = 0;
     for (const system of document.querySelectorAll('.system[data-read]')) {
+        system.dataset.system ??= String(systemId++);
         for (const kind of ['read', 'write', 'add', 'remove']) {
             for (const key of (system.dataset[kind] ?? '').split(' ').filter(Boolean)) {
                 const row = document.querySelector('.declaration[data-key="' + CSS.escape(key) + '"]');
                 if (row === null) continue;
                 const from = kind === 'read' ? portOf(row.querySelector('.port.read'), 1) : portOf(system.querySelector('.port.write'), 1);
                 const to = kind === 'read' ? portOf(system.querySelector('.port.read'), -1) : portOf(row.querySelector('.port.write'), -1);
-                links.push({ kind, from, to });
+                links.push({ kind, from, to, key, system: system.dataset.system });
             }
         }
     }
@@ -200,12 +196,39 @@ const draw = () => {
     for (const link of links) {
         const start = leave(link.from), end = leave(link.to);
         const points = [link.from, ...route(start, end), link.to];
-        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        path.setAttribute('d', pathOf(points));
-        path.classList.add(link.kind);
-        svg.append(path);
+        const group = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        group.dataset.key = link.key;
+        group.dataset.system = link.system;
+        group.classList.add(link.kind);
+        for (const kind of ['line', 'hit']) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', pathOf(points));
+            path.classList.add(kind);
+            group.append(path);
+        }
+        svg.append(group);
     }
 };
+
+/** The links a hovered element has: a link itself, a system's, or a component's or resource's. */
+const linksAt = target => {
+    const link = target.closest?.('svg.links g');
+    if (link) return [link];
+    const system = target.closest?.('.system[data-system]');
+    if (system) return [...svg.querySelectorAll('g[data-system="' + system.dataset.system + '"]')];
+    const row = target.closest?.('.declaration[data-key]');
+    if (row) return [...svg.querySelectorAll('g')].filter(group => group.dataset.key === row.dataset.key);
+    return [];
+};
+let hot = [];
+document.addEventListener('mouseover', event => {
+    for (const group of hot) group.classList.remove('hot');
+    hot = linksAt(event.target);
+    for (const group of hot) {
+        group.classList.add('hot');
+        svg.append(group);
+    }
+});
 document.addEventListener('toggle', draw, true);
 addEventListener('resize', draw);
 draw();

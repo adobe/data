@@ -1,9 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { linksScript } from './links-script.js';
+import { noteScript } from './note-script.js';
 import type { ArchitectureMap, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
 
 const escape = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** What the hover panel shows of something: its file, doc comment and code, as \`data-\` attributes. */
+const noteOf = (file: string, doc: string, code: string): string =>
+    ` data-file="${escape(file)}" data-doc="${escape(doc)}" data-code="${escape(code)}"`;
 
 const style = `
 body { font: 13px/1.4 system-ui, sans-serif; margin: 16px; color: #222; background: #fafafa; }
@@ -37,6 +42,11 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .system > span:not(.port) { color: #222; }
 .system .port.read { left: -6px; right: auto; }
 .system .port.write { right: -6px; left: auto; }
+.note { position: fixed; z-index: 3; display: none; max-width: min(720px, 60vw); max-height: 70vh; overflow: hidden; padding: 8px 10px;
+    border: 1px solid #bbb; border-radius: 6px; background: #fffef8; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); pointer-events: none; }
+.note .file { font: 11px system-ui, sans-serif; color: #888; }
+.note .doc { margin: 4px 0; white-space: pre-wrap; font: 12px/1.45 system-ui, sans-serif; color: #333; }
+.note pre { margin: 4px 0 0; font: 11.5px/1.45 ui-monospace, monospace; white-space: pre; color: #222; }
 svg.links { position: absolute; z-index: 1; top: 0; left: 0; pointer-events: none; overflow: visible; }
 svg.links path { fill: none; }
 svg.links .line { stroke-width: 1.25; opacity: 0.6; }
@@ -61,10 +71,10 @@ const declarationHtml = (declaration: Declaration, module: string): string => {
     const writable = declaration.public === true || declaration.public === 'write';
     const readable = declaration.public === true || declaration.public === 'read';
     return `<div class="declaration" data-key="${escape(`${declaration.file}#${declaration.name}`)}" data-module="${escape(module)}"`
-        + ` data-public="${String(declaration.public)}" title="${escape(declaration.file)}">`
-        + `<span class="port write${writable ? '' : ' closed'}" title="${writable ? 'written here' : 'written only by its module'}"></span>`
+        + ` data-public="${String(declaration.public)}"${noteOf(declaration.file, declaration.doc, declaration.record)}>`
+        + `<span class="port write${writable ? '' : ' closed'}"></span>`
         + `<span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span>`
-        + `<span class="port read${readable ? '' : ' closed'}" title="${readable ? 'read here' : 'read only by its module'}"></span></div>`;
+        + `<span class="port read${readable ? '' : ' closed'}"></span></div>`;
 };
 
 const matchHtml = (query: NonNullable<SystemSummary['query']>): string =>
@@ -77,7 +87,7 @@ const accessAttributes = (system: SystemSummary): string =>
 
 /** A system, its input without `readonly`, as every input is immutable; what it reads joining it on the left and what it writes, adds and removes leaving on the right. */
 const systemHtml = (system: SystemSummary, module: string): string =>
-    `<div class="system"${accessAttributes(system)} data-module="${escape(module)}" title="${escape(system.file)}"><span class="port read"></span><span class="name">${escape(system.name)}</span>`
+    `<div class="system"${accessAttributes(system)} data-module="${escape(module)}"${noteOf(system.file, system.doc, system.source)}><span class="port read"></span><span class="name">${escape(system.name)}</span>`
     + (system.input === undefined ? '' : `<span class="input">(${escape(system.input.replace(/\breadonly\s+/g, ''))})</span>`)
     + (system.query === undefined ? '' : ` <span class="match">[${matchHtml(system.query)}]</span>`)
     + (system.systems === undefined ? '' : ` <span class="match">→ ${system.systems.map(escape).join(', ')}</span>`)
@@ -136,16 +146,16 @@ const systemColumn = (system: SystemSummary, columns: ReadonlyMap<string, number
  */
 /** A custom element, by its tag, and each property code may set on it, joined on the left by the systems setting it. */
 const elementHtml = (element: ElementSummary, module: string): string =>
-    `<div class="part element" title="${escape(element.file)}"><div class="tag">${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
+    `<div class="part element"><div class="tag"${noteOf(element.file, element.doc, `class ${element.name}`)}>${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
     + element.properties.map(property =>
-        `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true">`
-        + '<span class="port write" title="set here"></span>'
+        `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true"${noteOf(element.file, property.doc, `${property.name}: ${property.type}`)}>`
+        + '<span class="port write"></span>'
         + `<span class="name">${escape(property.name)}</span> : <span class="type">${escape(property.type)}</span></div>`).join('')
     + '</div>';
 
 /** A plugin and the systems it adds, each in its own border. */
 const pluginHtml = (plugin: PluginSummary, module: string): string =>
-    `<div class="plugin" title="${escape(plugin.file)}"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}</div>`;
+    `<div class="plugin"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}</div>`;
 
 /** Whether a module shows anything of its own. */
 const hasInterface = (folder: Folder): boolean =>
@@ -205,6 +215,7 @@ export const htmlOf = (map: ArchitectureMap): string => `<!doctype html>
 ${foldersHtml(map.root.folders, systemsIn(map.root))}
 <script type="application/json" id="architecture-map">${JSON.stringify(map).replace(/</g, '\\u003c')}</script>
 <script>${linksScript}</script>
+<script>${noteScript}</script>
 </body>
 </html>
 `;

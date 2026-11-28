@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { SystemSummary } from '../../map.js';
-import { exportedVariables, textOf, walk, type Module, type Node } from '../syntax.js';
+import { docOf, exportedVariables, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
 
 /** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
@@ -77,9 +77,12 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
     const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
     const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
     const sets = systems === undefined && setsOf !== undefined ? setsOf(assignedIn(module, call)) : [];
+    const statement = statementOf(module, declarator);
     return {
         name: declarator.id.name,
         runs: runsOf(property.name, declaration),
+        doc: docOf(module, statement),
+        source: textOf(module, statement),
         ...(match === undefined ? {} : { query: queryOf(module, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
         ...(input === undefined ? {} : { input: textOf(module, input) }),

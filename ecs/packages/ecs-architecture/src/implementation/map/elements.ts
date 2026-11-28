@@ -3,7 +3,7 @@ import type { ESTree } from 'vite';
 import type { ElementSummary } from '../../map.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
-import { textOf, walk, type Module } from '../syntax.js';
+import { docOf, statementOf, textOf, walk, type Module } from '../syntax.js';
 
 type Property = ElementSummary['properties'][number];
 
@@ -33,11 +33,11 @@ const propertiesOf = (graph: Graph, file: string, name: string, seen = new Set<s
         if (member.type === 'MethodDefinition' && member.kind === 'set' && !member.static && member.key.type === 'Identifier') {
             const parameter = member.value.params[0];
             const annotation = parameter !== undefined && 'typeAnnotation' in parameter ? parameter.typeAnnotation : null;
-            properties.set(member.key.name, { name: member.key.name, type: annotation ? textOf(module, annotation.typeAnnotation) : 'unknown' });
+            properties.set(member.key.name, { name: member.key.name, type: annotation ? textOf(module, annotation.typeAnnotation) : 'unknown', doc: docOf(module, member) || (properties.get(member.key.name)?.doc ?? '') });
         }
         else if (member.type === 'PropertyDefinition' && !member.static && !member.readonly && member.key.type === 'Identifier'
             && member.accessibility !== 'private' && member.accessibility !== 'protected') {
-            properties.set(member.key.name, { name: member.key.name, type: member.typeAnnotation ? textOf(module, member.typeAnnotation.typeAnnotation) : 'unknown' });
+            properties.set(member.key.name, { name: member.key.name, type: member.typeAnnotation ? textOf(module, member.typeAnnotation.typeAnnotation) : 'unknown', doc: docOf(module, member) });
         }
     }
     return [...properties.values()];
@@ -66,6 +66,6 @@ export const elementsOf = (graph: Graph, file: string): ElementSummary[] => {
         if (declaration?.type !== 'ClassDeclaration' || declaration.id === null || declaration.superClass === null) return [];
         const name = declaration.id.name;
         const tag = tags.get(name);
-        return [{ name, ...(tag === undefined ? {} : { tag }), properties: propertiesOf(graph, file, name), file }];
+        return [{ name, ...(tag === undefined ? {} : { tag }), doc: docOf(module, statementOf(module, declaration)), properties: propertiesOf(graph, file, name), file }];
     });
 };

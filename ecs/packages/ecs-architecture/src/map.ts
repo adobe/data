@@ -19,6 +19,10 @@ export type Declaration = {
     readonly type: string;
     /** What other modules may do with it, by its `public` trait: read and write it (`true`), only read or write it, or neither. */
     readonly public: boolean | 'read' | 'write';
+    /** The doc comment of its key. */
+    readonly doc: string;
+    /** Its record of traits as written: \`[done]: { type: boolean }\`. */
+    readonly record: string;
     /** The file declaring it, by its path in the source folder. */
     readonly file: string;
 };
@@ -27,8 +31,10 @@ export type Declaration = {
 export type ElementSummary = {
     readonly name: string;
     readonly tag?: string;
-    /** Each property code may set, its superclasses' included, by its type as written. */
-    readonly properties: readonly { readonly name: string; readonly type: string }[];
+    /** The class's doc comment. */
+    readonly doc: string;
+    /** Each property code may set, its superclasses' included, by its type as written, with its doc comment. */
+    readonly properties: readonly { readonly name: string; readonly type: string; readonly doc: string }[];
     /** The file declaring it, by its path in the source folder. */
     readonly file: string;
 };
@@ -41,6 +47,10 @@ export type SystemSummary = {
     readonly name: string;
     /** How it runs: a GPU kernel, a kernel on the world's workers, a group of systems, a render, entered, exited or changes system, or a plain or readonly one. */
     readonly runs: 'system' | 'readonly' | 'kernel' | 'gpu kernel' | 'group' | 'render' | 'entered' | 'exited' | 'changes';
+    /** Its doc comment. */
+    readonly doc: string;
+    /** Its declaration's code, as written. */
+    readonly source: string;
     /** What its query matches, each part as written: a query not written in place is its text in `with`. */
     readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: boolean };
     /** A group's systems, as written. */

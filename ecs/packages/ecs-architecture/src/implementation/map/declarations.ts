@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Declaration } from '../../map.js';
-import { exportsOf, textOf, walk, type Module, type Node } from '../syntax.js';
+import { docOf, exportsOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
+import { declaratorIn } from './systems.js';
 
 const kinds = { Components: 'component', Resources: 'resource' } as const;
 
@@ -39,7 +40,11 @@ export const declarationsOf = (module: Module, file: string, all = false): Decla
             const name = member.key.type === 'Identifier' ? member.key.name : member.key.type === 'Literal' ? String(member.key.value) : undefined;
             const literal = member.typeAnnotation.typeAnnotation;
             const type = memberIn(module, literal, 'type');
-            if (name !== undefined && (all || exported.has(name)) && type !== undefined) found.push({ kind, name, type, public: publicOf(memberIn(module, literal, 'public')), file });
+            if (name !== undefined && (all || exported.has(name)) && type !== undefined) {
+                const key = declaratorIn(module, name);
+                const doc = key === undefined ? '' : docOf(module, statementOf(module, key));
+                found.push({ kind, name, type, public: publicOf(memberIn(module, literal, 'public')), doc, record: textOf(module, member), file });
+            }
         }
     });
     return found;

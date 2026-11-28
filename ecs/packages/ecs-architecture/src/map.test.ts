@@ -9,7 +9,7 @@ describe('map', () => {
     it('nests folders holding modules, each module listing what it declares', async () => {
         const { root } = await map({
             'features/thing/model/index.ts': "export * from './component.size.js';\n",
-            'features/thing/model/component.size.ts': component('size', 'number'),
+            'features/thing/model/component.size.ts': `/** How big. */\n${component('size', 'number')}`,
             'features/thing/model/internal/component.hidden.ts': component('hidden', 'true'),
             'features/thing/model/system.grow.ts': component('mass', 'number').replace('export const', 'const'),
             'features/thing/model/part/index.ts': "export * from './resource.count.js';\n",
@@ -23,7 +23,9 @@ describe('map', () => {
         expect(thing?.module).toBe(false);
         const model = thing?.folders[0];
         expect(model?.module).toBe(true);
-        expect(model?.declarations).toEqual([{ kind: 'component', name: 'size', type: 'number', public: true, file: 'features/thing/model/component.size.ts' }]);
+        expect(model?.declarations).toEqual([{
+            kind: 'component', name: 'size', type: 'number', public: true, doc: 'How big.', record: '[size]: { type: number };', file: 'features/thing/model/component.size.ts',
+        }]);
         expect(model?.folders.map(folder => [folder.name, folder.declarations.map(declaration => `${declaration.kind} ${declaration.name} : ${declaration.type}`)]))
             .toEqual([['part', ['resource count : 0 | 1']]]);
     });
@@ -33,6 +35,7 @@ describe('map', () => {
             'model/index.ts': "export * from './system.move.js';\n",
             'model/system.move.ts': [
                 "import { Query, System } from '@adobe/ecs';",
+                "/** Moves. */",
                 "export const move: System = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [velocity, position], not: [hidden] }) } }, row => {});",
                 "export const spawn: System<{ readonly count: number }> = System.create({}, () => {});",
                 "export const frame = System.create({ systems: [move, spawn] });",
@@ -40,7 +43,10 @@ describe('map', () => {
                 "const hiddenOne = System.create({}, () => {});",
             ].join('\n'),
         }, 'app');
-        expect(root.folders[0]?.systems.map(({ file: _, ...system }) => system)).toEqual([
+        const systems = root.folders[0]?.systems ?? [];
+        expect(systems[0]?.doc).toBe('Moves.');
+        expect(systems[2]?.source).toBe('export const frame = System.create({ systems: [move, spawn] });');
+        expect(systems.map(({ file: _, doc: __, source: ___, ...system }) => system)).toEqual([
             { name: 'move', runs: 'gpu kernel', query: { with: ['velocity', 'position'], not: ['hidden'], where: false } },
             { name: 'spawn', runs: 'system', input: '{ readonly count: number }' },
             { name: 'frame', runs: 'group', systems: ['move', 'spawn'] },

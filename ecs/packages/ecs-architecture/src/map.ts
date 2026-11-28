@@ -5,7 +5,10 @@ import { analyze, settingsOf } from './implementation/graph.js';
 import { declarationsOf } from './implementation/map/declarations.js';
 import type { AccessOf } from './implementation/map/access.js';
 import { keysIn } from './implementation/map/keys.js';
-import { systemsOf } from './implementation/map/systems.js';
+import { declaratorIn, systemAt, systemsOf } from './implementation/map/systems.js';
+import { elementsOf } from './implementation/map/elements.js';
+import { bindingOrigin } from './implementation/check/systems.js';
+import { exportedVariables } from './implementation/syntax.js';
 import { basename, dirname } from './implementation/path.js';
 
 /** A component or resource a module declares in its public files: `label : string`. */
@@ -19,6 +22,19 @@ export type Declaration = {
     /** The file declaring it, by its path in the source folder. */
     readonly file: string;
 };
+
+/** A custom element a module exports: its class, the tag it's defined as, and the properties code may set on it. */
+export type ElementSummary = {
+    readonly name: string;
+    readonly tag?: string;
+    /** Each property code may set, its superclasses' included, by its type as written. */
+    readonly properties: readonly { readonly name: string; readonly type: string }[];
+    /** The file declaring it, by its path in the source folder. */
+    readonly file: string;
+};
+
+/** A plugin a module exports, with the systems it adds that its module declares. */
+export type PluginSummary = { readonly name: string; readonly systems: readonly SystemSummary[]; readonly file: string };
 
 /** A system a module exports. */
 export type SystemSummary = {
@@ -54,8 +70,12 @@ export type Folder = {
     readonly layer: boolean;
     /** What a module declares; empty for a group. */
     readonly declarations: readonly Declaration[];
-    /** The systems a module exports; empty for a group. */
+    /** The systems a module exports, but those its plugins add; empty for a group. */
     readonly systems: readonly SystemSummary[];
+    /** The custom elements a module exports; empty for a group. */
+    readonly elements: readonly ElementSummary[];
+    /** The plugins a module exports, each with its systems; empty for a group. */
+    readonly plugins: readonly PluginSummary[];
     readonly folders: readonly Folder[];
 };
 
@@ -109,15 +129,61 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
         }
         return [...layers, ...sorted];
     };
+    /** Every custom element a module exports, by `file#Class`. */
+    const elements = new Map<string, ElementSummary>();
+    for (const module of graph.components) {
+        for (const file of graph.rootFiles(module)) for (const element of elementsOf(graph, file)) elements.set(`${file}#${element.name}`, element);
+    }
+    /**
+     * The element properties, `file#Class.property`, that assigning these names sets in a module: those of the elements
+     * its files import that have a property of the name. A guess by name, as the build doesn't follow the DOM.
+     */
+    const setsIn = (path: string) => {
+        const imported = new Map<string, ElementSummary>();
+        for (const file of graph.tsPaths) {
+            if (graph.componentOf(file) !== path) continue;
+            for (const { names } of graph.importsOf(file)) {
+                for (const name of names) {
+                    const origin = bindingOrigin(graph, file, name);
+                    const element = origin === undefined ? undefined : elements.get(`${origin.file}#${origin.name}`);
+                    if (origin !== undefined && element !== undefined) imported.set(`${origin.file}#${origin.name}`, element);
+                }
+            }
+        }
+        return (names: readonly string[]): string[] => [...imported].flatMap(([id, element]) =>
+            element.properties.filter(property => names.includes(property.name)).map(property => `${id}.${property.name}`));
+    };
+    /** The plugins a module's file exports: each `{ systems: [...] }` value, with the systems it lists that are declared in this app. */
+    const pluginsIn = (file: string, setsOf: (names: readonly string[]) => string[]): PluginSummary[] =>
+        exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap((declarator): PluginSummary[] => {
+            const init = declarator.init;
+            if (declarator.id.type !== 'Identifier' || init?.type !== 'ObjectExpression') return [];
+            const listed = init.properties.find(property => property.type === 'Property' && !property.computed && property.key.type === 'Identifier' && property.key.name === 'systems');
+            if (listed?.type !== 'Property' || listed.value.type !== 'ArrayExpression') return [];
+            const systems = listed.value.elements.flatMap(element => {
+                if (element?.type !== 'Identifier') return [];
+                const origin = bindingOrigin(graph, file, element.name);
+                const found = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
+                const system = origin === undefined || found === undefined ? undefined : systemAt(graph.moduleOf(origin.file), origin.file, found, accessOf, keysOf(origin.file), setsOf);
+                return system === undefined ? [] : [system];
+            });
+            return [{ name: declarator.id.name, systems, file }];
+        }));
     const folderOf = (path: string): Folder => {
         const module = graph.componentSet.has(path);
+        const setsOf = setsIn(path);
+        const plugins = module ? graph.rootFiles(path).flatMap(file => pluginsIn(file, setsOf)) : [];
+        const inPlugins = new Set(plugins.flatMap(plugin => plugin.systems.map(system => `${system.file}#${system.name}`)));
         return {
             name: path === '.' ? name : basename(path),
             path,
             module,
             layer: isLayer(path),
             declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
-            systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph.moduleOf(file), file, accessOf, keysOf(file))) : [],
+            systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph.moduleOf(file), file, accessOf, keysOf(file), setsOf))
+                .filter(system => !inPlugins.has(`${system.file}#${system.name}`)) : [],
+            elements: module ? graph.rootFiles(path).flatMap(file => elementsOf(graph, file)) : [],
+            plugins,
             folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };

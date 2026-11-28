@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { linksScript } from './links-script.js';
-import type { ArchitectureMap, Declaration, Folder, SystemSummary } from '../../map.js';
+import type { ArchitectureMap, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
 
 const escape = (text: string): string =>
     text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30,6 +30,9 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .part .declaration > .type { color: #7a3e9d; }
 .part.components { border-color: #3b6fd8; }
 .part.resources { border-color: #2e9e6a; }
+.part.element { color: #8a4fc7; border-color: #8a4fc7; }
+.tag { font-weight: 600; color: #555; margin-bottom: 2px; }
+.plugin { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 8px 8px; border: 1px dashed #d08a2c; border-radius: 4px; }
 .system { max-width: 26em; position: relative; border: 1px solid #d08a2c; border-radius: 4px; padding: 2px 8px; background: #fff; color: #d08a2c; }
 .system > span:not(.port) { color: #222; }
 .system .port.read { left: -6px; right: auto; }
@@ -131,16 +134,37 @@ const systemColumn = (system: SystemSummary, columns: ReadonlyMap<string, number
  * A module's interface, left to right as data flows: each column its components over its resources, and under them
  * the systems computing them, each in its own border.
  */
+/** A custom element, by its tag, and each property code may set on it, joined on the left by the systems setting it. */
+const elementHtml = (element: ElementSummary, module: string): string =>
+    `<div class="part element" title="${escape(element.file)}"><div class="tag">${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
+    + element.properties.map(property =>
+        `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true">`
+        + '<span class="port write" title="set here"></span>'
+        + `<span class="name">${escape(property.name)}</span> : <span class="type">${escape(property.type)}</span></div>`).join('')
+    + '</div>';
+
+/** A plugin and the systems it adds, each in its own border. */
+const pluginHtml = (plugin: PluginSummary, module: string): string =>
+    `<div class="plugin" title="${escape(plugin.file)}"><div class="tag">${escape(plugin.name)}</div>${plugin.systems.map(system => systemHtml(system, module)).join('')}</div>`;
+
+/** Whether a module shows anything of its own. */
+const hasInterface = (folder: Folder): boolean =>
+    folder.declarations.length > 0 || folder.systems.length > 0 || folder.elements.length > 0 || folder.plugins.length > 0;
+
 const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): string => {
-    if (folder.declarations.length === 0 && folder.systems.length === 0) return '';
+    if (!hasInterface(folder)) return '';
     const columns = columnsOf(folder.declarations, systems);
-    const count = Math.max(0, ...columns.values(), ...folder.systems.map(system => systemColumn(system, columns))) + 1;
+    /** A plugin's column: its leftmost system's. */
+    const pluginColumn = (plugin: PluginSummary): number => plugin.systems.length === 0 ? 0 : Math.min(...plugin.systems.map(system => systemColumn(system, columns)));
+    const count = Math.max(0, ...columns.values(), ...folder.systems.map(system => systemColumn(system, columns)), ...folder.plugins.map(pluginColumn)) + 1;
     const cells: string[] = [];
     for (let column = 0; column < count; column++) {
         const here = folder.declarations.filter(each => columns.get(keyOf(each)) === column);
         const data = partHtml('components', here.filter(each => each.kind === 'component').map(each => declarationHtml(each, folder.path)))
-            + partHtml('resources', here.filter(each => each.kind === 'resource').map(each => declarationHtml(each, folder.path)));
-        const work = folder.systems.filter(system => systemColumn(system, columns) === column).map(system => systemHtml(system, folder.path)).join('');
+            + partHtml('resources', here.filter(each => each.kind === 'resource').map(each => declarationHtml(each, folder.path)))
+            + (column === 0 ? folder.elements.map(element => elementHtml(element, folder.path)).join('') : '');
+        const work = folder.systems.filter(system => systemColumn(system, columns) === column).map(system => systemHtml(system, folder.path)).join('')
+            + folder.plugins.filter(plugin => pluginColumn(plugin) === column).map(plugin => pluginHtml(plugin, folder.path)).join('');
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 1">${data}</div>`);
         cells.push(`<div class="column" style="grid-column: ${column + 1}; grid-row: 2">${work}</div>`);
     }
@@ -160,13 +184,13 @@ const folderHtml = (folder: Folder, systems: readonly SystemSummary[]): string =
     if (!folder.module) return `<details class="group" open><summary>${escape(folder.name)}</summary>${foldersHtml(folder.folders, systems)}</details>`;
     const inner = folder.folders.length === 0 ? ''
         : `<details class="modules"><summary>${folder.folders.length} inside</summary>${foldersHtml(folder.folders, systems)}</details>`;
-    const shown = folder.declarations.length > 0 || folder.systems.length > 0;
+    const shown = hasInterface(folder);
     return `<details class="module"${shown ? ' open' : ''} data-path="${escape(folder.path)}"><summary>${escape(folder.name)}</summary>`
         + `${interfaceHtml(folder, systems)}${inner}</details>`;
 };
 
 /** Every system of a folder and those in it. */
-const systemsIn = (folder: Folder): SystemSummary[] => [...folder.systems, ...folder.folders.flatMap(systemsIn)];
+const systemsIn = (folder: Folder): SystemSummary[] => [...folder.systems, ...folder.plugins.flatMap(plugin => plugin.systems), ...folder.folders.flatMap(systemsIn)];
 
 /** A map as one HTML page that needs nothing else: open it from disk. */
 export const htmlOf = (map: ArchitectureMap): string => `<!doctype html>

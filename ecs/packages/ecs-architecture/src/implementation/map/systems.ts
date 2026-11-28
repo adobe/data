@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { SystemSummary } from '../../map.js';
-import { exportedVariables, textOf, type Module, type Node } from '../syntax.js';
+import { exportedVariables, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
 
 /** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
@@ -51,29 +51,56 @@ const matchOf = (module: Module, declaration: ObjectExpression): Expression | un
     return components?.type === 'ObjectExpression' ? propertyOf(components, 'query') : propertyOf(declaration, 'query');
 };
 
-/** The systems a file exports, each made by a call of `System.create`, `render`, `entered`, `exited` or `changes`. */
-export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf): SystemSummary[] =>
-    exportedVariables(module).flatMap(variable => variable.declarations.flatMap((declarator): SystemSummary[] => {
-        const call = declarator.init;
-        if (declarator.id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return [];
-        const { object, property } = call.callee;
-        if (object.type !== 'Identifier' || object.name !== 'System' || property.type !== 'Identifier') return [];
-        const first = call.arguments[0];
-        const declaration = first?.type === 'ObjectExpression' ? first : undefined;
-        const annotation = declarator.id.typeAnnotation?.typeAnnotation;
-        const input = annotation?.type === 'TSTypeReference' ? annotation.typeArguments?.params[0] : undefined;
-        const match = declaration === undefined ? undefined : matchOf(module, declaration);
-        const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
-        const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
-        return [{
-            name: declarator.id.name,
-            runs: runsOf(property.name, declaration),
-            ...(match === undefined ? {} : { query: queryOf(module, match) }),
-            ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
-            ...(input === undefined ? {} : { input: textOf(module, input) }),
-            ...(used === undefined || keysOf === undefined ? {} : {
-                access: { read: keysOf(used.read), write: keysOf(used.write), add: keysOf(used.add), remove: keysOf(used.remove) },
-            }),
-            file,
-        }];
-    }));
+/** Names the element properties a system's code sets, `file#Class.property`, from the property names it assigns. */
+export type SetsOf = (names: readonly string[]) => string[];
+
+/** The property names a node's code assigns: `name` of each `x.name = ...`. */
+const assignedIn = (module: Module, node: Node): string[] => {
+    const names = new Set<string>();
+    walk(module, each => {
+        if (each.type === 'AssignmentExpression' && each.left.type === 'MemberExpression' && !each.left.computed && each.left.property.type === 'Identifier') names.add(each.left.property.name);
+    }, node);
+    return [...names];
+};
+
+/** The system a variable declares, made by a call of `System.create`, `render`, `entered`, `exited` or `changes`; undefined for anything else. */
+export const systemAt = (module: Module, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: SetsOf): SystemSummary | undefined => {
+    const call = declarator.init;
+    if (declarator.id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return undefined;
+    const { object, property } = call.callee;
+    if (object.type !== 'Identifier' || object.name !== 'System' || property.type !== 'Identifier') return undefined;
+    const first = call.arguments[0];
+    const declaration = first?.type === 'ObjectExpression' ? first : undefined;
+    const annotation = declarator.id.typeAnnotation?.typeAnnotation;
+    const input = annotation?.type === 'TSTypeReference' ? annotation.typeArguments?.params[0] : undefined;
+    const match = declaration === undefined ? undefined : matchOf(module, declaration);
+    const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
+    const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
+    const sets = systems === undefined && setsOf !== undefined ? setsOf(assignedIn(module, call)) : [];
+    return {
+        name: declarator.id.name,
+        runs: runsOf(property.name, declaration),
+        ...(match === undefined ? {} : { query: queryOf(module, match) }),
+        ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
+        ...(input === undefined ? {} : { input: textOf(module, input) }),
+        ...(used === undefined || keysOf === undefined ? {} : {
+            access: { read: keysOf(used.read), write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
+        }),
+        file,
+    };
+};
+
+/** The variable `name` a module declares, exported or not. */
+export const declaratorIn = (module: Module, name: string): ESTree.VariableDeclarator | undefined => {
+    for (const statement of module.program.body) {
+        const declaration = statement.type === 'ExportNamedDeclaration' ? statement.declaration : statement;
+        if (declaration?.type !== 'VariableDeclaration') continue;
+        const found = declaration.declarations.find(each => each.id.type === 'Identifier' && each.id.name === name);
+        if (found !== undefined) return found;
+    }
+    return undefined;
+};
+
+/** The systems a file exports. */
+export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: SetsOf): SystemSummary[] =>
+    exportedVariables(module).flatMap(variable => variable.declarations.flatMap(declarator => systemAt(module, file, declarator, accessOf, keysOf, setsOf) ?? []));

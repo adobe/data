@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 
 /**
- * The page's script showing, for whatever is hovered that has a note, its file, doc comment and code, highlighted as
- * TypeScript: a system's source, in the window's bottom right corner; a component's or resource's record of traits, or
- * an element's class or property, beside it, to its right, or to its left where the window ends. The panel never takes
- * the pointer.
+ * The page's script showing notes: hovering what has one shows its doc comment beside it; clicking it shows it in
+ * full, its file, doc comment and code highlighted as TypeScript, until a click elsewhere or Escape. A system's source
+ * shows in the window's bottom right corner; a component's or resource's record of traits, or an element's class or
+ * property, beside it, to its right, or to its left where the window ends.
  */
 export const noteScript = `{
 const keywords = new Set(('abstract as async await break case catch class const continue declare default delete do else enum export extends false '
@@ -30,12 +30,41 @@ const highlight = (code, into) => {
     text(code.slice(at));
 };
 
-const note = document.createElement('div');
-note.className = 'note';
-document.body.append(note);
+/** A panel of the page, placed beside an element: to its right, or to its left where the window ends. */
+const panel = kind => {
+    const element = document.createElement('div');
+    element.className = kind;
+    document.body.append(element);
+    return element;
+};
+const place = (panel, element, corner) => {
+    panel.style.display = 'block';
+    const width = panel.offsetWidth, height = panel.offsetHeight, gap = 12;
+    if (corner) {
+        panel.style.left = (innerWidth - width - gap) + 'px';
+        panel.style.top = (innerHeight - height - gap) + 'px';
+        return;
+    }
+    const box = element.getBoundingClientRect();
+    panel.style.left = (box.right + gap + width <= innerWidth ? box.right + gap : Math.max(gap, box.left - gap - width)) + 'px';
+    panel.style.top = Math.max(gap, Math.min(box.top, innerHeight - height - gap)) + 'px';
+};
+
+/** The doc comment of what's hovered, beside it. */
+const tip = panel('tip');
+let tipped = null;
+const showTip = element => {
+    if (element === tipped) return;
+    tipped = element;
+    if (element === null || !element.dataset.doc || element === noted) { tip.style.display = 'none'; return; }
+    tip.textContent = element.dataset.doc;
+    place(tip, element, false);
+};
+
+/** What's clicked in full: its file, doc comment and code; a system's in the bottom right corner. */
+const note = panel('note');
 let noted = null;
-const show = element => {
-    if (element === noted) return;
+const showNote = element => {
     noted = element;
     if (element === null) { note.style.display = 'none'; return; }
     const file = document.createElement('div'), doc = document.createElement('div'), code = document.createElement('pre');
@@ -45,19 +74,17 @@ const show = element => {
     doc.textContent = element.dataset.doc;
     highlight(element.dataset.code ?? '', code);
     note.replaceChildren(file, ...(element.dataset.doc ? [doc] : []), code);
-    note.style.display = 'block';
-    const width = note.offsetWidth, height = note.offsetHeight, gap = 12;
-    if (element.classList.contains('system')) {
-        note.style.left = (innerWidth - width - gap) + 'px';
-        note.style.top = (innerHeight - height - gap) + 'px';
-        return;
-    }
-    const box = element.getBoundingClientRect();
-    const left = box.right + gap + width <= innerWidth ? box.right + gap : Math.max(gap, box.left - gap - width);
-    note.style.left = left + 'px';
-    note.style.top = Math.max(gap, Math.min(box.top, innerHeight - height - gap)) + 'px';
+    place(note, element, element.classList.contains('system'));
+    showTip(null);
 };
-document.addEventListener('mousemove', event => show(event.target.closest?.('[data-code]') ?? null));
-document.addEventListener('mouseleave', () => show(null));
-addEventListener('scroll', () => show(null));
+
+document.addEventListener('mousemove', event => showTip(event.target.closest?.('[data-code]') ?? null));
+document.addEventListener('mouseleave', () => showTip(null));
+document.addEventListener('click', event => {
+    if (event.target.closest?.('.note')) return;
+    const element = event.target.closest?.('[data-code]') ?? null;
+    showNote(element === noted ? null : element);
+});
+document.addEventListener('keydown', event => { if (event.key === 'Escape') showNote(null); });
+addEventListener('scroll', () => { showTip(null); showNote(null); });
 }`;

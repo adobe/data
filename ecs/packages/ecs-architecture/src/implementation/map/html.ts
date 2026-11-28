@@ -44,6 +44,10 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .system .port.write { right: -6px; left: auto; }
 .note { position: fixed; z-index: 3; display: none; max-width: min(720px, 60vw); max-height: 70vh; overflow: hidden; padding: 8px 10px;
     border: 1px solid #bbb; border-radius: 6px; background: #fffef8; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); pointer-events: none; }
+.tip { position: fixed; z-index: 3; display: none; max-width: 420px; padding: 5px 8px; border: 1px solid #bbb; border-radius: 4px;
+    background: #fffef8; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); pointer-events: none; white-space: pre-wrap; font: 12px/1.4 system-ui, sans-serif; color: #333; }
+.note { pointer-events: auto; overflow: auto; }
+.system, .declaration, .tag[data-code] { cursor: pointer; }
 .note .file { font: 11px system-ui, sans-serif; color: #888; }
 .note .doc { margin: 4px 0; white-space: pre-wrap; font: 12px/1.45 system-ui, sans-serif; color: #333; }
 .note pre { margin: 4px 0 0; font: 11.5px/1.45 ui-monospace, monospace; white-space: pre; color: #222; }

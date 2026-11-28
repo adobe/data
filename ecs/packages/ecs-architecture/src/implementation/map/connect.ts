@@ -3,7 +3,7 @@ import type { ESTree } from 'vite';
 import type { ConnectSummary } from '../../map.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
-import { lineOf, textOf, walk, type Module, type Node } from '../syntax.js';
+import { docOf, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import { declaratorIn } from './systems.js';
 
 const isFunction = (node: Node | undefined): node is ESTree.ArrowFunctionExpression | ESTree.Function =>
@@ -56,7 +56,7 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
     const listeners: ConnectSummary['listeners'][number][] = [];
     const defines = new Set<string>();
     const connects = new Set<string>();
-    const definitions = new Set<string>();
+    const definitions = new Map<string, ConnectSummary['definitions'][number]>();
     walk(module, node => {
         const listener = listenerOf(node);
         if (listener !== undefined) {
@@ -75,11 +75,13 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
             const origin = given?.type === 'Identifier' ? bindingOrigin(graph, file, given.name) : undefined;
             const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
             const value = origin === undefined ? given : declarator?.init ?? undefined;
-            if (origin !== undefined) definitions.add(origin.name);
-            if (value?.type === 'ObjectExpression') {
-                for (const property of value.properties) {
-                    if (property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string') defines.add(property.key.value);
-                }
+            const tags = value?.type === 'ObjectExpression' ? value.properties.flatMap(property =>
+                property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string' ? [property.key.value] : []) : [];
+            for (const tag of tags) defines.add(tag);
+            if (origin !== undefined && declarator !== undefined) {
+                const declaring = graph.moduleOf(origin.file);
+                const statement = statementOf(declaring, declarator);
+                definitions.set(origin.name, { name: origin.name, tags, doc: docOf(declaring, statement), source: textOf(declaring, statement), file: origin.file, line: lineOf(declaring, statement) });
             }
         }
         if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && textOf(module, node.callee) === 'customElements.define'
@@ -90,5 +92,5 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
             if (id !== undefined && id !== self && isPlugin(id)) connects.add(id);
         }
     }, connect);
-    return { listeners, defines: [...defines], definitions: [...definitions], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
+    return { listeners, defines: [...defines], definitions: [...definitions.values()], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
 };

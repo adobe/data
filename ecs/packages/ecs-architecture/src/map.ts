@@ -57,8 +57,8 @@ export type ConnectSummary = {
         readonly line: number;
     }[];
     readonly defines: readonly string[];
-    /** The elements layers' constants it defines elements by: `todosElements`. */
-    readonly definitions: readonly string[];
+    /** The elements layers' constants it defines elements by, `todosElements`, each with the tags it names and where it's declared. */
+    readonly definitions: readonly { readonly name: string; readonly tags: readonly string[]; readonly doc: string; readonly source: string; readonly file: string; readonly line: number }[];
     readonly connects: readonly string[];
     readonly source: string;
     readonly line: number;

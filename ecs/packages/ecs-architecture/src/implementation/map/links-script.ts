@@ -15,7 +15,8 @@
  *
  * A link from a system outside a component's module that its \`public\` trait doesn't allow is red and dashed.
  *
- * Hovering a tag a \`connect\` defines bolds the element of that tag, and hovering an element bolds where it's defined.
+ * Hovering a tag a \`connect\` defines bolds the element of that tag, and hovering an element bolds where it's defined;
+ * hovering the elements layer's constant it defines them by bolds every element it names.
  *
  * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
  * stacked with it there.
@@ -289,9 +290,11 @@ document.addEventListener('mousemove', event => highlight(linksAt(event)));
 /** Hovering a tag a connect defines, or an element of that tag, bolds both. */
 let lit = [];
 document.addEventListener('mouseover', event => {
-    const tag = (event.target.closest?.('.defined[data-tag], .part.element[data-tag]'))?.dataset.tag;
+    const hovered = event.target.closest?.('.defined[data-tag], .part.element[data-tag], .definitions[data-tags]');
+    const tags = hovered?.dataset.tags?.split(' ') ?? (hovered?.dataset.tag === undefined ? [] : [hovered.dataset.tag]);
     for (const element of lit) element.classList.remove('lit');
-    lit = tag === undefined ? [] : [...document.querySelectorAll('[data-tag="' + CSS.escape(tag) + '"]')];
+    lit = tags.flatMap(tag => [...document.querySelectorAll('[data-tag="' + CSS.escape(tag) + '"]')]);
+    if (hovered?.dataset.tags !== undefined) lit.push(hovered);
     for (const element of lit) element.classList.add('lit');
 });
 document.addEventListener('mouseleave', () => highlight([]));

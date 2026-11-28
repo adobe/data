@@ -70,4 +70,38 @@ describe('map', () => {
         expect(features.map(folder => folder.name)).toEqual(['c', 'b', 'a']);
         expect(features[2]?.folders.map(folder => [folder.name, folder.layer])).toEqual([['model', true], ['elements', true], ['view', true]]);
     });
+
+    it('lists elements\' properties and events, the element properties view systems get and set, and the systems events run', async () => {
+        const { root, triggers } = await map({
+            'elements/index.ts': "export * from './element.base-list.ts';\n".replace('.ts', '.js'),
+            'elements/element.base-list.ts': [
+                'export class BaseList extends HTMLElement {',
+                '    /** Rows shown. */',
+                '    count = 0;',
+                '    get range(): number { return 0; }',
+                '}',
+                "type BaseListEvents = { readonly 'list-range': CustomEvent<number> };",
+                'declare global {',
+                "    interface HTMLElementTagNameMap { 'base-list': BaseList }",
+                '    interface HTMLElementEventMap extends BaseListEvents {}',
+                '}',
+            ].join('\n'),
+            'view/index.ts': "export * from './plugin.list-view.js';\n",
+            'view/plugin.list-view.ts': [
+                "import { System } from '@adobe/ecs';",
+                "import { BaseList } from '../elements/index.js';",
+                'const list = (): BaseList => new BaseList();',
+                '/** Draws. */',
+                'const draw: System = System.create(() => { const element = list(); element.count = element.range; });',
+                'export const listView = { systems: [draw], connect: (world: { run: (system: System) => void }) => on(document, "list-range", () => world.run(draw)) };',
+                'declare const on: (target: unknown, type: string, handler: () => void) => void;',
+            ].join('\n'),
+        }, 'app');
+        const [elements, view] = root.folders;
+        expect(elements?.elements.map(element => [element.tag, element.properties.map(property => [property.name, property.get, property.set]), element.events.map(event => [event.name, event.detail])]))
+            .toEqual([['base-list', [['count', true, true], ['range', true, false]], [['list-range', 'number']]]]);
+        const draw = view?.plugins[0]?.systems[0];
+        expect(draw?.name).toBe('draw');
+        expect(triggers).toEqual([{ event: 'list-range', system: 'view/plugin.list-view.ts#draw' }]);
+    });
 });

@@ -51,20 +51,25 @@ const matchOf = (module: Module, declaration: ObjectExpression): Expression | un
     return components?.type === 'ObjectExpression' ? propertyOf(components, 'query') : propertyOf(declaration, 'query');
 };
 
-/** Names the element properties a system's code sets, `file#Class.property`, from the property names it assigns. */
-export type SetsOf = (names: readonly string[]) => string[];
+/** The element properties, `file#Class.property`, a system's code gets or sets, from the property names it reads or assigns. */
+export type ElementAccess = (names: readonly string[], how: 'get' | 'set') => string[];
 
-/** The property names a node's code assigns: `name` of each `x.name = ...`. */
-const assignedIn = (module: Module, node: Node): string[] => {
-    const names = new Set<string>();
+/** The property names a node's code assigns, `name` of each `x.name = ...`, and those it reads otherwise, as `x.name`. */
+const propertiesUsedIn = (module: Module, node: Node): { readonly get: string[]; readonly set: string[] } => {
+    const get = new Set<string>(), set = new Set<string>();
     walk(module, each => {
-        if (each.type === 'AssignmentExpression' && each.left.type === 'MemberExpression' && !each.left.computed && each.left.property.type === 'Identifier') names.add(each.left.property.name);
+        if (each.type !== 'MemberExpression' || each.computed || each.property.type !== 'Identifier') return;
+        const parent = module.parents.get(each);
+        const assigned = parent?.type === 'AssignmentExpression' && parent.left === each;
+        const called = parent?.type === 'CallExpression' && parent.callee === each;
+        if (assigned) set.add(each.property.name);
+        else if (!called) get.add(each.property.name);
     }, node);
-    return [...names];
+    return { get: [...get], set: [...set] };
 };
 
 /** The system a variable declares, made by a call of `System.create`, `render`, `entered`, `exited` or `changes`; undefined for anything else. */
-export const systemAt = (module: Module, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: SetsOf): SystemSummary | undefined => {
+export const systemAt = (module: Module, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary | undefined => {
     const call = declarator.init;
     if (declarator.id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return undefined;
     const { object, property } = call.callee;
@@ -76,7 +81,8 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
     const match = declaration === undefined ? undefined : matchOf(module, declaration);
     const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
     const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
-    const sets = systems === undefined && setsOf !== undefined ? setsOf(assignedIn(module, call)) : [];
+    const elementUse = systems === undefined && setsOf !== undefined ? propertiesUsedIn(module, call) : { get: [], set: [] };
+    const sets = setsOf?.(elementUse.set, 'set') ?? [], gets = setsOf?.(elementUse.get, 'get') ?? [];
     const statement = statementOf(module, declarator);
     return {
         name: declarator.id.name,
@@ -88,7 +94,7 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
         ...(input === undefined ? {} : { input: textOf(module, input) }),
         ...(used === undefined || keysOf === undefined ? {} : {
-            access: { read: keysOf(used.read), write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
+            access: { read: [...keysOf(used.read), ...gets], write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
         }),
         file,
     };
@@ -106,5 +112,5 @@ export const declaratorIn = (module: Module, name: string): ESTree.VariableDecla
 };
 
 /** The systems a file exports. */
-export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: SetsOf): SystemSummary[] =>
+export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary[] =>
     exportedVariables(module).flatMap(variable => variable.declarations.flatMap(declarator => systemAt(module, file, declarator, accessOf, keysOf, setsOf) ?? []));

@@ -17,8 +17,9 @@ const classIn = (module: Module, name: string): ESTree.Class | undefined => {
 };
 
 /**
- * The properties a class's code may set, its superclasses' first: each public setter, by its value's type, and each
- * public field that isn't `readonly`, by its declared type.
+ * The properties of a class other code may get or set, its superclasses' first: each public accessor, by its value's
+ * type, a getter alone read only, a setter alone written only; and each public field, both, but read only when it's
+ * `readonly`.
  */
 const propertiesOf = (graph: Graph, file: string, name: string, seen = new Set<string>()): Property[] => {
     if (seen.has(`${file}#${name}`)) return [];
@@ -29,15 +30,28 @@ const propertiesOf = (graph: Graph, file: string, name: string, seen = new Set<s
     const inherited = declaration.superClass?.type === 'Identifier' ? bindingOrigin(graph, file, declaration.superClass.name) : undefined;
     const properties = new Map<string, Property>();
     for (const property of inherited === undefined ? [] : propertiesOf(graph, inherited.file, inherited.name, seen)) properties.set(property.name, property);
+    /** Adds to a property what a member says of it, its own accessors joined. */
+    const add = (member: ESTree.ClassElement, name: string, type: string, get: boolean, set: boolean, own: boolean): void => {
+        const before = own ? properties.get(name) : undefined;
+        properties.set(name, {
+            name, type: before?.type ?? type, get: get || (before?.get ?? false), set: set || (before?.set ?? false),
+            doc: before?.doc || docOf(module, member), file, line: before?.line ?? lineOf(module, member),
+        });
+    };
+    /** The accessors seen so far of this class, whose pair joins them rather than an inherited one. */
+    const accessors = new Set<string>();
     for (const member of declaration.body.body) {
-        if (member.type === 'MethodDefinition' && member.kind === 'set' && !member.static && member.key.type === 'Identifier') {
-            const parameter = member.value.params[0];
-            const annotation = parameter !== undefined && 'typeAnnotation' in parameter ? parameter.typeAnnotation : null;
-            properties.set(member.key.name, { name: member.key.name, type: annotation ? textOf(module, annotation.typeAnnotation) : 'unknown', doc: docOf(module, member) || (properties.get(member.key.name)?.doc ?? ''), file, line: lineOf(module, member) });
+        if (member.type === 'MethodDefinition' && (member.kind === 'get' || member.kind === 'set') && !member.static && member.key.type === 'Identifier') {
+            const annotation = member.kind === 'get' ? member.value.returnType : (() => {
+                const parameter = member.value.params[0];
+                return parameter !== undefined && 'typeAnnotation' in parameter ? parameter.typeAnnotation : null;
+            })();
+            add(member, member.key.name, annotation ? textOf(module, annotation.typeAnnotation) : 'unknown', member.kind === 'get', member.kind === 'set', accessors.has(member.key.name));
+            accessors.add(member.key.name);
         }
-        else if (member.type === 'PropertyDefinition' && !member.static && !member.readonly && member.key.type === 'Identifier'
+        else if (member.type === 'PropertyDefinition' && !member.static && member.key.type === 'Identifier'
             && member.accessibility !== 'private' && member.accessibility !== 'protected') {
-            properties.set(member.key.name, { name: member.key.name, type: member.typeAnnotation ? textOf(module, member.typeAnnotation.typeAnnotation) : 'unknown', doc: docOf(module, member), file, line: lineOf(module, member) });
+            add(member, member.key.name, member.typeAnnotation ? textOf(module, member.typeAnnotation.typeAnnotation) : 'unknown', true, !member.readonly, false);
         }
     }
     return [...properties.values()];

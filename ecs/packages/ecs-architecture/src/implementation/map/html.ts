@@ -26,6 +26,7 @@ details > summary { position: relative; z-index: 2; width: fit-content; cursor: 
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
 .declaration { position: relative; }
 .port { position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: 1.5px solid currentColor; border-radius: 50%; background: #fff; }
+.port.none { display: none; }
 .port.closed { border-style: dotted; opacity: 0.45; }
 .port.write { left: -13px; }
 .port.read { right: -13px; }
@@ -164,8 +165,9 @@ const elementHtml = (element: ElementSummary, module: string): string =>
     `<div class="part element"><div class="tag"${noteOf(element.file, element.line, element.doc, `class ${element.name}`)}>${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
     + element.properties.map(property =>
         `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true"${noteOf(property.file, property.line, property.doc, `${property.name}: ${property.type}`)}>`
-        + '<span class="port write"></span>'
-        + `<span class="name">${escape(property.name)}</span> : <span class="type">${escape(property.type)}</span></div>`).join('')
+        + `<span class="port write${property.set ? '' : ' none'}"></span>`
+        + `<span class="name">${escape(property.name)}</span> : <span class="type">${escape(property.type)}</span>`
+        + `<span class="port read${property.get ? '' : ' none'}"></span></div>`).join('')
     + element.events.map(event =>
         `<div class="declaration event" data-key="${escape(`${element.file}#${element.name}!${event.name}`)}" data-event="${escape(event.name)}" data-module="${escape(module)}" data-public="true"`
         + `${noteOf(event.file, event.line, event.doc, `"${event.name}": CustomEvent<${event.detail}>`)}>`

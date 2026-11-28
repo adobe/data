@@ -5,7 +5,7 @@ import { analyze, settingsOf } from './implementation/graph.js';
 import { declarationsOf } from './implementation/map/declarations.js';
 import type { AccessOf } from './implementation/map/access.js';
 import { keysIn } from './implementation/map/keys.js';
-import { declaratorIn, systemAt, systemsOf } from './implementation/map/systems.js';
+import { declaratorIn, systemAt, systemsOf, type ElementAccess } from './implementation/map/systems.js';
 import { elementsOf } from './implementation/map/elements.js';
 import { triggersIn } from './implementation/map/triggers.js';
 import { bindingOrigin } from './implementation/check/systems.js';
@@ -35,8 +35,8 @@ export type ElementSummary = {
     readonly tag?: string;
     /** The class's doc comment. */
     readonly doc: string;
-    /** Each property code may set, its superclasses' included, by its type as written, with its doc comment. */
-    readonly properties: readonly { readonly name: string; readonly type: string; readonly doc: string; readonly file: string; readonly line: number }[];
+    /** Each property other code may get or set, its superclasses' included, by its type as written, with its doc comment. */
+    readonly properties: readonly { readonly name: string; readonly type: string; readonly get: boolean; readonly set: boolean; readonly doc: string; readonly file: string; readonly line: number }[];
     /** Each event it dispatches, by name, with its detail's type as written and its doc comment. */
     readonly events: readonly { readonly name: string; readonly detail: string; readonly doc: string; readonly file: string; readonly line: number }[];
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
@@ -154,8 +154,9 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
         for (const file of graph.rootFiles(module)) for (const element of elementsOf(graph, file)) elements.set(`${file}#${element.name}`, element);
     }
     /**
-     * The element properties, `file#Class.property`, that assigning these names sets in a module: those of the elements
-     * its files import that have a property of the name. A guess by name, as the build doesn't follow the DOM.
+     * The element properties, `file#Class.property`, that getting or setting these names gets or sets in a module: those
+     * of the elements its files import that have a property of the name to get or set. A guess by name, as the build
+     * doesn't follow the DOM.
      */
     const setsIn = (path: string) => {
         const imported = new Map<string, ElementSummary>();
@@ -169,11 +170,11 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
                 }
             }
         }
-        return (names: readonly string[]): string[] => [...imported].flatMap(([id, element]) =>
-            element.properties.filter(property => names.includes(property.name)).map(property => `${id}.${property.name}`));
+        return (names: readonly string[], how: 'get' | 'set'): string[] => [...imported].flatMap(([id, element]) =>
+            element.properties.filter(property => property[how] && names.includes(property.name)).map(property => `${id}.${property.name}`));
     };
     /** The plugins a module's file exports: each `{ systems: [...] }` value, with the systems it lists that are declared in this app. */
-    const pluginsIn = (file: string, setsOf: (names: readonly string[]) => string[]): PluginSummary[] =>
+    const pluginsIn = (file: string, setsOf: ElementAccess): PluginSummary[] =>
         exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap((declarator): PluginSummary[] => {
             const init = declarator.init;
             if (declarator.id.type !== 'Identifier' || init?.type !== 'ObjectExpression') return [];

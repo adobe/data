@@ -9,7 +9,7 @@ const style = `
 body { font: 13px/1.4 system-ui, sans-serif; margin: 16px; color: #222; background: #fafafa; }
 h1 { font-size: 18px; margin: 0 0 12px; }
 details { border: 1px solid #bbb; border-radius: 6px; margin: 4px; padding: 2px 8px 6px; background: #fff; }
-details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+details > summary { position: relative; z-index: 2; width: fit-content; cursor: pointer; font-weight: 600; padding: 2px 0; }
 .folders { display: flex; align-items: flex-start; gap: 24px; }
 .folders > *, .layers > * { flex: none; }
 .layers { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
@@ -33,10 +33,10 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .system > span:not(.port) { color: #222; }
 .system .port.read { left: -6px; right: auto; }
 .system .port.write { right: -6px; left: auto; }
-svg.links { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+svg.links { position: absolute; z-index: 1; top: 0; left: 0; pointer-events: none; overflow: visible; }
 svg.links path { fill: none; }
 svg.links .line { stroke-width: 1.25; opacity: 0.6; }
-svg.links .hit { stroke: transparent; stroke-width: 9; pointer-events: stroke; }
+svg.links .hit { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
 svg.links .hot .line { stroke-width: 3; opacity: 1; }
 svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }

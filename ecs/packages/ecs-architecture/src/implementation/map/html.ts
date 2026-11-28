@@ -74,6 +74,8 @@ svg.links .event .line { stroke-dasharray: 2 3; }
 svg.links .runs .line { stroke-dasharray: 6 3; }
 .connect { position: relative; padding: 2px 8px 4px; border: 1px solid #d08a2c; border-radius: 4px; background: #fff; font-size: 11.5px; }
 .connect .also { color: #666; }
+.defined.lit { font-weight: 700; color: #8a4fc7; }
+.part.element.lit { border-width: 2px; margin: -1px; box-shadow: 0 0 0 2px rgba(138, 79, 199, 0.2); }
 .listener { position: relative; color: #d08a2c; cursor: pointer; }
 .listener > span:not(.port) { color: #222; }
 .listener > .name { font-style: italic; color: #b06d12; }
@@ -172,7 +174,7 @@ const systemColumn = (system: SystemSummary, columns: ReadonlyMap<string, number
  */
 /** A custom element, by its tag, and each property code may set on it, joined on the left by the systems setting it. */
 const elementHtml = (element: ElementSummary, module: string): string =>
-    `<div class="part element"><div class="tag"${noteOf(element.file, element.line, element.doc, `class ${element.name}`)}>${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
+    `<div class="part element"${element.tag === undefined ? '' : ` data-tag="${escape(element.tag)}"`}><div class="tag"${noteOf(element.file, element.line, element.doc, `class ${element.name}`)}>${escape(element.tag === undefined ? element.name : `<${element.tag}>`)}</div>`
     + element.properties.map(property =>
         `<div class="declaration" data-key="${escape(`${element.file}#${element.name}.${property.name}`)}" data-module="${escape(module)}" data-public="true"${noteOf(property.file, property.line, property.doc, `${property.name}: ${property.type}`)}>`
         + `<span class="port write${property.set ? '' : ' none'}"></span>`
@@ -194,7 +196,7 @@ const nameIn = (id: string): string => id.slice(id.lastIndexOf('#') + 1);
  */
 const connectHtml = (plugin: PluginSummary, connect: ConnectSummary): string =>
     `<div class="connect"><div class="tag"${noteOf(plugin.file, connect.line, '', connect.source)}>connect</div>`
-    + (connect.defines.length === 0 ? '' : `<div class="also">defines ${connect.defines.map(tag => escape(`<${tag}>`)).join(' ')}</div>`)
+    + (connect.defines.length === 0 ? '' : `<div class="also">defines ${connect.defines.map(tag => `<span class="defined" data-tag="${escape(tag)}">${escape(`<${tag}>`)}</span>`).join(' ')}</div>`)
     + (connect.connects.length === 0 ? '' : `<div class="also">connects ${connect.connects.map(id => escape(nameIn(id))).join(', ')}</div>`)
     + connect.listeners.map(listener =>
         `<div class="listener" data-event="${escape(listener.event)}" data-runs="${escape(listener.runs.map(run => run.system).join(' '))}"${noteOf(plugin.file, listener.line, '', listener.source)}>`

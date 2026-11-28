@@ -7,9 +7,11 @@
  *
  * Each link is routed on a grid of the lines just outside every box and the ports' stubs, by the cheapest path that
  * crosses no box: its length, plus a cost per bend, and for crossing a module's border and running inside one, so links
- * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled.
+ * stay outside modules until they turn in to a port. Links may share a stretch, which keeps them bundled; a read is
+ * blue, a write black.
  *
- * Hovering a component or resource, a system, or a link brings the links it has to the front, thicker.
+ * Hovering a component or resource, a system, or a link brings its links to the front, thicker: a link, every link
+ * stacked with it there.
  */
 export const linksScript = `
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -170,7 +172,18 @@ const pathOf = points => {
     return d;
 };
 
+/** Each link's points, for finding the links stacked where a link is hovered. */
+let segments = new Map();
+/** The links passing within a few pixels of a point on the page. */
+const linksThrough = (x, y) => [...segments].filter(([, points]) => points.some((point, at) => {
+    const next = points[at + 1];
+    if (next === undefined) return false;
+    return Math.min(point.x, next.x) - 3 <= x && x <= Math.max(point.x, next.x) + 3
+        && Math.min(point.y, next.y) - 3 <= y && y <= Math.max(point.y, next.y) + 3;
+})).map(([group]) => group);
+
 const draw = () => {
+    segments = new Map();
     svg.replaceChildren();
     svg.setAttribute('width', document.documentElement.scrollWidth);
     svg.setAttribute('height', document.documentElement.scrollHeight);
@@ -206,14 +219,15 @@ const draw = () => {
             path.classList.add(kind);
             group.append(path);
         }
+        segments.set(group, points);
         svg.append(group);
     }
 };
 
-/** The links a hovered element has: a link itself, a system's, or a component's or resource's. */
-const linksAt = target => {
-    const link = target.closest?.('svg.links g');
-    if (link) return [link];
+/** The links a hovered element has: those stacked on a link, a system's, or a component's or resource's. */
+const linksAt = event => {
+    const target = event.target;
+    if (target.closest?.('svg.links g')) return linksThrough(event.pageX, event.pageY);
     const system = target.closest?.('.system[data-system]');
     if (system) return [...svg.querySelectorAll('g[data-system="' + system.dataset.system + '"]')];
     const row = target.closest?.('.declaration[data-key]');
@@ -223,7 +237,7 @@ const linksAt = target => {
 let hot = [];
 document.addEventListener('mouseover', event => {
     for (const group of hot) group.classList.remove('hot');
-    hot = linksAt(event.target);
+    hot = linksAt(event);
     for (const group of hot) {
         group.classList.add('hot');
         svg.append(group);

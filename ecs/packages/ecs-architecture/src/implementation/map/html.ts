@@ -38,7 +38,8 @@ svg.links path { fill: none; }
 svg.links .line { stroke-width: 1.25; opacity: 0.6; }
 svg.links .hit { stroke: transparent; stroke-width: 9; pointer-events: stroke; }
 svg.links .hot .line { stroke-width: 3; opacity: 1; }
-svg.links .read, svg.links .write { stroke: #222; }
+svg.links .read { stroke: #1e6fd9; }
+svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
 svg.links g.hot .hit { stroke: transparent; }

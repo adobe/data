@@ -42,7 +42,7 @@ svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove { stroke: #c62828; }
-svg.links g.hot .hit { stroke: transparent; }
+svg.links.front .hit { display: none; }
 .declaration .name { font-weight: 600; }
 .declaration .type { color: #7a3e9d; }
 .modules { border-style: dotted; }

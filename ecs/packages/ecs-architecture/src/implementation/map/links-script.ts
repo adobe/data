@@ -175,16 +175,19 @@ const pathOf = points => {
 /** Each link's points, for finding the links stacked where a link is hovered. */
 let segments = new Map();
 /** The links passing within a few pixels of a point on the page. */
+const reach = 8;
 const linksThrough = (x, y) => [...segments].filter(([, points]) => points.some((point, at) => {
     const next = points[at + 1];
     if (next === undefined) return false;
-    return Math.min(point.x, next.x) - 3 <= x && x <= Math.max(point.x, next.x) + 3
-        && Math.min(point.y, next.y) - 3 <= y && y <= Math.max(point.y, next.y) + 3;
+    return Math.min(point.x, next.x) - reach <= x && x <= Math.max(point.x, next.x) + reach
+        && Math.min(point.y, next.y) - reach <= y && y <= Math.max(point.y, next.y) + reach;
 })).map(([group]) => group);
 
 const draw = () => {
     segments = new Map();
     svg.replaceChildren();
+    hot = [];
+    front.replaceChildren();
     svg.setAttribute('width', document.documentElement.scrollWidth);
     svg.setAttribute('height', document.documentElement.scrollHeight);
     const links = [];
@@ -227,22 +230,35 @@ const draw = () => {
 /** The links a hovered element has: those stacked on a link, a system's, or a component's or resource's. */
 const linksAt = event => {
     const target = event.target;
-    if (target.closest?.('svg.links g')) return linksThrough(event.pageX, event.pageY);
+    const link = target.closest?.('svg.links g');
+    if (link) {
+        const stacked = linksThrough(event.pageX, event.pageY);
+        return stacked.includes(link) ? stacked : [link, ...stacked];
+    }
     const system = target.closest?.('.system[data-system]');
     if (system) return [...svg.querySelectorAll('g[data-system="' + system.dataset.system + '"]')];
     const row = target.closest?.('.declaration[data-key]');
     if (row) return [...svg.querySelectorAll('g')].filter(group => group.dataset.key === row.dataset.key);
     return [];
 };
+/** Thick copies of the hovered links, drawn over every other, which the pointer passes through. */
+const front = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+front.classList.add('links', 'front');
+document.body.append(front);
 let hot = [];
-document.addEventListener('mouseover', event => {
-    for (const group of hot) group.classList.remove('hot');
-    hot = linksAt(event);
-    for (const group of hot) {
-        group.classList.add('hot');
-        svg.append(group);
-    }
-});
+const highlight = groups => {
+    if (groups.length === hot.length && groups.every((group, at) => group === hot[at])) return;
+    hot = groups;
+    front.setAttribute('width', svg.getAttribute('width'));
+    front.setAttribute('height', svg.getAttribute('height'));
+    front.replaceChildren(...groups.map(group => {
+        const copy = group.cloneNode(true);
+        copy.classList.add('hot');
+        return copy;
+    }));
+};
+document.addEventListener('mousemove', event => highlight(linksAt(event)));
+document.addEventListener('mouseleave', () => highlight([]));
 document.addEventListener('toggle', draw, true);
 addEventListener('resize', draw);
 draw();

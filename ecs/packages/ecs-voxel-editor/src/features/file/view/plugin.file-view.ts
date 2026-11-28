@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Plugin, World } from "@adobe/ecs";
-import { FormDialog, MenuButton } from "../../../elements/index.js";
+import { appElements, FormDialog, MenuButton } from "../../../elements/index.js";
 import { type LibraryAccess, libraryAccess } from "../../library/model/index.js";
 import { addModel } from "../../palette/model/index.js";
 import { define, on, root } from "../../../view/index.js";
@@ -17,7 +17,7 @@ import { findFileMenu } from "./plugin.file-view/system.find-file-menu.js";
 export const fileView: Plugin<typeof root | typeof libraryAccess> = {
     systems: [findFileMenu, bindFileMenu],
     connect: (world, { [root]: page, [libraryAccess]: access }) => {
-        define({ "menu-button": MenuButton, "form-dialog": FormDialog });
+        define(appElements);
         const menu = page.querySelector<MenuButton>("menu-button.file");
         const dialog = page.querySelector("form-dialog");
         if (menu === null || dialog === null) return () => {};

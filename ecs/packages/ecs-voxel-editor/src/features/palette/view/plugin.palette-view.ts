@@ -2,7 +2,7 @@
 import { Entity, type Plugin } from "@adobe/ecs";
 import { editModel } from "../../instances/model/index.js";
 import { libraryAccess } from "../../library/model/index.js";
-import { PalettePanel } from "../elements/index.js";
+import { paletteElements } from "../elements/index.js";
 import { modelOfName, paintWith, pickItem, setPaletteFilter, toggleFavorite, type PaletteFilter } from "../model/index.js";
 import { all, define, on, root } from "../../../view/index.js";
 import { bindPalettePanel } from "./plugin.palette-view/system.bind-palette-panel.js";
@@ -15,7 +15,7 @@ import { findPalettePanel } from "./plugin.palette-view/system.find-palette-pane
 export const paletteView: Plugin<typeof root | typeof libraryAccess> = {
     systems: [findPalettePanel, bindPalettePanel],
     connect: (world, { [root]: page, [libraryAccess]: access }) => {
-        define({ "palette-panel": PalettePanel });
+        define(paletteElements);
         return all(
             on(page, "palette-pick", event => {
                 const { key } = event.detail;

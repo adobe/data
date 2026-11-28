@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Entity, Plugin } from "@adobe/ecs";
-import { MaterialDetails } from "../elements/index.js";
+import { materialsElements } from "../elements/index.js";
 import { copyMaterial, renameMaterial, updateMaterial } from "../model/index.js";
 import { all, define, on, root } from "../../../view/index.js";
 import { bindMaterialDetails } from "./plugin.materials-view/system.bind-material-details.js";
@@ -13,7 +13,7 @@ import { findMaterialDetails } from "./plugin.materials-view/system.find-materia
 export const materialsView: Plugin<typeof root> = {
     systems: [findMaterialDetails, bindMaterialDetails],
     connect: (world, { [root]: page }) => {
-        define({ "material-details": MaterialDetails });
+        define(materialsElements);
         const details = page.querySelector("material-details");
         // The details' ids are the materials' entities, as bindMaterialDetails gives them.
         const entityOf = (id: number) => id as Entity;

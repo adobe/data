@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { isTest } from '../graph.js';
 import { listenerOf, runsIn } from '../map/connect.js';
-import { exportedVariables, walk, type Module, type Node } from '../syntax.js';
+import { exportedVariables, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { Context } from './context.js';
 
 /** The layers whose plugins connect the world to what's outside it. */
@@ -18,6 +18,8 @@ const inConnect = (module: Module, node: Node): boolean => {
 /**
  * `connect-layer`: only a view's or ports' plugin has a `connect`, as only they connect the world to what's outside it.
  * `run-in-connect`: an event handler that runs a system is in a plugin's `connect`, which defines what disconnects it.
+ * `elements-defined`: outside an elements layer, elements are defined by an elements layer's constant naming them by
+ * their tags, `define(todosElements)`, never by writing a tag: the elements layer owns its tags.
  */
 export const checkConnect = (context: Context): void => {
     const { graph, violate } = context;
@@ -40,6 +42,16 @@ export const checkConnect = (context: Context): void => {
             }
         }
         walk(module, node => {
+            if (layer !== 'elements' && node.type === 'CallExpression') {
+                const callee = textOf(module, node.callee);
+                const first = node.arguments[0];
+                const writesTags = (callee === 'define' && first?.type === 'ObjectExpression')
+                    || (callee === 'customElements.define' && first?.type === 'Literal' && typeof first.value === 'string');
+                if (writesTags) {
+                    violate(file, 'elements-defined', `${callee} names elements by tags of its own: the elements layer owns its tags.`,
+                        'Export the elements, by their tags, as a constant of their elements layer, `constant.<feature>-elements.ts` exporting `<feature>Elements`, and define that.');
+                }
+            }
             const listener = listenerOf(node);
             if (listener === undefined || inConnect(module, node)) return;
             const runs = runsIn(module, listener.handler);

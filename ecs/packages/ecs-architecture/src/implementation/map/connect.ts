@@ -4,6 +4,7 @@ import type { ConnectSummary } from '../../map.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { lineOf, textOf, walk, type Module, type Node } from '../syntax.js';
+import { declaratorIn } from './systems.js';
 
 const isFunction = (node: Node | undefined): node is ESTree.ArrowFunctionExpression | ESTree.Function =>
     node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression';
@@ -47,13 +48,15 @@ const inputOf = (module: Module, input: Node | undefined): string => {
 
 /**
  * What a plugin's `connect` does, in `file`: the events it listens for and the systems each runs, with what input; the
- * tags it defines elements as; and the other plugins it connects, by `file#name`, as `isPlugin` tells them.
+ * tags it defines elements as, and the elements layers' constants naming them; and the other plugins it connects, by
+ * `file#name`, as `isPlugin` tells them.
  */
 export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (id: string) => boolean, self: string): ConnectSummary => {
     const module = graph.moduleOf(file);
     const listeners: ConnectSummary['listeners'][number][] = [];
     const defines = new Set<string>();
     const connects = new Set<string>();
+    const definitions = new Set<string>();
     walk(module, node => {
         const listener = listenerOf(node);
         if (listener !== undefined) {
@@ -67,9 +70,16 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
                 line: lineOf(module, node),
             });
         }
-        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'define' && node.arguments[0]?.type === 'ObjectExpression') {
-            for (const property of node.arguments[0].properties) {
-                if (property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string') defines.add(property.key.value);
+        if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'define') {
+            const given = node.arguments[0];
+            const origin = given?.type === 'Identifier' ? bindingOrigin(graph, file, given.name) : undefined;
+            const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
+            const value = origin === undefined ? given : declarator?.init ?? undefined;
+            if (origin !== undefined) definitions.add(origin.name);
+            if (value?.type === 'ObjectExpression') {
+                for (const property of value.properties) {
+                    if (property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string') defines.add(property.key.value);
+                }
             }
         }
         if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && textOf(module, node.callee) === 'customElements.define'
@@ -80,5 +90,5 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
             if (id !== undefined && id !== self && isPlugin(id)) connects.add(id);
         }
     }, connect);
-    return { listeners, defines: [...defines], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
+    return { listeners, defines: [...defines], definitions: [...definitions], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
 };

@@ -9,3 +9,4 @@ paths:
 - Its name is the app's own: no other plugin shares it, so features of one name in different places are renamed.
 - It holds no data logic: what reads or writes the world is a system.
 - Only a view's or ports' plugin has a `connect`, and an event handler that runs a system is in one, never in an entry or a helper.
+- A view's `connect` defines its elements by their layer's constant, `define(todosElements)`, never by writing tags.

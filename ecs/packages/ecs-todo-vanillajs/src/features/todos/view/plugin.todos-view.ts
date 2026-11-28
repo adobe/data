@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Plugin } from "@adobe/ecs";
-import { TodoEntry, TodoList, TodoRow } from "../elements/index.js";
+import { todosElements } from "../elements/index.js";
 import { addTodo, deleteTodo, editTodo, moveTodo, toggleTodo } from "../model/index.js";
 import { all, define, entityOf, entityOfElement, on, root } from "../../../view/index.js";
 import { findList } from "./plugin.todos-view/system.find-list.js";
@@ -18,7 +18,7 @@ import { generateView } from "../features/generate/view/index.js";
 export const todosView: Plugin<typeof root> = {
     systems: [findList, renderRows, bindRows, ...filterView.systems, ...completionView.systems, ...generateView.systems],
     connect: (world, { [root]: page }) => {
-        define({ "todo-entry": TodoEntry, "todo-list": TodoList, "todo-row": TodoRow });
+        define(todosElements);
         const element = page.querySelector("todo-list");
         return all(
             ...[filterView, completionView, generateView].map(sub => sub.connect?.(world, { [root]: page }) ?? (() => {})),

@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Plugin } from "@adobe/ecs";
-import { ModelSize } from "../elements/index.js";
+import { sizingElements } from "../elements/index.js";
 import { fitModel, lockSize, resizeModel } from "../model/index.js";
 import { modelOfEditing } from "./plugin.sizing-view/system.model-of-editing.js";
 import { all, define, on, root } from "../../../view/index.js";
@@ -12,7 +12,7 @@ import { refreshModelSize } from "./plugin.sizing-view/system.refresh-model-size
 export const sizingView: Plugin<typeof root> = {
     systems: [findModelSize, bindModelSize, refreshModelSize],
     connect: (world, { [root]: page }) => {
-        define({ "model-size": ModelSize });
+        define(sizingElements);
         return all(
             on(page, "model-size", event => void world.run(modelOfEditing).then(model => world.run(resizeModel, { model, size: event.detail.size }))),
             on(page, "model-size-lock", event => void world.run(modelOfEditing).then(model => world.run(lockSize, { model, locked: event.detail.locked }))),

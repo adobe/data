@@ -141,7 +141,8 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **A public export nothing outside its component uses is a violation:** move it to a private folder, unless its file
   says `// component-check: unused-export-ok <reason>`, which also keeps a public system nothing runs yet, such as one
   for a feature still to come. What `src/index.ts` re-exports, the package's public API, and
-  what an entry imports are used; what only tests import isn't, so tests never widen an interface. (check)
+  what an entry imports are used, and so is what a used public export of the same component imports, as an elements
+  constant names its classes; what only tests import isn't, so tests never widen an interface. (check)
 - **A test reaching past a component's interface imports the file by its path,** private ones included, which only tests
   may do: `import { bindRows } from "../../todos/view/plugin.todos-view/system.bind-rows.js"`. A test feature, test code
   too, may do the same, and neither's imports make a file of `internal/` shared. Test features are themselves used
@@ -174,6 +175,10 @@ feature, and of its sub-features, import them, and they add no systems to an app
   a world, run by name or order against; the rest are the parts of their plugin or composite. (check)
 - **A model system never names a view system.** Order them with the view system's `before` or `after`, or with a
   phase: an empty system that systems written apart run `during`, and what needs their result runs `after`.
+- **An elements layer owns its tags:** it exports the elements a view defines, by their tags, as
+  `constant.<feature>-elements.ts` exporting `<feature>Elements`, and a view's `connect` defines them with it,
+  `define(todosElements)`; defining elements by tags written anywhere else, but in a test, is a violation. Defining is
+  the view's, as it touches the page, but the tags are the elements'. (check)
 - **Only a view's or ports' plugin has a `connect`:** the model runs headless, so it has nothing outside the world to
   connect to. (check)
 - **An event handler that runs a system is in a plugin's `connect`,** which returns what removes it: a call of `on`,

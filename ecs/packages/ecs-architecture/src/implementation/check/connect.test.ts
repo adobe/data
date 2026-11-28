@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { check } from '../../check.js';
 
 const rules = async (files: Record<string, string>): Promise<string[]> =>
-    (await check(files)).filter(violation => violation.rule === 'connect-layer' || violation.rule === 'run-in-connect').map(violation => `${violation.rule} ${violation.file}`).sort();
+    (await check(files)).filter(violation => ['connect-layer', 'run-in-connect', 'elements-defined'].includes(violation.rule)).map(violation => `${violation.rule} ${violation.file}`).sort();
 
 const system = "import { System } from '@adobe/ecs';\n\n/** Adds. */\nexport const add: System = System.create(() => {});\n";
 
@@ -26,5 +26,17 @@ describe('connect-layer and run-in-connect', () => {
             'features/main/view/entry.page.ts':
                 "import { add } from '../../thing/model/index.js';\n\ndeclare const world: { run: (system: unknown) => void };\ndocument.addEventListener('thing-add', () => world.run(add));\nReflect.set(globalThis, 'probe', () => world.run(add));\n",
         })).toEqual(['connect-layer features/thing/model/plugin.thing-model.ts', 'run-in-connect features/main/view/entry.page.ts']);
+    });
+    it('rejects defining elements by tags written outside their elements layer', async () => {
+        const view = (call: string) => ({
+            'features/thing/elements/index.ts': "export * from './element.thing-card.js';\n",
+            'features/thing/elements/element.thing-card.ts': '/** A card. */\nexport class ThingCard extends HTMLElement {}\n',
+            'features/thing/view/index.ts': "export * from './plugin.thing-view.js';\n",
+            'features/thing/view/plugin.thing-view.ts':
+                `import { ThingCard } from '../elements/index.js';\n\ndeclare const define: (elements: object) => void;\n/** Things. */\nexport const thingView = { systems: [], connect: () => { ${call}; return () => {}; } };\nvoid ThingCard;\n`,
+        });
+        expect(await rules(view("define({ 'thing-card': ThingCard })"))).toEqual(['elements-defined features/thing/view/plugin.thing-view.ts']);
+        expect(await rules(view("customElements.define('thing-card', ThingCard)"))).toEqual(['elements-defined features/thing/view/plugin.thing-view.ts']);
+        expect(await rules(view('define(thingElements)'))).toEqual([]);
     });
 });

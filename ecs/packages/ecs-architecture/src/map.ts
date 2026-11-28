@@ -37,8 +37,8 @@ export type ElementSummary = {
     readonly doc: string;
     /** Each property other code may get or set, its superclasses' included, by its type as written, with its doc comment. */
     readonly properties: readonly { readonly name: string; readonly type: string; readonly get: boolean; readonly set: boolean; readonly doc: string; readonly file: string; readonly line: number }[];
-    /** Each event it dispatches, by name, with its detail's type as written and its doc comment. */
-    readonly events: readonly { readonly name: string; readonly detail: string; readonly doc: string; readonly file: string; readonly line: number }[];
+    /** Each event it dispatches, by name, with its type as written, `CustomEvent<Range>`, and its doc comment. */
+    readonly events: readonly { readonly name: string; readonly type: string; readonly doc: string; readonly file: string; readonly line: number }[];
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
     readonly line: number;

@@ -98,8 +98,8 @@ describe('map', () => {
             ].join('\n'),
         }, 'app');
         const [elements, view] = root.folders;
-        expect(elements?.elements.map(element => [element.tag, element.properties.map(property => [property.name, property.get, property.set]), element.events.map(event => [event.name, event.detail])]))
-            .toEqual([['base-list', [['count', true, true], ['range', true, false]], [['list-range', 'number']]]]);
+        expect(elements?.elements.map(element => [element.tag, element.properties.map(property => [property.name, property.get, property.set]), element.events.map(event => [event.name, event.type])]))
+            .toEqual([['base-list', [['count', true, true], ['range', true, false]], [['list-range', 'CustomEvent<number>']]]]);
         const draw = view?.plugins[0]?.systems[0];
         expect(draw?.name).toBe('draw');
         expect(triggers).toEqual([{ event: 'list-range', system: 'view/plugin.list-view.ts#draw' }]);

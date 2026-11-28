@@ -73,18 +73,13 @@ const tagsIn = (module: Module): Map<string, string> => {
 
 type Event = ElementSummary['events'][number];
 
-/** The detail an event's type carries: `T` of `CustomEvent<T>`, else the type as written. */
-const detailOf = (module: Module, type: ESTree.TSType): string =>
-    type.type === 'TSTypeReference' && type.typeName.type === 'Identifier' && type.typeName.name === 'CustomEvent' && type.typeArguments?.params[0] !== undefined
-        ? textOf(module, type.typeArguments.params[0]) : textOf(module, type);
-
 /** The events a module adds to `HTMLElementEventMap`: its own members, and those of the event maps it extends there. */
 const eventsIn = (module: Module, file: string): Event[] => {
     const events: Event[] = [];
     const add = (members: readonly ESTree.TSSignature[]): void => {
         for (const member of members) {
             if (member.type !== 'TSPropertySignature' || member.key.type !== 'Literal' || typeof member.key.value !== 'string' || member.typeAnnotation === null) continue;
-            events.push({ name: member.key.value, detail: detailOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), file, line: lineOf(module, member) });
+            events.push({ name: member.key.value, type: textOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), file, line: lineOf(module, member) });
         }
     };
     /** The members of the type literal a type alias or interface of the module named `name` declares. */

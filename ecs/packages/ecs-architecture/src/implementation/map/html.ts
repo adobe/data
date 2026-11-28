@@ -170,8 +170,8 @@ const elementHtml = (element: ElementSummary, module: string): string =>
         + `<span class="port read${property.get ? '' : ' none'}"></span></div>`).join('')
     + element.events.map(event =>
         `<div class="declaration event" data-key="${escape(`${element.file}#${element.name}!${event.name}`)}" data-event="${escape(event.name)}" data-module="${escape(module)}" data-public="true"`
-        + `${noteOf(event.file, event.line, event.doc, `"${event.name}": CustomEvent<${event.detail}>`)}>`
-        + `<span class="name">${escape(event.name)}</span>${event.detail === 'null' ? '' : ` : <span class="type">${escape(event.detail.replace(/\breadonly\s+/g, ''))}</span>`}`
+        + `${noteOf(event.file, event.line, event.doc, `"${event.name}": ${event.type}`)}>`
+        + `<span class="name">${escape(event.name)}</span> : <span class="type">${escape(event.type.replace(/\breadonly\s+/g, ''))}</span>`
         + '<span class="port read"></span></div>').join('')
     + '</div>';
 

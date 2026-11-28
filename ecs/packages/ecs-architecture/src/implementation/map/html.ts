@@ -19,8 +19,8 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
 .declaration { position: relative; }
 .port { position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: 1.5px solid currentColor; border-radius: 50%; background: #fff; }
-.port.left { left: -13px; }
-.port.right { right: -13px; }
+.port.write { left: -13px; }
+.port.read { right: -13px; }
 .part.components { color: #3b6fd8; }
 .part.resources { color: #2e9e6a; }
 .part .declaration > span:not(.port) { color: #222; }
@@ -36,11 +36,12 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .system .not { color: #b03030; }
 `;
 
+/** A component or resource, systems writing it joining it on the left and those reading it on the right. */
 const declarationHtml = (declaration: Declaration): string =>
     `<div class="declaration" data-key="${escape(`${declaration.file}#${declaration.name}`)}" title="${escape(declaration.file)}">`
-    + '<span class="port left"></span>'
+    + '<span class="port write" title="written here"></span>'
     + `<span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span>`
-    + '<span class="port right"></span></div>';
+    + '<span class="port read" title="read here"></span></div>';
 
 const matchHtml = (query: NonNullable<SystemSummary['query']>): string =>
     [...query.with.map(escape), ...query.not.map(key => `<span class="not">!${escape(key)}</span>`), ...(query.where ? ['where …'] : [])].join(', ');

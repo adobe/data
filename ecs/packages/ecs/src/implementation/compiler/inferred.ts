@@ -9,7 +9,7 @@ const fields = (node: Expression | Pattern | undefined): ReadonlyMap<string, Pro
 
 /**
  * Whether the build saw every use the body makes of its row, resources and parent, and of its lookups through an
- * index: a kernel compiles from them. A lookup by entity whose rows it didn't follow reads all of its `with`.
+ * index: a kernel compiles from them. A lookup by entity whose rows it didn't follow reads everything its query requires.
  */
 export const followsAll = (used: Used, declaration: ObjectExpression): boolean => {
     if (used.query === null || used.resources === null || used.up === null) return false;
@@ -23,19 +23,35 @@ const ordered = (names: ReadonlySet<string>, first: readonly string[]): Readonly
     new Set([...first.filter(name => names.has(name)), ...names]);
 
 /**
- * What a body uses, its row's and each lookup's keys in the order their `with` lists them, so the lists the world
+ * The components a query requires, its `with` and what its `where` names, as the body names them, by the query's node
+ * in a declaration: null where the build can't name them. `transform.ts` reads them before a module's systems.
+ */
+export type QueryKeys = (query: Expression) => readonly string[] | null;
+
+/** What a declaration's query, `query` of `parts`, requires, null where it can't be named; nothing without one. */
+const requiredBy = (parts: ReadonlyMap<string, Property>, queries: QueryKeys): readonly string[] | null => {
+    const query = valueOf(parts.get("query"));
+    return query === undefined ? [] : queries(query);
+};
+
+/** The fields declaring a row: its `components`, or an exited system's own, its query and optional beside its lookups. */
+const rowFieldsOf = (declared: ReadonlyMap<string, Property>): ReadonlyMap<string, Property> =>
+    declared.has("components") ? fields(valueOf(declared.get("components"))) : declared;
+
+/**
+ * What a body uses, its row's and each lookup's keys in the order their queries list them, so the lists the world
  * takes follow the declaration as written.
  */
-export const inOrder = (used: Used, declaration: ObjectExpression): Used => {
+export const inOrder = (used: Used, declaration: ObjectExpression, queries: QueryKeys): Used => {
     const declared = fields(declaration);
-    const components = fields(valueOf(declared.get("components")));
-    const members = [...namesIn(valueOf(components.get("with"))), ...namesIn(valueOf(components.get("optional")))];
+    const components = rowFieldsOf(declared);
+    const members = [...requiredBy(components, queries) ?? [], ...namesIn(valueOf(components.get("optional")))];
     const lookups = fields(valueOf(declared.get("lookup")));
     return {
         ...used,
         query: used.query === null ? null : { read: ordered(used.query.read, members), write: ordered(used.query.write, members), mutate: ordered(used.query.mutate, members) },
         lookups: used.lookups === null ? null : new Map([...used.lookups].map(([name, read]) =>
-            [name, read === null ? null : ordered(read, namesIn(valueOf(fields(valueOf(lookups.get(name))).get("with"))))])),
+            [name, read === null ? null : ordered(read, requiredBy(fields(valueOf(lookups.get(name))), queries) ?? [])])),
     };
 };
 
@@ -44,27 +60,27 @@ export const inOrder = (used: Used, declaration: ObjectExpression): Used => {
  * where it's required: types reject it too, but a body the build reads may have none. Null when every one is
  * required, or a list isn't an array literal the build can read.
  */
-export const unrequired = (used: Used, declaration: ObjectExpression): { readonly key: string; readonly list: string } | null => {
+export const unrequired = (used: Used, declaration: ObjectExpression, queries: QueryKeys): { readonly key: string; readonly list: string } | null => {
     const declared = fields(declaration);
-    const components = fields(valueOf(declared.get("components")));
-    const literal = (names: readonly (Expression | undefined)[]): readonly string[] | null => {
+    const components = rowFieldsOf(declared);
+    const literal = (required: readonly string[] | null, names: readonly (Expression | undefined)[]): readonly string[] | null => {
         const lists = names.filter(node => node !== undefined);
-        return lists.every(node => node.type === "ArrayExpression" && node.elements.every(element => element?.type === "Identifier" || element?.type === "MemberExpression"))
-            ? lists.flatMap(node => namesIn(node)) : null;
+        return required !== null && lists.every(node => node.type === "ArrayExpression" && node.elements.every(element => element?.type === "Identifier" || element?.type === "MemberExpression"))
+            ? [...required, ...lists.flatMap(node => namesIn(node))] : null;
     };
-    const members = literal(["with", "optional", "added", "changed"].map(name => valueOf(components.get(name))));
+    const members = literal(requiredBy(components, queries), ["optional", "added", "changed"].map(name => valueOf(components.get(name))));
     if (used.query !== null && members !== null) {
         const key = [...used.query.read, ...used.query.write].find(name => !members.includes(name));
-        if (key !== undefined) return { key, list: "components with or optional" };
+        if (key !== undefined) return { key, list: declared.has("components") ? "components query or optional" : "query or optional" };
     }
     if (used.lookups !== null) {
         for (const [name, lookup] of fields(valueOf(declared.get("lookup")))) {
             const parts = fields(valueOf(lookup));
             const read = used.lookups.get(name);
             if (parts.has("index") || read === null || read === undefined) continue;
-            const required = literal([valueOf(parts.get("with")), valueOf(parts.get("optional")), valueOf(parts.get("changed"))]);
+            const required = literal(requiredBy(parts, queries), [valueOf(parts.get("optional")), valueOf(parts.get("changed"))]);
             const key = required === null ? undefined : [...read].find(key => !required.includes(key));
-            if (key !== undefined) return { key, list: `lookup.${name}.with or optional` };
+            if (key !== undefined) return { key, list: `lookup.${name}.query or optional` };
         }
     }
     return null;
@@ -83,7 +99,7 @@ export const accessText = (used: Used, at: string, where?: ReadonlySet<string> |
     const components = query === null ? "null" : `{ read: ${list([...query.read].filter(key => !query.write.has(key)))}, write: ${list(query.write)}${mutate(query.mutate)} }`;
     const resourceText = resources === null ? "null" : `{ read: ${list(resources.read)}, write: ${list(resources.write)}, reduce: ${list(resources.reduce)}${mutate(resources.mutate)} }`;
     const lookupText = lookups === null ? "null" : `{ ${[...lookups].map(([name, read]) => `${JSON.stringify(name)}: ${read === null ? "null" : list(read)}`).join(", ")} }`;
-    // The resources `where`'s predicates read, only with predicates.
+    // The resources `filter`'s predicates read, only with predicates.
     const whereText = where === undefined ? "" : `, where: ${where === null ? "null" : list(where)}`;
     // Lists of keys stay as their bindings name them, so a list imported from another module is read where it's made,
     // and in a function, read at first need, so a list declared below the system is read once its module has loaded.
@@ -122,7 +138,7 @@ const namesIn = (node: Expression | undefined): readonly string[] => node?.type 
 
 /**
  * A kernel's declaration as the compiler reads it, from the declaration written and what the build inferred its body
- * uses: `components` with `read` and `write` from the body beside its `with`, `resources` with `read` and `reduce`,
+ * uses: `components` with `read` and `write` from the body beside its `query`, `resources` with `read` and `reduce`,
  * each lookup with `read`, and `up` with `read`. `used` follows every use (`followsAll`).
  */
 export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): ObjectExpression => {
@@ -147,7 +163,7 @@ export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): 
                 properties.push(property("components", object([
                     property("read", array([...read].filter(key => !written.has(key)))),
                     property("write", array(written)),
-                    ...keep(parts, ["with", "optional", "not", "added", "changed"]),
+                    ...keep(parts, ["query", "optional", "added", "changed"]),
                 ])));
                 continue;
             }
@@ -169,10 +185,9 @@ export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): 
                         const read = reads === null ? [] : [property("read", array(reads))];
                         return property(name, object([...read, ...keep(lookupParts, ["index", "changed"])]));
                     }
-                    const withList = valueOf(lookupParts.get("with"));
-                    // Rows the build didn't follow read everything the lookup requires.
-                    const read = reads === null ? withList ?? array([]) : array(reads);
-                    return property(name, object([property("read", read), ...keep(lookupParts, ["with", "optional", "not", "changed"])]));
+                    // Rows the build didn't follow read everything the lookup requires, which the compiler reads from its query.
+                    const read = reads === null ? [] : [property("read", array(reads))];
+                    return property(name, object([...read, ...keep(lookupParts, ["query", "optional", "changed"])]));
                 }))));
                 continue;
             }

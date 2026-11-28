@@ -17,7 +17,7 @@ one between every such pair, and none where no system depends on another's comma
 
 **One-frame events.** An event, such as a key going down, is an entity that lives one frame. The system making
 events clears those it made before and makes this frame's in one body, as
-[`press`](06-sync-points.ts#L40-L43) does: `commands.despawnWhere({ with: [keyDown] })` despawns the entities with
+[`press`](06-sync-points.ts#L40-L43) does: `commands.despawnWhere(Query.create({ with: [keyDown] }))` despawns the entities with
 `keyDown` that were alive before its sync point, never one the same sync point spawns, so `handle`, `after: [press]`,
 reads this frame's key and no earlier one. Events many systems make are cleared instead by one system ordered `after`
 a composite of everything else, which despawns them once every system has read them.

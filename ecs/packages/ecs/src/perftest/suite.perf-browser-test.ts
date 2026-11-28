@@ -11,7 +11,8 @@ import { wake } from "./wake.js";
 import { remoteBenchmarks } from "./remote.js";
 import { logBenchmarks } from "./log.js";
 import { handoffBenchmarks } from "./handoff.js";
-import { removedBenchmarks } from "./removed.js";
+import { enteredBenchmarks } from "./entered.js";
+import { exitedBenchmarks } from "./exited.js";
 import { tailBenchmarks } from "./tails.js";
 import { transferBenchmarks } from "./transfers.js";
 import { indexBenchmarks } from "./indexes.js";
@@ -99,7 +100,8 @@ const benchmarks = (device: GPUDevice): readonly Benchmark[] => [
     ...remoteBenchmarks,
     ...logBenchmarks,
     ...handoffBenchmarks,
-    ...removedBenchmarks,
+    ...exitedBenchmarks,
+    ...enteredBenchmarks,
     ...tailBenchmarks,
     ...transferBenchmarks,
     ...observedGpuBenchmarks(device, run => gpuFastest(device, run)),

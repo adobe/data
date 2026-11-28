@@ -9,13 +9,14 @@ import type { WorldWritten } from '../resource/written.js';
 import type { Commands } from './commands.js';
 import type { Declaration } from './declaration.js';
 import type { Listed, Property } from './property.js';
+import type { RequiredBy } from '../query/required.js';
 import type { RenderContext } from './render.js';
 import type { Tables } from './tables.js';
 import type { ComponentValues, LookupFunction, ReadonlyResourceValues, ResourceValues, Values } from './values.js';
 
-/** The components every entity a declaration matches has: those in `with`, `added` and `changed`. */
+/** The components every entity a declaration matches has: those its query requires, and those in `added` and `changed`. */
 export type Members<D> =
-    | Listed<Property<D, "components">, "with"> | Listed<Property<D, "components">, "added"> | Listed<Property<D, "components">, "changed">;
+    | RequiredBy<Property<Property<D, "components">, "query">> | Listed<Property<D, "components">, "added"> | Listed<Property<D, "components">, "changed">;
 
 /** Whether a declaration only reads: one declared `readonly`, or a render system. */
 type Reading<D> = D extends { readonly readonly: true } | { readonly shader: object } ? true : false;

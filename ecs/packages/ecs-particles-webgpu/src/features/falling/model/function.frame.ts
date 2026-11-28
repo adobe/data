@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 // component-check: unused-export-ok the falling simulation is a kernel sample that only its test drives; no app runs it.
-import { type F32, System, type Vec3, type World } from '@adobe/ecs';
+import { type F32, Query, System, type Vec3, type World } from '@adobe/ecs';
 import { count } from './resource.count.js';
 
 /** Runs a frame `seconds` long and returns every position it left, in spawn order. */
@@ -53,7 +53,7 @@ const spawn: System = System.create({
 
 /** A kernel, as it has linear components and read-only resources: pulls each body down for `delta`. */
 const gravity: System = System.create({
-    components: { with: [velocity] },
+    components: { query: Query.create({ with: [velocity] }) },
 }, (row, { resources }) => {
     const [x, y, z] = row[velocity];
     row[velocity] = [x, y - 9.8 * resources[delta], z];
@@ -61,7 +61,7 @@ const gravity: System = System.create({
 
 /** A kernel: moves each body by its velocity for `delta`, after gravity. */
 const integrate: System = System.create({
-    components: { with: [velocity, position] },
+    components: { query: Query.create({ with: [velocity, position] }) },
     after: [gravity],
 }, (row, { resources }) => {
     const [px, py, pz] = row[position];
@@ -76,7 +76,7 @@ const step: System = System.create({ systems: [spawn, gravity, integrate] });
 const positions: Vec3[] = [];
 const read = System.create({
     readonly: true,
-    components: { with: [position] },
+    components: { query: Query.create({ with: [position] }) },
 }, row => {
     positions.push(row[position]);
 });

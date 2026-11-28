@@ -28,8 +28,8 @@ import { changedRowOf, emptyRow, rowBinderOf, type RowHost } from './rows.js';
 import { requiredOf } from './required.js';
 import type { Since } from './index-lookups.js';
 import { createBatch, noValues, positionalSpawner, type Positional, type SpawnBatch } from './staging.js';
-import { createThreadRemovedSystems } from './thread-removed-systems.js';
-import { createThreadWhere } from './where.js';
+import { createThreadExitedSystems } from './thread-exited-systems.js';
+import { createThreadHolds, createThreadWhere } from './where.js';
 import { createThreadIndex, type ThreadIndex } from './thread-indexes.js';
 import type { EntityViews, ThreadArchetype, ThreadDirectory, ThreadStorage } from './thread-directory.js';
 import { keptSorted } from './index-keys.js';
@@ -154,7 +154,6 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
         }
         const declaration = declarationOf(key);
         if (declaration === undefined || kindOf(key) !== "component") throw new Error(kindOf(key) === "resource" ? `"${labelOf(key)}" is a resource, not a component.` : `"${labelOf(key)}" has no registered schema: ${whyUnregistered(key)}.`);
-        if (declaration.derived === true) throw new Error(`"${labelOf(key)}" is derived, so only its derivations add and remove it.`);
         const layout = layoutOf(declaration.type);
         const own = ownObject(key);
         const thread = threadOfDeclaration(declaration);
@@ -359,7 +358,7 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
         }
     };
 
-    /** Drops what's held for removed systems no task runs again, and tells the world, so it may place their indexes again. */
+    /** Drops what's held for exited systems no task runs again, and tells the world, so it may place their indexes again. */
     const dropUnplaced = (): void => {
         if (unplacing.length === 0) return;
         const done = Atomics.load(control, taskDoneWord);
@@ -380,13 +379,13 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
         if (dropped.length > 0) host.post({ protocol: protocolName, kind: "unplaced", indexes: dropped });
     };
 
-    /** The world removed systems here: dropped once the last task posted before them is done. */
+    /** The world exited systems here: dropped once the last task posted before them is done. */
     const unplace = (indexes: readonly number[], sequence: number): void => {
         unplacing.push({ indexes, sequence });
         dropUnplaced();
     };
 
-    const syncSystems = createThreadRemovedSystems({
+    const syncSystems = createThreadExitedSystems({
         mirror,
         refresh: directory.refresh,
         rows: rowHost,
@@ -399,12 +398,12 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
     mirror.runStops = syncSystems.through;
 
     /** Records the sync systems the world places here; one this thread never imported fails each group of its stops. */
-    const setupRemovedSystems = (setups: readonly SystemSetup[]): void => {
+    const setupExitedSystems = (setups: readonly SystemSetup[]): void => {
         name(setups);
         syncSystems.setup(setups.map(({ index, id }) => {
             const item = itemOfId(id);
             const leaf = item === undefined ? undefined : syncSystemOf(item);
-            return { index, leaf: leaf?.kind === "removed" ? leaf : null };
+            return { index, leaf: leaf?.kind === "exited" ? leaf : null };
         }));
     };
 
@@ -637,7 +636,7 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
 
     return {
         setup,
-        setupRemovedSystems,
+        setupExitedSystems,
         /**
          * Runs the sync systems of stops published since this thread last replayed, if any, as it replays them; and
          * releases staged `transfer` values whose commands dropped.
@@ -647,7 +646,7 @@ export const createThreadSystems = (host: ThreadSystemsHost) => {
             release();
         },
         /** A sync system the world removed: it runs for every row it matches once the stops published before ran, then is dropped. */
-        releaseRemovedSystem: (index: number): void => {
+        releaseExitedSystem: (index: number): void => {
             releasing.push(index);
             release();
         },
@@ -1442,12 +1441,19 @@ const requiredReads = (host: RunnerHost, lookup: SystemLookupLists): readonly nu
     return (lookup.read ?? []).filter(key => !optional.includes(key)).map(host.numberOf);
 };
 
+/** Whether an archetype holds the values of a lookup's `where`; null without one. */
+const lookupHoldsOf = (host: RunnerHost, lookup: SystemLookupLists) => {
+    const where = "where" in lookup ? lookup.where : undefined;
+    return where === undefined ? null : createThreadHolds(host.numberOf, where);
+};
+
 /** A lookup returning `read` values keyed by component, from this thread's views. */
 const lookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
     const read = (lookup.read ?? []).map(host.numberOf);
     const required = requiredReads(host, lookup);
     const has = ("has" in lookup ? lookup.has ?? [] : []).map(host.numberOf);
     const not = ("not" in lookup ? lookup.not ?? [] : []).map(host.numberOf);
+    const holds = lookupHoldsOf(host, lookup);
     const keys = lookup.read ?? [];
     return (entity: Entity): object | null => {
         const table = host.refreshEntities();
@@ -1459,6 +1465,7 @@ const lookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
+        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
         const row = table.row[index];
         const values: { [key: Key]: unknown } = {};
         for (let i = 0; i < keys.length; i++) {
@@ -1473,6 +1480,7 @@ const lookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
 const emptyLookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
     const has = ("has" in lookup ? lookup.has ?? [] : []).map(host.numberOf);
     const not = ("not" in lookup ? lookup.not ?? [] : []).map(host.numberOf);
+    const holds = lookupHoldsOf(host, lookup);
     return (entity: Entity): object | null => {
         const table = host.refreshEntities();
         const index = locate(table, entity);
@@ -1482,6 +1490,7 @@ const emptyLookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         const { components } = archetype;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
+        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
         return emptyRow;
     };
 };
@@ -1496,6 +1505,7 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
     const required = requiredReads(host, lookup);
     const has = ("has" in lookup ? lookup.has ?? [] : []).map(host.numberOf);
     const not = ("not" in lookup ? lookup.not ?? [] : []).map(host.numberOf);
+    const holds = lookupHoldsOf(host, lookup);
     const ids = watched.map(host.numberOf);
     const keys = lookup.read ?? [];
     const found = changedRowOf(keys);
@@ -1509,6 +1519,7 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
+        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
         const row = table.row[index];
         for (let i = 0; i < keys.length; i++) {
             const storage = storageById[read[i]];

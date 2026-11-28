@@ -1,12 +1,21 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ResourceLists, SystemLookupLists } from './access.js';
 
-// Changes and removed systems are sync systems: they run inside sync points, before they apply.
+// Changes, exited and entered systems are sync systems: changes and exited systems run inside sync points, before they
+// apply; entered systems once they applied.
 // Bodies' parameters are checked where they're created, so a sync system holds any body.
 
-/** A removed system: runs, inside a sync point, for each entity that stops matching its components. */
-export type RemovedSystem = {
-    readonly kind: "removed";
+/** An exited system: runs, inside a sync point, for each entity that stops matching its query. */
+export type ExitedSystem = {
+    readonly kind: "exited";
+    readonly name: string;
+    readonly declaration: Resolved;
+    body: (...parameters: never[]) => void;
+};
+
+/** An entered system: runs, once a sync point applied, for each entity that starts matching its query. */
+export type EnteredSystem = {
+    readonly kind: "entered";
     readonly name: string;
     readonly declaration: Resolved;
     body: (...parameters: never[]) => void;
@@ -23,11 +32,11 @@ export type ChangesSystem = {
     body: (...parameters: never[]) => void;
 };
 
-export type SyncSystem = RemovedSystem | ChangesSystem;
+export type SyncSystem = ExitedSystem | EnteredSystem | ChangesSystem;
 
 type Key = symbol;
 
-/** What every changes and removed system's declaration holds as the world takes it, with what the build inferred its body uses. */
+/** What every sync system's declaration holds as the world takes it, with what the build inferred its body uses. */
 type ResolvedShared = {
     readonly lookup?: { readonly [name: string]: SystemLookupLists };
     readonly resources?: Pick<ResourceLists, "read" | "write">;
@@ -35,9 +44,15 @@ type ResolvedShared = {
     readonly after?: readonly { readonly name: string }[];
 };
 
-/** A removed system's declaration as the world takes it: what its body reads of its row in `read`, the rest of `with` in `has`. */
+/**
+ * An exited or entered system's declaration as the world takes it: what its body reads of its row in `read`, the rest
+ * of what its query requires in `has`, and its query's `where`, whole values of shared components.
+ */
 export type Resolved = ResolvedShared & {
-    readonly components: { readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly optional?: readonly Key[]; readonly not?: readonly Key[] };
+    readonly components: {
+        readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly optional?: readonly Key[]; readonly not?: readonly Key[];
+        readonly where?: { readonly [key: Key]: unknown };
+    };
 };
 
 /**

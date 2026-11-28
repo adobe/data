@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, System } from "@adobe/ecs";
+import { Entity, Query, System } from "@adobe/ecs";
 import { selectedPaint } from "../../materials/model/index.js";
 import { faceCell, faces, faceSide } from "../../selection/model/index.js";
 import { editFrame, editing, Instance, lookupsOf, mainModel, material, model, paint, paintedFaces, scale, size, voxelAt } from "../../voxels/model/index.js";
@@ -10,13 +10,7 @@ import { editFrame, editing, Instance, lookupsOf, mainModel, material, model, pa
  * as its paint again. Returns whether any face changed, so painting faces painted already can extrude instead.
  */
 export const paintSelection: System<{ readonly remove: boolean }, boolean> = System.create({
-    lookup: {
-        models: { with: [model, size, scale] },
-        instances: { with: [...Instance] },
-        voxelAt: { index: voxelAt },
-        faces: { index: faces },
-        painted: { with: [material, paint, paintedFaces] },
-    },
+    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, voxelAt: { index: voxelAt }, faces: { index: faces }, painted: { query: Query.create({ with: [material, paint, paintedFaces] }) } },
 }, ({ lookup, resources, commands }, input: { readonly remove: boolean }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame === null) return false;

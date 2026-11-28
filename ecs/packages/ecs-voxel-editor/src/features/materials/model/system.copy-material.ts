@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, System } from "@adobe/ecs";
+import { Entity, Query, System } from "@adobe/ecs";
 import { Material } from "./archetype.material.js";
 import { baseColor } from "./component.base-color.js";
 import { isPaint } from "./component.is-paint.js";
@@ -16,7 +16,7 @@ import { selectedPaint } from "./resource.selected-paint.js";
  * it, so a new material starts from one like it, a paint's copy a paint; returns it, or none for an entity that isn't a material.
  */
 export const copyMaterial: System<{ readonly entity: Entity }, Entity> = System.create({
-    lookup: { materials: { index: materials }, material: { with: [...Material], optional: [isPaint] } },
+    lookup: { materials: { index: materials }, material: { query: Query.create({ with: [...Material] }), optional: [isPaint] } },
 }, ({ lookup, commands, resources }, input: { readonly entity: Entity }) => {
     const source = lookup.material(input.entity);
     if (source === null) return Entity.none;

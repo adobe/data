@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Index, System, World } from "@adobe/ecs";
+import { Entity, Index, Query, System, World } from "@adobe/ecs";
 import { snapshot, spawn } from "../index.js";
 
 /** Saved in a file, under its name there. */
@@ -32,7 +32,7 @@ const build = System.create(({ commands }) => {
 
 const labels: string[] = [];
 let shipFound = Entity.none;
-const list = System.create({ readonly: true, components: { with: [label], optional: [parent] } }, row => {
+const list = System.create({ readonly: true, components: { query: Query.create({ with: [label] }), optional: [parent] } }, row => {
     labels.push(row[parent] === undefined ? row[label] : `${row[label]}, owned`);
     if (row[label] === "ship") shipFound = row.entity;
 });

@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { fastest } from "./suite.js";
@@ -38,7 +39,7 @@ let noticed = 0;
 const notice = System.create({ readonly: true, changed: [saved] }, () => { noticed++; });
 const touchOther = System.create({}, () => {});
 let row = 0;
-const writeOne = System.create({ components: { with: [size] } }, entry => {
+const writeOne = System.create({ components: { query: Query.create({ with: [size] }) } }, entry => {
     if (row++ === 0) entry[size] = entry[size] + 1;
 });
 

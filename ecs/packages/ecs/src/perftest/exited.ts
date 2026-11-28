@@ -2,14 +2,15 @@
 /// <reference types="node" />
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld, type CreatedWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { runReported } from "../implementation/world/outcomes.test-helper.js";
 import type { Vec3 } from "../interface/math/index.js";
 
-// Despawning entities whose objects a joined thread fills, with a removed system on that thread: the world's thread
+// Despawning entities whose objects a joined thread fills, with an exited system on that thread: the world's thread
 // writes each stop's declared struct reads into the thread's stop list and doesn't wait for it. The joined thread is
-// `joined.ts`, which imports this module, so it runs the removed systems the world adds. A second removed system, over
+// `joined.ts`, which imports this module, so it runs the exited systems the world adds. A second exited system, over
 // other entities, reads a string resource too, and a third two linear resources, which each sync point's stop list holds
 // copies of.
 
@@ -41,32 +42,32 @@ declare module "@adobe/ecs" {
 /** Entities each timed sync point despawns. */
 export const despawnedObjects = 10_000;
 
-/** On the joined thread: what the removed systems released. */
+/** On the joined thread: what the exited systems released. */
 export const releases = { count: 0 };
-export const release = System.removed({ components: { with: [handle, spot] } }, row => {
+export const release = System.exited({ query: Query.create({ with: [handle, spot] }) }, row => {
     row[handle]?.release();
     if (row[spot][0] >= 0) releases.count++;
 });
 
 /** On the joined thread: the same, reading the world's string resource too. */
-export const releaseNoted = System.removed({ components: { with: [noted, spot] } }, (row, { resources }) => {
+export const releaseNoted = System.exited({ query: Query.create({ with: [noted, spot] }) }, (row, { resources }) => {
     row[noted]?.release();
     if (row[spot][0] >= 0 && resources[note].length > 0) releases.count++;
 });
 
 /** On the joined thread: the same, reading two linear resources of the world's too. */
-export const releaseMeasured = System.removed({ components: { with: [measured, spot] } }, (row, { resources }) => {
+export const releaseMeasured = System.exited({ query: Query.create({ with: [measured, spot] }) }, (row, { resources }) => {
     row[measured]?.release();
     if (row[spot][0] * resources[scale] + resources[offset][0] >= 0) releases.count++;
 });
 
-/** Every removed system of these benchmarks, which each world adds. */
+/** Every exited system of these benchmarks, which each world adds. */
 const releasing = System.create([release, releaseNoted, releaseMeasured]);
 
 const spawn = System.create({}, ({ commands }) => {
     for (let k = 0; k < despawnedObjects; k++) commands.spawn([spot, handle])({ [spot]: [k, 0, 0], [handle]: null });
 });
-const despawn = System.create({ kernel: false, components: { with: [handle, spot] } }, (row, { commands }) => {
+const despawn = System.create({ kernel: false, components: { query: Query.create({ with: [handle, spot] }) } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 const spawnNoted = System.create({}, ({ commands }) => {
@@ -75,10 +76,10 @@ const spawnNoted = System.create({}, ({ commands }) => {
 const spawnMeasured = System.create({}, ({ commands }) => {
     for (let k = 0; k < despawnedObjects; k++) commands.spawn([spot, measured])({ [spot]: [k, 0, 0], [measured]: null });
 });
-const despawnMeasured = System.create({ kernel: false, components: { with: [measured, spot] } }, (row, { commands }) => {
+const despawnMeasured = System.create({ kernel: false, components: { query: Query.create({ with: [measured, spot] }) } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
-const despawnNoted = System.create({ kernel: false, components: { with: [noted, spot] } }, (row, { commands }) => {
+const despawnNoted = System.create({ kernel: false, components: { query: Query.create({ with: [noted, spot] }) } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
@@ -143,10 +144,10 @@ const despawnObjects = async (spawning: typeof spawn = spawn, despawning: typeof
     return best;
 };
 
-export const removedBenchmarks: readonly Benchmark[] = [
+export const exitedBenchmarks: readonly Benchmark[] = [
     {
         name: "despawn objects 10K",
-        operation: "A sync point despawning 10K entities whose objects a joined worker fills, with a removed system there reading the object and a vec3: releasing DOM nodes or GPU handles, which the world's thread doesn't wait for.",
+        operation: "A sync point despawning 10K entities whose objects a joined worker fills, with an exited system there reading the object and a vec3: releasing DOM nodes or GPU handles, which the world's thread doesn't wait for.",
         per: "despawns",
         n: despawnedObjects,
         typical: [1, 10_000],
@@ -155,7 +156,7 @@ export const removedBenchmarks: readonly Benchmark[] = [
     },
     {
         name: "despawn objects 10K string resource",
-        operation: "`despawn objects 10K` with the removed system reading a string resource too, whose record the sync point's stop list holds a copy of, so the thread reads it as it was before apply.",
+        operation: "`despawn objects 10K` with the exited system reading a string resource too, whose record the sync point's stop list holds a copy of, so the thread reads it as it was before apply.",
         per: "despawns",
         n: despawnedObjects,
         typical: [1, 10_000],
@@ -164,7 +165,7 @@ export const removedBenchmarks: readonly Benchmark[] = [
     },
     {
         name: "despawn objects 10K linear resource",
-        operation: "`despawn objects 10K` with the removed system reading a number and a vec3 resource too, which the sync point's stop list holds copies of, so the thread reads them as they were before apply.",
+        operation: "`despawn objects 10K` with the exited system reading a number and a vec3 resource too, which the sync point's stop list holds copies of, so the thread reads them as they were before apply.",
         per: "despawns",
         n: despawnedObjects,
         typical: [1, 10_000],

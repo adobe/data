@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import { readEach, select } from "./reads.test-helper.js";
@@ -48,13 +49,13 @@ const fill = System.create({}, ({ commands }, input: { readonly count: number })
     for (const list of lists) for (let i = 0; i < input.count; i++) commands.spawn(list)({ [value]: 0 });
 });
 
-const bump = System.create({ kernel: true, components: { with: [value] } }, row => {
+const bump = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });
 
 const total = { sum: 0, count: 0 };
 /** Sums every value on the world's thread, so it reads what workers wrote. */
-const sum = System.create({ components: { with: [value] } }, row => {
+const sum = System.create({ components: { query: Query.create({ with: [value] }) } }, row => {
     total.sum += row[value];
     total.count++;
 });
@@ -70,23 +71,23 @@ const spawnMany = System.create({}, ({ commands }, input: { readonly count: numb
 });
 /** Aims each looker at one of the last spawned entities. */
 let aimed = 0;
-const aim = System.create({ components: { with: [target] } }, row => {
+const aim = System.create({ components: { query: Query.create({ with: [target] }) } }, row => {
     row[target] = spawned[spawned.length - 1 - aimed++];
 });
-const despawnValues = System.create({ components: { with: [value], not: [child] } }, (row, { commands }) => {
+const despawnValues = System.create({ components: { query: Query.create({ with: [value], not: [child] }) } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 /** Lookups from workers. */
 const look = System.create({
     kernel: true,
-    components: { with: [target, seen] },
-    lookup: { targets: { with: [value] } },
+    components: { query: Query.create({ with: [target, seen] }) },
+    lookup: { targets: { query: Query.create({ with: [value] }) } },
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
     row[seen] = other === null ? -1 : other[value];
 });
 /** Spawns from workers: a child per looker. */
-const breed = System.create({ kernel: true, components: { with: [seen] } }, (row, { commands }) => {
+const breed = System.create({ kernel: true, components: { query: Query.create({ with: [seen] }) } }, (row, { commands }) => {
     commands.spawn([value, child])({ [value]: row[seen] });
 });
 
@@ -137,7 +138,7 @@ export const tableGrown = async (): Promise<{ readonly messages: number; readonl
         await world.run(make);
         await world.run(look);
         await world.run(breed);
-        const lookers = await select(world, { required: [seen] });
+        const lookers = await select(world, Query.create({ with: [seen] }));
         const before = counting.posted("layout");
         await world.run(spawnMany, { count: 10_000 });
         await world.run(aim);
@@ -146,7 +147,7 @@ export const tableGrown = async (): Promise<{ readonly messages: number; readonl
         await world.run(despawnValues);
         await world.run(breed);
         const messages = counting.posted("layout") - before;
-        const children = await select(world, { required: [child] });
+        const children = await select(world, Query.create({ with: [child] }));
         return { messages, seen: seenValues, children: new Set(children).size, values: await readEach(world, children, value) };
     });
 };

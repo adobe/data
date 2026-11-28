@@ -13,6 +13,7 @@ import { createState } from "./state.js";
 import { runReported } from "./outcomes.test-helper.js";
 import type { F32 } from "../../interface/math/index.js";
 
+import { Query } from "../../interface/query/query-type.js";
 type Vec3 = readonly [number, number, number];
 const vec3 = { type: "array", items: { type: "number", precision: 1 }, minItems: 3, maxItems: 3 } as const satisfies Schema;
 const position = Symbol("batchesTest/position");
@@ -65,7 +66,7 @@ describe("staged spawns", () => {
         const world = createWorld({ [workers]: 0 });
         await world.run(edit);
         expect(await Promise.all(spawned.map(async entity => [await read(world, entity, score), await read(world, entity, name)]))).toEqual([[10, "0"], [1, null], [2, "again"], [null, null]]);
-        expect(await count(world, { required: [score] })).toBe(3);
+        expect(await count(world, Query.create({ with: [score] }))).toBe(3);
         await world.dispose();
     });
 
@@ -82,7 +83,7 @@ describe("staged spawns", () => {
         expect(await readEach(world, spawned, score)).toEqual([0, 1, 2]);
         poison = false;
         await world.run(spawn);
-        expect(await count(world, { required: [score] })).toBe(6);
+        expect(await count(world, Query.create({ with: [score] }))).toBe(6);
         expect(await readEach(world, spawned, score)).toEqual([0, 1, 2, 0, 1, 2]);
         await world.dispose();
     });
@@ -121,6 +122,6 @@ describe("spawns keyed by symbols", () => {
         });
         await using world = createWorld({ [workers]: 0 });
         await world.run(edit);
-        expect(await Observe.toPromise(Observe.entity(world, spawned, { optional: [position, score, name, tag] }))).toEqual({ [score]: 1 });
+        expect(await Observe.toPromise(Observe.entity(world, spawned, Query.create({}), { optional: [position, score, name, tag] }))).toEqual({ [score]: 1 });
     });
 });

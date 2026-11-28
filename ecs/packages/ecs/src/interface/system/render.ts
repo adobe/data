@@ -1,5 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
+import type { Query } from '../query/query-type.js';
+import { requireArchetypeQuery, requiredBy } from '../query/declaration.js';
 import type { Index } from '../indexes/index-type.js';
 import { takeIdOfDeclaration } from '../registry/ids.js';
 import { nameOf } from '../registry/items.js';
@@ -16,6 +18,7 @@ import type { Leaf } from './leaf.js';
 import type { StructComponent } from './struct.js';
 import type { Shared } from '../component/value.js';
 import type { System } from './system.js';
+import type { Known } from './known.js';
 import type { OneThread, ThreadedBy, ThreadsOf } from './threads.js';
 
 /**
@@ -44,8 +47,8 @@ export type RenderContext = {
 };
 
 type RenderDeclaration = {
-    /** It matches the components its accessors name, and those in `with`, and none in `not`. */
-    readonly components?: { readonly with?: readonly Component.Key[]; readonly not?: readonly Component.Key[] };
+    /** It matches the archetypes its query matches that hold the components its accessors name. */
+    readonly query?: Query;
     /** It runs only while `gpuDevice` is set, as if `is` listed it. What its body reads of resources the build infers. */
     readonly resources?: { readonly is?: readonly Condition[]; readonly not?: readonly Condition[] };
     /**
@@ -61,7 +64,6 @@ type RenderDeclaration = {
 
 /** What a render body reads of resources is inferred, and what it reads of components its accessors name. */
 type Inferred = {
-    readonly components?: { readonly read?: never; readonly has?: never };
     readonly resources?: { readonly read?: never };
 };
 
@@ -76,7 +78,7 @@ type Inferred = {
  * matching archetypes, 2^30 with up to four, and so on.
  */
 export const render = <const D extends RenderDeclaration, B extends Body<D>>(
-    declaration: D & Inferred & OneThread<ThreadsOf<D> | ThreadOfResource<typeof gpuDevice>, ThreadedBy<D>>,
+    declaration: D & Inferred & Known<D, RenderDeclaration> & OneThread<ThreadsOf<D> | ThreadOfResource<typeof gpuDevice>, ThreadedBy<D>>,
     body: B & ReturnsNoPromise<B>,
 ): System => {
     const id = takeIdOfDeclaration(declaration);
@@ -85,13 +87,14 @@ export const render = <const D extends RenderDeclaration, B extends Body<D>>(
     const read = [...new Set<symbol>(Object.values(declaration.shader.accessors))];
     const is = [...new Set<symbol>([...declaration.resources?.is ?? [], gpuDevice])];
     const uses = resourceUses(what, accessOf(what, declaration), is);
-    const { components, resources, ...rest } = declaration;
+    const query = declaration.query === undefined ? undefined : requireArchetypeQuery(what, declaration.query);
+    const { query: _, resources, ...rest } = declaration;
     const system: Leaf & System = {
         kind: "render",
         name,
         declaration: {
             ...rest,
-            components: compact({ read, has: (components?.with ?? []).filter(key => !read.includes(key)), not: components?.not }),
+            components: compact({ read, has: requiredBy(query).filter(key => !read.includes(key)), not: query?.not, where: query === undefined || Object.getOwnPropertySymbols(query.where).length === 0 ? undefined : query.where }),
             resources: compact({ read: uses.read, is, not: resources?.not }),
         },
         input: undefined,

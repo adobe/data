@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { count, readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -31,8 +32,8 @@ const seed = System.create({}, ({ commands }) => {
 });
 const chase = System.create({
     kernel: true,
-    components: { with: [target, score] },
-    lookup: { targets: { with: [position] } },
+    components: { query: Query.create({ with: [target, score] }) },
+    lookup: { targets: { query: Query.create({ with: [position] }) } },
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
     if (other === null) {
@@ -47,7 +48,7 @@ const run = async (wasm: boolean) => {
     const world = createWorld({ [workers]: 0 }, { wasm });
     await world.run(seed);
     await world.run(chase);
-    const result = await readEach(world, await select(world, { required: [score] }), score);
+    const result = await readEach(world, await select(world, Query.create({ with: [score] })), score);
     await world.dispose();
     return result;
 };
@@ -70,7 +71,7 @@ describe("semantics", () => {
         await a.run(spawn).catch(e => errors.push("a:" + String(e)));
         expect(errors).toEqual([]);
         // The value that can't be written throws when its spawn is issued, so only the spawn before it applies.
-        expect([await count(a, { required: [score] }), await count(b, { required: [score] })]).toEqual([3, 4]);
+        expect([await count(a, Query.create({ with: [score] })), await count(b, Query.create({ with: [score] }))]).toEqual([3, 4]);
     });
     it("lookup of -1 / NaN entity agrees between JS and WASM", async () => {
         const js = await run(false);
@@ -83,7 +84,7 @@ describe("semantics", () => {
         let entity = Entity.none;
         const spawn = System.create({}, ({ commands }) => { entity = commands.spawn([tag, score])({ [tag]: true, [score]: 0 }); });
         const retag = System.create({}, ({ commands }) => { commands.add(entity, tag, true); });
-        const watch = System.create({ components: { with: [score], added: [tag] } }, row => { seen.push(row.entity); });
+        const watch = System.create({ components: { query: Query.create({ with: [score] }), added: [tag] } }, row => { seen.push(row.entity); });
         const world = createWorld({ [workers]: 0 });
         await world.run(spawn);
         await world.run(watch);

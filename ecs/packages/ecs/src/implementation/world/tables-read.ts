@@ -7,6 +7,7 @@ import { readCell } from './cells.js';
 import { resourceCell } from './resources.js';
 import { idOf, type Key, type State } from './state.js';
 import { holdsValuesOf } from './where.js';
+import { requireArchetypeQuery, requiredBy } from '../../interface/query/declaration.js';
 
 // Reading tables, apart from spawning them: rows' contexts import it, and what spawning imports would make a cycle.
 
@@ -42,22 +43,22 @@ const gatheredColumn = (state: State, key: Key, id: number, entities: Float64Arr
 };
 
 /**
- * A readonly system's `tables`, read by the function this returns, once per read: of each archetype matching `with`,
- * `not` and `where` and holding any of `components`, its entities and a copy of the column of each of them it holds;
- * and the value of each resource of `resources`. `where` holds its values as a system's does, and an archetype
- * matches it as one matches a system's `where`, required as `with` requires them.
+ * A readonly system's `tables`, read by the function this returns, once per read: of each archetype its query matches
+ * holding any of `components`, its entities and a copy of the column of each of them it holds; and the value of each
+ * resource of `resources`. Its query's `where` holds its values as a system's does.
  */
 export const tablesReader = (state: State, declaration: TablesDeclaration): (() => Tables) => {
-    const holds = declaration.where === undefined ? null : holdsValuesOf(state, declaration.where, true);
+    const query = declaration.query === undefined ? undefined : requireArchetypeQuery("Tables", declaration.query);
+    const where = query === undefined || Object.getOwnPropertySymbols(query.where).length === 0 ? undefined : query.where;
+    const holds = where === undefined ? null : holdsValuesOf(state, where, true);
     if (typeof holds === "symbol") throw new Error(`Tables' where names "${labelOf(holds)}", which isn't a shared component.`);
-    const where = declaration.where === undefined ? [] : Object.getOwnPropertySymbols(declaration.where);
-    return () => readTables(state, declaration, [...where, ...declaration.with ?? []], holds);
+    return () => readTables(state, declaration, requiredBy(query), query?.not ?? [], holds);
 };
 
-const readTables = (state: State, declaration: TablesDeclaration, requiring: readonly Key[], holds: ((archetype: Archetype) => boolean) | null): Tables => {
+const readTables = (state: State, declaration: TablesDeclaration, requiring: readonly Key[], not: readonly Key[], holds: ((archetype: Archetype) => boolean) | null): Tables => {
     const asked = declaration.components.map(key => ({ key, id: idOf(state, key) }));
     const required = requiring.map(key => idOf(state, key));
-    const excluded = (declaration.not ?? []).map(key => idOf(state, key));
+    const excluded = not.map(key => idOf(state, key));
     const archetypes: Table[] = [];
     for (const archetype of state.archetypes) {
         const { count } = archetype;

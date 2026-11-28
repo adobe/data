@@ -10,6 +10,7 @@ import { applySync, dropUnselecting, prepareSync, syncPending } from './synchron
 import { resourcesWritten } from './resource-changes.js';
 import { rowsWritten } from './rows-written.js';
 import { activate, activationPending } from './activate.js';
+import { enteredPending } from './sync-systems.js';
 import { markRun } from './move-log.js';
 import { postTails, settleAll, settleKeys, settleRunners, tailsOf, type TailOutcome } from './tails.js';
 import { settlePosts, settleObserverKeys, settleObserverRunners } from './joined-observer.js';
@@ -619,12 +620,12 @@ const runPass = (context: ExecuteContext, prepared: Prepared, schedule: Schedule
 
 /**
  * Whether a sync point within a run, with no joined thread, would apply nothing and leave nothing to do after:
- * nothing queued but `despawnWhere`s selecting nothing, which it drops, nothing drained, unreserved or pending (`syncPending`), no derivation or sync system to activate, and no layout for
+ * nothing queued but `despawnWhere`s selecting nothing, which it drops, nothing drained, unreserved or pending (`syncPending`), no sync system to activate, and no layout for
  * workers to see.
  */
 const idleSync = (state: State): boolean => state.drained === 0 && state.unused.length === 0
-    && state.channels.length === 0 && state.logs.length === 0 && state.bumped.length === 0 && state.counted.length === 0 && state.carried === null && !state.structure.rederive && state.unplaced.length === 0
-    && (state.resourcesSeen.size === 0 || !resourcesWritten(state)) && (state.rowsWatched.length === 0 || !rowsWritten(state)) && !activationPending(state) && !reserved(state.entities)
+    && state.channels.length === 0 && state.logs.length === 0 && state.bumped.length === 0 && state.counted.length === 0 && state.carried === null && state.unplaced.length === 0
+    && (state.resourcesSeen.size === 0 || !resourcesWritten(state)) && (state.rowsWatched.length === 0 || !rowsWritten(state)) && !activationPending(state) && !reserved(state.entities) && (state.entered.length === 0 || !enteredPending(state))
     && (state.queued.length === 0 || dropUnselecting(state));
 
 /**

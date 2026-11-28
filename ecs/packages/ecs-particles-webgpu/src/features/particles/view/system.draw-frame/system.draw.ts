@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Gpu, System } from '@adobe/ecs';
+import { Gpu, Query, System } from '@adobe/ecs';
 import { Cache, Frame, View } from '@adobe/ecs-gpu';
 import { color, enabled, move, moveOnCpu, position, visible } from '../../model/index.js';
 
 const declaration = {
-    components: { with: [visible, enabled] },
+    query: Query.create({ with: [visible, enabled] }),
     shader: { group: 0, accessors: { particlePosition: position, particleColor: color } },
     after: [move, moveOnCpu, Frame.update],
     before: [Frame.present],

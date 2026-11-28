@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, Vec3, World } from "../index.js";
+import { Query, System, Vec3, World } from "../index.js";
 
 const position = Symbol();
 const velocity = Symbol();
@@ -26,7 +26,7 @@ const spawn = System.create(({ commands }) => {
 });
 
 const move = System.create({
-    components: { with: [velocity, position], not: [frozen] },
+    components: { query: Query.create({ with: [velocity, position], not: [frozen] }) },
 }, (row, { resources }) => {
     // Values are replaced whole, never edited in place.
     row[position] = Vec3.add(row[position], Vec3.scale(row[velocity], resources[delta]));
@@ -37,12 +37,12 @@ const count = System.create({}, ({ resources }) => {
 });
 
 const places: number[] = [];
-const read = System.create({ readonly: true, components: { with: [position] } }, row => {
+const read = System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, row => {
     places.push(row[position][0]);
 });
 
 const speeds: string[] = [];
-const readSpeeds = System.create({ readonly: true, components: { with: [position], optional: [velocity] } }, row => {
+const readSpeeds = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     speeds.push(row[velocity] === undefined ? "still" : `at ${row[velocity][0]}`);
 });
 

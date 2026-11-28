@@ -8,6 +8,22 @@ correctness, then optimization. Remove an item once it's decided or done.
 - **Trait filters on joined threads:** a readonly system's `changed: [trait]` runs only on the world's thread, which sees
   every thread's stamps; a joined thread's own refuses it. Possible: the thread declares the trait's id with its
   observer, and the world's posting check tests the trait as the world's own runner does.
+- **Entered systems on joined threads:** an entered system runs only on the world's thread, after the sync point
+  applies; one reading another thread's objects throws at creation, and a joined thread's `add` refuses one. To run
+  one where its objects live, the world would list each sync point's starts beside the stops it publishes (the
+  entities, and the archetypes they arrived in), and the thread would run them once it replayed that sync point's
+  moves, so its rows are as the sync point left them; it would issue no commands, write no resources and look up
+  nothing, as an exited system there does, and run for every match when placed or its thread claimed. Ordering with
+  exited systems on that thread, and with the world's own, needs deciding.
+- **An index's query with `where`:** `Index.create` takes an archetype query, but rejects one with `where`, in types
+  and at creation. An index's membership is decided once per archetype id, on the world's thread, on each joined
+  thread and in kernels' index readers, and an archetype of shared values is reclaimed and reused for other values
+  (`reclaim.ts`), so with `where` every copy would follow the membership log to drop and add archetypes whose values
+  changed, and their entries with them. Until then, filter the index's lookups' rows, or look up by entity through a
+  query with `where`.
+- **A kernel's lookup with `where`:** the build rejects a kernel whose lookup's query has `where`, and a tried kernel's
+  body runs as written. Supporting it means filtering WASM directories (`directories.ts`) and workers' lookups
+  (`worker.ts`) by each archetype's shared values, again as reclaimed archetypes are reused.
 - **Instrumentation:** a later `World.create` options parameter may take instrumentation: timing, failure logs,
   debugging, and what no failure says, a tier that waited for a joined thread and commands that did nothing, which the
   implementation gathers only for its tests (`recorderOf`). Nothing until it's designed.
@@ -50,15 +66,15 @@ correctness, then optimization. Remove an item once it's decided or done.
   `IsStruct` already calls numeric-tagged unions structs while the runtime doesn't.
 - **`where` inferred from an early return:** a row body starting `if (row[cell] … ) return;` over shared values could
   give the build a `where` of its own, so the system skips archetypes without one being declared.
-- **Predicates over several shared values together:** `where` takes a predicate per shared component; one taking an
+- **Predicates over several shared values together:** `filter` takes a predicate per shared component; one taking an
   archetype's values of several, `(values, context) => …`, would express conditions across them, as a cell and a level
   of detail together.
-- **`where` on render systems:** a render system's tables could be culled by its shared values, as a frustum culls
-  chunks; render declarations take no `where` yet.
+- **`filter` on render systems:** a render system's tables could be culled by predicates of its shared values, as a
+  frustum culls chunks; a render system's query takes `where` values, and its declaration has no `filter`.
 - **Shared components as index key parts:** an index could key by an archetype's value per row; filtering by shared
-  values is `where`'s for now.
+  values is a query's `where` and a system's `filter`.
 - **A lint for an index its system's own query covers** (adobe/data#235): report an `Index.create({ key: [] })`, not
-  unique, that one system alone looks up, whose `with` and `not` that system's `components` already match, and whose
+  unique, that one system alone looks up, whose query that system's own query already matches, and whose
   rows the body only iterates. The repository has no ESLint plugin or configuration yet, so it needs deciding where
   such rules live, and whether it's a rule or a build warning, since the plugin sees every system and index.
 - **`despawnWhere` from the build:** a row system whose whole body is `commands.despawn(row.entity)` could be lowered to
@@ -134,14 +150,15 @@ correctness, then optimization. Remove an item once it's decided or done.
 ## External utilities
 
 - **Persistence, next:** `@adobe/ecs-persistence` saves, loads and copies whole snapshots.
-  - **Predicates in tables' and snapshots' `where`:** they take values only. A system's predicates read resources the
+  - **Predicates in tables and snapshots:** their queries' `where` takes values only, and they have no `filter`. A
+    system's `filter` predicates read resources the
     build infers from its declaration written in place, which a snapshot's system, made at runtime from its input,
     doesn't have; a predicate there would read what the build can't follow. Possible: predicates reading no
     resources, or resources the caller names.
   - **Incremental saves:** changes systems watching the trait a snapshot is taken by (`watch` by trait, above)
     would give autosaves and deltas.
   - **Choosing keys by their other traits:** a snapshot could take `with` and `not` over other traits a key's
-    declaration carries, as a system's query does over components, to leave out, say, what's derived or transient.
+    declaration carries, as a system's query does over components, to leave out, say, what's transient.
   - **Migrations:** a snapshot holds each component's schema, and a load refuses one that differs; a declared
     migration could read the old schema's values instead.
   - **Tables on joined threads:** a joined thread refuses a readonly system reading tables.
@@ -184,8 +201,7 @@ Once this repository is public as `adobe/ecs`:
 
 - **Re-adding a readonly system:** a re-added readonly system runs from the next pass, even for a run already queued,
   while a first add waits for registration. Recommended: accept.
-- **Indexes without ids on joined threads:** these now work instead of throwing; the documentation only required ids on
-  keys. Recommended: accept.
+- **Indexes without ids on joined threads:** they work there, and the documentation requires ids only on keys. Recommended: accept.
 - **Factories after dispose:** the factories give no first value. Recommended: accept.
 - **Factory failure labels are numbered.** Recommended: accept.
 - **Factory read gaps:**
@@ -203,13 +219,13 @@ Once this repository is public as `adobe/ecs`:
   `uncaughtException`, as for any uncaught error. A joined node worker's failures are reported on the world's thread,
   so they don't end the worker. Recommended: accept.
 - **Reported again after recovering:** a system is reported once while it keeps failing, and again once a tick or pass
-  ran its body without its failing, conditions and change filters skipping it changing nothing; a changes or removed system once a
+  ran its body without its failing, conditions and change filters skipping it changing nothing; a changes or exited system once a
   tick's sync points ran it without its failing; an index once a tick found no conflict in it; GPU work once a run of
   its system gave its scopes no error. Joined threads tell the world only of
-  failures, so their readonly systems are reported once per placement and their removed systems once. Recommended: accept.
+  failures, so their readonly systems are reported once per placement and their exited systems once. Recommended: accept.
 - **What's no failure and isn't public:** commands that did nothing and tiers that waited for a joined thread are
   gathered only for the implementation's tests. Recommended: accept, until instrumentation is designed.
-- **What fails a run and what's out of band:** a run rejects for its systems, changes and removed systems included, its tails, its joined
+- **What fails a run and what's out of band:** a run rejects for its systems, changes and exited systems included, its tails, its joined
   threads gone, its unique indexes' conflicts, those its readonly pass found included, and its own readonly systems,
   those on joined threads included; what those added throw, GPU errors, which
   come after the run, and kernels failing to load on the pool after it are out of band. A joined thread's `run` of its

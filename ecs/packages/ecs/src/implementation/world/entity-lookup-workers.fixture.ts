@@ -2,6 +2,7 @@
 import { Entity } from "../../interface/entity/entity.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEntity, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { countingWorkers } from "./platforms.test-helper.js";
@@ -32,8 +33,8 @@ declare module "@adobe/ecs" {
  */
 const watchKernel = System.create({
     kernel: true,
-    components: { with: [follows, kernelSeen] },
-    lookup: { found: { with: [weight], changed: [weight] }, marked: { with: [mark], changed: [mark] }, eligible: { with: [mark], not: [banned] } },
+    components: { query: Query.create({ with: [follows, kernelSeen] }) },
+    lookup: { found: { query: Query.create({ with: [weight] }), changed: [weight] }, marked: { query: Query.create({ with: [mark] }), changed: [mark] }, eligible: { query: Query.create({ with: [mark], not: [banned] }) } },
 }, (row, { lookup }) => {
     const found = lookup.found(row[follows]);
     const marked = lookup.marked(row[follows]);
@@ -44,8 +45,8 @@ const watchKernel = System.create({
 });
 
 const watchPlain = System.create({
-    components: { with: [follows, plainSeen] },
-    lookup: { found: { with: [weight], changed: [weight] }, marked: { with: [mark], changed: [mark] }, eligible: { with: [mark], not: [banned] } },
+    components: { query: Query.create({ with: [follows, plainSeen] }) },
+    lookup: { found: { query: Query.create({ with: [weight] }), changed: [weight] }, marked: { query: Query.create({ with: [mark] }), changed: [mark] }, eligible: { query: Query.create({ with: [mark], not: [banned] }) } },
 }, (row, { lookup }) => {
     const found = lookup.found(row[follows]);
     const marked = lookup.marked(row[follows]);
@@ -65,7 +66,7 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Writes some weights, marks and unmarks some targets, despawns some and spawns others: a different change each round. */
-const stir = System.create({ components: { with: [weight] } }, (row, { commands }, input: { readonly round: number }) => {
+const stir = System.create({ components: { query: Query.create({ with: [weight] }) } }, (row, { commands }, input: { readonly round: number }) => {
     const w = row[weight];
     if ((w + input.round) % 5 === 0) row[weight] = w + 1000;
     if ((w + input.round) % 11 === 0) commands.add(row.entity, mark, 2);
@@ -90,7 +91,7 @@ export const simulate = async (threads: number, wasm: boolean): Promise<{ readon
         }
         await ecs.run(tick);
         const tasks = posted() - before;
-        const rows = await Promise.all((await select(ecs, { required: [follows] })).map(async entity => {
+        const rows = await Promise.all((await select(ecs, Query.create({ with: [follows] }))).map(async entity => {
             const values = await readEntity(ecs, entity, [kernelSeen, plainSeen]);
             return values === null ? [] : [values[kernelSeen], values[plainSeen]];
         }));

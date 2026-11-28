@@ -2,6 +2,7 @@
 import type { Entity } from "../interface/entity/entity.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 import { createWorld } from "../implementation/index.js";
 import { Observe } from "../observe/index.js";
@@ -34,13 +35,13 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
 });
 
 /** Writes the marked entity's value, so one entity observer is notified and a selection or count is a candidate. */
-const nudge = System.create({ kernel: false, components: { with: [value, marked] } }, row => { row[value] += 1; });
+const nudge = System.create({ kernel: false, components: { query: Query.create({ with: [value, marked] }) } }, row => { row[value] += 1; });
 
 /** A kernel writing every row's rank. */
-const advance = System.create({ kernel: true, components: { with: [rank] } }, row => { row[rank] += 1; });
+const advance = System.create({ kernel: true, components: { query: Query.create({ with: [rank] }) } }, row => { row[rank] += 1; });
 
 /** A system no entity matches: a run that changes nothing. */
-const idle = System.create({ kernel: false, components: { with: [unmatched] } }, () => {});
+const idle = System.create({ kernel: false, components: { query: Query.create({ with: [unmatched] }) } }, () => {});
 
 const check = (condition: boolean, message: string): void => {
     if (!condition) throw new Error(message);
@@ -59,7 +60,7 @@ const seeded = async (count: number): Promise<World> => {
 };
 
 /** Every entity a seeded world holds. */
-const entitiesOf = (world: World): Promise<readonly Entity[]> => Observe.toPromise(Observe.select(world, { required: [value] }));
+const entitiesOf = (world: World): Promise<readonly Entity[]> => Observe.toPromise(Observe.select(world, Query.create({ with: [value] })));
 
 /** As `fastest`: the fastest timed run of `run` within `budget` milliseconds of them, each after an untimed `prepare`. */
 const fastestPrepared = async (prepare: () => Promise<unknown>, run: () => Promise<unknown>, budget = 1000): Promise<number> => {
@@ -80,7 +81,6 @@ const fastestPrepared = async (prepare: () => Promise<unknown>, run: () => Promi
     return best;
 };
 
-type SelectQuery = Parameters<typeof Observe.select<readonly [typeof value, typeof rank]>>[1];
 
 const observedEntities = 1_000;
 const movingEntities = 100_000;
@@ -93,14 +93,19 @@ let copied = 0;
 const observedWorld = async (): Promise<{ readonly world: World; readonly stop: () => void; readonly notified: () => number }> => {
     const world = await seeded(observedEntities);
     let notified = 0;
-    const stops = (await entitiesOf(world)).map(entity => Observe.entity(world, entity, { required: [value] })(() => { notified++; }));
+    const stops = (await entitiesOf(world)).map(entity => Observe.entity(world, entity, valued)(() => { notified++; }));
     await settled(world);
     notified = 0;
     return { world, stop: () => { for (const stop of stops) stop(); }, notified: () => notified };
 };
 
+/** The entities with a value, which entity observers observe. */
+const valued = Query.create({ with: [value] });
+
+const pageSelection = Query.create({ with: [value, rank], where: { [rank]: { "<": selectedRows / 2 } } });
+
 /** A page of `select page 100K` and `select page 100K churn`: a sorted, filtered list of a UI. */
-const pageQuery = (offset: number): SelectQuery => ({ required: [value, rank], where: { [rank]: { "<": selectedRows / 2 } }, order: { [value]: false }, page: { offset, limit: 20 } });
+const pageOptions = (offset: number): Observe.SelectOptions<typeof pageSelection> => ({ order: { [value]: false }, page: { offset, limit: 20 } });
 
 export const observedBenchmarks: readonly Benchmark[] = [
     {
@@ -179,7 +184,7 @@ export const observedBenchmarks: readonly Benchmark[] = [
             const world = await seeded(movingEntities);
             const [first] = await entitiesOf(world);
             let notified = 0;
-            const stop = Observe.entity(world, first, { required: [rank] })(() => { notified++; });
+            const stop = Observe.entity(world, first, Query.create({ with: [rank] }))(() => { notified++; });
             await world.run(advance);
             const before = notified;
             const best = await fastest(() => world.run(advance));
@@ -202,7 +207,7 @@ export const observedBenchmarks: readonly Benchmark[] = [
             let notified = 0;
             const notify = (): void => { notified++; };
             const best = await fastest(async () => {
-                const stops = entities.map(entity => Observe.entity(world, entity, { required: [value] })(notify));
+                const stops = entities.map(entity => Observe.entity(world, entity, valued)(notify));
                 await world.run(idle);
                 for (const stop of stops) stop();
             });
@@ -221,7 +226,7 @@ export const observedBenchmarks: readonly Benchmark[] = [
         run: async () => {
             const world = await seeded(selectedRows);
             let page: readonly Entity[] = [];
-            const stop = Observe.select(world, pageQuery(100))(selected => { page = selected; });
+            const stop = Observe.select(world, pageSelection, pageOptions(100))(selected => { page = selected; });
             await settled(world);
             const best = await fastest(() => world.run(nudge));
             check(page.length === 20, "select page 100K factory: wrong page");
@@ -239,13 +244,13 @@ export const observedBenchmarks: readonly Benchmark[] = [
         best: { bytes: 320, basis: "A page reads 20 entries of 16 bytes: an entity, its rank and its value." },
         run: async () => {
             const world = await seeded(selectedRows);
-            const stop = Observe.select(world, pageQuery(0))(() => {});
+            const stop = Observe.select(world, pageSelection, pageOptions(0))(() => {});
             await settled(world);
             let offset = 0;
             let page: readonly Entity[] = [];
             const best = await fastest(async () => {
                 offset = (offset + 20) % 2_000;
-                page = await Observe.toPromise(Observe.select(world, pageQuery(offset)));
+                page = await Observe.toPromise(Observe.select(world, pageSelection, pageOptions(offset)));
             });
             check(page.length === 20, "select page 100K churn factory: wrong page");
             stop();
@@ -263,7 +268,7 @@ export const observedBenchmarks: readonly Benchmark[] = [
         run: async () => {
             const world = await seeded(1_000_000);
             const best = await fastest(async () => {
-                const selected = await Observe.toPromise(Observe.select(world, { required: [value, rank], where: { [rank]: { "<": 500_000 } } }));
+                const selected = await Observe.toPromise(Observe.select(world, Query.create({ with: [value, rank], where: { [rank]: { "<": 500_000 } } })));
                 check(selected.length === 500_000, "select factory: wrong count");
             });
             await world.dispose();
@@ -280,7 +285,7 @@ export const observedBenchmarks: readonly Benchmark[] = [
         run: async () => {
             const world = await seeded(countedEntities);
             let counted = 0;
-            const stop = Observe.count(world, { required: [value], where: { [value]: { "<": countedEntities / 2 } } })(next => { counted = next; });
+            const stop = Observe.count(world, Query.create({ with: [value], where: { [value]: { "<": countedEntities / 2 } } }))(next => { counted = next; });
             await settled(world);
             const best = await fastest(() => world.run(nudge));
             check(counted > 0, "count 1M changed factory: nothing counted");

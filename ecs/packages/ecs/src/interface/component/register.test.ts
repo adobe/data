@@ -28,7 +28,7 @@ declare module "@adobe/ecs" {
         [position]: { type: readonly [number, number] };
         [bitmap]: { type: ImageBitmap; transfer: true };
         [marked]: { type: true; [mark]: true };
-        [slot]: { type: number; derived: true; default: 0 };
+        [slot]: { type: number; default: 0 };
     }
     export interface Traits<N> {
         readonly [mark]: true;
@@ -62,18 +62,15 @@ describe("registering a component", () => {
         expect(kindOf(count)).toBe("component");
     });
     it("takes only plain symbols as keys, so built-in traits' string names are no component's", () => {
-        expect(() => register("derived", { type: { const: true } })).toThrow(`Cannot register component "derived": a key is a plain Symbol(...), not a string.`);
+        expect(() => register("within", { type: { const: true } })).toThrow(`Cannot register component "within": a key is a plain Symbol(...), not a string.`);
         expect(() => register(Symbol.for("shared"), { type: { const: true } })).toThrow("a Symbol.for key is shared across the program");
         expect(() => register(Symbol.asyncIterator, { type: { const: true } })).toThrow("Symbol.asyncIterator is a well-known symbol.");
-        expect(kindOf("derived")).toBe(undefined);
+        expect(kindOf("within")).toBe(undefined);
     });
     it("rejects a declaration whose traits can't hold, recording nothing", () => {
         expect(() => register(Symbol("typesComponentTest/strayTrait"), { type: { type: "number" }, unknown: true })).toThrow("unknown isn't a registered trait");
         expect(() => register(Symbol("typesComponentTest/badReference"), { type: { type: "number" }, reference: "weak" })).toThrow("a reference's type is Entity.schema");
-        expect(() => register(Symbol("typesComponentTest/badSlot"), { type: { type: "number" }, derived: true })).toThrow("a derived component has a default");
         expect(() => register(Symbol("typesComponentTest/reduced"), { type: { type: "number" }, reduce: "+" })).toThrow("only a resource is reduced");
-        expect(() => register(Symbol("typesComponentTest/derivedWithin"), { type: { type: "number" }, default: 0, derived: true, within: count })).toThrow("a derived component's derivation covers within");
-        expect(() => register(Symbol("typesComponentTest/derivedReference"), { type: { ...Entity.schema }, default: Entity.none, derived: true, reference: "owner" })).toThrow("a derivation can't set a derived component's target");
         const badReference = Symbol("typesComponentTest/badReference");
         expect(() => register(badReference, { type: { type: "number" }, reference: "weak" })).toThrow("a reference's type is Entity.schema");
         expect(declarationOf(badReference)).toBe(undefined);
@@ -81,7 +78,7 @@ describe("registering a component", () => {
     });
     it("rejects a default that isn't one of its type's values, however it's given", () => {
         expect(() => register(Symbol("typesComponentTest/tallHeight"), { type: { type: "number", precision: 1 }, default: "tall" })).toThrow("its default, tall, isn't one of its type's values");
-        expect(() => register(Symbol("typesComponentTest/lowLevel"), { type: { type: "integer", minimum: 1, maximum: 9 }, default: 0, derived: true })).toThrow("isn't one of its type's values");
+        expect(() => register(Symbol("typesComponentTest/lowLevel"), { type: { type: "integer", minimum: 1, maximum: 9 }, default: 0 })).toThrow("isn't one of its type's values");
         expect(() => register(Symbol("typesComponentTest/floor"), { type: { type: "number", precision: 1 }, default: -Infinity })).not.toThrow();
     });
     it("rejects a schema whose GPU layout can't hold it", () => {
@@ -112,6 +109,6 @@ describe("registering a component", () => {
         expect(() => register(early, { type: { const: true }, [late]: true })).not.toThrow();
         expect(declarationOf(marked)).toEqual({ type: { const: true }, [mark]: true });
         expect(() => addTrait(mark)).not.toThrow();
-        expect(declarationOf(slot)).toEqual({ type: { type: "number" }, default: 0, derived: true });
+        expect(declarationOf(slot)).toEqual({ type: { type: "number" }, default: 0 });
     });
 });

@@ -1,42 +1,44 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { SyncSystem } from '../../interface/system/sync-system.js';
-import type { Derivation } from '../../interface/component/derivation.js';
-import type { DerivationFacts } from '../../interface/registry/strata.js';
-import { createSyncSystemRunner, runRemovedForEvery, followResources, placeSyncSystem, refreshSyncSystemIndexes, watchedResourcesOf, type SyncSystemRunner, type Thrown } from './sync-systems.js';
+import { createSyncSystemRunner, runExitedForEvery, followResources, placeSyncSystem, refreshSyncSystemIndexes, watchedResourcesOf, type SyncSystemRunner, type Thrown } from './sync-systems.js';
 import { watchResource } from './resource-changes.js';
 import { followRows, unfollowRows } from './rows-written.js';
 import { syncSystemKeysOf, type TaskChannel } from './remote-systems.js';
-import { programDerivations, programVersion } from '../../interface/registry/program.js';
 import { triggersOf } from './program.js';
 import { ensureResources, findResource } from './resources.js';
 import { idOf, metIdOf, type Key, type State } from './state.js';
-import { restratify } from './structure.js';
 import { idOfItem, idOfKey, keysVersion, labelOf, threadOf } from '../../interface/registry/index.js';
 
 /**
- * Why a joined thread that imported the items of ids `imported` can't claim `threads`: a removed system added to the
+ * Why a joined thread that imported the items of ids `imported` can't claim `threads`: an exited system added to the
  * world on one that it never imported, or that has no id or names a key without one, so it can't name it; null when
  * none.
  */
 export const syncSystemCrossing = (state: State, threads: readonly string[], imported: ReadonlySet<string>): string | null => {
     for (const syncSystem of state.added) {
-        if (syncSystem.kind !== "removed") continue;
-        const thread = threadOf(syncSystem.declaration, "Removed system", syncSystem.name);
+        if (syncSystem.kind !== "exited") continue;
+        const thread = threadOf(syncSystem.declaration, "Exited system", syncSystem.name);
         if (thread === null || !threads.includes(thread)) continue;
         const label = syncSystem.name;
         const id = idOfItem(syncSystem);
-        if (id === undefined) return `Removed system "${label}" runs on thread "${thread}" and has no id, so a joined thread can't run it; the build gives top-level systems one.`;
-        if (!imported.has(id)) return `Removed system "${label}" runs on thread "${thread}", which the joined thread claiming it never imported.`;
+        if (id === undefined) return `Exited system "${label}" runs on thread "${thread}" and has no id, so a joined thread can't run it; the build gives top-level systems one.`;
+        if (!imported.has(id)) return `Exited system "${label}" runs on thread "${thread}", which the joined thread claiming it never imported.`;
         const unnamed = syncSystemKeysOf(syncSystem).find(key => idOfKey(key) === undefined);
-        if (unnamed !== undefined) return `Removed system "${label}" runs on thread "${thread}" and names "${labelOf(unnamed)}", which has no id, so a joined thread can't name it; the build gives top-level keys one.`;
+        if (unnamed !== undefined) return `Exited system "${label}" runs on thread "${thread}" and names "${labelOf(unnamed)}", which has no id, so a joined thread can't name it; the build gives top-level keys one.`;
     }
     return null;
 };
 
+/** Lists the world's entered systems apart, in their order, so a sync point without any does nothing for them. */
+const noteEntered = (state: State): void => {
+    state.entered.length = 0;
+    for (const runner of state.syncSystems) if (runner.syncSystem.kind === "entered") state.entered.push(runner);
+};
+
 /** The channel of the joined thread a sync system runs on, or null for the world's thread. */
 const channelOf = (state: State, syncSystem: SyncSystem): TaskChannel | null => {
-    if (!state.claimed || syncSystem.kind !== "removed") return null;
-    const thread = threadOf(syncSystem.declaration, "Removed system", syncSystem.name);
+    if (!state.claimed || syncSystem.kind !== "exited") return null;
+    const thread = threadOf(syncSystem.declaration, "Exited system", syncSystem.name);
     const channel = thread === null ? undefined : state.threadTasks.get(thread);
     return channel === undefined || channel.gone() ? null : channel;
 };
@@ -68,6 +70,7 @@ export const placeSyncSystems = (state: State): void => {
     if (kept.length === state.syncSystems.length) return;
     for (const runner of state.syncSystems) if (!kept.includes(runner)) state.activated.delete(runner.syncSystem);
     state.syncSystems.splice(0, state.syncSystems.length, ...kept);
+    noteEntered(state);
 };
 
 /** The resources a sync system reads, writes or, for a changes system, watches. */
@@ -102,13 +105,13 @@ export const ensureAddedResources = (state: State, ensured: Ensured): void => {
     state.activation.met = true;
 };
 
-const ready = (state: State, item: Derivation | SyncSystem): boolean => {
+const ready = (state: State, item: SyncSystem): boolean => {
     const { keys, any } = triggersOf(item);
     return keys.length === 0 || (any ? keys.some(key => metIdOf(state, key) !== undefined) : keys.every(key => metIdOf(state, key) !== undefined));
 };
 
 /**
- * At the start of a sync point: activates the program's derivations and the added sync systems that can match here now, so they apply
+ * At the start of a sync point: activates the added sync systems that can match here now, so they apply
  * from this sync point on. Until the world has met each component one needs, nothing can match it. Activating
  * resolves its components' ids, which may make more ready.
  */
@@ -116,24 +119,15 @@ export const activate = (state: State): void => {
     if (activationPending(state)) activateNow(state);
 };
 
-/** Whether a derivation or added sync system may be ready to activate: a component met, a sync system added, or the program changed. */
-export const activationPending = (state: State): boolean => state.activation.met || state.activation.version !== programVersion();
+/** Whether an added sync system may be ready to activate: a component met, or a sync system added. */
+export const activationPending = (state: State): boolean => state.activation.met;
 
 /** `activate` once something may be ready: apart, so a sync point with nothing to activate allocates no closure context. */
 const activateNow = (state: State): void => {
-    const { activation, activated, structure } = state;
-    const facts: DerivationFacts[] = [];
+    const { activation, activated } = state;
     const runners = new Map<SyncSystem, SyncSystemRunner>();
-    while (activation.met || activation.version !== programVersion()) {
+    while (activation.met) {
         activation.met = false;
-        activation.version = programVersion();
-        for (const derivation of programDerivations()) {
-            if (activated.has(derivation) || !ready(state, derivation)) continue;
-            activated.add(derivation);
-            const { components, derive } = derivation.declaration;
-            const ids = (keys: readonly Key[]): number[] => keys.map(key => idOf(state, key));
-            facts.push({ has: ids(components.has ?? []), not: ids(components.not ?? []), derives: ids(derive) });
-        }
         for (const syncSystem of state.added) {
             // A sync system added during a run waits for its resources, which are added between runs.
             if (activated.has(syncSystem) || !ready(state, syncSystem) || resourcesOf(syncSystem).some(key => findResource(state, key) === undefined)) continue;
@@ -144,11 +138,6 @@ const activateNow = (state: State): void => {
             activated.add(syncSystem);
             runners.set(syncSystem, runner);
         }
-    }
-    if (facts.length > 0) {
-        restratify(structure, [...structure.derivations, ...facts], structure.hosts, id => labelOf(state.keys[id]));
-        // Entities may already match a derivation added to the program after the world met its components.
-        structure.rederive = true;
     }
     if (runners.size > 0) {
         const existing = new Map(state.syncSystems.map(runner => [runner.syncSystem, runner]));
@@ -165,6 +154,7 @@ const orderRunners = (state: State, runnerOf: (syncSystem: SyncSystem) => SyncSy
     const ordered = state.added.flatMap(syncSystem => runnerOf(syncSystem) ?? []);
     for (const runner of state.syncSystems) if (!ordered.includes(runner)) ordered.push(runner);
     state.syncSystems.splice(0, state.syncSystems.length, ...ordered);
+    noteEntered(state);
 };
 
 /** Once the added sync systems' order changed: their runners run in it. */
@@ -174,19 +164,19 @@ export const reorderRunners = (state: State): void => {
 };
 
 /**
- * Between runs, once sync systems were removed from the world: each no longer added stops, a removed system running
+ * Between runs, once sync systems were removed from the world: each no longer added stops, an exited system running
  * first for every entity it still matches, here or on its joined thread. Returns what they threw here.
  */
-export const releaseRemovedSystems = (state: State): Thrown[] => {
+export const releaseDroppedSyncSystems = (state: State): Thrown[] => {
     const errors: Thrown[] = [];
     const released = state.syncSystems.filter(runner => !state.added.includes(runner.syncSystem));
     if (released.length === 0) return errors;
     refreshSyncSystemIndexes(state);
     for (const runner of released) {
         const { syncSystem, remote } = runner;
-        if (remote !== null) remote.channel.releaseRemovedSystem(remote.index);
-        else if (syncSystem.kind === "removed") {
-            errors.push(...runRemovedForEvery(state, runner));
+        if (remote !== null) remote.channel.releaseExitedSystem(remote.index);
+        else if (syncSystem.kind === "exited") {
+            errors.push(...runExitedForEvery(state, runner));
             // Its commands apply at the next sync point.
             if (runner.target.buffer.count > 0) state.queued.push({ buffer: runner.target.buffer, guarded: true });
         }
@@ -195,6 +185,7 @@ export const releaseRemovedSystems = (state: State): Thrown[] => {
         runner.indexes.release();
     }
     state.syncSystems.splice(0, state.syncSystems.length, ...state.syncSystems.filter(runner => !released.includes(runner)));
+    noteEntered(state);
     if (released.some(runner => runner.syncSystem.kind === "changes")) unfollowRows(state);
     return errors;
 };

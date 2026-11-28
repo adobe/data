@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { Entity } from "../../interface/entity/entity.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { changes } from "./ids-changes.test-helper.js";
-import { recording, score, shown } from "./ids-keys.test-helper.js";
+import { recording, score } from "./ids-keys.test-helper.js";
 import { read } from "./reads.test-helper.js";
 
 const spawned: Entity[] = [];
@@ -21,12 +22,11 @@ describe("a world given keys with ids", () => {
         expect(again.score).not.toBe(score);
         expect(again.recording).toBe(recording);
         const spawnAgain = System.create({}, ({ commands }) => { spawned.push(commands.spawn([again.score])({ [again.score]: 2 })); });
-        const add = System.create({ components: { with: [again.score], whole: true } }, row => { row[again.score] += 10; });
+        const add = System.create({ components: { query: Query.create({ with: [again.score] }), whole: true } }, row => { row[again.score] += 10; });
         await world.run(spawnAgain);
         await world.run(add);
         const [first, second] = spawned;
         expect([await read(world, first, score), await read(world, first, again.score), await read(world, second, score)]).toEqual([11, 11, 12]);
-        expect([await read(world, first, again.shown), await read(world, second, shown)]).toEqual([true, true]);
         expect(changes).toEqual([[score], [again.score]]);
         await world.dispose();
     });

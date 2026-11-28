@@ -5,7 +5,7 @@ import { createContext } from './implementation/check/context.js';
 import { checkExports } from './implementation/check/exports.js';
 import { checkImports } from './implementation/check/imports.js';
 import { checkComponents, checkFiles, checkFolders, checkPrivateFolders, checkRoot, checkTests } from './implementation/check/layout.js';
-import { checkDerivations, checkInternal, checkLength, checkLoadOrder, checkParts, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
+import { checkInternal, checkLength, checkLoadOrder, checkParts, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
 import { analyze, settingsOf } from './implementation/graph.js';
 import type { Violation } from './violation.js';
 
@@ -24,7 +24,6 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     checkTests(context);
     const imports = checkImports(context);
     checkSystems(context);
-    checkDerivations(context);
     checkPlugins(context);
     checkPluginSystems(context);
     checkLoadOrder(context);

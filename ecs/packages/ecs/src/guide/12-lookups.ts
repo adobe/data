@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, System, World } from "../index.js";
+import { Entity, Query, System, World } from "../index.js";
 
 const health = Symbol();
 const target = Symbol();
@@ -16,8 +16,8 @@ declare module "@adobe/ecs" {
 }
 
 const track = System.create({
-    components: { with: [target, aim] },
-    lookup: { enemy: { with: [health], not: [frozen] } },
+    components: { query: Query.create({ with: [target, aim] }) },
+    lookup: { enemy: { query: Query.create({ with: [health], not: [frozen] }) } },
 }, (row, { lookup }) => {
     const enemy = lookup.enemy(row[target]);
     row[aim] = enemy === null ? 0 : enemy[health];
@@ -26,15 +26,15 @@ const track = System.create({
 const refreshed: boolean[] = [];
 const watch = System.create({
     readonly: true,
-    components: { with: [target] },
-    lookup: { enemy: { with: [health], changed: [health] } },
+    components: { query: Query.create({ with: [target] }) },
+    lookup: { enemy: { query: Query.create({ with: [health] }), changed: [health] } },
 }, (row, { lookup }) => {
     const enemy = lookup.enemy(row[target]);
     if (enemy !== null) refreshed.push(enemy.changed);
 });
 
 const aims: number[] = [];
-const readAims = System.create({ readonly: true, components: { with: [aim] } }, row => {
+const readAims = System.create({ readonly: true, components: { query: Query.create({ with: [aim] }) } }, row => {
     aims.push(row[aim]);
 });
 

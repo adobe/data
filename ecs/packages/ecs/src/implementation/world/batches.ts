@@ -5,11 +5,9 @@ import { indexOf } from './entities.js';
 import { blockShift, chunkShift } from './kernel.js';
 import { createBatch, type SpawnBatch } from './staging.js';
 import { archetypeOf, type State } from './state.js';
-import { gainsOf } from './structure.js';
 import { batchRemote } from './remote.js';
 import { countChanged } from './layout-directory.js';
 import { deliveredTag, logRange, logSet, startTag, tagOf } from './move-log.js';
-import { writeDefault } from './synchronize.js';
 import { writeString } from './strings.js';
 import { cacheShared, internShared } from './shared.js';
 
@@ -85,9 +83,8 @@ const archetypeOfBatch = (state: State, batch: SpawnBatch): Archetype => {
 };
 
 /**
- * Copies rows `first` to `first + n` of a batch into its archetype, or into its closure under `close` when derivations or
- * `within` apply, places their entities, writes the defaults of derived components the target gains, and stamps their
- * ticks with the sync point's tick, as a commanded spawn would be. `born` records the first row each target gains.
+ * Copies rows `first` to `first + n` of a batch into its archetype, or into its closure under `close` when `within`
+ * applies, places their entities, and stamps their ticks with the sync point's tick, as a commanded spawn would be. `born` records the first row each target gains.
  */
 const commitRows = (state: State, batch: SpawnBatch, first: number, n: number, tick: number, born: Map<number, number>, close: ((archetype: Archetype) => Archetype) | null): void => {
     const spawned = archetypeOfBatch(state, batch);
@@ -95,12 +92,6 @@ const commitRows = (state: State, batch: SpawnBatch, first: number, n: number, t
     ensureCapacity(state.memory, target, target.count + n);
     const start = target.count;
     if (!born.has(target.id)) born.set(target.id, start);
-    if (close !== null) {
-        for (const id of gainsOf(state.structure, state.derived, null, target)) {
-            const storage = target.storageById[id];
-            if (storage !== undefined) for (let row = start; row < start + n; row++) writeDefault(state, storage, row, tick);
-        }
-    }
     // A few rows copy element by element: a subarray to copy from costs more than they do.
     if (n <= smallCopy) for (let i = 0; i < n; i++) target.entities[start + i] = batch.entities[first + i];
     else target.entities.set(batch.entities.subarray(first, first + n), start);

@@ -2,6 +2,7 @@
 import { Resource } from '../resource/resource.js';
 import { Component } from '../component/component.js';
 import { System } from './system.js';
+import { Query } from '../query/query-type.js';
 import type { ThreadedBy } from './threads.js';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
@@ -36,13 +37,13 @@ declare module '@adobe/ecs' {
 
 // A system runs on the thread of the object components and resources it uses; strings and structs go with any. Its
 // type places it by what it filters on, conditions and lookup keys; what its body uses places it at registration.
-System.create({ components: { with: [position, node] } }, () => {});
-System.create({ components: { with: [audio, position] } }, () => {});
-System.create({ components: { with: [label] }, resources: { is: [settings] } }, () => {});
-System.create({ components: { with: [label, node], not: [audio] } }, () => {});
-System.create({ components: { with: [node] }, resources: { not: [settings] } }, () => {});
-System.create({ components: { with: [node], changed: [label] }, lookup: { labels: { with: [label] } } }, () => {});
-System.create({ components: { with: [tags, node] } }, () => {});
+System.create({ components: { query: Query.create({ with: [position, node] }) } }, () => {});
+System.create({ components: { query: Query.create({ with: [audio, position] }) } }, () => {});
+System.create({ components: { query: Query.create({ with: [label] }) }, resources: { is: [settings] } }, () => {});
+System.create({ components: { query: Query.create({ with: [label, node], not: [audio] }) } }, () => {});
+System.create({ components: { query: Query.create({ with: [node] }) }, resources: { not: [settings] } }, () => {});
+System.create({ components: { query: Query.create({ with: [node] }), changed: [label] }, lookup: { labels: { query: Query.create({ with: [label] }) } } }, () => {});
+System.create({ components: { query: Query.create({ with: [tags, node] }) } }, () => {});
 
 // @ts-expect-error change filters and conditions place it
 System.create({ components: { changed: [tags, audio] } }, () => {});
@@ -55,24 +56,31 @@ System.render({ shader: { accessors: { place: position } } }, () => {});
 System.render({ resources: { is: [document] }, shader: { accessors: { place: position } } }, () => {});
 
 // A composite's members may live on different threads.
-const render = System.create({ components: { with: [node] } }, () => {});
-const play = System.create({ components: { with: [audio] } }, () => {});
+const render = System.create({ components: { query: Query.create({ with: [node] }) } }, () => {});
+const play = System.create({ components: { query: Query.create({ with: [audio] }) } }, () => {});
 export const frame = System.create({ systems: [render, play] });
 
 // Sync systems too run on one thread, which registration finds from what their bodies use. One on another thread than
 // the world's, which a joined thread may fill, runs there after the sync point: it issues no commands, writes no
 // resources and looks up nothing.
-System.removed({ components: { with: [node] } }, () => {});
-System.removed({ components: { with: [node, label] } }, () => {});
-System.removed({ components: { with: [node, position] } }, (row, context) => {
+System.exited({ query: Query.create({ with: [node] }) }, () => {});
+System.exited({ query: Query.create({ with: [node, label] }) }, () => {});
+System.exited({ query: Query.create({ with: [node, position] }) }, (row, context) => {
     row[node].remove();
     void [row[position], context.resources[document], context.resources[time]];
 });
 // On the world's thread, structs and its objects alike, it does.
-System.removed({ components: { with: [label, position] }, lookup: { labels: { with: [label] } } }, (row, { commands, resources, lookup }) => {
+System.exited({ query: Query.create({ with: [label, position] }), lookup: { labels: { query: Query.create({ with: [label] }) } } }, (row, { commands, resources, lookup }) => {
     resources[time] = lookup.labels(row.entity)?.[label].length ?? 0;
     commands.despawn(row.entity);
 });
+// An entered system runs on the world's thread: reading another thread's objects doesn't compile.
+System.entered({ query: Query.create({ with: [label, position] }) }, (row, { commands }) => {
+    void [row[label], row[position]];
+    commands.despawn(row.entity);
+});
+// Only requiring another thread's objects places nothing; reading them, which the build infers, throws at declaration.
+System.entered({ query: Query.create({ with: [node] }) }, () => {});
 // A changes system runs on the world's thread: watching another thread's objects doesn't compile.
 System.changes({ watch: [label, position] }, (_, { commands }) => { void commands; });
 // @ts-expect-error a changes system watches no other thread's objects

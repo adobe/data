@@ -2,15 +2,15 @@
 import type { MessagePort as NodeMessagePort } from "node:worker_threads";
 import { join } from "./create.js";
 import { scopeChannel } from "./port.js";
-import { entitled, gauged, headlined, headlinedBoth, released, surveyed, type Released, type Surveyed } from "./remote-removed-systems.test-helper.js";
+import { entitled, gauged, headlined, headlinedBoth, released, surveyed, type Released, type Surveyed } from "./remote-exited-systems.test-helper.js";
 
 /**
- * A thread joining a world through the port it's sent, claiming "remoteRemovedSystemsTest", whose removed system it imports: it
- * tells what its removed systems saw when asked, blocks until a shared flag is set, or spins, without yielding, for good.
+ * A thread joining a world through the port it's sent, claiming "remoteExitedSystemsTest", whose exited system it imports: it
+ * tells what its exited systems saw when asked, blocks until a shared flag is set, or spins, without yielding, for good.
  */
 
 type Port = MessagePort | NodeMessagePort;
-export type ToRemoteRemovedSystemsWorker =
+export type ToRemoteExitedSystemsWorker =
     | { readonly kind: "join"; readonly port: Port }
     | { readonly kind: "released" }
     | { readonly kind: "entitled" }
@@ -18,7 +18,7 @@ export type ToRemoteRemovedSystemsWorker =
     | { readonly kind: "gauged" }
     | { readonly kind: "hold"; readonly flag: Int32Array }
     | { readonly kind: "spin" };
-export type FromRemoteRemovedSystemsWorker =
+export type FromRemoteExitedSystemsWorker =
     | { readonly kind: "joined" }
     | { readonly kind: "released"; readonly released: readonly Released[] }
     | { readonly kind: "entitled"; readonly entitled: readonly { readonly serial: number; readonly title: string }[] }
@@ -35,11 +35,11 @@ export type FromRemoteRemovedSystemsWorker =
     | { readonly kind: "held" }
     | { readonly kind: "spinning" };
 
-const channel = scopeChannel<FromRemoteRemovedSystemsWorker, ToRemoteRemovedSystemsWorker>();
+const channel = scopeChannel<FromRemoteExitedSystemsWorker, ToRemoteExitedSystemsWorker>();
 channel.onMessage(async message => {
     if ("protocol" in message) return;
     if (message.kind === "join") {
-        await join(message.port, { threads: ["remoteRemovedSystemsTest"] });
+        await join(message.port, { threads: ["remoteExitedSystemsTest"] });
         channel.post({ kind: "joined" });
     }
     else if (message.kind === "released") channel.post({ kind: "released", released });
@@ -48,12 +48,12 @@ channel.onMessage(async message => {
     else if (message.kind === "headlined") channel.post({ kind: "headlined", headlined, both: headlinedBoth });
     else if (message.kind === "hold") {
         channel.post({ kind: "held" });
-        // Runs nothing, removed systems included, until the flag over shared memory is set.
+        // Runs nothing, exited systems included, until the flag over shared memory is set.
         Atomics.wait(message.flag, 0, 0);
     }
     else {
         channel.post({ kind: "spinning" });
-        // Never yields again, from before the world stops anything, so nothing here runs: no removed system, no acknowledgement.
+        // Never yields again, from before the world stops anything, so nothing here runs: no exited system, no acknowledgement.
         for (;;) { /* never yields */ }
     }
 });

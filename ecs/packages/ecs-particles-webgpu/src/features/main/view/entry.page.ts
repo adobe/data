@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Plugin, System, World, gpuDevice } from '@adobe/ecs';
+import { gpuDevice, Plugin, Query, System, World } from '@adobe/ecs';
 import { Device, Surface, Target } from '@adobe/ecs-gpu';
 import { enabled, move, moveOnCpu, position, spawn, visible } from '../../particles/model/index.js';
 import { drawFrame, particlesView, spawnView } from '../../particles/view/index.js';
@@ -40,7 +40,7 @@ async function start(): Promise<void> {
     await world.run(spawn, { count, width, height });
     /** For automated checks: a few drawn particles' positions, which an observer system reads back from the GPU. */
     const probed: (readonly number[])[] = [];
-    const probe = System.create({ readonly: true, components: { with: [position, visible, enabled] } }, row => {
+    const probe = System.create({ readonly: true, components: { query: Query.create({ with: [position, visible, enabled] }) } }, row => {
         if (probed.length < 3) probed.push(row[position]);
     });
     Reflect.set(globalThis, "sampleProbe", async () => {

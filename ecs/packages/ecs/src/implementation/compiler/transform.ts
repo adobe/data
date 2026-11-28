@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { FunctionDeclaration, MaybeNamedFunctionDeclaration, Node, ObjectExpression, Program, SimpleCallExpression } from 'estree';
+import type { Expression, FunctionDeclaration, MaybeNamedFunctionDeclaration, Node, ObjectExpression, Program, SimpleCallExpression } from 'estree';
 import { compileKernel, type CompiledKernel } from './compile-kernel.js';
-import type { KeyImport } from './lists.js';
+import { createLists, type KeyImport, type ListNames, type Named } from './lists.js';
+import { followQuery } from './queries.js';
 import { children, declaredIn, isFunction } from './estree.js';
 import { fail, failureOf, type Failure } from './failure.js';
 import { isPending, type Link, type Linker } from './link.js';
@@ -12,7 +13,7 @@ import { listSites, spawnSites } from './spawns.js';
 import { kernelOf, type KernelRequest } from './signature.js';
 import { usedBy, type Used } from './body-access.js';
 import { checkPredicate, predicatesOf } from './predicates.js';
-import { accessText, followsAll, inOrder, resolvedDeclaration, unrequired } from './inferred.js';
+import { accessText, followsAll, inOrder, resolvedDeclaration, unrequired, type QueryKeys } from './inferred.js';
 import { neverReachesCommands } from './terminal.js';
 import { basename, dirname, relative } from './posix.js';
 import { lookupSites } from './lookups.js';
@@ -58,12 +59,12 @@ const systemLocals = async (program: Program, resolveSystemImport: ResolveSystem
     return { locals, copy };
 };
 
-/** What made a body: `System.create`, `System.render`, `System.removed` (a sync system internally) or `System.changes`. */
-export type Created = "system" | "render" | "removed" | "changes";
+/** What made a body: `System.create`, `System.render`, `System.exited`, `System.entered` (sync systems internally) or `System.changes`. */
+export type Created = "system" | "render" | "exited" | "entered" | "changes";
 
-const createdByMethod: { readonly [method: string]: Created } = { create: "system", render: "render", removed: "removed", changes: "changes" };
+const createdByMethod: { readonly [method: string]: Created } = { create: "system", render: "render", exited: "exited", entered: "entered", changes: "changes" };
 
-/** `System.create`, `System.render`, `System.removed` or `System.changes`, whose bodies the build reads; null for any other call. */
+/** `System.create`, `System.render`, `System.exited`, `System.entered` or `System.changes`, whose bodies the build reads; null for any other call. */
 export const createdBy = (node: SimpleCallExpression, locals: ReadonlyMap<string, "System">): Created | null => {
     if (node.callee.type !== "MemberExpression" || node.callee.computed || node.callee.object.type !== "Identifier" || node.callee.property.type !== "Identifier") return null;
     if (locals.get(node.callee.object.name) !== "System") return null;
@@ -71,11 +72,12 @@ export const createdBy = (node: SimpleCallExpression, locals: ReadonlyMap<string
 };
 
 /**
- * Which parameters are the row and the context: a system without `components` takes only its context, a render
- * system its GPU context first, and a changes system its changes first.
+ * Which parameters are the row and the context: a system without `components` takes only its context, an exited or entered
+ * system its row first, a render system its GPU context first, and a changes system its changes first.
  */
 export const positionsOf = (created: Created, declaration: ObjectExpression): { readonly row: number; readonly context: number } => {
     if (created === "changes" || created === "render") return { row: -1, context: 1 };
+    if (created === "exited" || created === "entered") return { row: 0, context: 1 };
     const rowed = declaration.properties.some(property =>
         property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === "components");
     return rowed ? { row: 0, context: 1 } : { row: -1, context: 0 };
@@ -122,8 +124,8 @@ export const literalOf = (node: Node | undefined): ObjectExpression | undefined 
 };
 
 /** Fails the build for a key the body uses that its declaration doesn't require, which would otherwise narrow what it matches unseen. */
-const requireRequired = (used: Used, declaration: ObjectExpression, body: Node): void => {
-    const found = unrequired(used, declaration);
+const requireRequired = (used: Used, declaration: ObjectExpression, body: Node, queries: QueryKeys): void => {
+    const found = unrequired(used, declaration, queries);
     if (found !== null) fail(body, `${found.key} isn't in ${found.list}, so the system doesn't require it: add it there to use it`);
 };
 
@@ -191,7 +193,7 @@ type KernelSite = { readonly node: SimpleCallExpression; readonly declaration: O
  * The module's `System.create` calls that compile to kernels, required or, when `automatic`, tried: at module scope,
  * with an inline body. Throws for a required one elsewhere or without one; a tried one there runs as written.
  */
-const kernelSites = (program: Program, locals: ReadonlyMap<string, "System">, automatic: boolean, module: Module): readonly KernelSite[] => {
+const kernelSites = (program: Program, locals: ReadonlyMap<string, "System">, automatic: boolean, module: Module, queries: QueryKeys): readonly KernelSite[] => {
     const sites: KernelSite[] = [];
     const visit = (node: Node, nested: boolean): void => {
         if (node.type === "CallExpression" && createdBy(node, locals) === "system") {
@@ -203,8 +205,8 @@ const kernelSites = (program: Program, locals: ReadonlyMap<string, "System">, au
                 if (request.required && nested) fail(node, "kernel systems must be declared at module scope");
                 if (request.required && !inline) fail(node, "a kernel needs an inline body");
                 if (!nested && inline && (request.required || automatic)) {
-                    const used = inOrder(usedBy(declaration, body, module.bindings, positionsOf("system", declaration)), declaration);
-                    requireRequired(used, declaration, body);
+                    const used = inOrder(usedBy(declaration, body, module.bindings, positionsOf("system", declaration)), declaration, queries);
+                    requireRequired(used, declaration, body, queries);
                     // A kernel compiles from what its body uses, so the build must see every use.
                     if (followsAll(used, declaration)) sites.push({ node, declaration, body, request, used });
                     else if (request.required) fail(body, "a kernel's body indexes its row and context by key directly, or destructures them by key, so the build sees what it reads and writes; it can't pass them on, alias or spread them");
@@ -287,7 +289,10 @@ export const transformKernels = async (
         if (outermost !== null) declaredIn(outermost, name => names.add(name));
         return names;
     };
-    /** By each `System.create` call whose `where` has predicates: the resources they read, null where the build can't follow them. */
+    /** What each query a declaration names requires, by its node (`readQueries`). */
+    let queries: ReadonlyMap<Node, readonly string[] | null> = new Map();
+    const queryKeys: QueryKeys = node => queries.get(node) ?? null;
+    /** By each `System.create` call whose `filter` has predicates: the resources they read, null where the build can't follow them. */
     const whereReads = new Map<Node, ReadonlySet<string> | null>();
     const visit = (node: Node, nested: boolean, outermost: Node | null = null): void => {
         const created = node.type === "CallExpression" ? createdBy(node, locals) : null;
@@ -316,8 +321,8 @@ export const transformKernels = async (
                 fail(body, `a body can't be ${body.async ? "async" : "a generator"}: its row and context are rebound for the next entity while it waits, so start the work and finish it in a later run`);
             }
             const declared = declaration?.type === "ObjectExpression" ? declaration : empty;
-            const used = kernel?.used ?? inOrder(usedBy(declared, body, module.bindings, positions), declared);
-            requireRequired(used, declared, body);
+            const used = kernel?.used ?? inOrder(usedBy(declared, body, module.bindings, positions), declared, queryKeys);
+            requireRequired(used, declared, body, queryKeys);
             const where = at(body);
             // A readonly system's row, a sync system's, and a lookup's rows it can't follow are taken as read whole, which is
             // what their declarations already say; a system's row taken as written whole would change its schedule unseen.
@@ -405,7 +410,8 @@ export const transformKernels = async (
     const keyImports = new Map<string, KeyImport>();
     try {
         await checkPredicates(program, module, locals, link, whereReads);
-        for (const { node, declaration, body, request, used } of kernelSites(program, locals, automatic, module)) {
+        queries = await readQueries(program, module, locals, link);
+        for (const { node, declaration, body, request, used } of kernelSites(program, locals, automatic, module, queryKeys)) {
             let kernel: CompiledKernel;
             try {
                 kernel = await compileLinked(resolvedDeclaration(declaration, used), body, module, request, link, packages);
@@ -430,7 +436,7 @@ export const transformKernels = async (
                 program, module, locals, link, kernels: compiledKernels, tried,
                 compile: async (declaration, body, target) => {
                     try {
-                        const used = inOrder(usedBy(declaration, body, module.bindings, positionsOf("system", declaration)), declaration);
+                        const used = inOrder(usedBy(declaration, body, module.bindings, positionsOf("system", declaration)), declaration, queryKeys);
                         if (!followsAll(used, declaration)) return fail(body, "a kernel's body indexes its row and context by key directly, or destructures them by key, so the build sees what it reads and writes; it can't pass them on, alias or spread them");
                         return await compileLinked(resolvedDeclaration(declaration, used), body, module, { target, required: true }, link, packages);
                     } catch (error) {
@@ -467,8 +473,106 @@ export const transformKernels = async (
 const packageSpecifiersOf = (program: Program, locals: ReadonlyMap<string, "System">): ReadonlySet<string> => new Set(program.body.flatMap(statement =>
     statement.type === "ImportDeclaration" && typeof statement.source.value === "string" && statement.specifiers.some(specifier => locals.has(specifier.local.name)) ? [statement.source.value] : []));
 
+/** A declaration's query nodes, each with what it's named in failures: its row's, each lookup's, and a render system's. */
+const queryNodesOf = (declaration: ObjectExpression): readonly { readonly node: Expression; readonly what: string }[] => {
+    const named = (node: ObjectExpression | Expression | undefined, name: string): Expression | undefined => {
+        if (node?.type !== "ObjectExpression") return undefined;
+        for (const property of node.properties) {
+            if (property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === name && isExpression(property.value)) return property.value;
+        }
+        return undefined;
+    };
+    const found: { readonly node: Expression; readonly what: string }[] = [];
+    const own = named(declaration, "query");
+    if (own !== undefined) found.push({ node: own, what: "query" });
+    const row = named(named(declaration, "components"), "query");
+    if (row !== undefined) found.push({ node: row, what: "components.query" });
+    const lookups = named(declaration, "lookup");
+    if (lookups?.type === "ObjectExpression") {
+        for (const property of lookups.properties) {
+            if (property.type !== "Property" || property.computed || property.key.type !== "Identifier" || !isExpression(property.value)) continue;
+            const query = named(property.value, "query");
+            if (query !== undefined) found.push({ node: query, what: `lookup.${property.key.name}.query` });
+        }
+    }
+    return found;
+};
+
+const isExpression = (node: Node): node is Expression => node.type !== "ObjectPattern" && node.type !== "ArrayPattern" && node.type !== "RestElement" && node.type !== "AssignmentPattern";
+
+/** The names of an array literal's keys as written, bindings or namespaces' members; null where one is neither. */
+const writtenNames = (node: Node): readonly string[] | null => {
+    if (node.type !== "ArrayExpression") return null;
+    const names: string[] = [];
+    for (const element of node.elements) {
+        const name = element === null ? null : writtenName(element);
+        if (name === null) return null;
+        names.push(name);
+    }
+    return names;
+};
+
+const writtenName = (node: Node): string | null => node.type === "Identifier" ? node.name
+    : node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && node.property.type === "Identifier" ? `${node.object.name}.${node.property.name}` : null;
+
 /**
- * Checks each `System.create` call's `where` predicates read only their value, resources, literals and module-scope
+ * Reads the query of each declaration a constructor is called with in place, its row's, its lookups' and a render
+ * system's, through the constants and imports holding it (`queries.ts`), failing the build for one it can't read.
+ * Records what each requires as the body names those keys, or null where it can't name them, by the query's node.
+ * Loads what they import as reading reaches it.
+ */
+const readQueries = async (program: Program, module: Module, locals: ReadonlyMap<string, "System">, link: Link | null): Promise<ReadonlyMap<Node, readonly string[] | null>> => {
+    const required = new Map<Node, readonly string[] | null>();
+    const sites: { readonly declaration: ObjectExpression; readonly body: Node | undefined }[] = [];
+    const collect = (node: Node): void => {
+        if (node.type === "CallExpression" && createdBy(node, locals) !== null) {
+            const declaration = literalOf(node.arguments[0]);
+            const body = node.arguments[1];
+            if (declaration !== undefined) sites.push({ declaration, body: body?.type === "SpreadElement" ? undefined : body });
+        }
+        for (const child of children(node)) collect(child);
+    };
+    collect(program);
+    for (const { declaration, body } of sites) {
+        for (const { node, what } of queryNodesOf(declaration)) {
+            for (;;) {
+                try {
+                    const followed = followQuery(node, module, link);
+                    if ("error" in followed || !("parts" in followed)) {
+                        required.set(node, null);
+                        break;
+                    }
+                    const lists = createLists(module, link, body === undefined ? [declaration] : [declaration, body]);
+                    let names: string[] | null = [];
+                    for (const part of followed.parts) {
+                        if (part.kind === "not") continue;
+                        const named = part.kind === "where"
+                            ? part.module === module ? writtenName(part.node) : keyName(lists.component(part.node, part.module))
+                            : (part.module === module ? writtenNames(part.node) : null) ?? listNames(lists.names(part.node, part.module));
+                        if (named === null) {
+                            names = null;
+                            break;
+                        }
+                        if (typeof named === "string") names.push(named);
+                        else names.push(...named);
+                    }
+                    required.set(node, names);
+                    break;
+                } catch (error) {
+                    if (!isPending(error)) throw error;
+                    await error.pending;
+                }
+            }
+        }
+    }
+    return required;
+};
+
+const keyName = (named: Named): string | null => named.kind === "key" ? named.name : null;
+const listNames = (names: ListNames): readonly string[] | null => "error" in names ? null : names;
+
+/**
+ * Checks each `System.create` call's `filter` predicates read only their value, resources, literals and module-scope
  * constants and pure functions, failing the build otherwise, and records the resources they read by the call, as the
  * build infers a body's. Loads what they import as checking reaches it.
  */
@@ -501,7 +605,7 @@ const checkPredicates = async (program: Program, module: Module, locals: Readonl
                 }
             }
             const used = usedBy(empty, predicate, module.bindings, { row: -1, context: 1 }).resources;
-            if (used !== null && (used.write.size > 0 || used.reduce.size > 0 || used.mutate.size > 0)) fail(predicate, "a where predicate only reads resources");
+            if (used !== null && (used.write.size > 0 || used.reduce.size > 0 || used.mutate.size > 0)) fail(predicate, "a filter predicate only reads resources");
             if (used === null || read === null) read = null;
             else for (const key of used.read) read.add(key);
         }

@@ -4,6 +4,7 @@ import type { Entity } from "../../interface/entity/entity.js";
 import { Observe } from "../../observe/index.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 import { ownId } from "./package-id.test-helper.js";
@@ -23,14 +24,14 @@ const painter = Symbol("remoteTest/painter");
 declare module "@adobe/ecs" {
     export interface Threads {
         remoteTest: true;
-        remoteTestRemoved: true;
+        remoteTestExited: true;
     }
     export interface Components {
         [point]: { type: number };
         [caption]: { type: Caption; thread: "remoteTest" };
         [widget]: { type: Widget | null; thread: "remoteTest" };
         [kept]: { type: string };
-        [guarded]: { type: Widget | null; thread: "remoteTestRemoved" };
+        [guarded]: { type: Widget | null; thread: "remoteTestExited" };
         [handle]: { type: Widget | number | null; thread: "remoteTest" };
     }
     export interface Resources {
@@ -51,39 +52,39 @@ const Caption = { default: none };
 const spawn = System.create({}, ({ commands }, input: { readonly x: number }) => {
     commands.spawn([point, caption, widget, kept])({ [point]: input.x, [kept]: `k${input.x}`, [widget]: null });
 });
-const nullCaptions = System.create({ components: { with: [caption, point] } }, (row, { commands }) => {
+const nullCaptions = System.create({ components: { query: Query.create({ with: [caption, point] }) } }, (row, { commands }) => {
     commands.add(row.entity, caption, null);
 });
-const restartCaptions = System.create({ components: { with: [caption, point] } }, (row, { commands }) => {
+const restartCaptions = System.create({ components: { query: Query.create({ with: [caption, point] }) } }, (row, { commands }) => {
     commands.add(row.entity, caption, none);
 });
-const dropCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => {
+const dropCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => {
     commands.remove(row.entity, caption);
 });
-const giveCaption = System.create({ components: { with: [point] } }, (row, { commands }) => {
+const giveCaption = System.create({ components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
     commands.add(row.entity, caption, { text: "a caption only the thread gives" });
 });
-const giveWidget = System.create({ components: { with: [point] } }, (row, { commands }) => {
+const giveWidget = System.create({ components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
     commands.add(row.entity, widget, { draw: () => "drawn" });
 });
 const spawnCaptioned = System.create({}, ({ commands }) => {
     commands.spawn([point, caption])({ [point]: 1, [caption]: { text: "a caption only the thread gives" } });
 });
 /** A kernel giving the thread's objects null, which they take, and a number, which they don't. */
-const nullCaptionsKernel = System.create({ kernel: true, components: { with: [point, caption] } }, (row, { commands }) => {
+const nullCaptionsKernel = System.create({ kernel: true, components: { query: Query.create({ with: [point, caption] }) } }, (row, { commands }) => {
     if (row[point] > 0) commands.add(row.entity, caption, null);
 });
-const numberHandlesKernel = System.create({ kernel: true, components: { with: [point] } }, (row, { commands }) => {
+const numberHandlesKernel = System.create({ kernel: true, components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
     commands.add(row.entity, handle, row[point]);
 });
 /** Reaches its commands, so it isn't terminal: its tier blocks rather than running as a tail. */
-const readCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => {
+const readCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => {
     if (row[caption]?.text === "never") commands.despawn(row.entity);
 });
 const idle = System.create({}, () => {});
 const after = System.create({}, () => {});
 /** Declared without a binding, so the build gives it no id. */
-const [guard] = [System.removed({ components: { with: [guarded] } }, row => { void row[guarded]; })];
+const [guard] = [System.exited({ query: Query.create({ with: [guarded] }) }, row => { void row[guarded]; })];
 
 const spawnTablesGiven: { resources: { readonly [key: symbol]: unknown } } = { resources: {} };
 const setResources = System.create(({ commands }) => { commands.spawnTables([], { resources: spawnTablesGiven.resources }); });
@@ -124,7 +125,7 @@ const statusOf = (world: CreatedWorld, status: "gone") =>
 /** The entity a run of `spawn` spawned. */
 const spawnOne = async (world: World, x: number): Promise<Entity> => {
     await world.run(spawn, { x });
-    const [entity] = await Observe.toPromise(Observe.select(world, { required: [point], where: { [point]: x } }));
+    const [entity] = await Observe.toPromise(Observe.select(world, Query.create({ with: [point], where: { [point]: x } })));
     return entity;
 };
 
@@ -134,13 +135,13 @@ describe("objects a joined thread fills", () => {
         const { world, remote } = await joined();
         const entity = await spawnOne(world, 2);
         expect((await runReported(world, giveCaption)).failures).toEqual([]);
-        const listed = Observe.entity(remote, entity, { required: [caption] });
+        const listed = Observe.entity(remote, entity, Query.create({ with: [caption] }));
         expect(await until(listed, value => value?.[caption]?.text === "a caption only the thread gives")).toEqual({ [caption]: { text: "a caption only the thread gives" } });
         expect((await runReported(world, spawnCaptioned)).failures).toEqual([]);
-        expect(await Observe.toPromise(Observe.count(world, { required: [caption] }))).toBe(2);
+        expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [caption] })))).toBe(2);
         const message = '"remoteTest/widget" lives on thread "remoteTest", which a joined thread fills, and isn\'t data, so a command here gives it only its start or null.';
         expect((await runReported(world, giveWidget)).failures.map(failure => failure.message)).toEqual([message]);
-        expect(await Observe.toPromise(Observe.entity(remote, entity, { required: [widget] }))).toEqual({ [widget]: null });
+        expect(await Observe.toPromise(Observe.entity(remote, entity, Query.create({ with: [widget] })))).toEqual({ [widget]: null });
         await remote.dispose();
         await world.dispose();
     });
@@ -185,7 +186,7 @@ describe("objects a joined thread fills", () => {
     it("take from a kernel only their start or null, its command giving another dropping and its system failing", async () => {
         const { world, remote } = await joined();
         const entity = await spawnOne(world, 6);
-        const listed = Observe.entity(remote, entity, { required: [caption, widget] });
+        const listed = Observe.entity(remote, entity, Query.create({ with: [caption, widget] }));
         expect(await until(listed, value => value !== null)).toEqual({ [caption]: none, [widget]: null });
         expect((await runReported(world, nullCaptionsKernel)).failures).toEqual([]);
         expect(await until(listed, value => value?.[caption] === null)).toEqual({ [caption]: null, [widget]: null });
@@ -213,8 +214,8 @@ describe("objects a joined thread fills", () => {
         await remote.dispose();
         await statusOf(world, "gone");
         await world.run(after);
-        expect(await Observe.toPromise(Observe.entity(world, first, { required: [caption, widget] }))).toEqual({ [caption]: null, [widget]: null });
-        expect(await Observe.toPromise(Observe.entity(world, second, { required: [caption] }))).toEqual({ [caption]: none });
+        expect(await Observe.toPromise(Observe.entity(world, first, Query.create({ with: [caption, widget] })))).toEqual({ [caption]: null, [widget]: null });
+        expect(await Observe.toPromise(Observe.entity(world, second, Query.create({ with: [caption] })))).toEqual({ [caption]: none });
         expect((await runReported(world, readCaptions)).failures).toEqual([]);
         await world.dispose();
     });
@@ -226,7 +227,7 @@ describe("objects a joined thread fills", () => {
         await taken.remote.dispose();
         await taken.world.dispose();
         // Declared in a function, so the build gives it no id, and another thread can't name it.
-        const unnamed = System.create({ components: { with: [caption] } }, row => { void row[caption]; });
+        const unnamed = System.create({ components: { query: Query.create({ with: [caption] }) } }, row => { void row[caption]; });
         await world.run(unnamed);
         // Both sides of a refused claim say why.
         const refusedSystem = 'System "unnamed" runs on thread "remoteTest" and has no id, so a joined thread can\'t run it';
@@ -235,12 +236,12 @@ describe("objects a joined thread fills", () => {
         await expect(join(channel.port2, { threads: ["remoteTest"] })).rejects.toThrow(refusedSystem);
         await shared;
         await statusOf(world, "gone");
-        const refusedRemoved = /Removed system "system #\d+" runs on thread "remoteTestRemoved" and has no id, so a joined thread can't run it/;
+        const refusedExited = /Exited system "system #\d+" runs on thread "remoteTestExited" and has no id, so a joined thread can't run it/;
         const other = createWorld({ [workers]: 0 });
         other.add(guard);
         const otherChannel = new MessageChannel();
-        const otherShared = expect(other.share(otherChannel.port1)).rejects.toThrow(refusedRemoved);
-        await expect(join(otherChannel.port2, { threads: ["remoteTestRemoved"] })).rejects.toThrow(refusedRemoved);
+        const otherShared = expect(other.share(otherChannel.port1)).rejects.toThrow(refusedExited);
+        await expect(join(otherChannel.port2, { threads: ["remoteTestExited"] })).rejects.toThrow(refusedExited);
         await otherShared;
         await other.dispose();
         await world.dispose();

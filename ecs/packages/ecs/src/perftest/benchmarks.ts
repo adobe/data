@@ -15,7 +15,8 @@ import { wake } from "./wake.js";
 import { remoteBenchmarks } from "./remote.js";
 import { logBenchmarks } from "./log.js";
 import { handoffBenchmarks } from "./handoff.js";
-import { removedBenchmarks } from "./removed.js";
+import { enteredBenchmarks } from "./entered.js";
+import { exitedBenchmarks } from "./exited.js";
 import { tailBenchmarks } from "./tails.js";
 import { readBenchmarks } from "./reads.js";
 import { observedBenchmarks } from "./observed.js";
@@ -31,6 +32,7 @@ import { createWorld } from "../implementation/index.js";
 import { workers } from "../interface/resources/workers.js";
 // Last, so the bundle orders the modules the benchmarks share as it did before these imports.
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { Observe } from "../observe/index.js";
 import { entitiesWith } from "./observer.js";
 import { invariantBenchmarks } from "./invariants.js";
@@ -99,7 +101,7 @@ const structuralBest = async (sources: 1 | 4, before: (world: World) => Promise<
 };
 
 /** How many entities have `required`, through the observer factories: only once nothing more is timed on `world`, which then keeps their system. */
-const countOf = (world: World, required: readonly Component.Key[]): Promise<number> => Observe.toPromise(Observe.count(world, { required }));
+const countOf = (world: World, required: readonly Component.Key[]): Promise<number> => Observe.toPromise(Observe.count(world, Query.create({ with: required })));
 
 /** A forest of 100K chains of 10, filtered propagation run once, and its roots. */
 const filteredForest = async (): Promise<{ readonly world: World; readonly roots: readonly Entity[] }> => {
@@ -594,7 +596,7 @@ export const benchmarks: readonly Benchmark[] = [
         run: async () => {
             const { world, roots } = await filteredForest();
             const found: { child: Entity | null } = { child: null };
-            await world.run(System.create({ readonly: true, components: { with: [hierarchyParent] } }, row => {
+            await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [hierarchyParent] }) } }, row => {
                 if (found.child === null && row[hierarchyParent] === roots[0]) found.child = row.entity;
             }));
             const { child } = found;
@@ -795,7 +797,8 @@ export const benchmarks: readonly Benchmark[] = [
     ...remoteBenchmarks,
     ...logBenchmarks,
     ...handoffBenchmarks,
-    ...removedBenchmarks,
+    ...exitedBenchmarks,
+    ...enteredBenchmarks,
     ...tailBenchmarks,
     ...readBenchmarks,
     ...observedBenchmarks,

@@ -18,13 +18,6 @@ export type ReadonlyType<K extends Key> = Type<K> extends Primitive ? Type<K> : 
 /** Components that declare trait `T`, with a value assignable to `V`. */
 export type With<T extends TraitKey, V = unknown> = { [K in Key]: Components[K] extends { readonly [P in T]: V } ? K : never }[Key];
 
-
-/** Components only their derivations (`Component.derive`) add and remove. */
-export type Derived = With<"derived">;
-
-/** Components user code adds and removes: the only ones commands take. */
-export type Essential = Exclude<Key, Derived>;
-
 /** Components whose value is their archetype's, once for every entity it holds: those declared `shared`. */
 export type Shared = With<"shared">;
 

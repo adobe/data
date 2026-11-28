@@ -201,12 +201,60 @@ export const createWhere = <A extends Valued>(state: State, where: { readonly [k
     return found;
 };
 
+/**
+ * On a joined thread, whether an archetype holds each of `where`'s values, compared by canonical text with its own, for
+ * a `where` of whole values of shared components.
+ */
+export const holdsTextsOf = (numberOf: (key: symbol) => number, where: { readonly [key: symbol]: unknown }): ((archetype: { readonly storageById: readonly (RowStorage | undefined)[] }) => boolean) => {
+    const conditions = Object.getOwnPropertySymbols(where).map(key => {
+        const values = createSharedValues(declarationOf(key)?.type);
+        const number = internShared(values, Reflect.get(where, key));
+        return { number: numberOf(key), text: number < 0 ? null : values.texts[number] ?? null };
+    });
+    return archetype => {
+        for (const { number, text } of conditions) {
+            const layout = archetype.storageById[number]?.layout;
+            if (layout === undefined || layout.kind !== "constant" || text === null || textOf(layout.value) !== text) return false;
+        }
+        return true;
+    };
+};
+
 /** What a joined thread's `where` reads of its world: archetypes' views by id, its numbers for keys and its resource row. */
 type ThreadWhereHost<A> = {
     readonly archetypeAt: (id: number) => A | undefined;
     readonly numberOf: (key: symbol) => number;
     readonly resourceRow: () => { readonly archetype: { readonly storageById: readonly (RowStorage | undefined)[] }; readonly row: number } | null;
     readonly tick: () => number;
+};
+
+/**
+ * On a joined thread: whether the archetype of id `id` holds each of `where`'s values, for a `where` naming only shared
+ * components and giving no predicate, compared by canonical text with the archetype's, which the layout directory gives
+ * it, once per archetype and generation.
+ */
+export const createThreadHolds = (numberOf: (key: symbol) => number, where: { readonly [key: symbol]: unknown }) => {
+    const conditions = Object.getOwnPropertySymbols(where).map(key => {
+        const values = createSharedValues(declarationOf(key)?.type);
+        const number = internShared(values, Reflect.get(where, key));
+        return { number: numberOf(key), text: number < 0 ? null : values.texts[number] ?? null };
+    });
+    /** By archetype id: 1 if it holds them, 2 if not, 0 until known; and the generation that's of. */
+    const known: number[] = [];
+    const generations: number[] = [];
+    return (id: number, archetype: { readonly generation: number; readonly storageById: readonly (RowStorage | undefined)[] }): boolean => {
+        let holds = known[id] ?? 0;
+        if (holds === 0 || generations[id] !== archetype.generation) {
+            holds = 1;
+            for (const { number, text } of conditions) {
+                const layout = archetype.storageById[number]?.layout;
+                if (layout === undefined || layout.kind !== "constant" || text === null || textOf(layout.value) !== text) holds = 2;
+            }
+            known[id] = holds;
+            generations[id] = archetype.generation;
+        }
+        return holds === 1;
+    };
 };
 
 /**

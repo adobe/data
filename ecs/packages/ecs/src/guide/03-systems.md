@@ -4,8 +4,8 @@ A *system* is a declaration and a body, made by `System.create`. The declaration
 the build infers from the body what it reads and writes, which orders it against other systems and lets the world run
 it in parallel.
 
-- **Row systems** run once per matching entity. [`move`](03-systems.ts#L28-L33) runs over entities with every
-  component in `with` and none in `not`, so the `frozen` one stays put. Values are replaced whole, never edited in
+- **Row systems** run once per matching entity. [`move`](03-systems.ts#L28-L33) runs over the entities its [query](09-queries.md)
+  matches, with every component in `with` and none in `not`, so the `frozen` one stays put. Values are replaced whole, never edited in
   place.
 - **Systems without components**, such as [`count`](03-systems.ts#L35-L37), run once per run.
 - **Readonly systems**, `readonly: true`, only read. Run one to read the world, as [`read`](03-systems.ts#L40-L42)

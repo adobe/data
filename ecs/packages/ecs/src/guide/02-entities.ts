@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, Vec3, World } from "../index.js";
+import { Query, System, Vec3, World } from "../index.js";
 
 export const position = Symbol();
 export const velocity = Symbol();
@@ -21,14 +21,14 @@ export const spawn = System.create(({ commands }) => {
     commands.spawn(Particle)({ [position]: [0, 0, 0], [velocity]: [1, 0, 0] });
 });
 
-export const defeat = System.create({ components: { with: [enemy] } }, (row, { commands }) => {
+export const defeat = System.create({ components: { query: Query.create({ with: [enemy] }) } }, (row, { commands }) => {
     commands.remove(row.entity, enemy);
 });
 
-const readFoes = System.create({ readonly: true, components: { with: [position, enemy] } }, row => {
+const readFoes = System.create({ readonly: true, components: { query: Query.create({ with: [position, enemy] }) } }, row => {
     console.log("a foe at", row[position]);
 });
-const readParticles = System.create({ readonly: true, components: { with: [...Particle] } }, row => {
+const readParticles = System.create({ readonly: true, components: { query: Query.create({ with: [...Particle] }) } }, row => {
     console.log("a particle moving at", row[velocity]);
 });
 

@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import type * as Fixture from "./remote-removed-systems.fixture.js";
-import { surveyOf } from "./remote-removed-systems.test-helper.js";
+import type * as Fixture from "./remote-exited-systems.fixture.js";
+import { surveyOf } from "./remote-exited-systems.test-helper.js";
 
-/** Removed systems on a joined worker: the cases, over the fixture built for node or from source. */
-export const remoteRemovedSystemsCases = (load: () => Promise<typeof Fixture>) => describe("removed systems on a joined worker", () => {
+/** Exited systems on a joined worker: the cases, over the fixture built for node or from source. */
+export const remoteExitedSystemsCases = (load: () => Promise<typeof Fixture>) => describe("exited systems on a joined worker", () => {
     it("run once per stop there, as an inline world's do, with its objects and the structs before each sync point applied", async () => {
         const fixture = await load();
         const { expected, actual } = await fixture.sameStops();
@@ -15,7 +15,7 @@ export const remoteRemovedSystemsCases = (load: () => Promise<typeof Fixture>) =
         const fixture = await load();
         expect(await fixture.diesHolding()).toEqual({
             held: 3, whileHeld: 0,
-            failures: [["thread", "release", 'Thread "remoteRemovedSystemsTest" is gone, so 3 stops of removed system "release" didn\'t run there.']],
+            failures: [["thread", "release", 'Thread "remoteExitedSystemsTest" is gone, so 3 stops of exited system "release" didn\'t run there.']],
             after: 3,
         });
     }, 30000);

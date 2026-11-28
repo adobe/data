@@ -4,6 +4,7 @@ import { Component } from '../component/component.js';
 import type { Entity } from '../entity/entity.js';
 import type { Commands } from './commands.js';
 
+import { Query } from '../query/query-type.js';
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
 const check = <_T extends true>() => { };
 
@@ -22,7 +23,7 @@ declare module '@adobe/ecs' {
         [velocity]: { type: number };
         [label]: { type: string | null };
         [player]: { type: true };
-        [slot]: { type: number; derived: true };
+        [slot]: { type: number };
         [chunk]: { type: number; shared: true };
         [health]: { type: { readonly hp: number; readonly alive: boolean; readonly cell: readonly [number, number] } };
         [cell]: { type: readonly [number, number]; shared: true };
@@ -58,8 +59,6 @@ export const issue = (commands: Commands, entity: Entity): void => {
     commands.spawn(dynamic)({ [velocity]: 1 });
     // @ts-expect-error spawn takes its components first
     commands.spawn({ [position]: 0 });
-    // @ts-expect-error commands never add a derived component
-    commands.spawn([slot]);
     // @ts-expect-error nor a resource
     commands.spawn([time]);
     void spawned;
@@ -78,8 +77,6 @@ export const issue = (commands: Commands, entity: Entity): void => {
     commands.add(entity, [position], { [position]: 1, [velocity]: 2 });
     // @ts-expect-error the list form requires its components
     commands.add(entity, { [position]: 1 });
-    // @ts-expect-error commands never add a derived component
-    commands.add(entity, slot, 1);
 
     // `remove` takes one component or one list.
     commands.remove(entity, position);
@@ -87,46 +84,55 @@ export const issue = (commands: Commands, entity: Entity): void => {
     commands.remove(entity, particle);
     // @ts-expect-error no rest parameters
     commands.remove(entity, position, velocity);
-    // @ts-expect-error commands never remove a derived component
-    commands.remove(entity, slot);
     commands.despawn(entity);
 
-    // `despawnWhere` takes a query of at least one component, derived ones included.
+    // `despawnWhere` takes a query of at least one component.
+    commands.despawnWhere(Query.create({ with: [player] }));
+    commands.despawnWhere(Query.create({ with: [position, slot], not: [player] }));
+    commands.despawnWhere(Query.create({ with: particle }));
+    // @ts-expect-error the query requires at least one component
+    commands.despawnWhere(Query.create({ with: [] }));
+    // @ts-expect-error nor does a query without lists
+    commands.despawnWhere(Query.create({}));
+    // `where` names what it requires too.
+    commands.despawnWhere(Query.create({ where: { [position]: { ">": 0 } } }));
+    // @ts-expect-error a query, which Query.create makes
     commands.despawnWhere({ with: [player] });
-    commands.despawnWhere({ with: [position, slot], not: [player] });
-    commands.despawnWhere({ with: particle });
-    // @ts-expect-error `with` names at least one component
-    commands.despawnWhere({ with: [] });
     // @ts-expect-error a query names components, not resources
-    commands.despawnWhere({ with: [time] });
+    commands.despawnWhere(Query.create({ with: [time] }));
     // @ts-expect-error in `not` too
-    commands.despawnWhere({ with: [player], not: [time] });
+    commands.despawnWhere(Query.create({ with: [player], not: [time] }));
     // @ts-expect-error it takes a query, not an entity
     commands.despawnWhere(entity);
     // Its `where` gives what components' values match: a value, bounds on a number, or matches of a struct's or
     // tuple's members, the others left free. A shared component's is tested once per archetype.
-    commands.despawnWhere({ with: [position], where: { [chunk]: 3 } });
-    commands.despawnWhere({ with: [position], where: { [position]: 3 } });
-    commands.despawnWhere({ with: [position], where: { [position]: { "<": 0 } } });
-    commands.despawnWhere({ with: [health], where: { [health]: { hp: { "<=": 0 } } } });
-    commands.despawnWhere({ with: [health], where: { [health]: { alive: false, cell: { 0: { ">=": 8, "<": 16 } } } } });
-    commands.despawnWhere({ with: [health], where: { [health]: { hp: 0, alive: true, cell: [1, 2] } } });
-    commands.despawnWhere({ with: [position], where: { [cell]: { 1: { "!==": 0 } } } });
-    commands.despawnWhere({ with: [position], where: { [label]: "gone" } });
+    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: 3 } }));
+    commands.despawnWhere(Query.create({ with: [position], where: { [position]: 3 } }));
+    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "<": 0 } } }));
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { hp: { "<=": 0 } } } }));
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: false, cell: { 0: { ">=": 8, "<": 16 } } } } }));
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { hp: 0, alive: true, cell: [1, 2] } } }));
+    commands.despawnWhere(Query.create({ with: [position], where: { [cell]: { 1: { "!=": 0 } } } }));
+    commands.despawnWhere(Query.create({ with: [position], where: { [label]: "gone" } }));
     const unloaded = { [chunk]: 4 } as const;
-    commands.despawnWhere({ with: [position], where: unloaded });
+    commands.despawnWhere(Query.create({ with: [position], where: unloaded }));
     const doomed = { [health]: { hp: { "<=": 0 } } } as const;
-    commands.despawnWhere({ with: [health], where: doomed });
+    commands.despawnWhere(Query.create({ with: [health], where: doomed }));
     // @ts-expect-error a value of the component's type
-    commands.despawnWhere({ with: [position], where: { [chunk]: "3" } });
-    // @ts-expect-error bounds only on numbers
-    commands.despawnWhere({ with: [health], where: { [health]: { alive: { "<": 1 } } } });
-    // @ts-expect-error a bound is a number
-    commands.despawnWhere({ with: [position], where: { [position]: { "<": "0" } } });
+    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: "3" } }));
+    // Comparisons of numbers, strings and booleans, "==" and "!=" among them.
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: { "<": true, "!=": false } } } }));
+    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "==": 1 } } }));
+    // @ts-expect-error a comparison's operands are of the compared type
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: { "<": 1 } } } }));
+    // @ts-expect-error a number's comparison takes numbers
+    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "<": "0" } } }));
+    // @ts-expect-error "!==" isn't an operator
+    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "!==": 0 } } }));
     // @ts-expect-error only the struct's members
-    commands.despawnWhere({ with: [health], where: { [health]: { mana: 0 } } });
+    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { mana: 0 } } }));
     // @ts-expect-error where takes values and bounds, not predicates
-    commands.despawnWhere({ with: [position], where: { [chunk]: (value: number) => value > 3 } });
+    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: (value: number) => value > 3 } }));
     // @ts-expect-error nor resources
-    commands.despawnWhere({ with: [position], where: { [time]: 3 } });
+    commands.despawnWhere(Query.create({ with: [position], where: { [time]: 3 } }));
 };

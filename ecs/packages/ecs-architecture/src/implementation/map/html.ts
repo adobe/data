@@ -17,6 +17,14 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 .data { min-width: 12em; }
 .data, .work { display: flex; flex-direction: column; gap: 6px; }
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
+.declaration { position: relative; }
+.port { position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -5px; border: 1.5px solid currentColor; border-radius: 50%; background: #fff; }
+.port.left { left: -13px; }
+.port.right { right: -13px; }
+.part.components { color: #3b6fd8; }
+.part.resources { color: #2e9e6a; }
+.part .declaration > span:not(.port) { color: #222; }
+.part .declaration > .type { color: #7a3e9d; }
 .part.components { border-color: #3b6fd8; }
 .part.resources { border-color: #2e9e6a; }
 .system { border: 1px solid #d08a2c; border-radius: 4px; padding: 2px 8px; background: #fff; }
@@ -29,7 +37,10 @@ details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
 `;
 
 const declarationHtml = (declaration: Declaration): string =>
-    `<div class="declaration" title="${escape(declaration.file)}"><span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span></div>`;
+    `<div class="declaration" data-key="${escape(`${declaration.file}#${declaration.name}`)}" title="${escape(declaration.file)}">`
+    + '<span class="port left"></span>'
+    + `<span class="name">${escape(declaration.name)}</span> : <span class="type">${escape(declaration.type)}</span>`
+    + '<span class="port right"></span></div>';
 
 const matchHtml = (query: NonNullable<SystemSummary['query']>): string =>
     [...query.with.map(escape), ...query.not.map(key => `<span class="not">!${escape(key)}</span>`), ...(query.where ? ['where …'] : [])].join(', ');

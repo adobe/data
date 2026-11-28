@@ -49,6 +49,8 @@ export type Folder = {
     readonly path: string;
     /** Whether it's a module: a folder with a public interface. */
     readonly module: boolean;
+    /** Whether it's one of a feature's layers: `model`, `elements`, `view`, `ports`. */
+    readonly layer: boolean;
     /** What a module declares; empty for a group. */
     readonly declarations: readonly Declaration[];
     /** The systems a module exports; empty for a group. */
@@ -95,15 +97,48 @@ export const map = async (files: Readonly<Record<string, string>>, name: string,
         const parent = dirname(dir);
         childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), dir]);
     }
+    const layerOrder = ['model', 'ports', 'elements', 'view', ...graph.layers];
+    const isLayer = (path: string): boolean => graph.componentSet.has(path) && graph.layers.includes(basename(path));
+    /** The folders each folder's files import from, by folder: what it depends on. */
+    const importsFrom = new Map<string, Set<string>>();
+    for (const file of graph.tsPaths) {
+        for (const { spec } of graph.importsOf(file)) {
+            const target = spec.startsWith('.') ? graph.resolve(file, spec) : undefined;
+            if (target !== undefined) importsFrom.set(file, (importsFrom.get(file) ?? new Set()).add(target));
+        }
+    }
+    const within = (path: string, folder: string): boolean => path.startsWith(`${folder}/`);
+    const dependsOn = (folder: string, other: string): boolean =>
+        [...importsFrom].some(([file, targets]) => within(file, folder) && [...targets].some(target => within(target, other)));
+    /**
+     * A folder's folders in order: its layers first, as data flows to the screen, then the rest, `features` before
+     * `test`; each folder's other folders by what they depend on, those depending on nothing among them first.
+     */
+    const ordered = (folders: readonly string[]): string[] => {
+        const layers = folders.filter(isLayer).sort((a, b) => layerOrder.indexOf(basename(a)) - layerOrder.indexOf(basename(b)));
+        const rest = folders.filter(folder => !isLayer(folder));
+        const sorted: string[] = [];
+        const left = new Set(rest);
+        while (left.size > 0) {
+            const ready = [...left].filter(folder => ![...left].some(other => other !== folder && dependsOn(folder, other)));
+            const next = ready.length > 0 ? ready : [...left];
+            const first = next.sort((a, b) => (basename(a) === 'test' ? 1 : 0) - (basename(b) === 'test' ? 1 : 0) || a.localeCompare(b))[0];
+            if (first === undefined) break;
+            sorted.push(first);
+            left.delete(first);
+        }
+        return [...layers, ...sorted];
+    };
     const folderOf = (path: string): Folder => {
         const module = graph.componentSet.has(path);
         return {
             name: path === '.' ? name : basename(path),
             path,
             module,
+            layer: isLayer(path),
             declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
             systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph.moduleOf(file), file, accessOf, keysOf(file))) : [],
-            folders: (childrenOf.get(path) ?? []).map(folderOf),
+            folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };
     return { name, root: folderOf('.') };

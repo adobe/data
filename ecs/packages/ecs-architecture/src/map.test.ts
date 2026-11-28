@@ -47,4 +47,20 @@ describe('map', () => {
             { name: 'shown', runs: 'entered', query: { with: ['visible'], not: [], where: false } },
         ]);
     });
+
+    it('orders features by what they depend on, and a feature\'s layers model, elements, view', async () => {
+        const layer = (path: string, imports = ''): Record<string, string> => ({ [`${path}/index.ts`]: `${imports}export {};\n` });
+        const { root } = await map({
+            ...layer('features/a/view', "import '../../b/model/index.js';\n"),
+            ...layer('features/a/elements'),
+            ...layer('features/a/model'),
+            ...layer('features/b/model', "import '../../c/model/index.js';\n"),
+            ...layer('features/c/model'),
+            ...layer('test/helpers/model'),
+        }, 'app');
+        expect(root.folders.map(folder => folder.name)).toEqual(['features', 'test']);
+        const features = root.folders[0]?.folders ?? [];
+        expect(features.map(folder => folder.name)).toEqual(['c', 'b', 'a']);
+        expect(features[2]?.folders.map(folder => [folder.name, folder.layer])).toEqual([['model', true], ['elements', true], ['view', true]]);
+    });
 });

@@ -6,13 +6,14 @@
  * (red). An end folded away joins the nearest box showing.
  *
  * Each link is routed on a grid of the lines just outside every box and the ports' stubs, by the cheapest path that
- * crosses no box: its length, plus a cost per bend, and per stretch another link already took, so links spread apart.
+ * crosses no box: its length, plus a cost per bend, per stretch another link already took, so links spread apart, and
+ * for crossing a module's border and running inside one, so links stay outside modules until they turn in to a port.
  */
 export const linksScript = `
 const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
 svg.classList.add('links');
 document.body.append(svg);
-const margin = 6, stub = 12, bendCost = 24, sharedCost = 16, radius = 4;
+const margin = 6, stub = 12, bendCost = 24, sharedCost = 16, crossCost = 2000, sideCrossCost = 40, insideCost = 60, insideSideCost = 4, radius = 4;
 
 const shown = element => {
     let target = element;
@@ -62,7 +63,7 @@ class Heap {
 }
 
 /** A router over the boxes showing: it finds each link's path, remembering the stretches taken. */
-const createRouter = (boxes, ends) => {
+const createRouter = (boxes, modules, ends) => {
     const blocks = boxes.map(box => ({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 }));
     const values = (edges, extra) => {
         const set = new Set(extra.map(Math.round));
@@ -71,8 +72,30 @@ const createRouter = (boxes, ends) => {
         for (let at = 0; at + 1 < sorted.length; at++) if (sorted[at + 1] - sorted[at] > 4 * margin) set.add(Math.round((sorted[at] + sorted[at + 1]) / 2));
         return [...set].sort((a, b) => a - b);
     };
-    const xs = values(boxes.map(box => [box.left, box.right]), ends.map(end => end.x));
-    const ys = values(boxes.map(box => [box.top, box.bottom]), ends.map(end => end.y));
+    const xs = values([...boxes, ...modules].map(box => [box.left, box.right]), ends.map(end => end.x));
+    const ys = values([...boxes, ...modules].map(box => [box.top, box.bottom]), ends.map(end => end.y));
+    const inside = (box, x, y) => box.left < x && x < box.right && box.top < y && y < box.bottom;
+    const toll = new Map();
+    /**
+     * What a stretch costs beyond its length for the modules it's in and the borders it crosses: a link enters a module
+     * sideways, straight to its port, so crossing a border up or down, or running up or down inside one, costs dearly.
+     */
+    const tollOf = (i, j, horizontal) => {
+        const key = i + ',' + j + (horizontal ? 'h' : 'v');
+        let value = toll.get(key);
+        if (value === undefined) {
+            const x1 = xs[i], y1 = ys[j], x2 = horizontal ? xs[i + 1] : x1, y2 = horizontal ? y1 : ys[j + 1];
+            const length = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+            value = 0;
+            for (const box of modules) {
+                const a = inside(box, x1, y1), b = inside(box, x2, y2);
+                if (a !== b) value += horizontal ? sideCrossCost : crossCost;
+                else if (a) value += length * (horizontal ? insideSideCost : insideCost);
+            }
+            toll.set(key, value);
+        }
+        return value;
+    };
     const xAt = new Map(xs.map((x, at) => [x, at])), yAt = new Map(ys.map((y, at) => [y, at]));
     const open = new Map();
     /** Whether the stretch between grid neighbours crosses no box. */
@@ -111,7 +134,7 @@ const createRouter = (boxes, ends) => {
                 const stretch = Math.min(i, node.i) + ',' + Math.min(j, node.j) + (dy === 0 ? 'h' : 'v');
                 const arriving = i === goal[0] && j === goal[1] && moves[move][0] !== (to.side < 0 ? 1 : -1) ? 2 * bendCost : 0;
                 const spent = node.spent + Math.abs(xs[i] - xs[node.i]) + Math.abs(ys[j] - ys[node.j])
-                    + (move === node.move ? 0 : bendCost) + (used.get(stretch) ?? 0) * sharedCost + arriving;
+                    + tollOf(Math.min(i, node.i), Math.min(j, node.j), dy === 0) + (move === node.move ? 0 : bendCost) + (used.get(stretch) ?? 0) * sharedCost + arriving;
                 const next = i + ',' + j + ',' + move;
                 if (spent >= (best.get(next) ?? Infinity)) continue;
                 best.set(next, spent);
@@ -169,9 +192,11 @@ const draw = () => {
             }
         }
     }
-    const boxes = [...document.querySelectorAll('.part, .system')].filter(element => element.getClientRects().length > 0).map(boxOf);
+    const visible = selector => [...document.querySelectorAll(selector)].filter(element => element.getClientRects().length > 0).map(boxOf);
+    const boxes = visible('.part, .system, details > summary, details.module:not([open])');
+    const modules = visible('details.module[open]');
     const leave = end => ({ x: end.x + end.side * stub, y: end.y, side: end.side });
-    const route = createRouter(boxes, links.flatMap(link => [leave(link.from), leave(link.to)]));
+    const route = createRouter(boxes, modules, links.flatMap(link => [leave(link.from), leave(link.to)]));
     for (const link of links) {
         const start = leave(link.from), end = leave(link.to);
         const points = [link.from, ...route(start, end), link.to];

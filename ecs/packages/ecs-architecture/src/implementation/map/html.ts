@@ -10,11 +10,13 @@ body { font: 13px/1.4 system-ui, sans-serif; margin: 16px; color: #222; backgrou
 h1 { font-size: 18px; margin: 0 0 12px; }
 details { border: 1px solid #bbb; border-radius: 6px; margin: 4px; padding: 2px 8px 6px; background: #fff; }
 details > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
-.folders { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px; }
+.folders { display: flex; align-items: flex-start; gap: 24px; }
+.folders > *, .layers > * { flex: none; }
+.layers { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
 .group { border-style: dashed; background: transparent; }
 .module { border: 2px solid #3b6fd8; background: #f3f7ff; }
 .module > summary { color: #1f4fb3; }
-.interface { display: grid; grid-auto-flow: column; column-gap: 48px; row-gap: 24px; justify-content: start; align-items: start; margin: 6px 12px; font: 12px/1.5 ui-monospace, monospace; }
+.interface { display: grid; grid-auto-flow: column; column-gap: 48px; row-gap: 36px; justify-content: start; align-items: start; margin: 8px 28px; font: 12px/1.5 ui-monospace, monospace; }
 .column { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .part { border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
 .declaration { position: relative; }
@@ -134,8 +136,13 @@ const interfaceHtml = (folder: Folder, systems: readonly SystemSummary[]): strin
     return `<div class="interface">${cells.join('')}</div>`;
 };
 
-const foldersHtml = (folders: readonly Folder[], systems: readonly SystemSummary[]): string =>
-    folders.length === 0 ? '' : `<div class="folders">${folders.map(folder => folderHtml(folder, systems)).join('')}</div>`;
+/** Folders left to right in their order, a feature's layers stacked top to bottom first. */
+const foldersHtml = (folders: readonly Folder[], systems: readonly SystemSummary[]): string => {
+    if (folders.length === 0) return '';
+    const layers = folders.filter(folder => folder.layer).map(folder => folderHtml(folder, systems)).join('');
+    const rest = folders.filter(folder => !folder.layer).map(folder => folderHtml(folder, systems)).join('');
+    return `<div class="folders">${layers === '' ? '' : `<div class="layers">${layers}</div>`}${rest}</div>`;
+};
 
 /** A group is open, showing what it holds; a module exporting components, resources or systems is open, showing them, its own modules folded away. */
 const folderHtml = (folder: Folder, systems: readonly SystemSummary[]): string => {

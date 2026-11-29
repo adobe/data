@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
  * `<map-folder>`: a folder, which opens and folds: `heading` names it and `variant` says what it is, a `group` of
- * folders, a `module` or the `modules` inside one. `open` opens it; a user opens and folds it too, which dispatches
- * `folder-toggle`. While `focusable`, its heading has a button dispatching `folder-focus`. While `expandable`, a
+ * folders, a `module` or the `modules` inside one. `open` opens it; while `foldable` a user opens and folds it too,
+ * which dispatches `folder-toggle`, and otherwise its heading has no caret. While `focusable`, its heading has a button dispatching `folder-focus`. While `expandable`, a
  * feature with sub-features, its heading has a button showing whether they're `expanded`, dispatching `feature-expand`.
  * What it holds goes in `body`.
  */
@@ -33,6 +33,14 @@ export class MapFolder extends HTMLElement {
     set open(value: boolean) {
         this.#open = value;
         this.#built().details.open = value;
+    }
+
+    get foldable(): boolean {
+        return !this.#built().summary.classList.contains("unfoldable");
+    }
+
+    set foldable(value: boolean) {
+        this.#built().summary.classList.toggle("unfoldable", !value);
     }
 
     get focusable(): boolean {
@@ -101,6 +109,9 @@ export class MapFolder extends HTMLElement {
             // The button is in the heading, whose clicks fold the folder.
             event.preventDefault();
             this.dispatchEvent(new CustomEvent("folder-focus", { detail: null, bubbles: true }));
+        });
+        summary.addEventListener("click", event => {
+            if (summary.classList.contains("unfoldable")) event.preventDefault();
         });
         details.addEventListener("toggle", () => {
             if (details.open === this.#open) return;

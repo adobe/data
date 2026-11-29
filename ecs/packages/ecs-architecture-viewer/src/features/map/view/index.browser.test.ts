@@ -130,4 +130,43 @@ describe("mapView", () => {
         await frame();
         expect(headings()).toContain("generate");
     });
+
+    it("shows a caret only on what has something inside, as what's shown changes", async () => {
+        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        const caret = (folder: HTMLElementTagNameMap["map-folder"]): boolean => getComputedStyle(folder.summary).display === "list-item" && getComputedStyle(folder.summary).listStyleType !== "none";
+        // The test feature's module holds nothing: it has no caret, and its heading doesn't open it.
+        const testModel = folderNamed("model", 1);
+        expect([folderNamed("model").foldable, caret(folderNamed("model"))]).toEqual([true, true]);
+        expect([testModel.foldable, caret(testModel)]).toEqual([false, false]);
+        testModel.summary.click();
+        await frame();
+        expect(folderNamed("model", 1).open).toBe(false);
+        // Expanded, todos shows its sub-features, each with something inside.
+        const at = await map.world.run(entityOf);
+        await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
+        await frame();
+        expect([...document.querySelectorAll("map-folder")].filter(folder => !folder.foldable).map(folder => folder.heading)).toEqual(["model"]);
+        expect(caret(folderNamed("generate"))).toBe(true);
+    });
+
+    it("opens or folds every folder of a layer from its toggle, a folder's own fold still working after", async () => {
+        await using _map = await mapWith(todosDocument, [mapModel, mapView]);
+        const toggles = (): string[] => [...document.querySelectorAll(".map-layer")].map(toggle => `${toggle.textContent}:${toggle.getAttribute("aria-pressed")}`);
+        expect(toggles()).toEqual(["model:true", "ports:true", "elements:true", "view:true"]);
+        document.querySelector<HTMLElement>(".map-layer[data-layer=view]")?.click();
+        document.querySelector<HTMLElement>(".map-layer[data-layer=elements]")?.click();
+        await frame();
+        expect(toggles()).toEqual(["model:true", "ports:true", "elements:false", "view:false"]);
+        expect([folderNamed("model").open, folderNamed("elements").open, folderNamed("view").open]).toEqual([true, false, false]);
+        folderNamed("view").summary.click();
+        await frame();
+        expect(folderNamed("view").open).toBe(true);
+        document.querySelector<HTMLElement>(".map-layer[data-layer=view]")?.click();
+        await frame();
+        document.querySelector<HTMLElement>(".map-layer[data-layer=view]")?.click();
+        await frame();
+        // Toggled again, the layer forgets the view's own fold.
+        expect(folderNamed("view").open).toBe(false);
+        expect(toggles()).toEqual(["model:true", "ports:true", "elements:false", "view:false"]);
+    });
 });

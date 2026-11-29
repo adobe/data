@@ -24,6 +24,21 @@ globalThis.architectureMap = { "format": 1, "name": "my-app", "source": "/abs/my
 The page loads both as classic scripts, so `dist/architecture/index.html` opens from disk. With `?map=<url>` in its
 address it loads the JSON at that url instead.
 
+## Its address
+
+The page's query holds the view shown, so reloading or sharing the address shows it again. Folders are named by their
+path from the source folder, each list comma-separated:
+
+| Parameter | Holds | Example |
+|---|---|---|
+| `focus` | the folder shown alone | `focus=features/todos` |
+| `open` | the features whose sub-features are expanded | `open=features/todos,features/todos/features/completion` |
+| `closed` | the layers folded by their toggle | `closed=elements,view` |
+| `fold` | the folders opened or folded against their default; `<module>/*`, the modules inside a module | `fold=features/main/view,features/todos/model/*` |
+
+What names nothing in the document is ignored, and `map` and any other parameter stay as they are. Showing a folder
+alone adds an entry to the history, so Back leaves it; every other change replaces the current entry.
+
 ## The document
 
 `@adobe/ecs-architecture`'s `ArchitectureDocument`, format 1: `name`, `source`, the source folder's path for links to
@@ -48,7 +63,11 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   name; hovering it shows what it names, `Range = { start: number; end: number }`, in the tip. A listener running a
   system the document doesn't hold shows it by name.
 - **Folders** flow left to right in their order, a feature's layers stacked top to bottom. Groups are dashed and open;
-  modules are boxes, open where they show anything of their own, the modules inside them folded away.
+  modules are boxes, open where they show anything of their own, the modules inside them folded away. Only a folder
+  with something shown inside has a caret and opens.
+- **Layer toggles**, beside the title, one per layer the document has, model, ports, elements and view first: each
+  folds or opens every folder of its layer at once, forgetting the folds of that layer opened or folded one by one.
+  Folding elements and view leaves the models to read.
 - **Features** show their own layers; their sub-features, the features in their `features/` folder, are collapsed and
   not drawn. A feature with sub-features has a button (⊞, on its heading) expanding them, each with its own collapsed.
   What's in a collapsed sub-feature shows as the same-named layer of the nearest feature shown, or that feature where it
@@ -80,8 +99,8 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 model/            the foundation: a document held as entities, one per node
 view/             the foundation of the DOM: the app's root, attach and entityOf, on, all, define
 features/
-    map/          model: focus, expansion, where each node shows, columns, what a folder's links reach outside it; elements: <architecture-map>,
-                  <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document
+    map/          model: focus, expansion, folds, where each node shows, columns, what a folder's links reach outside it; elements: <architecture-map>,
+                  <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document, the address
     links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
     related/      model: hover and what's related; view: outlining it
     notes/        model: pin; elements: <map-tip>, <map-note>; view: tips and notes
@@ -93,16 +112,19 @@ test/             documents/model, a small document; maps/view, a world showing 
   its id (`nodeId`), its facts (`node`), its place in the document (`sequence`), the entity holding it (`parent`, an
   owner reference) and its `neighbours`, the entities it refers to or that refer to it, and the field a listener gives
   a system's input and the event field it's given. Indexes find a node by id (`byNodeId`) and list them in order
-  (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `shownPlaces`, `hovered`, `related`
-  and `pinned`.
-- **Systems do the work.** `hover`, `pin`, `focusFolder` and `toggleFeature` are the model's, run by the views'
-  `connect`s from their elements' events; `placeNodes`, in `mapModel`, keeps `shownPlaces` as the document, focus or
-  expansion changes: each node's place, itself or the layer it's hidden in, and the layer holding that place.
+  (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `closedLayers`, `toggledFolds`,
+  `shownPlaces`, `folds`, `hovered`, `related` and `pinned`.
+- **Systems do the work.** `hover`, `pin`, `focusFolder`, `toggleFeature`, `toggleLayer` and `toggleFold` are the
+  model's, run by the views' `connect`s from their elements' events; `placeNodes`, in `mapModel`, keeps `shownPlaces`
+  as the document, focus or expansion changes: each node's place, itself or the layer it's hidden in, and the layer
+  holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `mapPorts` runs
+  `showView` with the view the address names, as the document loads and as the history moves, and its `writeLocation`
+  writes the view back to the address.
   `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and
   listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
   folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
-  place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand` and `map-crumb`.
+  place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing** (`createRouter`) is A* on a grid of the lines just outside every box and module, with a cost per bend
   and per unit of length inside a module, dear up or down. Its estimate counts what entering the end's modules costs at
   least, weighted 2 to find a path far sooner than the cheapest, at most twice its cost.

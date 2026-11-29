@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { MapNode } from "../../../model/index.js";
-import { isFeature } from "./function.is-feature.js";
+import type { MapNode } from "../../../../model/index.js";
+import { isFeature } from "../function.is-feature.js";
 
 /**
  * Where each node shows, by id, when the map's top is `top`, the root or the folder shown alone. Folders open down to

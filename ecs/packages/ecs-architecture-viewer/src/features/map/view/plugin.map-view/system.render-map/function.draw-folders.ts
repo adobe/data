@@ -22,8 +22,8 @@ export const drawFolders = (drawing: Drawing, folders: readonly MapNode[]): HTML
 };
 
 /**
- * A folder: a group, open, showing the folders it holds, a feature's sub-features only while expanded; a module, open when it shows anything of its own, its
- * interface, with the modules inside it folded away.
+ * A folder, open or folded as its fold shows: a group, showing the folders it holds, a feature's sub-features only
+ * while expanded; a module, its interface, with the modules inside it in a fold of their own.
  */
 const drawFolder = (drawing: Drawing, folder: MapNode): MapFolder => {
     const element = document.createElement("map-folder");
@@ -34,24 +34,31 @@ const drawFolder = (drawing: Drawing, folder: MapNode): MapFolder => {
     element.expandable = expansion !== null;
     element.expanded = expansion === true;
     const inner = drawing.childrenOf(folder.id).filter(each => each.kind === "folder");
+    fold(drawing, element, folder.id);
     if (folder.module !== true) {
         element.variant = "group";
-        element.open = true;
         const folders = drawFolders(drawing, inner);
         if (folders !== null) element.body.append(folders);
         return element;
     }
     element.variant = "module";
     const shown = drawInterface(drawing, folder);
-    element.open = shown !== null;
     if (shown !== null) element.body.append(shown);
     const folders = drawFolders(drawing, inner);
     if (folders !== null) {
         const modules = element.body.appendChild(document.createElement("map-folder"));
         modules.variant = "modules";
-        modules.heading = `${inner.length} inside`;
-        modules.open = false;
+        modules.heading = `${inner.filter(each => !drawing.hidden(each.id)).length} inside`;
+        fold(drawing, modules, `${folder.id}/*`);
         modules.body.append(folders);
     }
     return element;
+};
+
+/** Opens or folds a folder's element as the fold of `key` shows, and records it. */
+const fold = (drawing: Drawing, element: MapFolder, key: string): void => {
+    const { foldable, open } = drawing.fold(key);
+    element.foldable = foldable;
+    element.open = open;
+    drawing.folded(element, key);
 };

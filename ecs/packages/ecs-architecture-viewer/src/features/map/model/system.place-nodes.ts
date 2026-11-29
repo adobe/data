@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, Query, System } from "@adobe/ecs";
 import { allNodes, loaded, type MapNode, node } from "../../../model/index.js";
-import { shownPlacesOf } from "./function.shown-places-of.js";
+import { shownPlacesOf } from "./system.place-nodes/function.shown-places-of.js";
 import { expanded } from "./resource.expanded.js";
 import { focus } from "./resource.focus.js";
 import { shownPlaces } from "./resource.shown-places.js";

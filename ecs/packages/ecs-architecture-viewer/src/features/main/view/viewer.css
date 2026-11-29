@@ -9,6 +9,10 @@ architecture-map { display: block; }
 .map-crumb { border: 0; padding: 2px 4px; background: none; color: #2563eb; cursor: pointer; font: inherit; }
 .map-crumb:not(:last-child)::after { content: " ›"; color: #888; }
 .map-crumb:disabled { color: #222; cursor: default; font-weight: 600; }
+.map-layers { display: flex; gap: 4px; font-size: 12px; }
+.map-layers[hidden] { display: none; }
+.map-layer { border: 1px solid #bbb; border-radius: 3px; padding: 1px 8px; background: #fff; color: #888; cursor: pointer; font: inherit; text-decoration: line-through; }
+.map-layer[aria-pressed="true"] { background: #eef2fa; border-color: #3b6fd8; color: #1f4fb3; text-decoration: none; }
 .map-message { color: #666; }
 .map-canvas { position: relative; width: max-content; }
 .map-overlay { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
@@ -16,6 +20,8 @@ architecture-map { display: block; }
 map-folder { display: block; }
 details.folder { border: 1px solid #bbb; border-radius: 6px; margin: 4px; padding: 2px 8px 6px; background: #fff; }
 details.folder > summary { position: relative; z-index: 2; width: fit-content; cursor: pointer; font-weight: 600; padding: 2px 0; }
+details.folder > summary.unfoldable { list-style: none; cursor: default; }
+details.folder > summary.unfoldable::-webkit-details-marker { display: none; }
 details.group { border-style: dashed; background: transparent; }
 details.module { border: 2px solid #3b6fd8; background: #f3f7ff; }
 details.module > summary { color: #1f4fb3; }

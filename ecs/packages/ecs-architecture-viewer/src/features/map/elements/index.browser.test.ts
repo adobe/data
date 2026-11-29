@@ -67,6 +67,22 @@ describe("architecture-map", () => {
     });
 });
 
+describe("architecture-map's layers", () => {
+    it("shows a toggle per layer, pressed while open, each dispatching layer-toggle with its name, not map-pin", () => {
+        const map = document.body.appendChild(document.createElement("architecture-map"));
+        expect(map.querySelector<HTMLElement>(".map-layers")?.hidden).toBe(true);
+        map.layers = [{ name: "model", open: true }, { name: "view", open: false }];
+        const toggles = [...map.querySelectorAll<HTMLButtonElement>(".map-layer")];
+        expect(toggles.map(toggle => [toggle.textContent, toggle.getAttribute("aria-pressed")])).toEqual([["model", "true"], ["view", "false"]]);
+        const layers: string[] = [];
+        map.addEventListener("layer-toggle", event => layers.push(event.detail.layer));
+        const seen = recorded("map-pin");
+        toggles[1]?.click();
+        expect(layers).toEqual(["view"]);
+        expect(seen).toEqual([]);
+    });
+});
+
 describe("map-folder", () => {
     it("opens and folds, holding what it's given, and dispatches folder-toggle only for a user's toggle", async () => {
         const folder = document.body.appendChild(document.createElement("map-folder"));
@@ -83,6 +99,21 @@ describe("map-folder", () => {
         await new Promise(resolve => setTimeout(resolve, 20));
         expect(folder.open).toBe(false);
         expect(seen).toEqual([{ type: "folder-toggle", target: folder }]);
+    });
+
+    it("neither opens nor folds while it isn't foldable", async () => {
+        const folder = document.body.appendChild(document.createElement("map-folder"));
+        expect(folder.foldable).toBe(true);
+        folder.foldable = false;
+        const seen = recorded("folder-toggle");
+        folder.summary.click();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect([folder.open, folder.summary.classList.contains("unfoldable")]).toEqual([false, true]);
+        expect(seen).toEqual([]);
+        folder.foldable = true;
+        folder.summary.click();
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(folder.open).toBe(true);
     });
 
     it("dispatches folder-focus from its heading's button while focusable, without folding", async () => {

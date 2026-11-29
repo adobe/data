@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
  * `<architecture-map>`: the page a map is drawn on. `heading` names it, `trail` lists the folders from the root to the
- * one shown, each a button, and `message` says why nothing is shown. What's drawn goes in `content`, and what's drawn
+ * one shown, each a button, `layers` lists the layers, each a toggle dispatching `layer-toggle` with its name, and
+ * `message` says why nothing is shown. What's drawn goes in `content`, and what's drawn
  * over it, in its coordinates, in `overlay`.
  *
  * Anything in it with a `place` attribute is a place: as the pointer enters one it dispatches `map-hover` from it, or
@@ -13,6 +14,7 @@ export class ArchitectureMap extends HTMLElement {
     #parts: Parts | null = null;
     #heading = "";
     #trail: readonly string[] = [];
+    #layers: readonly MapLayer[] = [];
     #message = "";
     #hovered: Element | null = null;
     #picked: Element | null = null;
@@ -47,6 +49,26 @@ export class ArchitectureMap extends HTMLElement {
             return crumb;
         }));
         nav.hidden = value.length < 2;
+    }
+
+    get layers(): readonly MapLayer[] {
+        return this.#layers;
+    }
+
+    set layers(value: readonly MapLayer[]) {
+        if (value.length === this.#layers.length && value.every((each, index) => each.name === this.#layers[index]?.name && each.open === this.#layers[index]?.open)) return;
+        this.#layers = value;
+        const bar = this.#built().layers;
+        bar.replaceChildren(...value.map(({ name, open }) => {
+            const toggle = document.createElement("button");
+            toggle.className = "map-layer";
+            toggle.textContent = name;
+            toggle.dataset["layer"] = name;
+            toggle.setAttribute("aria-pressed", String(open));
+            toggle.title = open ? `Fold every ${name} folder` : `Open every ${name} folder`;
+            return toggle;
+        }));
+        bar.hidden = value.length === 0;
     }
 
     get message(): string {
@@ -93,6 +115,9 @@ export class ArchitectureMap extends HTMLElement {
         const trail = header.appendChild(document.createElement("nav"));
         trail.className = "map-trail";
         trail.hidden = true;
+        const layers = header.appendChild(document.createElement("nav"));
+        layers.className = "map-layers";
+        layers.hidden = true;
         const message = this.appendChild(document.createElement("p"));
         message.className = "map-message";
         message.hidden = true;
@@ -102,22 +127,26 @@ export class ArchitectureMap extends HTMLElement {
         content.className = "map-content";
         const overlay = canvas.appendChild(document.createElement("div"));
         overlay.className = "map-overlay";
-        this.#parts = { heading, trail, message, content, overlay };
-        this.#listen(trail);
+        this.#parts = { heading, trail, layers, message, content, overlay };
+        this.#listen(trail, layers);
         return this.#parts;
     }
 
-    #listen(trail: HTMLElement): void {
+    #listen(trail: HTMLElement, layers: HTMLElement): void {
         this.addEventListener("mouseover", event => this.#hover(placeOf(event.target)));
         this.addEventListener("mouseleave", () => this.#hover(null));
         this.addEventListener("click", event => {
-            if (event.target instanceof Node && trail.contains(event.target)) return;
+            if (event.target instanceof Node && (trail.contains(event.target) || layers.contains(event.target))) return;
             this.#picked = placeOf(event.target);
             dispatch(this.#picked ?? this, "map-pin");
         });
         trail.addEventListener("click", event => {
             const crumb = event.target instanceof Element ? event.target.closest(".map-crumb") : null;
             if (crumb !== null) dispatch(crumb, "map-crumb");
+        });
+        layers.addEventListener("click", event => {
+            const layer = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>(".map-layer")?.dataset["layer"] : undefined;
+            if (layer !== undefined) this.dispatchEvent(new CustomEvent("layer-toggle", { detail: { layer }, bubbles: true }));
         });
     }
 
@@ -128,7 +157,10 @@ export class ArchitectureMap extends HTMLElement {
     }
 }
 
-type Parts = { readonly heading: HTMLElement; readonly trail: HTMLElement; readonly message: HTMLElement; readonly content: HTMLElement; readonly overlay: HTMLElement };
+/** A layer's toggle: its name, and whether its folders are open. */
+type MapLayer = { readonly name: string; readonly open: boolean };
+
+type Parts = { readonly heading: HTMLElement; readonly trail: HTMLElement; readonly layers: HTMLElement; readonly message: HTMLElement; readonly content: HTMLElement; readonly overlay: HTMLElement };
 
 /** The place an event's target is in, or null. */
 const placeOf = (target: EventTarget | null): Element | null => target instanceof Element ? target.closest("[place]") : null;
@@ -141,6 +173,7 @@ type ArchitectureMapEvents = {
     readonly "map-hover": CustomEvent<null>;
     readonly "map-pin": CustomEvent<null>;
     readonly "map-crumb": CustomEvent<null>;
+    readonly "layer-toggle": CustomEvent<{ readonly layer: string }>;
 };
 
 declare global {

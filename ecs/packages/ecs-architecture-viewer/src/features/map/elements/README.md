@@ -1,0 +1,5 @@
+# elements
+
+The map's elements, which know nothing of the ECS: `<architecture-map>`, the page a map is drawn on, which turns the
+pointer over its places into `map-hover` and `map-pin`; `<map-folder>`, a folder that opens and folds; `<map-box>`, a
+bordered box; and `<map-row>`, a line of a box, with ports where links join it.

@@ -33,6 +33,7 @@ export type MapNode = {
     readonly writes?: readonly string[];
     readonly adds?: readonly string[];
     readonly removes?: readonly string[];
+    readonly deletes?: readonly string[];
     /** An element's tag and the element it extends. */
     readonly tag?: string;
     readonly extends?: string;

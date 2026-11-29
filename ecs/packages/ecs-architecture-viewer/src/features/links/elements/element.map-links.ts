@@ -3,11 +3,12 @@ import { pathOf } from "./element.map-links/function.path-of.js";
 
 /**
  * `<map-links>`: lines drawn over a map, each through its `points`, styled by its `kind`: a read, a write, an add, a
- * remove, an event reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are
+ * remove, a delete, an event reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are
  * circles on boxes' borders that links pass through, an input on the `left` side, an output on the `right`, colored as
  * what they serve and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
  * hold `hot` are drawn thick, in front; so are those within a few pixels of the pointer while it's on a link, every
- * link stacked there, and a port's links while it's on the port.
+ * link stacked there, and a port's links while it's on the port; and a moment after, beside the pointer, a small tip
+ * lists what those links are, their `labels`, each once.
  */
 export class MapLinks extends HTMLElement {
     #parts: Parts | null = null;
@@ -18,6 +19,11 @@ export class MapLinks extends HTMLElement {
     #stacked: readonly number[] = [];
     #width = 0;
     #height = 0;
+    #tipTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+
+    disconnectedCallback(): void {
+        clearTimeout(this.#tipTimer);
+    }
 
     get links(): readonly Link[] {
         return this.#links;
@@ -120,14 +126,22 @@ export class MapLinks extends HTMLElement {
         front.setAttribute("class", "links front");
         const ports = this.appendChild(document.createElementNS(svg, "svg"));
         ports.setAttribute("class", "links ports");
+        const tip = this.appendChild(document.createElement("div"));
+        tip.className = "link-tip";
+        tip.hidden = true;
         back.addEventListener("mousemove", event => this.#stack(event));
         back.addEventListener("mouseleave", () => this.#stack(null));
         ports.addEventListener("mouseover", event => {
             const index = event.target instanceof SVGElement ? event.target.dataset["port"] : undefined;
-            this.#show(index === undefined ? [] : this.#ports[Number(index)]?.links ?? []);
+            const links = index === undefined ? [] : this.#ports[Number(index)]?.links ?? [];
+            this.#show(links);
+            this.#tell(links, event);
         });
-        ports.addEventListener("mouseout", () => this.#show([]));
-        this.#parts = { back, front, ports };
+        ports.addEventListener("mouseout", () => {
+            this.#show([]);
+            this.#tell([], null);
+        });
+        this.#parts = { back, front, ports, tip };
         return this.#parts;
     }
 
@@ -135,7 +149,29 @@ export class MapLinks extends HTMLElement {
     #stack(event: MouseEvent | null): void {
         const box = this.#built().back.getBoundingClientRect();
         const x = event === null ? NaN : event.clientX - box.left, y = event === null ? NaN : event.clientY - box.top;
-        this.#show(this.#links.flatMap((link, index) => passesNear(link.points, x, y) ? [index] : []));
+        const stacked = this.#links.flatMap((link, index) => passesNear(link.points, x, y) ? [index] : []);
+        this.#show(stacked);
+        this.#tell(stacked, event);
+    }
+
+    /** Lists what the links `shown` are beside the pointer at `at`, at once while the tip shows, else after `tipDelay`; none hides it. */
+    #tell(shown: readonly number[], at: MouseEvent | null): void {
+        clearTimeout(this.#tipTimer);
+        const { tip } = this.#built();
+        const labels = [...new Set(shown.flatMap(index => this.#links[index]?.labels ?? []))];
+        if (labels.length === 0 || at === null) {
+            tip.hidden = true;
+            return;
+        }
+        const { clientX, clientY } = at;
+        const place = (): void => {
+            tip.textContent = labels.join("\n");
+            tip.hidden = false;
+            tip.style.left = `${Math.min(clientX + tipGap, innerWidth - tip.offsetWidth - tipGap)}px`;
+            tip.style.top = `${clientY + tipGap + tip.offsetHeight > innerHeight ? clientY - tipGap - tip.offsetHeight : clientY + tipGap}px`;
+        };
+        if (tip.hidden) this.#tipTimer = setTimeout(place, tipDelay);
+        else place();
     }
 
     /** Brings `stacked` to the front, or the hot group's where it's empty. */
@@ -147,6 +183,12 @@ export class MapLinks extends HTMLElement {
 }
 
 const svg = "http://www.w3.org/2000/svg";
+
+/** How long the pointer is on a link before its tip shows. */
+const tipDelay = 100;
+
+/** How far from the pointer a link's tip shows. */
+const tipGap = 12;
 
 /** How near the pointer a link is stacked with the one under it. */
 const reach = 8;
@@ -160,12 +202,13 @@ const passesNear = (points: readonly Point[], x: number, y: number): boolean => 
 
 type Point = { readonly x: number; readonly y: number };
 
-/** A link: its path, how it's styled, and the groups it's in, which `hot` names. */
+/** A link: its path, how it's styled, the groups it's in, which `hot` names, and what it is, `source verb target`, each connection it draws. */
 type Link = {
     readonly points: readonly Point[];
-    readonly kind: "read" | "write" | "add" | "remove" | "event" | "runs";
+    readonly kind: "read" | "write" | "add" | "remove" | "delete" | "event" | "runs";
     readonly violation: boolean;
     readonly groups: readonly string[];
+    readonly labels: readonly string[];
 };
 
 /** A port on a box's border: where it is, its side, what it serves, whether it's closed, and the links through it. */
@@ -178,7 +221,7 @@ type Port = {
     readonly links: readonly number[];
 };
 
-type Parts = { readonly back: SVGSVGElement; readonly front: SVGSVGElement; readonly ports: SVGSVGElement };
+type Parts = { readonly back: SVGSVGElement; readonly front: SVGSVGElement; readonly ports: SVGSVGElement; readonly tip: HTMLElement };
 
 declare global {
     interface HTMLElementTagNameMap {

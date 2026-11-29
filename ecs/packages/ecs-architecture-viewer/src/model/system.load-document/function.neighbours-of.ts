@@ -22,7 +22,7 @@ export const neighboursOf = (nodes: readonly MapNode[]): ReadonlyMap<string, rea
 
 /** The ids a node refers to: what a system uses and its group's members, what an element extends, what a connect defines and connects, an elements constant's elements, and a listener's events and systems. */
 const referencesOf = (each: MapNode): readonly string[] => [
-    ...each.group ?? [], ...each.reads ?? [], ...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? [],
+    ...each.group ?? [], ...each.reads ?? [], ...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? [], ...each.deletes ?? [],
     ...each.extends === undefined ? [] : [each.extends],
     ...each.defines ?? [], ...each.connects ?? [], ...each.tags ?? [],
     ...each.events ?? [], ...(each.calls ?? []).map(call => call.system),

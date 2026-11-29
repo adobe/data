@@ -10,7 +10,7 @@ import type { RowPart } from "./type.row-part.js";
 /**
  * A system in its own box: its name, its input, a named type by its name, else its fields, what its query matches and a
  * group's members. What it reads
- * joins it on the left; what it writes, adds and removes leaves it on the right.
+ * joins it on the left; what it writes, adds, removes and deletes leaves it on the right.
  */
 export const drawSystem = (drawing: Drawing, system: MapNode): MapBox => {
     const box = document.createElement("map-box");

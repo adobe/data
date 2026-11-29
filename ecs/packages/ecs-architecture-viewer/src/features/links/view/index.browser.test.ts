@@ -126,6 +126,34 @@ describe("linksView", () => {
         expect(document.querySelectorAll("svg.ports circle")).toHaveLength(ports.length);
     });
 
+    it("draws what a system deletes red, from its output into the deleted component's input, and says so", async () => {
+        const moveTodo = "system:features/todos/model/system.move-todo.ts#moveTodo", done = "component:features/todos/model/component.done.ts#done";
+        const system = todosDocument.nodes[moveTodo];
+        if (system?.kind !== "system") throw new Error("No moveTodo.");
+        const deleting: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [moveTodo]: { ...system, deletes: [done] } } };
+        await using _map = await mapWith(deleting, [mapModel, mapView, linksView]);
+        const layer = document.querySelector("map-links");
+        const deleted = (layer?.links ?? []).filter(link => link.kind === "delete");
+        expect(deleted.map(link => link.labels)).toEqual([["moveTodo deletes done"]]);
+        const path = document.querySelector("svg.links:not(.front) > g.delete > .line");
+        expect(getComputedStyle(path ?? document.body).stroke).toBe("rgb(198, 40, 40)");
+        const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+        const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...document.querySelectorAll("map-row")].find(each => each.textContent?.startsWith(text));
+        const input = row("done :")?.portAt("left").getBoundingClientRect(), output = row("moveTodo")?.portAt("right").getBoundingClientRect();
+        const end = deleted[0]?.points.at(-1), start = deleted[0]?.points[0];
+        expect(end?.x).toBe(Math.round((input?.left ?? 0) - origin.left));
+        expect(start?.x).toBe(Math.round((output?.right ?? 0) - origin.left));
+    });
+
+    it("says what each link is: what reads, writes, adds, fires and calls what", async () => {
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        const labels = (document.querySelector("map-links")?.links ?? []).flatMap(link => link.labels);
+        expect(labels).toEqual(expect.arrayContaining([
+            "countShown reads label", "countShown writes shown", "addTodo adds done",
+            "todo-add fires → todosView todo-add listener", "todosView todo-add listener calls addTodo",
+        ]));
+    });
+
     it("draws a port's links in front while the pointer is on it", async () => {
         await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
         const layer = document.querySelector("map-links");

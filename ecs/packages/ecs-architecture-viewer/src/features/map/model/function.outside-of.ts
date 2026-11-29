@@ -16,7 +16,7 @@ export const outsideOf = (nodes: readonly MapNode[], inside: ReadonlySet<string>
     };
     for (const each of nodes) {
         for (const id of each.reads ?? []) link(id, each.id);
-        for (const id of [...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? []]) link(each.id, id);
+        for (const id of [...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? [], ...each.deletes ?? []]) link(each.id, id);
         for (const id of each.events ?? []) link(id, each.id);
         for (const call of each.calls ?? []) link(each.id, call.system);
     }

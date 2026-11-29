@@ -21,7 +21,7 @@ import { wallOf } from "./system.draw-links/function.wall-of.js";
 /**
  * Draws the links between the map's places, at 90 degrees around its boxes, as it's drawn and as its layout changes:
  * from the read port of what each system reads to its own, and from its write port to the write port of what it
- * writes, adds and removes; and from each element's event of a listener's name to the listener, and from the listener
+ * writes, adds, removes and deletes; and from each element's event of a listener's name to the listener, and from the listener
  * to each system it runs. Each leaves its source's right side and enters its target's left. A link crossing the border
  * of a layer holding an end passes through a port on it, `segmentsOf` placing them; walled in by the layers, it's
  * routed inside them and between them. An end folded away joins the heading of the folder hiding it, or its layer's
@@ -112,8 +112,23 @@ export const drawLinks: System = System.create({
         for (let at = id; at !== undefined; at = lookup.byId(at)?.[node].parent) if (at.startsWith("folder:")) return at;
         return "folder:.";
     };
-    const links = new Map<string, { from: LayoutEnd<PortStyle>; to: LayoutEnd<PortStyle>; kind: MapLinks["links"][number]["kind"]; violation: boolean; groups: Set<string> }>();
-    const join = (from: Target, to: Target, kind: MapLinks["links"][number]["kind"], violation: boolean, groups: readonly Entity[]): void => {
+    /** What a link's tip calls a node: a listener by its plugin and event, an element's property by its tag. */
+    const nameOf = (entity: Entity): string => {
+        const facts = lookup.nodes(entity)?.[node];
+        if (facts === undefined) return "";
+        const parent = facts.parent === undefined ? undefined : lookup.byId(facts.parent)?.[node];
+        if (facts.kind === "listener") {
+            let plugin = parent;
+            while (plugin !== undefined && plugin.kind !== "plugin") plugin = plugin.parent === undefined ? undefined : lookup.byId(plugin.parent)?.[node];
+            return `${plugin?.name ?? parent?.name ?? ""} ${facts.name} listener`.trim();
+        }
+        if (facts.kind === "property" && parent !== undefined) return `${parent.tag === undefined ? parent.name : `<${parent.tag}>`}.${facts.name}`;
+        return facts.name;
+    };
+    const links = new Map<string, {
+        from: LayoutEnd<PortStyle>; to: LayoutEnd<PortStyle>; kind: MapLinks["links"][number]["kind"]; violation: boolean; groups: Set<string>; labels: Set<string>;
+    }>();
+    const join = (from: Target, to: Target, kind: MapLinks["links"][number]["kind"], violation: boolean, groups: readonly Entity[], label: string): void => {
         // Stubs of what's outside a folder shown alone link only to what's inside it.
         if (isStub(from.element) && isStub(to.element)) return;
         // A link within the layer showing what's hidden in it is the layer's own.
@@ -123,9 +138,10 @@ export const drawLinks: System = System.create({
         if (found !== undefined) {
             found.violation ||= violation;
             for (const each of groups) found.groups.add(String(each));
+            found.labels.add(label);
             return;
         }
-        links.set(key, { from: endOf(from, "right"), to: endOf(to, "left"), kind, violation, groups: new Set(groups.map(String)) });
+        links.set(key, { from: endOf(from, "right"), to: endOf(to, "left"), kind, violation, groups: new Set(groups.map(String)), labels: new Set([label]) });
     };
     for (const [entity] of shown) {
         const facts = lookup.nodes(entity)?.[node];
@@ -133,7 +149,7 @@ export const drawLinks: System = System.create({
         if (facts === undefined || own === null) continue;
         if (facts.kind === "system") {
             const module = folderOf(facts.id);
-            for (const kind of ["read", "write", "add", "remove"] as const) {
+            for (const kind of ["read", "write", "add", "remove", "delete"] as const) {
                 for (const id of facts[`${kind}s`] ?? []) {
                     const target = entityOf(id), end = targetOf(target);
                     const used = target === undefined ? undefined : lookup.nodes(target)?.[node];
@@ -141,19 +157,20 @@ export const drawLinks: System = System.create({
                     const owner = folderOf(used.parent), access = used.public ?? true;
                     const outside = owner !== module && !module.startsWith(`${owner}/`);
                     const allowed = access === true || (kind === "read" ? access === "read" : access === "write");
-                    if (kind === "read") join(end, own, kind, outside && !allowed, [entity, target]);
-                    else join(own, end, kind, outside && !allowed, [entity, target]);
+                    const label = `${nameOf(entity)} ${verbs[kind]} ${nameOf(target)}`;
+                    if (kind === "read") join(end, own, kind, outside && !allowed, [entity, target], label);
+                    else join(own, end, kind, outside && !allowed, [entity, target], label);
                 }
             }
         }
         if (facts.kind === "listener") {
             for (const id of facts.events ?? []) {
                 const target = entityOf(id), end = targetOf(target);
-                if (end !== null && target !== undefined) join(end, own, "event", false, [entity, target]);
+                if (end !== null && target !== undefined) join(end, own, "event", false, [entity, target], `${nameOf(target)} fires → ${nameOf(entity)}`);
             }
             for (const call of facts.calls ?? []) {
                 const target = entityOf(call.system), end = targetOf(target);
-                if (end !== null && target !== undefined) join(own, end, "runs", false, [entity, target]);
+                if (end !== null && target !== undefined) join(own, end, "runs", false, [entity, target], `${nameOf(entity)} calls ${nameOf(target)}`);
             }
         }
     }
@@ -186,7 +203,7 @@ export const drawLinks: System = System.create({
         if (chain === null || chain === undefined) return [];
         kept.set(index, kept.size);
         const points = chain.flatMap(segment => route(segment.from, segment.to));
-        return [{ points, kind: link.kind, violation: link.violation, groups: [...link.groups] }];
+        return [{ points, kind: link.kind, violation: link.violation, groups: [...link.groups], labels: [...link.labels] }];
     });
     layer.width = map.content.scrollWidth;
     layer.height = map.content.scrollHeight;
@@ -196,6 +213,9 @@ export const drawLinks: System = System.create({
         links: port.links.flatMap(index => kept.get(index) ?? []),
     }));
 });
+
+/** What a system does to what it uses, in a link's tip. */
+const verbs = { read: "reads", write: "writes", add: "adds", remove: "removes", delete: "deletes" } as const;
 
 /** The boxes links go around: the rest, plugins and connects, they run inside. */
 const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "element", "system", "outside"]);

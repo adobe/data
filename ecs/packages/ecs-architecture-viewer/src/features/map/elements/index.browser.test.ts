@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import "../../main/view/viewer.css";
 import { afterEach, describe, expect, it } from "vitest";
 import { define } from "../../../view/index.js";
 import { mapElements } from "./index.js";
@@ -149,5 +150,22 @@ describe("map-row and map-box", () => {
         expect(line.firstElementChild).toBe(line.portAt("left"));
         expect(line.lastElementChild).toBe(line.portAt("right"));
         expect(row([{ text: "defines" }], "text").hasAttribute("place")).toBe(false);
+    });
+
+    it("stripe every other row of a box listing rows with ports, across the box, but its heading", () => {
+        const box = document.body.appendChild(document.createElement("map-box"));
+        box.variant = "element";
+        const lines = [row([{ text: "<todo-list>", style: "tag" }], "heading"), ...["create", "overscan", "count", "todo-move : CustomEvent<{ item: HTMLElement }>"]
+            .map(text => row([{ text, style: "name" }], "declaration"))];
+        box.append(...lines);
+        const striped = lines.map(line => getComputedStyle(line).backgroundColor !== "rgba(0, 0, 0, 0)");
+        expect(striped).toEqual([false, false, true, false, true]);
+        // Across the box's padding, to its border: the row's own width, and as far again each side.
+        expect(getComputedStyle(lines[2] ?? box).boxShadow).toContain("-8px 0px 0px");
+        expect(lines[2]?.getBoundingClientRect().width).toBe(lines[1]?.getBoundingClientRect().width);
+        const system = document.body.appendChild(document.createElement("map-box"));
+        system.variant = "system";
+        const own = system.appendChild(row([{ text: "a" }], "system")), next = system.appendChild(row([{ text: "b" }], "system"));
+        expect([own, next].map(line => getComputedStyle(line).backgroundColor)).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
     });
 });

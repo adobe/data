@@ -17,7 +17,7 @@ type BuildUsed = {
     readonly resources: Access | null;
     readonly lookups: ReadonlyMap<string, ReadonlySet<string> | null> | null;
     readonly up: ReadonlySet<string> | null;
-    readonly commands: { readonly spawn: ReadonlySet<string>; readonly add: ReadonlySet<string>; readonly remove: ReadonlySet<string> } | null;
+    readonly commands: { readonly spawn: ReadonlySet<string>; readonly add: ReadonlySet<string>; readonly remove: ReadonlySet<string>; readonly despawn: boolean } | null;
 };
 type Internals = {
     readonly usedBy: (declaration: Node, body: Node, module: unknown, positions: unknown) => BuildUsed;
@@ -78,6 +78,7 @@ export const loadBuildAccess = async (): Promise<AccessOf | undefined> => {
             write: all(used.query?.write, used.query?.mutate, used.resources?.write, used.resources?.reduce),
             add: all(used.commands?.spawn, used.commands?.add),
             remove: all(used.commands?.remove),
+            despawns: used.commands?.despawn ?? false,
         };
         return result;
     };

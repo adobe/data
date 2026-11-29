@@ -42,7 +42,7 @@ describe('architectureOf', () => {
     });
 
     it('lists systems, how each runs, what it matches and uses, its group\'s members and its input\'s fields', async () => {
-        const accessOf: AccessOf = () => ({ read: ['velocity'], write: ['position'], add: [], remove: [] });
+        const accessOf: AccessOf = () => ({ read: ['velocity'], write: ['position'], add: [], remove: [], despawns: false });
         const document = await architectureOf({
             'model/index.ts': "export * from './component.position.js';\nexport * from './system.move.js';\n",
             'model/component.position.ts': component('position', 'number'),
@@ -59,11 +59,67 @@ describe('architectureOf', () => {
         expect(move).toMatchObject({
             kind: 'system', name: 'move', parent: 'folder:model', runs: 'gpu kernel', doc: 'Moves.', line: 4, file: 'model/system.move.ts',
             query: { with: ['position'], not: ['hidden'], where: false },
-            reads: [], writes: ['component:model/component.position.ts#position'], adds: [], removes: [],
+            reads: [], writes: ['component:model/component.position.ts#position'], adds: [], removes: [], deletes: [],
         });
         expect(factsOf(document, 'system:model/system.move.ts#spawn')).toMatchObject({ runs: 'system', input: ['field:model/system.move.ts#spawn.count'] });
         expect(factsOf(document, 'field:model/system.move.ts#spawn.count')).toEqual({ kind: 'field', name: 'count', parent: 'system:model/system.move.ts#spawn', type: 'number' });
         expect(factsOf(document, 'system:model/system.move.ts#frame')).toMatchObject({ runs: 'group', group: ['system:model/system.move.ts#move', 'system:model/system.move.ts#spawn'] });
+    });
+
+    it('lists the components of the entities a system deletes, by the query it finds them by', async () => {
+        const accessOf: AccessOf = () => ({ read: [], write: [], add: [], remove: [], despawns: true });
+        const document = await architectureOf({
+            'model/index.ts': [
+                "export * from './component.todo.js';", "export * from './component.done.js';", "export * from './index.by-done.js';",
+                "export * from './system.delete-todo.js';", "export * from './system.clear-done.js';", "export * from './system.bury.js';",
+                "export * from './system.sweep.js';",
+            ].join('\n'),
+            'model/component.todo.ts': component('todo', 'true'),
+            'model/component.done.ts': component('done', 'boolean'),
+            'model/index.by-done.ts': [
+                "import { Index, Query } from '@adobe/ecs';", "import { done } from './component.done.js';", "import { todo } from './component.todo.js';",
+                "export const byDone = Index.create({ key: [done], query: Query.create({ with: [todo] }) });",
+            ].join('\n'),
+            // Its own query's: despawning the row it runs on.
+            'model/system.delete-todo.ts': [
+                "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';",
+                "export const deleteTodo = System.create({ target: 'entity', components: { query: Query.create({ with: [todo] }) } }, (row, { commands }) => {",
+                "    commands.despawn(row.entity);", "});",
+            ].join('\n'),
+            // A lookup's index's: despawning the rows a constant holds.
+            'model/system.clear-done.ts': [
+                "import { System } from '@adobe/ecs';", "import { byDone } from './index.by-done.js';",
+                "export const clearDone = System.create({ lookup: { byDone: { index: byDone } } }, ({ lookup, commands }) => {",
+                "    const found = lookup.byDone(true);", "    for (let i = 0; i < found.length; i++) commands.despawn(found.at(i).entity);", "});",
+            ].join('\n'),
+            // despawnWhere's, written in place and named.
+            'model/system.bury.ts': [
+                "import { Query, System } from '@adobe/ecs';", "import { done } from './component.done.js';",
+                "export const bury = System.create({}, ({ commands }) => { commands.despawnWhere(Query.create({ with: [done] })); });",
+            ].join('\n'),
+            'model/system.sweep.ts': [
+                "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';", "const all = Query.create({ with: [todo] });",
+                "export const sweep = System.create({}, ({ commands }) => { commands.despawnWhere(all); });",
+            ].join('\n'),
+        }, 'app', undefined, accessOf);
+        const todo = 'component:model/component.todo.ts#todo', done = 'component:model/component.done.ts#done';
+        expect(document.nodes['system:model/system.delete-todo.ts#deleteTodo']).toMatchObject({ deletes: [todo] });
+        expect(document.nodes['system:model/system.clear-done.ts#clearDone']).toMatchObject({ deletes: [todo] });
+        expect(document.nodes['system:model/system.bury.ts#bury']).toMatchObject({ deletes: [done] });
+        expect(document.nodes['system:model/system.sweep.ts#sweep']).toMatchObject({ deletes: [todo] });
+    });
+
+    it('lists no deletes for a system that despawns nothing', async () => {
+        const accessOf: AccessOf = () => ({ read: [], write: [], add: [], remove: [], despawns: false });
+        const document = await architectureOf({
+            'model/index.ts': "export * from './component.todo.js';\nexport * from './system.keep.js';\n",
+            'model/component.todo.ts': component('todo', 'true'),
+            'model/system.keep.ts': [
+                "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';",
+                "export const keep = System.create({ components: { query: Query.create({ with: [todo] }) } }, row => {});",
+            ].join('\n'),
+        }, 'app', undefined, accessOf);
+        expect(document.nodes['system:model/system.keep.ts#keep']).toMatchObject({ deletes: [] });
     });
 
     it('orders features by what they depend on, and a feature\'s layers model, elements, view', async () => {
@@ -84,7 +140,7 @@ describe('architectureOf', () => {
     });
 
     it('lists elements, their properties and events with detail fields, plugins, connects, definitions and listeners mapping event fields to inputs', async () => {
-        const accessOf: AccessOf = () => ({ read: [], write: [], add: [], remove: [] });
+        const accessOf: AccessOf = () => ({ read: [], write: [], add: [], remove: [], despawns: false });
         const document = await architectureOf({
             'elements/index.ts': "export * from './element.base-list.js';\nexport * from './element.todo-list.js';\nexport * from './elements.lists.js';\n",
             'elements/element.base-list.ts': [

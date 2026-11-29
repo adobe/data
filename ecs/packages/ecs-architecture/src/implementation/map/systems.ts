@@ -5,6 +5,8 @@ import type { Graph } from '../graph.js';
 import { fieldsOf, namedTypeOf, plain } from './types.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
+import { bindingOrigin } from '../check/systems.js';
+import { keysIn } from './keys.js';
 
 /** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
 export type KeysOf = (names: readonly string[]) => string[];
@@ -70,6 +72,70 @@ const propertiesUsedIn = (module: Module, node: Node): { readonly get: string[];
     return { get: [...get], set: [...set] };
 };
 
+/** The names a `Query.create({ with })` written in place lists with, or undefined for any other expression. */
+const withOf = (value: Node | undefined | null): string[] | undefined => {
+    if (value?.type !== 'CallExpression' || value.callee.type !== 'MemberExpression' || value.callee.property.type !== 'Identifier' || value.callee.property.name !== 'create') return undefined;
+    const argument = value.arguments[0];
+    const found = argument?.type === 'ObjectExpression' ? propertyOf(argument, 'with') : undefined;
+    return found?.type === 'ArrayExpression' ? found.elements.flatMap(element => element?.type === 'Identifier' ? [element.name] : []) : undefined;
+};
+
+/** The keys, by `file#name`, a query `name` bound in `file` matches with, the query of an index `name` too. */
+const queryKeys = (graph: Graph, file: string, name: string): string[] => {
+    const origin = bindingOrigin(graph, file, name);
+    const init = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name)?.init;
+    if (origin === undefined || init === undefined || init === null) return [];
+    const argument = init.type === 'CallExpression' ? init.arguments[0] : undefined;
+    const indexed = argument?.type === 'ObjectExpression' ? propertyOf(argument, 'query') : undefined;
+    const names = withOf(init) ?? withOf(indexed);
+    if (names !== undefined) return keysIn(graph)(origin.file)(names);
+    return indexed?.type === 'Identifier' ? queryKeys(graph, origin.file, indexed.name) : [];
+};
+
+/**
+ * The keys, by `file#name`, of the entities a system despawns, by the query they're found by: `despawnWhere`'s own;
+ * for `despawn`, the lookup whose rows it despawns, followed through the constants holding them, else the system's
+ * own query.
+ */
+const deletedBy = (graph: Graph, file: string, call: ESTree.CallExpression, declaration: ObjectExpression | undefined, match: Expression | undefined): string[] => {
+    const module = graph.moduleOf(file);
+    const keysOf = keysIn(graph)(file);
+    const lookups = declaration === undefined ? undefined : propertyOf(declaration, 'lookup');
+    const constants = new Map<string, Node>();
+    walk(module, node => {
+        if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init !== null && node.init !== undefined) constants.set(node.id.name, node.init);
+    }, call);
+    /** The keys a query or an index, written in place or named, matches with. */
+    const matched = (value: Node | undefined): string[] => {
+        if (value === undefined) return [];
+        const names = withOf(value);
+        if (names !== undefined) return keysOf(names);
+        return value.type === 'Identifier' ? queryKeys(graph, file, value.name) : [];
+    };
+    /** The keys of the lookup an expression's rows come from, through members, calls of them and constants. */
+    const lookedUp = (value: Node | undefined, depth: number): string[] | undefined => {
+        if (value === undefined || depth > 8) return undefined;
+        if (value.type === 'MemberExpression') return lookedUp(value.object, depth + 1);
+        if (value.type === 'Identifier') return lookedUp(constants.get(value.name), depth + 1);
+        if (value.type !== 'CallExpression') return undefined;
+        const callee = value.callee;
+        if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier' && textOf(module, callee.object).endsWith('lookup') && lookups?.type === 'ObjectExpression') {
+            const lookup = propertyOf(lookups, callee.property.name);
+            if (lookup?.type !== 'ObjectExpression') return undefined;
+            return matched(propertyOf(lookup, 'query') ?? propertyOf(lookup, 'index'));
+        }
+        return callee.type === 'MemberExpression' ? lookedUp(callee.object, depth + 1) : undefined;
+    };
+    const deleted = new Set<string>();
+    walk(module, node => {
+        if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.property.type !== 'Identifier') return;
+        const command = node.callee.property.name, target = node.arguments[0];
+        if (command === 'despawnWhere') for (const key of matched(target)) deleted.add(key);
+        if (command === 'despawn') for (const key of lookedUp(target, 0) ?? matched(match)) deleted.add(key);
+    }, call);
+    return [...deleted];
+};
+
 /** The system a variable declares, made by a call of `System.create`, `render`, `entered`, `exited` or `changes`; undefined for anything else. */
 export const systemAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary | undefined => {
     const module = graph.moduleOf(file);
@@ -100,7 +166,10 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
         ...(named === undefined ? {} : { expanded: named.expanded }),
         ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(graph, file, input.members) } : named === undefined ? {} : { fields: named.fields }),
         ...(used === undefined || keysOf === undefined ? {} : {
-            access: { read: [...keysOf(used.read), ...gets], write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
+            access: {
+                read: [...keysOf(used.read), ...gets], write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove),
+                delete: used.despawns ? deletedBy(graph, file, call, declaration, match) : [],
+            },
         }),
         file,
     };

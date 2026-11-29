@@ -58,11 +58,15 @@ export type SystemNode = Common & {
     readonly expanded?: string;
     /** The fields of its input, when its type is an object type, written in place or named. */
     readonly input?: readonly NodeId[];
-    /** The components, resources and element properties its body reads, writes, adds and removes, as the build infers it. */
+    /**
+     * The components, resources and element properties its body reads, writes, adds and removes, as the build infers it;
+     * and the components of the entities it deletes, despawning them: what the query they're found by matches with.
+     */
     readonly reads?: readonly NodeId[];
     readonly writes?: readonly NodeId[];
     readonly adds?: readonly NodeId[];
     readonly removes?: readonly NodeId[];
+    readonly deletes?: readonly NodeId[];
 };
 
 /** A custom element a module exports. */
@@ -179,6 +183,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
             ...(input === undefined ? {} : { input }),
             ...(access === undefined ? {} : {
                 reads: access.read.flatMap(referenceOf), writes: access.write.flatMap(referenceOf), adds: access.add.flatMap(referenceOf), removes: access.remove.flatMap(referenceOf),
+                deletes: access.delete.flatMap(referenceOf),
             }),
         };
     };

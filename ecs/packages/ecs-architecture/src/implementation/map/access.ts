@@ -1,12 +1,16 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 
-/** What a system's body reads, writes, adds and removes, by the module-scope names of the keys and lists of keys it uses. */
+/**
+ * What a system's body reads, writes, adds and removes, by the module-scope names of the keys and lists of keys it uses,
+ * and whether it despawns entities.
+ */
 export type Used = {
     readonly read: readonly string[];
     readonly write: readonly string[];
     readonly add: readonly string[];
     readonly remove: readonly string[];
+    readonly despawns: boolean;
 };
 
 /**

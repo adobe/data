@@ -105,7 +105,10 @@ export type SystemSummary = {
      * What its body reads, writes, adds and removes, as the build infers it: each a declaration by `file#name`, a list
      * of keys standing for its keys. Left out where the build can't tell.
      */
-    readonly access?: { readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[] };
+    readonly access?: {
+        readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[];
+        readonly delete: readonly string[];
+    };
     /** The type of the input it's run with, as written, without `readonly`, and its expansion where it names an object type of the app. */
     readonly input?: string;
     readonly expanded?: string;

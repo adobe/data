@@ -2,7 +2,9 @@
 /**
  * `<map-folder>`: a folder, which opens and folds: `heading` names it and `variant` says what it is, a `group` of
  * folders, a `module` or the `modules` inside one. `open` opens it; a user opens and folds it too, which dispatches
- * `folder-toggle`. While `focusable`, its heading has a button dispatching `folder-focus`. What it holds goes in `body`.
+ * `folder-toggle`. While `focusable`, its heading has a button dispatching `folder-focus`. While `expandable`, a
+ * feature with sub-features, its heading has a button showing whether they're `expanded`, dispatching `feature-expand`.
+ * What it holds goes in `body`.
  */
 export class MapFolder extends HTMLElement {
     #parts: Parts | null = null;
@@ -41,6 +43,25 @@ export class MapFolder extends HTMLElement {
         this.#built().focus.hidden = !value;
     }
 
+    get expandable(): boolean {
+        return !this.#built().expand.hidden;
+    }
+
+    set expandable(value: boolean) {
+        this.#built().expand.hidden = !value;
+    }
+
+    get expanded(): boolean {
+        return this.#built().expand.getAttribute("aria-expanded") === "true";
+    }
+
+    set expanded(value: boolean) {
+        const { expand } = this.#built();
+        expand.setAttribute("aria-expanded", String(value));
+        expand.textContent = value ? "⊟" : "⊞";
+        expand.title = value ? "Hide its sub-features" : "Show its sub-features";
+    }
+
     /** What it holds. */
     get body(): HTMLElement {
         return this.#built().body;
@@ -61,6 +82,9 @@ export class MapFolder extends HTMLElement {
         details.className = "folder group";
         const summary = details.appendChild(document.createElement("summary"));
         const name = summary.appendChild(document.createElement("span"));
+        const expand = summary.appendChild(document.createElement("button"));
+        expand.className = "folder-expand";
+        expand.hidden = true;
         name.className = "folder-name";
         const focus = summary.appendChild(document.createElement("button"));
         focus.className = "folder-focus";
@@ -69,6 +93,10 @@ export class MapFolder extends HTMLElement {
         focus.hidden = true;
         const body = details.appendChild(document.createElement("div"));
         body.className = "folder-body";
+        expand.addEventListener("click", event => {
+            event.preventDefault();
+            this.dispatchEvent(new CustomEvent("feature-expand", { detail: null, bubbles: true }));
+        });
         focus.addEventListener("click", event => {
             // The button is in the heading, whose clicks fold the folder.
             event.preventDefault();
@@ -79,7 +107,8 @@ export class MapFolder extends HTMLElement {
             this.#open = details.open;
             this.dispatchEvent(new CustomEvent("folder-toggle", { detail: null, bubbles: true }));
         });
-        this.#parts = { details, summary, name, focus, body };
+        this.#parts = { details, summary, name, expand, focus, body };
+        this.expanded = false;
         return this.#parts;
     }
 }
@@ -87,11 +116,12 @@ export class MapFolder extends HTMLElement {
 /** What a folder is: a group of folders, a module, or the modules inside one. */
 type MapFolderVariant = "group" | "module" | "modules";
 
-type Parts = { readonly details: HTMLDetailsElement; readonly summary: HTMLElement; readonly name: HTMLElement; readonly focus: HTMLButtonElement; readonly body: HTMLElement };
+type Parts = { readonly details: HTMLDetailsElement; readonly summary: HTMLElement; readonly name: HTMLElement; readonly expand: HTMLButtonElement; readonly focus: HTMLButtonElement; readonly body: HTMLElement };
 
 type MapFolderEvents = {
     readonly "folder-focus": CustomEvent<null>;
     readonly "folder-toggle": CustomEvent<null>;
+    readonly "feature-expand": CustomEvent<null>;
 };
 
 declare global {

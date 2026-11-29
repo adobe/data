@@ -6,6 +6,7 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { byNodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
+import { mapModel, toggleFeature } from "../../map/model/index.js";
 import { mapView } from "../../map/view/index.js";
 import { hover } from "../../related/model/index.js";
 import { linksView } from "./index.js";
@@ -21,14 +22,49 @@ const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNode
 
 describe("linksView", () => {
     it("draws each system's reads, writes and adds, and each listener's event and runs", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
         // addTodo adds label and done; countShown reads them and writes shown; renderRows reads them and writes a row's
-        // label; todo-add and todo-delete reach their listeners, the first running addTodo.
-        expect(kinds()).toEqual(["add", "add", "event", "event", "read", "read", "read", "read", "runs", "write", "write"]);
+        // label; todo-add and todo-delete reach their listeners, the first running addTodo. Of the collapsed
+        // sub-features, from their layers in todos': bindCompletion reads done and writes the toggle's checked;
+        // todo-toggle-all reaches its listener, which runs toggleAll; fetchTodos, in todos itself, reads filter and adds
+        // label. toggleAll reading and writing done is the model's own.
+        expect(kinds()).toEqual([
+            "add", "add", "add", "event", "event", "event", "read", "read", "read", "read", "read", "read", "runs", "runs", "write", "write", "write",
+        ]);
+    });
+
+    it("ends a link hidden in a collapsed sub-feature on the layer showing it, drawing links sharing both ends as one", async () => {
+        const completion = `${app}/features/completion`;
+        const bindCompletion = `system:${completion}/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`;
+        const bind = todosDocument.nodes[bindCompletion];
+        if (bind?.kind !== "system") throw new Error("No bindCompletion.");
+        const bindToggle = `system:${completion}/view/plugin.completion-view/system.bind-toggle.ts#bindToggle`;
+        const twice: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [bindToggle]: { ...bind, name: "bindToggle", reads: [] } } };
+        await using map = await mapWith(twice, [mapModel, mapView, linksView]);
+        const layer = document.querySelector("map-links");
+        const at = await map.world.run(entityOf);
+        // bindCompletion and bindToggle both write the toggle's checked: one link from todos' view to its elements.
+        const writes = (layer?.links ?? []).filter(link => link.kind === "write" && link.groups.includes(String(at(bindToggle))));
+        expect(writes).toHaveLength(1);
+        expect(writes[0]?.groups).toContain(String(at(bindCompletion)));
+        expect(kinds().filter(kind => kind === "write")).toHaveLength(3);
+        // bindCompletion reads done: the link ends on the border of todos' view, level with its heading.
+        const view = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "view");
+        const read = (layer?.links ?? []).find(link => link.kind === "read" && link.groups.includes(String(at(bindCompletion))));
+        const end = read?.points.at(-1);
+        const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
+        const border = view?.firstElementChild?.getBoundingClientRect(), heading = view?.summary.getBoundingClientRect();
+        expect(end?.x).toBe(Math.round((border?.left ?? 0) - (origin?.left ?? 0)));
+        expect(end?.y).toBe(Math.round(((heading?.top ?? 0) + (heading?.bottom ?? 0)) / 2 - (origin?.top ?? 0)));
+        // Expanded, completion's links end on its own rows, and toggleAll's on done.
+        await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
+        await frame();
+        const toggleAll = at(`system:${completion}/model/system.toggle-all.ts#toggleAll`);
+        expect((document.querySelector("map-links")?.links ?? []).filter(link => link.groups.includes(String(toggleAll))).map(link => link.kind).sort()).toEqual(["read", "runs", "write"]);
     });
 
     it("joins a link to its ports at 90 degrees, its ends at the ports' outer sides", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
         const path = document.querySelector("svg.links:not(.front) > g.event > .line")?.getAttribute("d") ?? "";
         const event = [...document.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("todo-add :"));
         const port = event?.portAt("right").getBoundingClientRect();
@@ -45,12 +81,12 @@ describe("linksView", () => {
         if (node?.kind !== "system") throw new Error("No renderRows.");
         // done may only be read outside its module.
         const writing: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [renderRows]: { ...node, writes: [...node.writes ?? [], `component:${app}/model/component.done.ts#done`] } } };
-        await using _map = await mapWith(writing, [mapView, linksView]);
+        await using _map = await mapWith(writing, [mapModel, mapView, linksView]);
         expect(kinds().filter(kind => kind.includes("violation"))).toEqual(["write violation"]);
     });
 
     it("draws the hovered node's links in front, and draws them again as a folder folds", async () => {
-        await using map = await mapWith(todosDocument, [mapView, linksView]);
+        await using map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
         const at = await map.world.run(entityOf);
         await map.world.run(hover, { entity: at(`system:${app}/model/system.add-todo.ts#addTodo`) });
         expect([...document.querySelectorAll("svg.front > g")].map(group => group.getAttribute("class")).sort()).toEqual(["add hot", "add hot", "runs hot"]);

@@ -42,7 +42,7 @@ describe("the viewer", () => {
         app = createApp(document.body);
         await until(() => document.querySelectorAll("svg.links > g").length > 0);
         expect(document.querySelector("h1")?.textContent).toBe("todos-app");
-        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(11);
+        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(17);
         row("todo-add →")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
         expect(document.querySelectorAll("[related]")).toHaveLength(4);

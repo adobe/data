@@ -6,8 +6,9 @@ import type { Drawing } from "./type.drawing.js";
 
 /** Folders left to right in their order, a feature's layers stacked top to bottom first; null for none. */
 export const drawFolders = (drawing: Drawing, folders: readonly MapNode[]): HTMLElement | null => {
-    if (folders.length === 0) return null;
-    const sorted = [...folders].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+    const drawn = folders.filter(folder => !drawing.hidden(folder.id));
+    if (drawn.length === 0) return null;
+    const sorted = [...drawn].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const row = document.createElement("div");
     row.className = "folders";
     const layers = sorted.filter(folder => folder.layer === true);
@@ -21,7 +22,7 @@ export const drawFolders = (drawing: Drawing, folders: readonly MapNode[]): HTML
 };
 
 /**
- * A folder: a group, open, showing the folders it holds; a module, open when it shows anything of its own, its
+ * A folder: a group, open, showing the folders it holds, a feature's sub-features only while expanded; a module, open when it shows anything of its own, its
  * interface, with the modules inside it folded away.
  */
 const drawFolder = (drawing: Drawing, folder: MapNode): MapFolder => {
@@ -29,6 +30,9 @@ const drawFolder = (drawing: Drawing, folder: MapNode): MapFolder => {
     element.heading = folder.name;
     element.focusable = true;
     drawing.place(element, folder.id);
+    const expansion = drawing.expansion(folder.id);
+    element.expandable = expansion !== null;
+    element.expanded = expansion === true;
     const inner = drawing.childrenOf(folder.id).filter(each => each.kind === "folder");
     if (folder.module !== true) {
         element.variant = "group";

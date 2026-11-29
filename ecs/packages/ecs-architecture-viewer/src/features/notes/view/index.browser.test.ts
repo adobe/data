@@ -3,6 +3,7 @@ import "../../main/view/viewer.css";
 import { describe, expect, it } from "vitest";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
+import { mapModel } from "../../map/model/index.js";
 import { mapView } from "../../map/view/index.js";
 import { relatedView } from "../../related/view/index.js";
 import { notesView } from "./index.js";
@@ -14,7 +15,7 @@ const note = (): HTMLElementTagNameMap["map-note"] | null => document.querySelec
 
 describe("notesView", () => {
     it("shows the hovered node's doc comment beside it", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView, notesView]);
         const done = row("done :");
         done?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
@@ -28,7 +29,7 @@ describe("notesView", () => {
     });
 
     it("shows the object type a named type stands for, expanded, under the doc comment", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView, notesView]);
         row("moveTodo")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
         expect(tip()?.hidden).toBe(false);
@@ -40,7 +41,7 @@ describe("notesView", () => {
     });
 
     it("pins the node clicked, its file linked to its line, its doc and its code, until a click elsewhere or Escape", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView, notesView]);
         expect(note()?.hidden).toBe(true);
         row("done :")?.click();
         await settle();
@@ -64,7 +65,7 @@ describe("notesView", () => {
     });
 
     it("shows a system's note in the window's bottom right corner", async () => {
-        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView, notesView]);
         row("countShown")?.click();
         await settle();
         const box = note()?.getBoundingClientRect();

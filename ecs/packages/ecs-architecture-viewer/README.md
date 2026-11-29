@@ -49,6 +49,11 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   system the document doesn't hold shows it by name.
 - **Folders** flow left to right in their order, a feature's layers stacked top to bottom. Groups are dashed and open;
   modules are boxes, open where they show anything of their own, the modules inside them folded away.
+- **Features** show their own layers; their sub-features, the features in their `features/` folder, are collapsed and
+  not drawn. A feature with sub-features has a button (⊞, on its heading) expanding them, each with its own collapsed.
+  What's in a collapsed sub-feature shows as the same-named layer of the nearest feature shown, or that feature where it
+  has no such layer: its links end on that layer's border, a link within the layer isn't drawn, and links that now share
+  both ends are drawn as one. A layer's columns count only what it shows.
 - **A module's interface:** its data in columns as data flows, components over resources, its elements in the first
   column, and its systems and plugins under what they compute. Rows are `name : type`; a component's or resource's
   ports are faint where its `public` trait closes them to other modules. An element lists its properties, joined where
@@ -59,11 +64,13 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   and dashed. They stay outside a module until they turn in to a port. An end folded away joins its folder's heading.
 - **Hovering** anything outlines, with marching dashes, every place showing it or what it's related to: what it refers
   to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
-  are drawn thick, in front; hovering a link brings forward every link stacked there. Its doc comment shows beside it.
+  are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
+  outlined too. Its doc comment shows beside it.
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's in the
   window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
-  folder`: what they leave on its left, what they enter on its right. The trail above leads back out.
+  folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown
+  alone has its sub-features collapsed until expanded.
 
 ## How it's built
 
@@ -73,7 +80,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 model/            the foundation: a document held as entities, one per node
 view/             the foundation of the DOM: the app's root, attach and entityOf, on, all, define
 features/
-    map/          model: focus, columns, what a folder's links reach outside it; elements: <architecture-map>,
+    map/          model: focus, expansion, where each node shows, columns, what a folder's links reach outside it; elements: <architecture-map>,
                   <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document
     links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
     related/      model: hover and what's related; view: outlining it
@@ -86,13 +93,16 @@ test/             documents/model, a small document; maps/view, a world showing 
   its id (`nodeId`), its facts (`node`), its place in the document (`sequence`), the entity holding it (`parent`, an
   owner reference) and its `neighbours`, the entities it refers to or that refer to it, and the field a listener gives
   a system's input and the event field it's given. Indexes find a node by id (`byNodeId`) and list them in order
-  (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `hovered`, `related` and `pinned`.
-- **Systems do the work.** `hover`, `pin` and `focusFolder` are the model's, run by the views' `connect`s from their
-  elements' events. `renderMap` draws the map as the document or focus changes, attaching each place to its node and
+  (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `shownPlaces`, `hovered`, `related`
+  and `pinned`.
+- **Systems do the work.** `hover`, `pin`, `focusFolder` and `toggleFeature` are the model's, run by the views'
+  `connect`s from their elements' events; `placeNodes`, in `mapModel`, keeps `shownPlaces` as the document, focus or
+  expansion changes: each node's place, itself or the layer it's hidden in, and the layer holding that place.
+  `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and
   listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
   folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
-  place under the pointer, `folder-focus`, `folder-toggle` and `map-crumb`.
+  place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand` and `map-crumb`.
 - **Routing** (`createRouter`) is A* on a grid of the lines just outside every box and module, with a cost per bend
   and per unit of length inside a module, dear up or down. Its estimate counts what entering the end's modules costs at
   least, weighted 2 to find a path far sooner than the cheapest, at most twice its cost.
@@ -100,7 +110,7 @@ test/             documents/model, a small document; maps/view, a world showing 
 ## Performance
 
 Apple M4 Max, Chromium, the dev server. Load is from navigation to the links drawn; a fold draws every link again; a
-hover outlines what's related and brings its links forward.
+hover outlines what's related and brings its links forward. Links count every feature expanded.
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|

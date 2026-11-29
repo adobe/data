@@ -15,6 +15,8 @@ import type { LayoutBox } from "./system.draw-links/type.layout-box.js";
 import type { LayoutEnd } from "./system.draw-links/type.layout-end.js";
 import type { Point } from "./system.draw-links/type.point.js";
 import type { Router } from "./system.draw-links/type.router.js";
+import type { Wall } from "./system.draw-links/type.wall.js";
+import { wallOf } from "./system.draw-links/function.wall-of.js";
 
 /**
  * Draws the links between the map's places, at 90 degrees around its boxes, as it's drawn and as its layout changes:
@@ -52,7 +54,16 @@ export const drawLinks: System = System.create({
         const folder = (placed.get(at.place) ?? []).find(element => element instanceof MapFolder);
         return folder instanceof MapFolder ? { element: folder, place: at.place, box: at.box, hidden: true } : null;
     };
-    const obstacles: Box[] = [], walls = new Map<string, Box>(), borders: Box[] = [];
+    const obstacles: Box[] = [], walls = new Map<string, Wall>(), borders: Box[] = [];
+    /** A module's wall: its border, what its body shows, and its heading's bottom. */
+    const moduleWall = (folder: MapFolder): Wall => {
+        const shown = folder.open ? [...folder.body.children].filter(visible).map(boxOf) : [];
+        const content = shown.length === 0 ? null : {
+            left: Math.min(...shown.map(box => box.left)), right: Math.max(...shown.map(box => box.right)),
+            top: Math.min(...shown.map(box => box.top)), bottom: Math.max(...shown.map(box => box.bottom)),
+        };
+        return wallOf(boxOf(folder.firstElementChild ?? folder), content, boxOf(folder.summary).bottom);
+    };
     for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && blocking.has(box.variant) && visible(box)) obstacles.push(boxOf(box));
     for (const folder of map.content.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
@@ -64,7 +75,7 @@ export const drawLinks: System = System.create({
         }
         // An outermost module is walled, open or folded: links run inside it or around it, `wallClearance` out. A folded one
         // inside another is in the way.
-        if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, boxOf(folder.firstElementChild ?? folder));
+        if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, moduleWall(folder));
         else if (!folder.open) obstacles.push(boxOf(folder));
     }
     const boxes = new Map<string, LayoutBox>(), folders = new Map<string, MapFolder | null>();
@@ -149,7 +160,7 @@ export const drawLinks: System = System.create({
     const drawn = [...links.values()];
     for (const [key, box] of boxes) {
         const folder = folders.get(key);
-        if (folder?.open === true && folder.variant === "module") walls.set(key, box.rect);
+        if (folder?.open === true && folder.variant === "module") walls.set(key, moduleWall(folder));
     }
     const leave = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "right"), y: point.y });
     const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left"), y: point.y });

@@ -1,8 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
+import { margin } from "./constant.margin.js";
 import { borderClearance } from "./constant.border-clearance.js";
 import { wallClearance } from "./constant.wall-clearance.js";
 import { createRouter } from "./function.create-router.js";
+import { wallOf } from "./function.wall-of.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
 
@@ -29,9 +31,14 @@ const facesRight = (points: readonly Point[]): boolean => {
         && second.x >= first.x && last.y === end.y && end.x > last.x;
 };
 
-/** Routes one link from `from` to `to` among `boxes` and `walls`. */
-const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = [], borders: readonly Box[] = []): readonly Point[] =>
-    createRouter(boxes, walls, borders, [from, to]).route(from, to);
+/**
+ * Routes one link from `from` to `to` among `boxes`, `walls` and `borders`, as it's drawn: to where it may last turn,
+ * `margin` short of `to`, and on right into it.
+ */
+const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = [], borders: readonly Box[] = []): readonly Point[] => {
+    const last = { x: to.x - margin, y: to.y };
+    return [...createRouter(boxes, walls.map(wall => wallOf(wall, null, wall.top)), borders, [from, last]).route(from, last), to];
+};
 
 describe("createRouter", () => {
     it("joins two ends facing each other straight", () => {
@@ -129,5 +136,21 @@ describe("createRouter", () => {
             if (a.y !== b.y || Math.min(a.x, b.x) >= wall.right || Math.max(a.x, b.x) <= wall.left) continue;
             expect(a.y <= wall.top - wallClearance || a.y >= wall.bottom + wallClearance).toBe(true);
         }
+    });
+
+    it("runs inside a wall along its sides only halfway across the gutters between it and what it holds", () => {
+        // A module, its content inset 40 on each side and 30 below its heading: midlines at 20 in from its border.
+        const border = { left: 0, right: 400, top: 0, bottom: 300 }, content = { left: 40, right: 360, top: 50, bottom: 260 };
+        const wall = wallOf(border, content, 10);
+        expect(wall.midlines).toEqual({ left: 20, right: 380, top: 30, bottom: 280 });
+        // Two boxes in the content, a link from the right of the lower one round to the left of the upper.
+        const boxes = [{ left: 60, right: 340, top: 60, bottom: 120 }, { left: 60, right: 340, top: 180, bottom: 240 }];
+        const points = [...createRouter(boxes, [wall], [], [{ x: 380, y: 210 }, { x: 20, y: 90 }]).route({ x: 380, y: 210 }, { x: 20, y: 90 }), { x: 60, y: 90 }];
+        expect(facesRight(points)).toBe(true);
+        for (const [a, b] of stretches(points)) {
+            if (a.x === b.x && (a.x < content.left || a.x > content.right)) expect([20, 380]).toContain(a.x);
+            if (a.y === b.y && (a.y < content.top || a.y > content.bottom)) expect([30, 280]).toContain(a.y);
+        }
+        expect(points.every(point => border.left < point.x && point.x < border.right && border.top < point.y && point.y < border.bottom)).toBe(true);
     });
 });

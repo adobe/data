@@ -5,28 +5,31 @@ import { wallClearance } from "./constant.wall-clearance.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
 import type { Router } from "./type.router.js";
+import type { Wall } from "./type.wall.js";
 
 /**
  * A router over `boxes`, which links go around, and `walls`, boxes whose borders links don't cross, running wholly
  * inside or wholly outside each: it finds a link's path between two of `ends`, at 90 degrees, on a grid of the lines
- * just outside every box, just inside every wall and `wallClearance` outside it, and through every end. Outside a wall
+ * just outside every box, on each wall's midlines inside it and `wallClearance` outside it, and through every end.
+ * Inside a wall, along its sides, it runs only on its midlines, halfway across the gutters. Outside a wall
  * it runs no nearer than `wallClearance`, but straight across to or from its side; it crosses `borders`, the dashed
  * borders of the folders around the walls, but keeps `borderClearance` off them as it runs. It takes the path of fewest
  * bends, and of those the shortest: a bend costs more than any path's length, and the search, estimating what's left
  * by no more than it can cost, finds the cheapest. Its ends are where a link may first turn out of an output and last
- * turn into an input: it leaves its start going right, up or down, never back left, and arrives at its end going
- * right; with no such path, it gives one that does too, through whatever's in the way. `covers` says whether a point
+ * turn into an input: it leaves its start going right, up or down, and arrives at its end the same way, never going
+ * left, the link running on right into its input, a bend more where it arrives down or up; with no such path, it gives
+ * one that does too, through whatever's in the way. `covers` says whether a point
  * is on the grid, as each end must be; each path is found once, and given again for the same ends.
  */
-export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borders: readonly Box[], ends: readonly Point[]): Router => {
+export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], borders: readonly Box[], ends: readonly Point[]): Router => {
     const xs = linesOf([
         ...boxes.flatMap(box => [box.left - margin, box.right + margin]),
-        ...walls.flatMap(box => [box.left - wallClearance, box.left + margin, box.right - margin, box.right + wallClearance]),
+        ...walls.flatMap(({ border, midlines }) => [border.left - wallClearance, midlines.left, midlines.right, border.right + wallClearance]),
         ...ends.map(end => end.x),
     ]);
     const ys = linesOf([
         ...boxes.flatMap(box => [box.top - margin, box.bottom + margin]),
-        ...walls.flatMap(box => [box.top - wallClearance, box.top + margin, box.bottom - margin, box.bottom + wallClearance]),
+        ...walls.flatMap(({ border, midlines }) => [border.top - wallClearance, midlines.top, midlines.bottom, border.bottom + wallClearance]),
         ...ends.map(end => end.y),
     ]);
     const nx = xs.length, ny = ys.length, cells = nx * ny;
@@ -40,9 +43,18 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
         }
     }
     for (const box of boxes) block({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 });
-    for (const box of walls) {
-        wall(box);
-        const { left, right, top, bottom } = box, clearance = wallClearance;
+    for (const { border, content, midlines } of walls) {
+        wall(border);
+        const { left, right, top, bottom } = border, clearance = wallClearance;
+        if (content !== null) {
+            // Inside, along its sides, only on the midlines of the gutters between it and what it holds.
+            for (const [from, to] of [[left, midlines.left], [midlines.left, content.left], [content.right, midlines.right], [midlines.right, right]]) {
+                blockVertical({ left: from, right: to, top, bottom });
+            }
+            for (const [from, to] of [[top, midlines.top], [midlines.top, content.top], [content.bottom, midlines.bottom], [midlines.bottom, bottom]]) {
+                blockHorizontal({ left, right, top: from, bottom: to });
+            }
+        }
         blockVertical({ left: left - clearance, right: left, top: top - clearance, bottom: bottom + clearance });
         blockVertical({ left: right, right: right + clearance, top: top - clearance, bottom: bottom + clearance });
         blockHorizontal({ left: left - clearance, right: right + clearance, top: top - clearance, bottom: top });
@@ -61,8 +73,9 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
     const rowOpen = (j: number, from: number, to: number): boolean => cutAlongRow[Math.max(from, to) + j * nx] === cutAlongRow[Math.min(from, to) + j * nx];
     const columnOpen = (i: number, from: number, to: number): boolean => cutAlongColumn[Math.max(from, to) + i * ny] === cutAlongColumn[Math.min(from, to) + i * ny];
     const xAt = new Map(xs.map((x, index) => [x, index])), yAt = new Map(ys.map((y, index) => [y, index]));
-    const states = cells * 4;
-    const best = new Float64Array(states), came = new Int32Array(states), stamp = new Uint32Array(states), closed = new Uint32Array(states);
+    // A state is a node and the move reaching it; past them, `finish`, reached from the end by the turn on into the input.
+    const states = cells * 4, finish = states;
+    const best = new Float64Array(states + 1), came = new Int32Array(states + 1), stamp = new Uint32Array(states + 1), closed = new Uint32Array(states + 1);
     const heap = createHeap();
     let generation = 0;
 
@@ -111,7 +124,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
         const si = xAt.get(Math.round(from.x)), sj = yAt.get(Math.round(from.y)), gi = xAt.get(Math.round(to.x)), gj = yAt.get(Math.round(to.y));
         if (si === undefined || sj === undefined || gi === undefined || gj === undefined) return straight(from, to);
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
-        // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end going right.
+        // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
         generation++;
         heap.clear();
         const first = (si + sj * nx) * 4;
@@ -124,11 +137,11 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
             const state = heap.pop();
             if (closed[state] === generation) continue;
             closed[state] = generation;
-            const cell = state >> 2, move = state & 3, spent = best[state];
-            if (cell === goal && move === 0 && state !== first) {
-                found = state;
+            if (state === finish) {
+                found = came[finish];
                 break;
             }
+            const cell = state >> 2, move = state & 3, spent = best[state];
             const i = cell % nx, j = (cell - i) / nx;
             for (let next = 0; next < 4; next++) {
                 if (next === (move ^ 1)) continue;
@@ -160,6 +173,16 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
                 stamp[reached] = generation;
                 best[reached] = total;
                 came[reached] = state;
+                if (target === goal && next !== 1) {
+                    // Arriving down or up, the link turns on right into its input: a bend more.
+                    const done = total + (next === 0 ? 0 : bend);
+                    if (stamp[finish] !== generation || done < best[finish]) {
+                        stamp[finish] = generation;
+                        best[finish] = done;
+                        came[finish] = reached;
+                        heap.push(done, 0, finish);
+                    }
+                }
                 const ti = target % nx, tj = (target - ti) / nx, dx = goalX - xs[ti], dy = goalY - ys[tj];
                 let bends = bendsTo(next, dx, dy);
                 // Straight on to the end, or a turn onto its line, only where that's open; else two bends more at least.
@@ -180,13 +203,13 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borde
 };
 
 /**
- * The fewest bends from a point to one `dx` right and `dy` down of it, going `move` (0 right, 1 left, 2 down, 3 up)
- * and arriving going right, with nothing in the way: never more than the fewest around what is.
+ * The fewest bends from a point to one `dx` right and `dy` down of it, going `move` (0 right, 1 left, 2 down, 3 up),
+ * and on right from it, with nothing in the way: never more than the fewest around what is.
  */
 const bendsTo = (move: number, dx: number, dy: number): number => {
-    if (move === 0) return dy === 0 && dx >= 0 ? 0 : dx > 0 ? 2 : 4;
+    if (move === 0) return dy === 0 && dx >= 0 ? 0 : dx >= 0 ? 2 : 4;
     if (move === 1) return dy === 0 ? 4 : 2;
-    return dx > 0 && (move === 2 ? dy >= 0 : dy <= 0) ? 1 : 3;
+    return dx >= 0 && (move === 2 ? dy >= 0 : dy <= 0) ? 1 : 3;
 };
 
 /**

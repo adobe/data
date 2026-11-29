@@ -3,22 +3,37 @@ import { margin } from "./constant.margin.js";
 import { wallClearance } from "./constant.wall-clearance.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
+import type { Wall } from "./type.wall.js";
 
 /**
- * How far a link runs straight out of `point` on a `side` of what it joins before it may turn: `margin` past it, past
- * each of `boxes` holding it, so it turns on the line just outside them, and `wallClearance` past the border of a wall
- * it lies on that side of, as a module's port does, so it turns between the borders of the folders around it.
+ * How far a link runs straight out of `point` on a `side` of what it joins before it may turn: `margin` past it, and
+ * past each of `boxes` holding it, so it turns on the line just outside them. Out of a port on a wall's border, it runs
+ * `wallClearance` past it outside, so it turns between the borders of the folders around it, or to the wall's midline
+ * on that side inside. Inside a wall, with nothing between it and the wall's border on that side, it runs on to the
+ * wall's midline there, halfway across the gutter between the wall and what it holds.
  */
-export const exitOf = (boxes: readonly Box[], walls: readonly Box[], point: Point, side: "left" | "right"): number => {
-    let x = side === "right" ? point.x + margin : point.x - margin;
+export const exitOf = (boxes: readonly Box[], walls: readonly Wall[], point: Point, side: "left" | "right"): number => {
+    const right = side === "right";
+    let x = right ? point.x + margin : point.x - margin;
     for (const box of boxes) {
         if (box.left > point.x || point.x > box.right || box.top >= point.y || point.y >= box.bottom) continue;
-        x = side === "right" ? Math.max(x, box.right + margin) : Math.min(x, box.left - margin);
+        x = right ? Math.max(x, box.right + margin) : Math.min(x, box.left - margin);
     }
+    let holding: Wall | null = null;
     for (const wall of walls) {
-        if (wall.top > point.y || point.y > wall.bottom) continue;
-        if (side === "right" && Math.abs(point.x - wall.right) <= 1) x = Math.max(x, wall.right + wallClearance);
-        if (side === "left" && Math.abs(point.x - wall.left) <= 1) x = Math.min(x, wall.left - wallClearance);
+        const { border, midlines } = wall;
+        if (border.top > point.y || point.y > border.bottom) continue;
+        if (Math.abs(point.x - (right ? border.right : border.left)) <= 1) return right ? Math.max(x, border.right + wallClearance) : Math.min(x, border.left - wallClearance);
+        if (Math.abs(point.x - (right ? border.left : border.right)) <= 1) return right ? midlines.left : midlines.right;
+        if (border.left < point.x && point.x < border.right && (holding === null || area(border) < area(holding.border))) holding = wall;
     }
-    return x;
+    if (holding === null) return x;
+    const midline = right ? holding.midlines.right : holding.midlines.left;
+    if (right ? midline <= x : midline >= x) return x;
+    const from = Math.min(x, midline), to = Math.max(x, midline);
+    const between = [...boxes, ...walls.filter(wall => wall !== holding).map(wall => wall.border)].some(box =>
+        box.left - margin < to && from < box.right + margin && box.top - margin < point.y && point.y < box.bottom + margin);
+    return between ? x : midline;
 };
+
+const area = (box: Box): number => (box.right - box.left) * (box.bottom - box.top);

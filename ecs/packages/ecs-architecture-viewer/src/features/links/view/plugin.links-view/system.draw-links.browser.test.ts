@@ -14,8 +14,10 @@ import { borderClearance } from "./system.draw-links/constant.border-clearance.j
 import { margin } from "./system.draw-links/constant.margin.js";
 import { portSpacing } from "./system.draw-links/constant.port-spacing.js";
 import { wallClearance } from "./system.draw-links/constant.wall-clearance.js";
+import { wallOf } from "./system.draw-links/function.wall-of.js";
 import type { Box } from "./system.draw-links/type.box.js";
 import type { Point } from "./system.draw-links/type.point.js";
+import type { Wall } from "./system.draw-links/type.wall.js";
 
 const plugins: readonly Plugin<typeof root>[] = [mapModel, mapView, linksView];
 
@@ -42,13 +44,13 @@ const opposite = { right: "left", left: "right", down: "up", up: "down" } as con
  * What links go around; the modules' borders, which they cross only at a port, every outermost module's and every open
  * one's; and the groups' dashed borders, as the map shows them.
  */
-const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonly borders: Box[] } => {
+const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonly gutters: Wall[]; readonly borders: Box[] } => {
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
         return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
     };
-    const obstacles: Box[] = [], walls: Box[] = [], borders: Box[] = [];
+    const obstacles: Box[] = [], walls: Box[] = [], gutters: Wall[] = [], borders: Box[] = [];
     for (const box of document.querySelectorAll("map-box")) {
         if (box instanceof MapBox && ["components", "resources", "element", "system", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
     }
@@ -58,14 +60,24 @@ const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonl
         if (folder.variant !== "module") {
             if (folder.open) borders.push(boxOf(folder.firstElementChild ?? folder));
         }
-        else if (folder.open || folder.parentElement?.closest("details.module") === null) walls.push(boxOf(folder.firstElementChild ?? folder));
+        else if (folder.open || folder.parentElement?.closest("details.module") === null) {
+            const border = boxOf(folder.firstElementChild ?? folder);
+            walls.push(border);
+            const shown = folder.open ? [...folder.body.children].filter(child => child.checkVisibility()).map(boxOf) : [];
+            if (shown.length > 0) {
+                gutters.push(wallOf(border, {
+                    left: Math.min(...shown.map(box => box.left)), right: Math.max(...shown.map(box => box.right)),
+                    top: Math.min(...shown.map(box => box.top)), bottom: Math.max(...shown.map(box => box.bottom)),
+                }, boxOf(folder.summary).bottom));
+            }
+        }
         else obstacles.push(boxOf(folder));
     }
-    return { obstacles, walls, borders };
+    return { obstacles, walls, gutters, borders };
 };
 
 /** Whether a straight stretch keeps clear of every obstacle and crosses no wall's border. */
-const clear = (a: Point, b: Point, { obstacles, walls }: ReturnType<typeof layoutOf>): boolean => {
+const clear = (a: Point, b: Point, { obstacles, walls }: Pick<ReturnType<typeof layoutOf>, "obstacles" | "walls">): boolean => {
     const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
     const meets = (box: Box, by: number): boolean => box.left - by < right && left < box.right + by && box.top - by < bottom && top < box.bottom + by;
     const within = (box: Box): boolean => box.left <= left && right <= box.right && box.top <= top && bottom <= box.bottom;
@@ -76,10 +88,10 @@ const clear = (a: Point, b: Point, { obstacles, walls }: ReturnType<typeof layou
  * Whether a straight stretch outside every wall runs `wallClearance` off each, but straight across to or from its side,
  * and `borderClearance` off every dashed border it runs along.
  */
-const keepsOff = (a: Point, b: Point, { walls, borders }: ReturnType<typeof layoutOf>): boolean => {
+const keepsOff = (a: Point, b: Point, { walls, gutters, borders }: Pick<ReturnType<typeof layoutOf>, "walls" | "gutters" | "borders">): boolean => {
     const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
     const inside = (box: Box): boolean => box.left <= left && right <= box.right && box.top <= top && bottom <= box.bottom;
-    if (walls.some(inside)) return true;
+    if (walls.some(inside)) return gutters.every(gutter => !inside(gutter.border) || (offGutter(a, b, gutter) ?? 0) === 0);
     const vertical = a.x === b.x;
     const near = (line: number, from: number, to: number, start: number, end: number, by: number): boolean =>
         Math.abs((vertical ? a.x : a.y) - line) < by && from < end && start < to;
@@ -89,6 +101,22 @@ const keepsOff = (a: Point, b: Point, { walls, borders }: ReturnType<typeof layo
         && borders.every(border => vertical
             ? ![border.left, border.right].some(x => near(x, top, bottom, border.top, border.bottom, borderClearance))
             : ![border.top, border.bottom].some(y => near(y, left, right, border.left, border.right, borderClearance)));
+};
+
+/**
+ * How far off the midline of a wall's gutter a straight stretch inside it runs along it, or null for one running in no
+ * gutter: down or up between its border and what it holds on the left or right, or across above or below.
+ */
+const offGutter = (a: Point, b: Point, { border, content, midlines }: Wall): number | null => {
+    if (content === null) return null;
+    if (a.x === b.x) {
+        if (border.left < a.x && a.x < content.left) return Math.abs(a.x - midlines.left);
+        if (content.right < a.x && a.x < border.right) return Math.abs(a.x - midlines.right);
+        return null;
+    }
+    if (border.top < a.y && a.y < content.top) return Math.abs(a.y - midlines.top);
+    if (content.bottom < a.y && a.y < border.bottom) return Math.abs(a.y - midlines.bottom);
+    return null;
 };
 
 /** Whether the path `points` takes keeps clear of everything. */
@@ -111,7 +139,7 @@ const jogsOf = (points: readonly Point[], layout: ReturnType<typeof layoutOf>, p
         const vertical = out.direction === "up" || out.direction === "down";
         const corner = vertical ? { x: out.from.x, y: back.to.y } : { x: back.to.x, y: out.from.y };
         const own = [out, on, back].flatMap(run => [run.from, run.to]);
-        const crossed = (wall: Box): boolean => [out, on, back].some(run => !clear(run.from, run.to, { obstacles: [], walls: [wall], borders: [] }));
+        const crossed = (wall: Box): boolean => [out, on, back].some(run => !clear(run.from, run.to, { obstacles: [], walls: [wall] }));
         const through = (a: Point, b: Point, wall: Box): boolean => a.y === b.y && wall.top < a.y && a.y < wall.bottom
             && ports.every(port => own.some(point => point.x === port.x && point.y === port.y) || (port.x !== wall.left && port.x !== wall.right) || Math.abs(port.y - a.y) >= portSpacing);
         const shortcut = [out.from, corner, back.to];
@@ -119,7 +147,7 @@ const jogsOf = (points: readonly Point[], layout: ReturnType<typeof layoutOf>, p
             const from = shortcut[index - 1];
             if (from === undefined) return true;
             return clear(from, point, { ...layout, walls: [] }) && keepsOff(from, point, layout)
-                && layout.walls.every(wall => clear(from, point, { obstacles: [], walls: [wall], borders: [] }) || (crossed(wall) && through(from, point, wall)));
+                && layout.walls.every(wall => clear(from, point, { obstacles: [], walls: [wall] }) || (crossed(wall) && through(from, point, wall)));
         });
         if (fits) jogs.push([out, on, back]);
     }
@@ -149,7 +177,7 @@ const bendsOf = (points: readonly Point[]): number => Math.max(0, runsOf(points)
 /** Whether a path from `from` to `to` right of it with one run down or up between two right is clear. */
 const straightClear = (from: Point, to: Point, layout: ReturnType<typeof layoutOf>): boolean => {
     if (to.x - from.x < 2 * margin) return false;
-    const lines = [from.x + margin, to.x - margin, ...layout.obstacles.flatMap(box => [box.left - margin, box.right + margin]), ...layout.walls.flatMap(box => [box.left - margin, box.left + margin, box.right - margin, box.right + margin])];
+    const lines = [from.x + margin, to.x - margin, ...layout.obstacles.flatMap(box => [box.left - margin, box.right + margin]), ...layout.walls.flatMap(box => [box.left - wallClearance, box.right + wallClearance]), ...layout.gutters.flatMap(gutter => [gutter.midlines.left, gutter.midlines.right])];
     return lines.some(x => x >= from.x + margin && x <= to.x - margin && clearPath([from, { x, y: from.y }, { x, y: to.y }, to], layout));
 };
 
@@ -196,10 +224,15 @@ describe("drawLinks", () => {
             });
             expect(crooked).toEqual([]);
             // Outside the modules, a link runs down or up between the dashed borders around them, not on them.
-            const near = links.flatMap(link => runsOf(link.points)).filter(run => (run.direction === "up" || run.direction === "down") && !keepsOff(run.from, run.to, { obstacles: [],
+            const near = links.flatMap(link => runsOf(link.points)).filter(run => (run.direction === "up" || run.direction === "down") && !keepsOff(run.from, run.to, { gutters: [],
                 walls: layout.walls.map(wall => ({ left: wall.left + 1, right: wall.right - 1, top: wall.top, bottom: wall.bottom })), borders: layout.borders,
             }));
             expect(near).toEqual([]);
+            // Inside a module, a link runs down or up beside what it holds halfway across the gutter.
+            const offMidline = links.flatMap(link => runsOf(link.points)).filter(run => (run.direction === "up" || run.direction === "down")
+                && layout.gutters.some(gutter => (offGutter(run.from, run.to, gutter) ?? 0) > 2 && [run.from, run.to].every(point =>
+                    gutter.border.left < point.x && point.x < gutter.border.right && gutter.border.top < point.y && point.y < gutter.border.bottom)));
+            expect(offMidline).toEqual([]);
         });
     }
 });

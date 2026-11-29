@@ -88,7 +88,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   right, one per thing inside, level with it where nothing inside is in the way, else on the line just past what is
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
-- **Hovering** anything outlines, with marching dashes, every place showing it or what it's related to: what it refers
+- **Hovering** anything outlines, with glowing hot pink marching dashes, every place showing it or what it's related to: what it refers
   to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
   outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
@@ -135,14 +135,17 @@ test/             documents/model, a small document; maps/view, a world showing 
   place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and
   places their ports, a port of a thing with something in its way on the lane, of those `lanesOf` gives, its links take
-  with fewest bends; `createRouter` routes each segment with A* on a grid of the lines just outside every box, just
-  inside every layer and 20 pixels outside it, half again the step between nested folders' borders; a layer's borders
-  are walls: a segment within a layer stays in it, one between layers stays out of them, running no nearer a layer
-  than those 20 pixels but straight across to or from its ports, and 4 pixels off the groups' dashed borders, so between
-  them, not on them. It runs straight out of its end to the line just outside the boxes holding it, `exitOf`,
-  leaves going right, up or down, and arrives going right. It takes the fewest bends, then the shortest: a bend costs
-  more than any path's length, and the estimate, the fewest bends and the distance left with the way straight on
-  checked, never more than the rest costs, so the path found is the cheapest. Each path is found once a drawing.
+  with fewest bends; `createRouter` routes each segment with A* on a grid of the lines just outside every box, on each
+  layer's midlines inside it, halfway across the gutters between its border and what it holds, and 20 pixels outside
+  it, half again the step between nested folders' borders; a layer's borders are walls: a segment within a layer stays
+  in it, running beside what it holds only on the midlines, and one between layers stays out of them, running no
+  nearer a layer than those 20 pixels but straight across to or from its ports, and 4 pixels off the groups' dashed
+  borders, so between them, not on them. It runs straight out of its end to the line just outside the boxes holding
+  it, `exitOf`, on to the layer's midline where nothing is between; it leaves going right, up or down, and arrives
+  going right, up or down, a bend more where it then turns right into its end. It takes the fewest bends, then the
+  shortest: a bend costs more than any path's length, and the estimate, the fewest bends and the distance left with the
+  way straight on checked, never more than the rest costs, so the path found is the cheapest. Each path is found once
+  a drawing.
 
 ## Performance
 
@@ -151,8 +154,8 @@ hover outlines what's related and brings its links forward. Links count every fe
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 56 | 102 | 20 | 0.5 |
-| ecs-particles-webgpu | 24 | 4 | 85 | 17 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 243 | 120 | 0.4 |
+| ecs-todo-vanillajs | 133 | 56 | 111 | 19 | 0.5 |
+| ecs-particles-webgpu | 24 | 4 | 94 | 17 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 261 | 122 | 0.4 |
 
 Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends.

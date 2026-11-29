@@ -52,7 +52,7 @@ export type ElementSummary = {
 
 /**
  * What a plugin's `connect` does: each event it listens for, with the systems its handler runs, by `file#name`, and the
- * input it gives each, by its fields' names; the tags it defines elements as; and the plugins it connects, by `file#name`.
+ * input it gives each, by its fields' names; the elements constants it defines elements by; and the plugins it connects, by `file#name`.
  */
 export type ConnectSummary = {
     readonly listeners: readonly {
@@ -60,14 +60,12 @@ export type ConnectSummary = {
         readonly runs: readonly {
             readonly system: string;
             readonly name: string;
-            readonly input: string;
             /** Each field of an object literal input, with the event detail field it's given, `detail` of `event.detail.label`, or else its value as written. */
             readonly fields: readonly { readonly name: string; readonly detail?: string; readonly value: string }[];
         }[];
         readonly source: string;
         readonly line: number;
     }[];
-    readonly defines: readonly string[];
     /** The elements layers' constants it defines elements by, `todosElements`, each with the tags it names and where it's declared. */
     readonly definitions: readonly { readonly name: string; readonly tags: readonly string[]; readonly doc: string; readonly source: string; readonly file: string; readonly line: number }[];
     readonly connects: readonly string[];

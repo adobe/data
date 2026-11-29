@@ -86,6 +86,34 @@ describe('ecs-architecture agents', () => {
     });
 });
 
+describe('ecs-architecture map', () => {
+    it('copies the installed viewer\'s build into dist/architecture/ beside map.js, the document', async () => {
+        const root = repository(valid);
+        const viewer = join(root, 'node_modules', '@adobe', 'ecs-architecture-viewer', 'dist');
+        mkdirSync(viewer, { recursive: true });
+        writeFileSync(join(viewer, 'index.html'), '<html></html>');
+        writeFileSync(join(viewer, 'viewer.js'), '');
+        const app = join(root, 'app');
+        expect(await run(['map'], app)).toEqual({ output: `wrote ${join('dist', 'architecture', 'index.html')}\n`, code: 0 });
+        expect(readFileSync(join(app, 'dist', 'architecture', 'viewer.js'), 'utf8')).toBe('');
+        const script = readFileSync(join(app, 'dist', 'architecture', 'map.js'), 'utf8');
+        expect(script).toMatch(/^globalThis\.architectureMap = \{"format":1,"name":"app"/);
+        expect(script).toContain(`"source":${JSON.stringify(join(app, 'src'))}`);
+        expect((await run(['map', '--out', 'site'], app)).code).toBe(0);
+        expect(existsSync(join(app, 'site', 'map.js'))).toBe(true);
+    });
+
+    it('says to install the viewer when it isn\'t, and writes the document alone with --json', async () => {
+        const root = repository(valid);
+        const app = join(root, 'app');
+        const missing = await run(['map'], app);
+        expect(missing.code).toBe(2);
+        expect(missing.output).toContain('install @adobe/ecs-architecture-viewer');
+        expect(await run(['map', '--json'], app)).toEqual({ output: `wrote ${join('dist', 'architecture.json')}\n`, code: 0 });
+        expect(JSON.parse(readFileSync(join(app, 'dist', 'architecture.json'), 'utf8'))).toMatchObject({ format: 1, name: 'app', root: 'folder:.' });
+    });
+});
+
 describe('a missing source folder', () => {
     it('is reported, not taken for a source with nothing wrong', async () => {
         const root = repository(valid, { ecsArchitecture: { source: 'lib' } });

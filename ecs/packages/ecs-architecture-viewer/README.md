@@ -6,22 +6,47 @@ itself, following the architecture standard, so `ecs-architecture map` draws it 
 
 ## Using it
 
-`pnpm build` writes `dist/`: `index.html`, `viewer.js`, `viewer.css`, and `viewer-worker.js`, the ECS's worker script,
-which the viewer never starts. Beside them, a `map.js` gives the document:
+An app installs it as a devDependency beside `@adobe/ecs-architecture`, and runs `ecs-architecture map`, as its
+`architecture` script:
 
-```js
-globalThis.architectureMap = { "format": 1, "name": "my-app", "root": "folder:.", "nodes": { /* ... */ } };
+```json
+"scripts": { "architecture": "ecs-architecture map" },
+"devDependencies": { "@adobe/ecs-architecture": "^0.7.0", "@adobe/ecs-architecture-viewer": "^0.1.0" }
 ```
 
-The page loads both as classic scripts, so it opens from disk. With `?map=<url>` in its address it loads the JSON
-at that url instead.
+That writes `dist/architecture/`: this package's built files, `index.html`, `viewer.js`, `viewer.css` and
+`viewer-worker.js` (the ECS's worker script, which the viewer never starts), and `map.js`, giving the app's document:
+
+```js
+globalThis.architectureMap = { "format": 1, "name": "my-app", "source": "/abs/my-app/src", "root": "folder:.", "nodes": { /* ... */ } };
+```
+
+The page loads both as classic scripts, so `dist/architecture/index.html` opens from disk. With `?map=<url>` in its
+address it loads the JSON at that url instead.
+
+## The document
+
+`@adobe/ecs-architecture`'s `ArchitectureDocument`, format 1: `name`, `source`, the source folder's path for links to
+an editor, `root`, the root folder's id, and `nodes`, every node by its id, `<kind>:<where>`. Every node has its `kind`,
+`name`, `parent` (but the root), and where the source declares it: `file`, `line`, `doc`, `source`. Its kinds:
+`folder`; `component` and `resource`, with `type` and `public`; `system`, with `runs`, `query`, `group`, `inputType`,
+`input` (its fields) and the nodes it `reads`, `writes`, `adds` and `removes`; `element`, with its `property` and `event`
+nodes; `field`, of a system's input or an event's detail; `plugin`; `connect`, with what it `defines` and `connects`;
+`definitions`; and `listener`, with the systems it `runs`. A type naming an object type of the app has its
+expansion, `expanded`.
+
+## Developing it
 
 `pnpm dev` serves the viewer with the todo sample's document, from `../ecs-todo-vanillajs/dist/architecture.json`, as
 its `map.js`; `?map=/maps/<package>.json` loads any sibling package's, such as `?map=/maps/ecs-voxel-editor.json`.
-Write a package's document with `pnpm exec ecs-architecture map --json` in it.
+Write a package's document with `pnpm exec ecs-architecture map --json` in it. `pnpm build` writes `dist/`;
+`pnpm run architecture` draws the viewer itself, in `dist/architecture/`.
 
 ## What it shows
 
+- **Types** show as written, without `readonly`. A type named, `System<Range>` or `CustomEvent<Range>`, shows by its
+  name; hovering it shows what it names, `Range = { start: number; end: number }`, in the tip. A listener running a
+  system the document doesn't hold shows it by name.
 - **Folders** flow left to right in their order, a feature's layers stacked top to bottom. Groups are dashed and open;
   modules are boxes, open where they show anything of their own, the modules inside them folded away.
 - **A module's interface:** its data in columns as data flows, components over resources, its elements in the first

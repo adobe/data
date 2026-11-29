@@ -38,14 +38,6 @@ export const runsIn = (module: Module, node: Node): { readonly call: ESTree.Call
     return runs;
 };
 
-/** A run's input as the map shows it: an object literal by its fields' names, `{ entity, label }`, any other as written. */
-const inputOf = (module: Module, input: Node | undefined): string => {
-    if (input === undefined) return '';
-    if (input.type !== 'ObjectExpression') return textOf(module, input);
-    const names = input.properties.map(property => property.type === 'Property' && !property.computed && property.key.type === 'Identifier' ? property.key.name : '...');
-    return `{ ${names.join(', ')} }`;
-};
-
 /** An object literal input's fields, each with the event detail field it's given, `label` of `event.detail.label`, or else its value as written. */
 const fieldsGiven = (module: Module, input: Node | undefined): { readonly name: string; readonly detail?: string; readonly value: string }[] =>
     input?.type !== 'ObjectExpression' ? [] : input.properties.flatMap(property => {
@@ -59,13 +51,12 @@ const fieldsGiven = (module: Module, input: Node | undefined): { readonly name: 
 
 /**
  * What a plugin's `connect` does, in `file`: the events it listens for and the systems each runs, with what input; the
- * tags it defines elements as, and the elements layers' constants naming them; and the other plugins it connects, by
+ * elements layers' constants it defines elements by; and the other plugins it connects, by
  * `file#name`, as `isPlugin` tells them.
  */
 export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (id: string) => boolean, self: string): ConnectSummary => {
     const module = graph.moduleOf(file);
     const listeners: ConnectSummary['listeners'][number][] = [];
-    const defines = new Set<string>();
     const connects = new Set<string>();
     const definitions = new Map<string, ConnectSummary['definitions'][number]>();
     walk(module, node => {
@@ -75,7 +66,7 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
                 event: listener.event,
                 runs: runsIn(module, listener.handler).flatMap(({ call, system }) => {
                     const origin = bindingOrigin(graph, file, system);
-                    return origin === undefined ? [] : [{ system: `${origin.file}#${origin.name}`, name: system, input: inputOf(module, call.arguments[1]), fields: fieldsGiven(module, call.arguments[1]) }];
+                    return origin === undefined ? [] : [{ system: `${origin.file}#${origin.name}`, name: system, fields: fieldsGiven(module, call.arguments[1]) }];
                 }),
                 source: textOf(module, node),
                 line: lineOf(module, node),
@@ -88,20 +79,17 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
             const value = origin === undefined ? given : declarator?.init ?? undefined;
             const tags = value?.type === 'ObjectExpression' ? value.properties.flatMap(property =>
                 property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string' ? [property.key.value] : []) : [];
-            for (const tag of tags) defines.add(tag);
             if (origin !== undefined && declarator !== undefined) {
                 const declaring = graph.moduleOf(origin.file);
                 const statement = statementOf(declaring, declarator);
                 definitions.set(origin.name, { name: origin.name, tags, doc: docOf(declaring, statement), source: textOf(declaring, statement), file: origin.file, line: lineOf(declaring, statement) });
             }
         }
-        if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression' && textOf(module, node.callee) === 'customElements.define'
-            && node.arguments[0]?.type === 'Literal' && typeof node.arguments[0].value === 'string') defines.add(node.arguments[0].value);
         if (node.type === 'Identifier') {
             const origin = bindingOrigin(graph, file, node.name);
             const id = origin === undefined ? undefined : `${origin.file}#${origin.name}`;
             if (id !== undefined && id !== self && isPlugin(id)) connects.add(id);
         }
     }, connect);
-    return { listeners, defines: [...defines], definitions: [...definitions.values()], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
+    return { listeners, definitions: [...definitions.values()], connects: [...connects], source: textOf(module, connect), line: lineOf(module, connect) };
 };

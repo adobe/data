@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Mat4x4, System } from "@adobe/ecs";
+import { type Entity, Mat4x4, Query, System } from "@adobe/ecs";
 import { baseColor, layer, Material, materialsRevision } from "../../../materials/model/index.js";
 import { Instance, instancesIn, lookupsOf, material, model, modelName, models, paint, paintedFaces, placements, position, scale, size, voxels } from "../../../voxels/model/index.js";
 import { modelLooks } from "../resource.model-looks.js";
@@ -12,14 +12,7 @@ import type { ModelLook } from "../internal/type.model-look.js";
  */
 export const bindModelLooks: System = System.create({
     resources: { changed: [materialsRevision, layer] },
-    lookup: {
-        all: { index: models, changed: true },
-        voxels: { index: voxels, changed: true },
-        placed: { index: instancesIn, changed: true },
-        models: { with: [model, size, scale] },
-        instances: { with: [...Instance] },
-        materials: { with: [...Material] },
-    },
+    lookup: { all: { index: models, changed: true }, voxels: { index: voxels, changed: true }, placed: { index: instancesIn, changed: true }, models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, materials: { query: Query.create({ with: [...Material] }) } },
 }, ({ lookup, resources }) => {
     const lookups = { ...lookupsOf(lookup.models, lookup.instances), instancesIn: (holder: Entity) => {
         const list = lookup.placed(holder);

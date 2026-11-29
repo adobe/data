@@ -212,7 +212,7 @@ describe('layout', () => {
         expect(await rules({ ...files, 'index.ts': "export * from './features/thing/view/index.js';\n" })).toEqual([]);
     });
 
-    it('lets only an entry run code as it loads, and a derivation register', async () => {
+    it('lets only an entry run code as it loads', async () => {
         const model = (source: string): Files => ({ ...valid(), 'features/thing/model/component.thing.ts': valid()['features/thing/model/component.thing.ts'] + source });
         expect(await rules(model('console.log(thing);\n'))).toEqual(['runs-on-load']);
         expect(await rules(model('void Promise.resolve(thing);\n'))).toEqual(['runs-on-load']);
@@ -577,6 +577,19 @@ describe('what the first version of the check let through', () => {
         expect(await rules(tick(': System<undefined>'))).toContain('system-typed');
     });
 
+    it('requires a query to be a Query.create or Query.and with its type inferred', async () => {
+        const query = (declared: string): Files => ({
+            ...valid(),
+            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + "export * from './query.visible.js';\n",
+            'features/thing/model/query.visible.ts': `import { Query } from '@adobe/ecs';\n\n/** Visible things. */\nexport const visible${declared};\n`,
+            ...start("import { visible } from './features/thing/model/index.js';\nvoid visible;\n"),
+        });
+        expect(await rules(query(' = Query.create({})'))).toEqual([]);
+        expect(await rules(query(' = Query.and(Query.create({}), Query.create({}))'))).toEqual([]);
+        expect(await rules(query(': Query = Query.create({})'))).toContain('query-inferred');
+        expect(await rules(query(' = [Query.create({})][0]'))).toContain('query-inferred');
+    });
+
     it('finds a system nobody runs in a parts folder', async () => {
         const dead = {
             ...valid(),
@@ -761,28 +774,6 @@ describe('what review found', () => {
             ...use("export const later = async (): Promise<number> => (await import('./features/thing/model/index.js')).lazy;\n"),
         };
         expect(await rules(dynamic)).toEqual([]);
-    });
-});
-
-describe('derived components', () => {
-    const glow = "import { Component } from '@adobe/ecs';\nimport { thing } from './component.thing.js';\n\n/** A glow. */\nexport const glow = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Components {\n        [glow]: { type: true; derived: true };\n    }\n}\n\nComponent.derive(glow, { from: [thing] });\n";
-    const withGlow = (files: Files): Files => ({ ...files, 'features/thing/model/component.glow.ts': glow, 'features/thing/model/index.ts': files['features/thing/model/index.ts'] + "export * from './component.glow.js';\n", ...use("import { glow } from './features/thing/model/index.js';\nexport const glowing = glow;\n") });
-    it('are derived in the file that declares them', async () => {
-        expect(await rules(withGlow(valid()))).toEqual([]);
-    });
-    it('rejects Component.derive anywhere else, saying where it belongs', async () => {
-        const files = withGlow(valid());
-        const moved = {
-            ...files,
-            'features/thing/model/component.glow.ts': glow.replace("import { Component } from '@adobe/ecs';\nimport { thing } from './component.thing.js';\n\n", '').replace('\nComponent.derive(glow, { from: [thing] });\n', ''),
-            'features/thing/model/component.thing.ts': "import { Component } from '@adobe/ecs';\nimport { glow } from './component.glow.js';\n\n" + files['features/thing/model/component.thing.ts'] + '\nComponent.derive(glow, { from: [thing] });\n',
-        };
-        const violations = await check(moved);
-        expect(violations.map(violation => [violation.file, violation.rule, violation.problem, violation.fix])).toEqual([[
-            'features/thing/model/component.thing.ts', 'derive-beside-component',
-            '`Component.derive(glow, ...)` derives a component declared in features/thing/model/component.glow.ts, not this file.',
-            "Move it into features/thing/model/component.glow.ts, below `export const glow = Symbol()` and its declare module entry: a derived component is defined where it's declared, so whoever imports it gets its derivations.",
-        ]]);
     });
 });
 

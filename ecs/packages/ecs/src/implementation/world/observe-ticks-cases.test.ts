@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { always, cadence, clock, type F32, System, wake, workers } from "../../index.js";
+import { always, cadence, clock, type F32, Query, System, wake, workers } from "../../index.js";
 import type { World } from "../../interface/world/world.js";
 import { createWorld } from "./create.js";
 import { Observe } from "../../observe/index.js";
@@ -43,17 +43,17 @@ const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < 3000; i++) commands.spawn([value, watched])({ [value]: i, [watched]: 0 });
 });
 /** Writes every value: until something observes `value`, its stamps are muted. */
-const bump = System.create({ kernel: true, components: { with: [value] } }, row => {
+const bump = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });
-const watchChanged = System.create({ kernel: true, components: { with: [watched], changed: [value] }, after: [bump] }, row => {
+const watchChanged = System.create({ kernel: true, components: { query: Query.create({ with: [watched] }), changed: [value] }, after: [bump] }, row => {
     row[watched] = row[watched] + 1;
 });
 /** Counts rows whose `value` was added since it last ran. */
-const fresh = System.create({ components: { with: [watched], added: [value] } }, row => {
+const fresh = System.create({ components: { query: Query.create({ with: [watched] }), added: [value] } }, row => {
     row[watched] = row[watched] + 1;
 });
-const flagAll = System.create({ components: { with: [value] } }, (row, { commands }) => {
+const flagAll = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => {
     commands.add(row.entity, flag, true);
 });
 const spawnOne = System.create({}, ({ commands }) => {
@@ -79,8 +79,8 @@ const until = <T>(observe: (notify: (value: T) => void) => () => void, done: (va
 
 /** Every entity's `watched`, through the observers. */
 const watchedOf = async (world: World): Promise<number[]> => {
-    const entities = await toPromise(select(world, { required: [watched] }));
-    return Promise.all(entities.map(async each => (await toPromise(entity(world, each, { required: [watched] })))?.[watched] ?? -1));
+    const entities = await toPromise(select(world, Query.create({ with: [watched] })));
+    return Promise.all(entities.map(async each => (await toPromise(entity(world, each, Query.create({ with: [watched] }))))?.[watched] ?? -1));
 };
 
 describe("ticks", () => {

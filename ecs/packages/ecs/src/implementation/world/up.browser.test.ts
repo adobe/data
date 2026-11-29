@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { readEach, readResource, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
@@ -33,7 +34,7 @@ import { gpu } from "./gpu.test-helper.js";
 
 const place = System.create({
     kernel: "gpu",
-    components: { with: [offset, placed] },
+    components: { query: Query.create({ with: [offset, placed] }) },
     up: { through: parent },
 }, (row, { up }) => {
     row[placed] = up === null ? row[offset] : up[placed] + row[offset];
@@ -41,7 +42,7 @@ const place = System.create({
 /** Marks each depth that has a row, at its offset, which is its depth for the rows `plant` leaves unmarked. */
 const markDepths = System.create({
     kernel: "gpu",
-    components: { with: [offset, placed], not: [marked] },
+    components: { query: Query.create({ with: [offset, placed], not: [marked] }) },
     up: { through: parent },
 }, (row, { up, resources }) => {
     resources[depths][row[offset] % 12] = up === null ? 1 : 2;
@@ -49,7 +50,7 @@ const markDepths = System.create({
 /** Writes the depths from rows no entity has. */
 const markNone = System.create({
     kernel: "gpu",
-    components: { with: [offset, unplaced] },
+    components: { query: Query.create({ with: [offset, unplaced] }) },
     up: { through: parent },
 }, (row, { up, resources }) => {
     resources[depths][0] = up === null ? row[unplaced] : 3;
@@ -90,7 +91,7 @@ const placements = async (gpu: GPUDevice | null): Promise<readonly (number | nul
     await ecs.run(plant);
     await ecs.run(place);
     await ecs.run(place);
-    return (await readEach(ecs, await select(ecs, { required: [placed] }), placed)).sort((a, b) => (a ?? 0) - (b ?? 0));
+    return (await readEach(ecs, await select(ecs, Query.create({ with: [placed] })), placed)).sort((a, b) => (a ?? 0) - (b ?? 0));
 };
 
 describe("up on the GPU", () => {

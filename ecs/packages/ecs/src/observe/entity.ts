@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, System, type Component, type Entity, type World } from '../interface/index.js';
+import { Index, Query, System, type Component, type Entity, type World } from '../interface/index.js';
+import { byNumber, identityOf, isKey, requiredOf } from './query.js';
 import type { Observe } from './observe.js';
 import { createEntry, give, giveFirst, keysId, labelOf, labelled, none, noDelivery, passed, scheduleDelivery, scheduleRead, stateOf, subscribe, sweepSubscribers, throwFailed, type Entry, type Read, type Shape, type WorldState } from './world-state.js';
 
@@ -26,13 +27,16 @@ type EntityShape = Shape & {
 /** By world, its entity observers' shapes, kept for its life, so their systems register in it once. */
 const shapes = new WeakMap<WorldState, Map<string, EntityShape>>();
 
-/** Indexes of the entities with every component of a list, by its id: one per list in the program. */
-const memberIndexes = new Map<string, Index<{ readonly key: readonly []; readonly components: { readonly with: readonly Component.Key[] } }>>();
+/** Indexes of the entities with a query's lists, by their id: one per lists in the program. */
+const memberIndexes = new Map<string, Index<{ readonly key: readonly []; readonly query: Query }>>();
 
-const membersOf = (required: readonly Component.Key[]) => {
-    const id = keysId(required);
-    let index = memberIndexes.get(id);
-    if (index === undefined) memberIndexes.set(id, index = Index.create(labelled({ key: [], components: { with: [...required] } }, `Observe.entity(${labelOf(required)})`)));
+/** An index of the entities with `required` and none of `excluded`, whatever their shared values, whose changes start a pass. */
+const membersOf = (lists: string, required: readonly Component.Key[], excluded: readonly Component.Key[]) => {
+    let index = memberIndexes.get(lists);
+    if (index === undefined) {
+        const query = Query.and(Query.create({ with: required }), Query.create({ not: excluded }));
+        memberIndexes.set(lists, index = Index.create(labelled({ key: [], query }, `Observe.entity(${labelOf(required)})`)));
+    }
     return index;
 };
 
@@ -49,7 +53,7 @@ type Finders = {
     readonly optional: (index: number, entity: Entity) => LookupRow | null;
 };
 
-const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: string, required: readonly Component.Key[], optional: readonly Component.Key[]): EntityShape => {
+const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: string, lists: string, query: Query, required: readonly Component.Key[], excluded: readonly Component.Key[], optional: readonly Component.Key[]): EntityShape => {
     const name = `Observe.entity(${labelOf(required)}${optional.length === 0 ? "" : `; ${labelOf(optional)}`})`;
     const rows: (LookupRow | null)[] = optional.map(() => null);
     /**
@@ -129,14 +133,14 @@ const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: s
     let finders: Finders | null = null;
     let source: object | null = null;
     const system = optional.length === 0
-        ? System.create(labelled({ readonly: true, lookup: { presence: { with: required, changed: required }, values: { with: required }, members: { index: membersOf(required), changed: required } } }, name, { lookup: { values: required } }), ({ lookup }) => {
+        ? System.create(labelled({ readonly: true, lookup: { presence: { query, changed: required }, values: { query }, members: { index: membersOf(lists, required, excluded), changed: required } } }, name, { lookup: { values: required } }), ({ lookup }) => {
             if (source !== lookup || finders === null) {
                 source = lookup;
                 finders = { presence: lookup.presence, values: lookup.values, optional: noOptional };
             }
             pass(lookup.members().changed, finders);
         })
-        : System.create(labelled({ readonly: true, lookup: optionalLookups(required, optional) }, name, { lookup: optionalReads(required, optional) }), ({ lookup }) => {
+        : System.create(labelled({ readonly: true, lookup: optionalLookups(query, required, optional) }, name, { lookup: optionalReads(required, optional) }), ({ lookup }) => {
             if (source !== lookup || finders === null) {
                 source = lookup;
                 finders = { presence: lookup.presence, values: lookup.values, optional: (index, entity) => lookup[index](entity) };
@@ -173,19 +177,19 @@ const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: s
 
 const noOptional = (): null => null;
 
-type Watched = { readonly with: readonly Component.Key[]; readonly changed: readonly Component.Key[] };
+type Watched = { readonly query: Query; readonly changed: readonly Component.Key[] };
 
-/** Lookups of an entity's required components, whether and what, and one of each optional one, by its position. */
-const optionalLookups = (required: readonly Component.Key[], optional: readonly Component.Key[]): {
-    readonly presence: { readonly with: readonly Component.Key[]; readonly changed: readonly Component.Key[] };
-    readonly values: { readonly with: readonly Component.Key[] };
+/** Lookups of whether the query matches an entity and its required values, and one of each optional one, by its position. */
+const optionalLookups = (query: Query, required: readonly Component.Key[], optional: readonly Component.Key[]): {
+    readonly presence: Watched;
+    readonly values: { readonly query: Query };
     readonly [index: number]: Watched;
 } => {
-    const lookups: { presence: { readonly with: readonly Component.Key[]; readonly changed: readonly Component.Key[] }; values: { readonly with: readonly Component.Key[] }; [index: number]: Watched } = {
-        presence: { with: required, changed: required },
-        values: { with: required },
+    const lookups: { presence: Watched; values: { readonly query: Query }; [index: number]: Watched } = {
+        presence: { query, changed: required },
+        values: { query },
     };
-    for (let i = 0; i < optional.length; i++) lookups[i] = { with: [optional[i]], changed: [optional[i]] };
+    for (let i = 0; i < optional.length; i++) lookups[i] = { query: Query.create({ with: [optional[i]] }), changed: [optional[i]] };
     return lookups;
 };
 
@@ -196,15 +200,34 @@ const optionalReads = (required: readonly Component.Key[], optional: readonly Co
     return reads;
 };
 
-export const observeEntity = <T>(world: World, entity: Entity, components: { readonly required?: readonly Component.Key[]; readonly optional?: readonly Component.Key[] }): Observe<T | null> => {
-    const required = [...components.required ?? []];
-    const optional = [...components.optional ?? []];
-    const id = `${keysId(required)};${keysId(optional)}`;
+/** An entity observer's query as its shapes take it: its lists, their id, and its id with its where's values. */
+type Observed = { readonly required: readonly Component.Key[]; readonly excluded: readonly Component.Key[]; readonly lists: string; readonly id: string };
+
+/** By query, what its entity observers take of it, read once: a query is a constant, observed again and again. */
+const observedQueries = new WeakMap<Query, Observed>();
+
+const observedOf = (query: Query): Observed => {
+    let observed = observedQueries.get(query);
+    if (observed === undefined) {
+        if (query.kind !== "archetype") throw new Error("Observe.entity takes an archetype query, whose where gives only shared components whole values.");
+        const required = requiredOf(query);
+        const where = Object.getOwnPropertySymbols(query.where).filter(isKey).sort(byNumber);
+        const lists = `${keysId(required)}!${keysId(query.not)}`;
+        observed = { required, excluded: query.not, lists, id: `${lists}!${keysId(where)}${where.map(key => identityOf(Reflect.get(query.where, key))).join("|")}` };
+        observedQueries.set(query, observed);
+    }
+    return observed;
+};
+
+export const observeEntity = <T>(world: World, entity: Entity, query: Query, optionalKeys: readonly Component.Key[]): Observe<T | null> => {
+    const { required, excluded, lists, id: queryId } = observedOf(query);
+    const optional = [...optionalKeys];
+    const id = `${queryId};${keysId(optional)}`;
     return notify => {
         const state = stateOf(world);
         let byShape = shapes.get(state);
         if (byShape === undefined) shapes.set(state, byShape = new Map());
-        const shape = byShape.get(id) ?? createShape(state, byShape, id, required, optional);
+        const shape = byShape.get(id) ?? createShape(state, byShape, id, lists, query, required, excluded, optional);
         if (!shape.attached) {
             // Throws on a joined thread for components it can't read, adding nothing.
             world.add(shape.system);

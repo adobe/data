@@ -57,14 +57,24 @@ export const compareNumbers = (a: number, b: number): number => {
 
 const operators = new Set(["==", "!=", "<", ">", "<=", ">="]);
 
-/** A `where` condition compiled once: a plain value is equality, an object of comparison operators is a comparison. */
+/**
+ * A `where` condition compiled once: a value is equality, an object of comparison operators a comparison, and any other
+ * object matches of some of a struct's or tuple's members, each compiled in turn.
+ */
 export const predicateOf = (condition: unknown): ((value: unknown) => boolean) => {
     if (typeof condition !== "object" || condition === null || Array.isArray(condition)) {
         if (typeof condition === "number" || typeof condition === "string" || typeof condition === "boolean") return value => value === condition;
         return value => equals(value, condition);
     }
     const entries = Object.entries(condition);
-    if (entries.length === 0 || !entries.every(([operator]) => operators.has(operator))) return value => equals(value, condition);
+    if (entries.length === 0 || !entries.every(([operator]) => operators.has(operator))) {
+        const members = entries.map(([member, part]) => ({ member, test: predicateOf(part) }));
+        return value => {
+            if (typeof value !== "object" || value === null) return false;
+            for (let i = 0; i < members.length; i++) if (!members[i].test(Reflect.get(value, members[i].member))) return false;
+            return true;
+        };
+    }
     const tests = entries.map(([operator, operand]): ((value: unknown) => boolean) => {
         switch (operator) {
             case "==": return value => equals(value, operand);

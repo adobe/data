@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { System, World, workers } from "./index.js";
+import { Query, System, workers, World } from "./index.js";
 
 const count = Symbol("worldTest/count");
 const total = Symbol("worldTest/total");
@@ -15,7 +15,7 @@ declare module "@adobe/ecs" {
 
 const spawn = System.create({}, ({ commands }) => { commands.spawn([count])({ [count]: 1 }); });
 const raise = System.create({}, ({ resources }) => { resources[total] = 7; });
-const add = System.create({ components: { with: [count] } }, row => { row[count] += 1; });
+const add = System.create({ components: { query: Query.create({ with: [count] }) } }, row => { row[count] += 1; });
 
 describe("World.create", () => {
     it("creates a world from the package root, the one import that names everything else", async () => {
@@ -23,7 +23,7 @@ describe("World.create", () => {
         await world.run(spawn);
         await world.run(add);
         let seen = 0;
-        await world.run(System.create({ readonly: true, components: { with: [count] } }, row => { seen = row[count]; }));
+        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [count] }) } }, row => { seen = row[count]; }));
         expect(seen).toBe(2);
     });
     it("rejects a key that isn't a resource, as worlds the implementation creates do", () => {

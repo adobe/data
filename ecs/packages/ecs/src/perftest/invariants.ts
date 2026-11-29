@@ -2,6 +2,7 @@
 import { clock } from "../interface/resources/clock.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { fastest } from "./suite.js";
@@ -25,16 +26,16 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Raises each row by its step. */
-const raise = System.create({ kernel: true, components: { with: [level, step] } }, row => {
+const raise = System.create({ kernel: true, components: { query: Query.create({ with: [level, step] }) } }, row => {
     row[level] += row[step];
 });
 /** Raises each row by its step on even ticks: a remainder of a resource, the same for every row. */
-const raiseOnEvenTicks = System.create({ kernel: true, components: { with: [level, step] } }, (row, { resources }) => {
+const raiseOnEvenTicks = System.create({ kernel: true, components: { query: Query.create({ with: [level, step] }) } }, (row, { resources }) => {
     if (resources[clock].tick % 2 === 0) row[level] += row[step];
 });
 
 /** Wraps each row's level at 1,000 after its step: a remainder of a number column, an integer in every row. */
-const wrap = System.create({ kernel: true, components: { with: [level, step] } }, row => {
+const wrap = System.create({ kernel: true, components: { query: Query.create({ with: [level, step] }) } }, row => {
     row[level] = (row[level] + row[step]) % 1000;
 });
 

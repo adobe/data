@@ -17,11 +17,12 @@ const recorder = `function declare$(key, kind, declaration) { (globalThis[Symbol
 writeFileSync(join(directory, "package.json"), JSON.stringify({ name: "fixture-app", type: "module" }));
 const fixture = join(directory, "fixture.js");
 writeFileSync(fixture, `import { System } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { registerComponent } from ${source("../../interface/registry/declarations.ts")};
 import { kernelOf } from ${source("../world/attach-kernel.ts")};
 const score = Symbol("score");
 registerComponent(score, { type: { type: "number" } });
-const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = row.entity * 2; });
+const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = row.entity * 2; });
 export const description = kernelOf(kernel);
 `);
 /** A kernel inlining a TypeScript helper and a function from a package's `dist`. */
@@ -38,12 +39,13 @@ export const score = Symbol("score");
 registerComponent(score, { type: { type: "number" } });
 `);
 writeFileSync(linked, `import { System } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { kernelOf } from ${source("../world/attach-kernel.ts")};
 import { scaled } from "./helper.ts";
 import { increment } from "fake-math";
 import { score } from "./linked-keys.js";
 // Serving evaluates this module again after an edit, declaring the same system again with the same keys.
-const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = increment(scaled(row.entity)); });
+const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = increment(scaled(row.entity)); });
 export const description = kernelOf(kernel);
 `);
 /** Systems taking input, of a type another TypeScript module declares, which the test edits. */
@@ -68,36 +70,37 @@ export const Listed = [${keys}];
 `);
 writeListed("score");
 writeFileSync(listing, `import { System } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { kernelOf } from ${source("../world/attach-kernel.ts")};
 import { score } from "./linked-keys.js";
 import { Listed } from "./listed.js";
-const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { commands }) => { commands.spawn(Listed)({ [score]: row[score] }); });
+const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { commands }) => { commands.spawn(Listed)({ [score]: row[score] }); });
 export const description = kernelOf(kernel);
 `);
 /** Two kernels in one module, writing different functions of the entity. */
 const pair = join(directory, "pair.js");
 writeFileSync(pair, `import { System } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { registerComponent } from ${source("../../interface/registry/declarations.ts")};
 import { kernelOf } from ${source("../world/attach-kernel.ts")};
 const score = Symbol("score");
 registerComponent(score, { type: { type: "number" } });
-const doubled = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = row.entity * 2; });
-const tripled = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = row.entity * 3; });
+const doubled = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = row.entity * 2; });
+const tripled = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = row.entity * 3; });
 export const descriptions = [kernelOf(doubled), kernelOf(tripled)];
 `);
 /** A module of keys and what it declares with them, which serving evaluates again under another query. */
 const keys = (declaration: string, released = "score") => `import { System as Systems } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { registerComponent } from ${source("../../interface/registry/declarations.ts")};
-import { Component } from ${source("../../interface/component/component.ts")};
 import { labelOf } from ${source("../../interface/registry/names.ts")};
 export const score = Symbol("score");
 const shown = Symbol("shown");
 registerComponent(score, ${declaration});
-registerComponent(shown, { type: { const: true }, derived: true });
-Component.derive(shown, { from: [score] });
-export const release = Systems.removed({ components: { with: [${released}] } }, () => {});
-export const system = Systems.create({ components: { with: [score] } }, (row) => { row[score] = 1; });
-export const kernel = Systems.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = 2; });
+registerComponent(shown, { type: { const: true } });
+export const release = Systems.exited({ query: Query.create({ with: [${released}] }) }, () => {});
+export const system = Systems.create({ components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = 1; });
+export const kernel = Systems.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = 2; });
 export const label = labelOf(score);
 `;
 const evaluated = join(directory, "evaluated.js");
@@ -132,12 +135,13 @@ mkdirSync(join(directory, "node_modules/external-keys"), { recursive: true });
 writeFileSync(join(directory, "node_modules/external-keys/package.json"), JSON.stringify({ name: "external-keys", type: "module", exports: "./index.js" }));
 writeFileSync(join(directory, "node_modules/external-keys/index.js"), `export const heat = Symbol("heat");\nexport const Pair = [Symbol("left"), Symbol("right")];\n`);
 const externalKernel = (name: string, added: string) => `import { System } from ${source("../../interface/system/system.ts")};
+import { Query } from ${source("../../interface/query/query-type.ts")};
 import { registerComponent } from ${source("../../interface/registry/declarations.ts")};
 import { kernelOf } from ${source("../world/attach-kernel.ts")};
 import { ${added} } from "external-keys";
 const score = Symbol("score");
 registerComponent(score, { type: { type: "number" } });
-const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { commands }) => { commands.add(row.entity, ${added}, row[score]); });
+const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { commands }) => { commands.add(row.entity, ${added}, row[score]); });
 export const description = kernelOf(kernel);
 `;
 const externalKey = join(directory, "external-key.js");
@@ -331,11 +335,11 @@ test("an application's build compiles the kernels a library ships uncompiled", a
     mkdirSync(join(project, "node_modules/kernel-library/dist"), { recursive: true });
     writeFileSync(join(project, "node_modules/kernel-library/package.json"), JSON.stringify({ name: "kernel-library", type: "module", exports: "./dist/index.js" }));
     // As the library's own build with the plugin left it, recording its keys' declarations for every copy to read.
-    writeFileSync(join(project, "node_modules/kernel-library/dist/index.js"), `import { System } from "@adobe/ecs";
+    writeFileSync(join(project, "node_modules/kernel-library/dist/index.js"), `import { Query, System } from "@adobe/ecs";
 const score = Symbol("score");
 declare$(score, "component", { type: { type: "number" } });
 ${recorder}
-export const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = row.entity * 2; });
+export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = row.entity * 2; });
 `);
     // The test hook comes from the installed copy, which the library's compiled kernel attaches to.
     const application = join(project, "application.js");
@@ -363,13 +367,13 @@ test("an application's build compiles a library's reducing kernel, with the oper
     mkdirSync(join(project, "node_modules/reducing-library/dist"), { recursive: true });
     writeFileSync(join(project, "node_modules/reducing-library/package.json"), JSON.stringify({ name: "reducing-library", type: "module", exports: "./dist/index.js" }));
     // As its build in library mode left it: types stripped, the registrations it gave in their place.
-    writeFileSync(join(project, "node_modules/reducing-library/dist/index.js"), `import { System } from "@adobe/ecs";
+    writeFileSync(join(project, "node_modules/reducing-library/dist/index.js"), `import { Query, System } from "@adobe/ecs";
 const score = Symbol();
 declare$(score, "component", { type: { type: "number" } });
 const largest = Symbol();
 declare$(largest, "resource", { type: { type: "number" }, default: 0, reduce: "max" });
 ${recorder}
-export const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { reduce }) => { reduce[largest](row[score]); });
+export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { reduce }) => { reduce[largest](row[score]); });
 `);
     const application = join(project, "application.js");
     writeFileSync(application, `import { kernelOf } from ${JSON.stringify(join(copy, "dist/implementation/world/attach-kernel.js"))};
@@ -394,10 +398,10 @@ test("an application's build says so when a library's dist doesn't register a re
     mkdirSync(join(project, "node_modules/unregistered-library/dist"), { recursive: true });
     writeFileSync(join(project, "node_modules/unregistered-library/package.json"), JSON.stringify({ name: "unregistered-library", type: "module", exports: "./dist/index.js" }));
     // As a build without library mode leaves it: the types gone and no registrations in their place.
-    writeFileSync(join(project, "node_modules/unregistered-library/dist/index.js"), `import { System } from "@adobe/ecs";
+    writeFileSync(join(project, "node_modules/unregistered-library/dist/index.js"), `import { Query, System } from "@adobe/ecs";
 const score = Symbol();
 const largest = Symbol();
-export const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { reduce }) => { reduce[largest](row[score]); });
+export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { reduce }) => { reduce[largest](row[score]); });
 `);
     const application = join(project, "application.js");
     writeFileSync(application, `export { kernel } from "unregistered-library";
@@ -445,13 +449,13 @@ test("a library's build in library mode ships its registrations and input schema
     await installCopy(project);
     writeFileSync(join(project, "package.json"), JSON.stringify({ name: "a-library", version: "2.0.0", type: "module" }));
     const entry = join(project, "library.ts");
-    writeFileSync(entry, `import { System, type F32 } from "@adobe/ecs";
+    writeFileSync(entry, `import { type F32, Query, System } from "@adobe/ecs";
 export const speed = Symbol();
 declare module "@adobe/ecs" {
     interface Components { [speed]: { type: F32 } }
 }
 export const push = System.create({}, (_context, input: { readonly by: number }) => { void input; });
-export const slow = System.create({ kernel: true, components: { with: [speed] } }, row => { row[speed] = row[speed] / 2; });
+export const slow = System.create({ kernel: true, components: { query: Query.create({ with: [speed] }) } }, row => { row[speed] = row[speed] / 2; });
 `);
     const outDir = join(project, "dist");
     const output = await build({
@@ -469,25 +473,22 @@ export const slow = System.create({ kernel: true, components: { with: [speed] } 
     expect(code).not.toContain("identify$");
 });
 
-test("serve accepts a module of keys evaluated again, which makes the same keys, systems, derivations and removed systems by their ids", async () => {
+test("serve accepts a module of keys evaluated again, which makes the same keys, systems and exited systems by their ids", async () => {
     await serve(async server => {
         const first = await server.ssrLoadModule(evaluated);
-        const { programDerivations } = await server.ssrLoadModule(JSON.parse(source("../../interface/registry/program.ts")));
-        const derivations = programDerivations().length;
         const again = await server.ssrLoadModule(`${evaluated}?evaluated=again`);
         const { sameItem } = await server.ssrLoadModule(JSON.parse(source("../../interface/registry/items.ts")));
         expect(again.score).not.toBe(first.score);
         expect([first.label, again.label]).toEqual(["score", "score"]);
         expect(again.system).not.toBe(first.system);
         expect([sameItem(again.system, first.system), sameItem(again.kernel, first.kernel), sameItem(again.kernel, again.system)]).toEqual([true, true, false]);
-        expect(programDerivations()).toHaveLength(derivations);
         expect(again.release).toBe(first.release);
         // Each is labeled by its binding.
         expect([again.system.name, first.kernel.name]).toEqual(["system", "kernel"]);
     });
 });
 
-test("serve reports a removed system evaluated again under its id with another declaration", async () => {
+test("serve reports an exited system evaluated again under its id with another declaration", async () => {
     await serve(async server => {
         await server.ssrLoadModule(changedItems);
         writeFileSync(changedItems, keys(`{ type: { type: "number" } }`, "shown"));
@@ -578,12 +579,12 @@ test("compiled code imports the runtime from the copy of the package its module 
     await installCopy(project);
     writeFileSync(join(project, "package.json"), JSON.stringify({ name: "copy-app", type: "module" }));
     const module = join(project, "copied.js");
-    writeFileSync(module, `import { System, Component } from "@adobe/ecs";
+    writeFileSync(module, `import { Component, Query, System } from "@adobe/ecs";
 const score = Symbol("score");
 declare$(score, "component", { type: { type: "number" } });
-export const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = row.entity * 2; });
+export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = row.entity * 2; });
 ${recorder}
-export const spawner = System.create({ kernel: false, components: { with: [score] } }, (row, { commands }) => { commands.spawn([score])({ [score]: row[score] }); });
+export const spawner = System.create({ kernel: false, components: { query: Query.create({ with: [score] }) } }, (row, { commands }) => { commands.spawn([score])({ [score]: row[score] }); });
 `);
     const server = await createServer({
         configFile: false, logLevel: "silent", root: project, plugins: [plugin()],
@@ -641,12 +642,12 @@ test("two copies of the package in one application register the keys it declares
     mkdirSync(join(library, "dist"), { recursive: true });
     writeFileSync(join(library, "package.json"), JSON.stringify({ name: "other-library", type: "module", exports: "./dist/index.js" }));
     // Its systems are made when called, spawning a list made on every call.
-    writeFileSync(join(library, "dist/index.js"), `import { System, World } from "@adobe/ecs";
+    writeFileSync(join(library, "dist/index.js"), `import { Query, System, World } from "@adobe/ecs";
 export { World as OtherWorld };
 export const runOther = async (key) => {
     const spawn = System.create(({ commands }) => { commands.spawn([key].slice())({ [key]: 10 }); });
     let total = 0;
-    const count = System.create({ readonly: true, components: { with: [key] } }, (row) => { total += row[key]; });
+    const count = System.create({ readonly: true, components: { query: Query.create({ with: [key] }) } }, (row) => { total += row[key]; });
     const world = World.create();
     await world.run(spawn);
     await world.run(spawn);
@@ -656,14 +657,14 @@ export const runOther = async (key) => {
 };
 `);
     const application = join(project, "application.js");
-    writeFileSync(application, `import { System, World } from "@adobe/ecs";
+    writeFileSync(application, `import { Query, System, World } from "@adobe/ecs";
 import { OtherWorld, runOther } from "other-library";
 export const score = Symbol();
 declare$(score, "component", { type: { type: "number" } });
 ${recorder}
 const spawn = System.create(({ commands }) => { commands.spawn([score].slice())({ [score]: 1 }); });
 let counted = 0;
-const count = System.create({ readonly: true, components: { with: [score] } }, (row) => { counted += row[score]; });
+const count = System.create({ readonly: true, components: { query: Query.create({ with: [score] }) } }, (row) => { counted += row[score]; });
 export const copies = World === OtherWorld ? 1 : 2;
 export const run = async () => {
     const world = World.create();

@@ -170,7 +170,7 @@ export const checkTests = ({ graph, violate }: Context): void => {
 const exportedNames = (module: Module, declared: readonly string[]): string[] =>
     [...declared, ...module.program.body.filter(isReExport).map(statement => firstLine(module, statement))];
 
-/** A file declaring an export: named for its kind and export, which it exports alone and first, a system typed as its interface. */
+/** A file declaring an export: named for its kind and export, which it exports alone and first, a system typed as its interface and a query left inferred. */
 const checkDeclarationFile = ({ graph, settings, violate }: Context, file: string, base: string): void => {
     // Any modifiers, then the kind, then the name: `persistent.component.done`. Modifiers are the app's own, for grouping.
     const match = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)*([a-z]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(base);
@@ -197,6 +197,20 @@ const checkDeclarationFile = ({ graph, settings, violate }: Context, file: strin
         } else if (/^System<\s*undefined/.test(type)) {
             violate(file, 'system-typed', `system \`${base}.ts\` is typed ${type}: a system with no input has input \`void\`.`,
                 'Write System<void, Result>, or plain System with neither input nor result.');
+        }
+    }
+    if (kind === 'query') {
+        const declarator = exportedVariables(module)[0]?.declarations[0];
+        const annotation = declarator?.id.typeAnnotation;
+        const init = declarator?.init;
+        const callee = init?.type === 'CallExpression' && init.callee.type === 'MemberExpression' && !init.callee.computed && init.callee.property.type === 'Identifier' ? init.callee.property.name : undefined;
+        if (annotation !== undefined && annotation !== null) {
+            violate(file, 'query-inferred', `query \`${base}.ts\` is typed ${textOf(module, annotation.typeAnnotation)}, which loses the declaration its rows are typed by.`,
+                `Leave its type inferred: export const ${exported} = Query.create({ ... });`);
+        }
+        if (callee !== 'create' && callee !== 'and') {
+            violate(file, 'query-inferred', `query \`${base}.ts\` doesn't export a Query.create or Query.and, which the build reads its components from.`,
+                `Declare it as export const ${exported} = Query.create({ ... }), or Query.and(a, b).`);
         }
     }
     const statements = module.program.body.filter(statement => statement.type !== 'ImportDeclaration');

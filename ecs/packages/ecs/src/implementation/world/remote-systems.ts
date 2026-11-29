@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Leaf } from '../../interface/system/leaf.js';
 import { entityWatchesOf, lookupComponentsOf } from './lookup-keys.js';
-import type { RemovedSystem } from '../../interface/system/sync-system.js';
+import type { ExitedSystem } from '../../interface/system/sync-system.js';
 import type { Warning } from './failures.js';
 import { declarationOf, idOfItem, idOfKey, idOrNull, indexOfLookup, labelOf, threadOf, watchedBy, watchesEntries } from '../../interface/registry/index.js';
 import { unsharedKeyOf } from './index-keys.js';
@@ -114,11 +114,11 @@ export type TaskChannel = {
     /** For tests of what a world holds: how many indexes there hold a system, or are held until the thread drops it. */
     readonly placed: () => number;
     /** Places a sync system on the thread, posting its setup; returns its index there. Throws for one the thread can't name. */
-    readonly placeSyncSystem: (state: State, syncSystem: RemovedSystem) => number;
+    readonly placeSyncSystem: (state: State, syncSystem: ExitedSystem) => number;
     /** The sync system placed at an index there, for its failures there. */
-    readonly syncSystemAt: (index: number) => RemovedSystem | undefined;
+    readonly syncSystemAt: (index: number) => ExitedSystem | undefined;
     /** Releases the sync system at an index there, which the world removed: it runs there for every row it matches, then is dropped. */
-    readonly releaseRemovedSystem: (index: number) => void;
+    readonly releaseExitedSystem: (index: number) => void;
     /** Its sync systems' stop lists. */
     readonly stops: StopWriter;
     /** Whether a command giving one of its staged `transfer` values dropped this sync point, so it's woken to release it. */
@@ -355,7 +355,7 @@ export const createTaskChannel = (state: State, log: MoveLog, post: (message: To
     };
 
     /** An item's setup there: its id, and the world's numbers for the keys it names, by their ids. Throws without them. */
-    const setupOf = (state: State, item: Leaf | RemovedSystem, what: string, named: readonly symbol[]): { readonly id: string; readonly keys: readonly (readonly [number, string])[] } => {
+    const setupOf = (state: State, item: Leaf | ExitedSystem, what: string, named: readonly symbol[]): { readonly id: string; readonly keys: readonly (readonly [number, string])[] } => {
         const id = idOfItem(item);
         if (id === undefined) throw new Error(`${what} "${item.name}" runs on thread "${label}", which a joined thread fills, and has no id, so that thread can't name it; the build gives top-level systems one.`);
         const keys: (readonly [number, string])[] = [];
@@ -415,9 +415,9 @@ export const createTaskChannel = (state: State, log: MoveLog, post: (message: To
         freeRetired();
     };
 
-    const syncSystems: RemovedSystem[] = [];
-    const placeSyncSystem = (state: State, syncSystem: RemovedSystem): number => {
-        const { id, keys } = setupOf(state, syncSystem, "Removed system", syncSystemKeysOf(syncSystem));
+    const syncSystems: ExitedSystem[] = [];
+    const placeSyncSystem = (state: State, syncSystem: ExitedSystem): number => {
+        const { id, keys } = setupOf(state, syncSystem, "Exited system", syncSystemKeysOf(syncSystem));
         const index = syncSystems.push(syncSystem) - 1;
         post({ protocol: "@adobe/ecs/join@1", kind: "sync systems", syncSystems: [{ index, id, keys }] });
         return index;
@@ -447,7 +447,7 @@ export const createTaskChannel = (state: State, log: MoveLog, post: (message: To
         placed: () => placed - freeIndexes.length,
         placeSyncSystem,
         syncSystemAt: index => syncSystems[index],
-        releaseRemovedSystem: index => post({ protocol: "@adobe/ecs/join@1", kind: "release sync system", index }),
+        releaseExitedSystem: index => post({ protocol: "@adobe/ecs/join@1", kind: "release sync system", index }),
         stops,
         dropped: false,
         wake,
@@ -493,7 +493,7 @@ export const keysOf = (leaf: Leaf): readonly symbol[] => {
 };
 
 /** Every key a sync system names, so the thread finds the world's numbers for them: it looks up nothing. */
-export const syncSystemKeysOf = (syncSystem: RemovedSystem): readonly symbol[] => {
+export const syncSystemKeysOf = (syncSystem: ExitedSystem): readonly symbol[] => {
     const { components, resources } = syncSystem.declaration;
     const keys = new Set<Key>([...components.read ?? [], ...components.has ?? [], ...components.not ?? [], ...resources?.read ?? []]);
     return [...keys].filter((key): key is symbol => typeof key === "symbol");

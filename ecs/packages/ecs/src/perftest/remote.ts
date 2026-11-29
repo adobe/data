@@ -5,6 +5,7 @@ import { always } from "../interface/resources/always.js";
 import { eachTick } from "./observer.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 import { backToBack, createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
@@ -39,7 +40,7 @@ export const seedRanks = System.create({}, ({ commands }, input: { readonly coun
     for (let i = 0; i < input.count; i++) commands.spawn([rank, order])({ [rank]: i, [order]: i });
 });
 const flip = System.create({}, ({ resources }) => { resources[sign] = -resources[sign]; });
-const reverse = System.create({ kernel: true, components: { with: [rank, order] }, after: [flip] }, (row, { resources }) => {
+const reverse = System.create({ kernel: true, components: { query: Query.create({ with: [rank, order] }) }, after: [flip] }, (row, { resources }) => {
     row[order] = row[rank] * resources[sign];
 });
 /** Reverses the entities' order every tick. */
@@ -55,7 +56,7 @@ export const observerCounter = System.create({ readonly: true, resources: { chan
 });
 
 /** Every entity with a rank, in entity order. */
-const ranked = Index.create({ key: [], components: { with: [rank, order] } });
+const ranked = Index.create({ key: [], query: Query.create({ with: [rank, order] }) });
 const sortedKeys = { keys: new Float64Array(0), entities: new Float64Array(0), positions: new Uint32Array(0) };
 /**
  * On a joined thread, after each sync point: the entities in `order`, sorted from a scan of the index of every ranked
@@ -87,10 +88,10 @@ export const observerSelect = System.create({ readonly: true, lookup: { all: { i
 export const seedCaptions = System.create({}, ({ commands }, input: { readonly count: number }) => {
     for (let i = 0; i < input.count; i++) commands.spawn([rank, caption, amount])({ [rank]: i, [caption]: `Buy milk and bread #${i}`, [amount]: i });
 });
-const recaption = System.create({ components: { with: [rank, caption] }, after: [count] }, (row, { resources }) => {
+const recaption = System.create({ components: { query: Query.create({ with: [rank, caption] }) }, after: [count] }, (row, { resources }) => {
     if (row[rank] % 100 === resources[counter] % 100) row[caption] = `Buy milk and bread #${row[rank]}.${resources[counter]}`;
 });
-const reamount = System.create({ kernel: false, components: { with: [rank, amount] }, after: [count] }, (row, { resources }) => {
+const reamount = System.create({ kernel: false, components: { query: Query.create({ with: [rank, amount] }) }, after: [count] }, (row, { resources }) => {
     if (row[rank] % 100 === resources[counter] % 100) row[amount] = row[rank] + resources[counter];
 });
 /** Rewrites 1% of the captions a tick. */
@@ -99,12 +100,12 @@ export const retext = System.create([count, recaption]);
 export const reamounted = System.create([count, reamount]);
 
 /** On a joined thread, after each sync point: every row's caption, out of its record. */
-export const observerCaptions = System.create({ readonly: true, components: { with: [caption] } }, row => {
+export const observerCaptions = System.create({ readonly: true, components: { query: Query.create({ with: [caption] }) } }, row => {
     observerSeen.last += row[caption].length;
     observerSeen.notified++;
 });
 /** On a joined thread, after each sync point: every row's amount. */
-export const observerAmounts = System.create({ readonly: true, components: { with: [amount] } }, row => {
+export const observerAmounts = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }) } }, row => {
     observerSeen.last += row[amount];
     observerSeen.notified++;
 });

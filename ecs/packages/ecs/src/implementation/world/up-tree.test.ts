@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld, type CreatedWorld } from "./create.js";
@@ -30,14 +31,14 @@ declare module "@adobe/ecs" {
 
 const propagateFull = System.create({
     kernel: true,
-    components: { with: [local, full], not: [hidden] },
+    components: { query: Query.create({ with: [local, full], not: [hidden] }) },
     up: { through: parent },
 }, (row, { up }) => {
     row[full] = (up === null ? 0 : up[full]) + row[local];
 });
 const propagateFiltered = System.create({
     kernel: true,
-    components: { with: [local, filtered], changed: [local], not: [hidden] },
+    components: { query: Query.create({ with: [local, filtered], not: [hidden] }), changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[filtered] = (up === null ? 0 : up[filtered]) + row[local];
@@ -46,7 +47,7 @@ const propagateFiltered = System.create({
 /** As `propagateFiltered`, into `free`, over rows without `marked`: it agrees with the others until a marked row exists. */
 const propagateUnmarked = System.create({
     kernel: true,
-    components: { with: [local, free], changed: [local], not: [hidden, marked] },
+    components: { query: Query.create({ with: [local, free], not: [hidden, marked] }), changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[free] = (up === null ? 0 : up[free]) + row[local];
@@ -89,10 +90,10 @@ const generator = (seed: number) => {
 
 /** What each matched row outside a cycle should hold, from the world's current tree and the values it stores. */
 const expected = async (ecs: World, key: typeof full | typeof filtered | typeof free): Promise<Map<Entity, number>> => {
-    const entities = await select(ecs, { required: [local] });
+    const entities = await select(ecs, Query.create({ with: [local] }));
     const alive = new Set(entities);
-    const isHidden = new Set(await select(ecs, { required: [hidden] }));
-    if (key === free) for (const entity of await select(ecs, { required: [marked] })) isHidden.add(entity);
+    const isHidden = new Set(await select(ecs, Query.create({ with: [hidden] })));
+    if (key === free) for (const entity of await select(ecs, Query.create({ with: [marked] }))) isHidden.add(entity);
     // The walk reads only live entities, so one read of each component up front serves it.
     const byEntity = <T>(values: readonly T[]): Map<Entity, T> => new Map(entities.map((entity, i) => [entity, values[i]]));
     const parents = byEntity(await readEach(ecs, entities, parent));
@@ -138,7 +139,7 @@ it.each([true, false])("keeps its tree current across spawns, despawns, reparent
     for (let k = 0; k < 30; k++) operations.push({ kind: "spawn", local: random(10), parent: null });
     await ecs.run(apply);
     for (let frame = 0; frame < 300; frame++) {
-        const entities = await select(ecs, { required: [local] });
+        const entities = await select(ecs, Query.create({ with: [local] }));
         const any = (): Entity => entities[random(entities.length)];
         for (let k = 0; k < 4; k++) {
             switch (random(8)) {
@@ -166,7 +167,7 @@ it.each([true, false])("keeps a tree `up`s share current while one runs less oft
     for (let k = 0; k < 30; k++) operations.push({ kind: "spawn", local: random(10), parent: null });
     await ecs.run(apply);
     for (let frame = 0; frame < 200; frame++) {
-        const entities = await select(ecs, { required: [local] });
+        const entities = await select(ecs, Query.create({ with: [local] }));
         const any = (): Entity => entities[random(entities.length)];
         for (let k = 0; k < 4; k++) {
             switch (random(8)) {
@@ -196,7 +197,7 @@ it("keeps a filtered `up` right that runs less often than its tree's other reade
     await using ecs = createWorld({ [workers]: 0 });
     for (let k = 0; k < 2_000; k++) operations.push({ kind: "spawn", local: 1 + k % 10, parent: null });
     await ecs.run(apply);
-    const parents = await select(ecs, { required: [local] });
+    const parents = await select(ecs, Query.create({ with: [local] }));
     for (const entity of parents) operations.push({ kind: "spawn", local: 1, parent: entity });
     await ecs.run(apply);
     await ecs.run(propagateFull);
@@ -219,7 +220,7 @@ let ranRows = 0;
 /** As `propagateFiltered`, in JS, counting the rows it runs. */
 const countFiltered = System.create({
     kernel: false,
-    components: { with: [local, filtered], changed: [local], not: [hidden] },
+    components: { query: Query.create({ with: [local, filtered], not: [hidden] }), changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     ranRows++;
@@ -231,7 +232,7 @@ it("runs only the rows a filtered `up` needs while the journal holds what change
     for (let k = 0; k < 4_000; k++) operations.push({ kind: "spawn", local: k % 10, parent: null });
     await ecs.run(apply);
     await ecs.run(countFiltered);
-    const entities = await select(ecs, { required: [local] });
+    const entities = await select(ecs, Query.create({ with: [local] }));
     const ran: number[] = [];
     for (let frame = 0; frame < 24; frame++) {
         // 250 a frame, a sixteenth of the journal: those shown again, and one set, pass.
@@ -256,7 +257,7 @@ declare module "@adobe/ecs" {
 /** A filtered `up` every run of which is a whole pass, since the resource it filters on changes every frame. */
 const layoutEveryFrame = System.create({
     kernel: false,
-    components: { with: [local, filtered], changed: [local] },
+    components: { query: Query.create({ with: [local, filtered] }), changed: [local] },
     resources: { changed: [camera] },
     up: { through: parent },
 }, (row, { up }) => {
@@ -268,7 +269,7 @@ const moveCamera = System.create({}, ({ resources }) => {
 
 /** Reparents `count` random entities under the first ten, `frames` times, running `each` after each, and gives the most `up`s held. */
 const mostTouched = async (ecs: CreatedWorld, frames: number, count: number, each: () => Promise<unknown>): Promise<number> => {
-    const entities = await select(ecs, { required: [local] });
+    const entities = await select(ecs, Query.create({ with: [local] }));
     const random = generator(5);
     let most = 0;
     for (let frame = 0; frame < frames; frame++) {

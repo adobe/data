@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
-import { System, World } from "../../index.js";
+import { Query, System, World } from "../../index.js";
 import { Observe } from "../../observe/index.js";
 import { createWorld } from "../index.js";
 
@@ -28,7 +28,7 @@ const record = System.changes({ watch: [name, score] }, (changes, { resources })
 });
 
 const spawn = System.create({}, ({ commands }) => { commands.spawn([name, score])({ [name]: "ada", [score]: 3 }); });
-const retire = System.create({ components: { with: [score] } }, (row, { commands }) => { commands.remove(row.entity, score); });
+const retire = System.create({ components: { query: Query.create({ with: [score] }) } }, (row, { commands }) => { commands.remove(row.entity, score); });
 
 it("records each sync point's structural changes", async () => {
     await using world = createWorld();

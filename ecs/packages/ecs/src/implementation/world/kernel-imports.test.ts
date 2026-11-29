@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
-import { Entity, System, Vec3, World } from "../../index.js";
+import { Entity, Query, System, Vec3, World } from "../../index.js";
 import { Observe } from "../../observe/index.js";
 import { position, spark, sparks } from "./kernel-imports-sparks.test-helper.js";
 import { steer } from "./kernel-imports-steer.test-helper.js";
@@ -24,15 +24,15 @@ const spawn = System.create({}, ({ commands }) => {
 });
 
 // `kernel: true` compiles the body at build time, to run in chunks across workers as WASM where it can.
-const integrate = System.create({ kernel: true, components: { with: [velocity, position] } }, row => {
+const integrate = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, row => {
     row[position] = Vec3.add(row[position], row[velocity]);
 });
 
 // Kernels use lookups, imported pure functions, commands and imported lists too.
 const chase = System.create({
     kernel: true,
-    components: { with: [position, target, velocity] },
-    lookup: { targets: { with: [position] } },
+    components: { query: Query.create({ with: [position, target, velocity] }) },
+    lookup: { targets: { query: Query.create({ with: [position] }) } },
 }, (row, { lookup, commands }) => {
     const other = lookup.targets(row[target]);
     if (other === null) return;
@@ -49,16 +49,16 @@ it("runs systems compiled as kernels", async () => {
         await world.run(chase);
         await world.run(integrate);
     }
-    const [follower] = await Observe.toPromise(Observe.select(world, { required: [target] }));
-    expect((await Observe.toPromise(Observe.entity(world, follower, { required: [position] })))?.[position][0]).toBeGreaterThan(9);
-    expect(await Observe.toPromise(Observe.count(world, { required: [spark] }))).toBeGreaterThan(0);
+    const [follower] = await Observe.toPromise(Observe.select(world, Query.create({ with: [target] })));
+    expect((await Observe.toPromise(Observe.entity(world, follower, Query.create({ with: [position] }))))?.[position][0]).toBeGreaterThan(9);
+    expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [spark] })))).toBeGreaterThan(0);
 });
 
 // A kernel's `add` and `remove` take an imported `Symbol(...)` as one key, and an imported list as a list.
 const ignite = System.create({}, ({ commands }) => {
     commands.spawn(sparks)({ [position]: [0, 0, 0] });
 });
-const settle = System.create({ kernel: true, components: { with: [spark] } }, (row, { commands }) => {
+const settle = System.create({ kernel: true, components: { query: Query.create({ with: [spark] }) } }, (row, { commands }) => {
     commands.remove(row.entity, spark);
 });
 
@@ -66,6 +66,6 @@ it("removes an imported key in a kernel", async () => {
     await using world = createWorld({ [workers]: 0 });
     await world.run(ignite);
     await world.run(settle);
-    expect(await Observe.toPromise(Observe.count(world, { required: [spark] }))).toBe(0);
-    expect(await Observe.toPromise(Observe.count(world, { required: [position] }))).toBe(1);
+    expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [spark] })))).toBe(0);
+    expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [position] })))).toBe(1);
 });

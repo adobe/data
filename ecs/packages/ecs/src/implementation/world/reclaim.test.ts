@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, System, workers } from "../../index.js";
+import { Entity, Query, System, workers } from "../../index.js";
 import type { F32, Vec2 } from "../../interface/math/index.js";
 import type { Commands } from "../../interface/system/commands.js";
 import { createWorld, join } from "./create.js";
@@ -30,19 +30,19 @@ declare module "@adobe/ecs" {
 const inline = () => createWorld({ [workers]: 0 });
 
 // Systems reading what an archetype holds of its value: a kernel, `where` by predicate and by value.
-export const copyCell = System.create({ kernel: true, components: { with: [cell, seen] } }, row => { row[seen] = row[cell][0]; });
+export const copyCell = System.create({ kernel: true, components: { query: Query.create({ with: [cell, seen] }) } }, row => { row[seen] = row[cell][0]; });
 const found: string[] = [];
-export const atFifty = System.create({ components: { with: [position], where: { [cell]: at => at[0] === 50 } } }, row => { found.push(`where ${row[position]}`); });
-export const atLast = System.create({ components: { with: [position], where: { [cell]: [emptyFor + 2, 0] } } }, row => { found.push(`value ${row[position]}`); });
+export const atFifty = System.create({ components: { query: Query.create({ with: [position] }), filter: { [cell]: at => at[0] === 50 } } }, row => { found.push(`where ${row[position]}`); });
+export const atLast = System.create({ components: { query: Query.create({ with: [position], where: { [cell]: [emptyFor + 2, 0] } }) } }, row => { found.push(`value ${row[position]}`); });
 // Kept to the cell the camera names.
-export const visiting = System.create({ components: { with: [position], where: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, () => {});
+export const visiting = System.create({ components: { query: Query.create({ with: [position] }), filter: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, () => {});
 const visited: number[] = [];
-export const visit = System.create({ components: { with: [cell, position], where: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, row => { visited.push(row[cell][0]); });
+export const visit = System.create({ components: { query: Query.create({ with: [cell, position] }), filter: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, row => { visited.push(row[cell][0]); });
 const caught: number[] = [];
-export const catchUp = System.create({ kernel: false, components: { with: [position], changed: [position], where: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, row => { caught.push(row[position]); });
+export const catchUp = System.create({ kernel: false, components: { query: Query.create({ with: [position] }), changed: [position], filter: { [cell]: (at, { resources }) => at[0] === resources[camera] } } }, row => { caught.push(row[position]); });
 // On a joined thread.
 const heard: number[] = [];
-export const hear = System.create({ readonly: true, components: { with: [cell, position], where: { [cell]: at => at[0] === 50 } } }, row => { heard.push(row[cell][0] * 1000 + row[position]); });
+export const hear = System.create({ readonly: true, components: { query: Query.create({ with: [cell, position] }), filter: { [cell]: at => at[0] === 50 } } }, row => { heard.push(row[cell][0] * 1000 + row[position]); });
 
 /** Moves an entity to cell `[x, 0]`. */
 const step = System.create({}, ({ commands }, input: { readonly entity: Entity; readonly x: number }) => { commands.add(input.entity, cell, [input.x, 0]); });
@@ -59,7 +59,7 @@ const spawnAt = (world: ReturnType<typeof inline>, x: number, components: readon
 /** Every row's cell and position, by position. */
 const cellsOf = async (world: ReturnType<typeof inline>): Promise<readonly string[]> => {
     const found: [number, string][] = [];
-    await world.run(System.create({ readonly: true, components: { with: [cell, position] } }, row => { found.push([row[position], `${row[cell][0]}:${row[position]}`]); }));
+    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [cell, position] }) } }, row => { found.push([row[position], `${row[cell][0]}:${row[position]}`]); }));
     return found.sort((a, b) => a[0] - b[0]).map(([, text]) => text);
 };
 
@@ -130,9 +130,9 @@ describe("reclaiming archetypes of shared values", () => {
         await world.run(step, { entity: other, x: 50 });
         expect((await world.tables()).sharing.membership).toBeGreaterThan(0);
         found.length = 0;
-        await world.run(System.create({ kernel: false, components: { with: [cell, position] } }, row => { found.push(`body ${row[cell][0]}`); }));
+        await world.run(System.create({ kernel: false, components: { query: Query.create({ with: [cell, position] }) } }, row => { found.push(`body ${row[cell][0]}`); }));
         await world.run(copyCell);
-        await world.run(System.create({ readonly: true, components: { with: [cell, seen] } }, row => { found.push(`kernel ${row[seen]}`); }));
+        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [cell, seen] }) } }, row => { found.push(`kernel ${row[seen]}`); }));
         await world.run(atFifty);
         await world.run(atLast);
         expect(found.sort()).toEqual(["body 50", `body ${emptyFor + 2}`, "kernel 50", `kernel ${emptyFor + 2}`, "value 0", "where 100"].sort());
@@ -162,7 +162,7 @@ describe("reclaiming archetypes of shared values", () => {
         await spawnAt(world, 0);
         await world.run(catchUp);
         // Out of view, it changes, then moves into view's cell, and its old archetype is reclaimed and reused.
-        await world.run(System.create({ components: { with: [position] } }, row => { row[position] += 0.5; }));
+        await world.run(System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] += 0.5; }));
         caught.length = 0;
         await world.run(catchUp);
         expect(caught).toEqual([0.5]);

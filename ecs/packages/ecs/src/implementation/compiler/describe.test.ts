@@ -77,7 +77,7 @@ const bound = (system: System<unknown>) => {
 describe("a module's systems described", () => {
     it("locates each system's call and names its binding", () => {
         const system = described("automatic");
-        expect(source.slice(system.start, system.end)).toMatch(/^System\.create\(\{ components: \{ with: \[velocity, position\] \} \}[\s\S]*\}\)$/);
+        expect(source.slice(system.start, system.end)).toMatch(/^System\.create\(\{ components: \{ query: Query\.create\(\{ with: \[velocity, position\] \}\) \} \}[\s\S]*\}\)$/);
         expect(source.split("\n")[system.line - 1]?.slice(system.column - 1)).toMatch(/^System\.create\(/);
         expect([...systems.keys()]).toEqual(["automatic", "asserted", "shaded", "spawn", "observe", "named", "optional", "unflagged", "draw", "filtered", "looked", "summed", "inputs", "hypotenuse", null]);
     });

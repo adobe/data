@@ -1,54 +1,54 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
 import type { Entity } from '../entity/entity.js';
-import type { Essential, Shared } from '../component/value.js';
+import type { Shared } from '../component/value.js';
 import type { Table } from '../world/table/table.js';
-import type { WhereMatching } from './matching.js';
+import type { RowQuery } from '../query/query-type.js';
+import type { RequiredBy } from '../query/required.js';
 import type { ValuesOf } from './values-of.js';
 
 /** The value an `add` of one component takes: none for a tag. */
-type ValueArgument<K extends Essential> = Component<K> extends true ? [value?: true] : [value: Component<K>];
+type ValueArgument<K extends Component.Key> = Component<K> extends true ? [value?: true] : [value: Component<K>];
 
 /** Values of components of `C` a spawner's first call may give, constant for every entity it spawns. */
-type Preset<C extends readonly Essential[]> = { readonly [K in C[number]]?: Component<K> };
+type Preset<C extends readonly Component.Key[]> = { readonly [K in C[number]]?: Component<K> };
 
 /** The value of each shared component of `C`, which a spawner's first call must give, since they choose the archetype. */
-type SharedPreset<C extends readonly Essential[]> = { readonly [K in C[number] & Shared]: Component<K> };
+type SharedPreset<C extends readonly Component.Key[]> = { readonly [K in C[number] & Shared]: Component<K> };
 
 /**
  * Whether `C` names a shared component, so a spawner of it takes its constants: a list that isn't a tuple, whose
  * components aren't known until it runs, may take them or not.
  */
-type RequiresPreset<C extends readonly Essential[]> = number extends C["length"] ? false : [C[number] & Shared] extends [never] ? false : true;
+type RequiresPreset<C extends readonly Component.Key[]> = number extends C["length"] ? false : [C[number] & Shared] extends [never] ? false : true;
 
 /** A preset naming only components of `C`: any other key's value is a message naming it. Written in place, so keys print. */
-type Named<C extends readonly Essential[], P> = { readonly [K in Exclude<keyof P, C[number]>]: { readonly "error: a constant names a component of the spawn's list": { readonly [Q in K]: "isn't one" } } };
+type Named<C extends readonly Component.Key[], P> = { readonly [K in Exclude<keyof P, C[number]>]: { readonly "error: a constant names a component of the spawn's list": { readonly [Q in K]: "isn't one" } } };
 
 /**
  * The list of a spawn, which, when it names a shared component and no constants are given, is a message naming them:
  * the spawn takes their values first.
  */
-type Spawned<C extends readonly Essential[], P> = RequiresPreset<C> extends true
+type Spawned<C extends readonly Component.Key[], P> = RequiresPreset<C> extends true
     ? [keyof P] extends [never] ? C & { readonly "error: a spawn of a shared component takes its value first, in its constants": { readonly [K in C[number] & Shared]: Component<K> } } : C
     : C;
 
 /** Each component of `C` the constants `P` gave, whose value a spawn's values give again as a message naming it. */
-type Again<C extends readonly Essential[], P> = { readonly [K in keyof P & C[number]]?: { readonly "error: a spawn gives each component's value in one of its calls, this one in its constants": { readonly [Q in K]: "given" } } };
+type Again<C extends readonly Component.Key[], P> = { readonly [K in keyof P & C[number]]?: { readonly "error: a spawn gives each component's value in one of its calls, this one in its constants": { readonly [Q in K]: "given" } } };
 
 /**
  * What a spawner with constants `P` of the components `C` takes: the rest of each entity's values, exactly, or nothing
  * once none of them is required.
  */
-type SpawnValues<C extends readonly Essential[], P> = number extends C["length"]
+type SpawnValues<C extends readonly Component.Key[], P> = number extends C["length"]
     ? [values: ValuesOf<C, keyof P>]
     : {} extends ValuesOf<C, keyof P> ? [values?: Rest<C, P>] : [values: Rest<C, P>];
 
 /** The values a spawner's call gives: the rest, and with constants, each component they gave as a message. */
-type Rest<C extends readonly Essential[], P> = [keyof P & C[number]] extends [never] ? ValuesOf<C, keyof P> : ValuesOf<C, keyof P> & Again<C, P>;
+type Rest<C extends readonly Component.Key[], P> = [keyof P & C[number]] extends [never] ? ValuesOf<C, keyof P> : ValuesOf<C, keyof P> & Again<C, P>;
 
 /**
- * Structural changes and writes to other entities, applied in issue order at the next sync point. They take only the
- * components commands may add: every one but those derivations derive.
+ * Structural changes and writes to other entities, applied in issue order at the next sync point.
  */
 export type Commands = {
     /**
@@ -59,31 +59,25 @@ export type Commands = {
      * rest, or nothing once none of them is required, each component's value from one of the two, never both, which
      * fails the system; it returns a real entity immediately, alive at the sync point.
      */
-    spawn<const C extends readonly Essential[], const P extends Preset<C> = {}>(
+    spawn<const C extends readonly Component.Key[], const P extends Preset<C> = {}>(
         components: Spawned<C, P>,
         ...constant: RequiresPreset<C> extends true ? [constant?: P & SharedPreset<C> & Named<C, P>] : [constant?: P & Named<C, P>]
     ): (...values: SpawnValues<C, P>) => Entity;
     despawn(entity: Entity): void;
     /**
-     * Despawns, as a `despawn` of each would, every entity alive before its sync point that has each component of
-     * `with` and none of `not` once the commands issued before it apply, as a row system over the same query despawning
-     * each of its rows would; never one the sync point spawns, whenever spawned. Derived components may be named.
-     * `where` keeps it to the entities whose values match, each component it names required as `with` requires it: a
-     * value, bounds on a number, or matches of a struct's or tuple's members, tested as those commands leave them. A
-     * shared component's is tested once per archetype. Never the resource entity. Only on the world's thread: a joined
-     * thread's throws.
+     * Despawns, as a `despawn` of each would, every entity alive before its sync point that `query` matches once the
+     * commands issued before it apply, as a row system over the same query despawning each of its rows would; never one
+     * the sync point spawns, whenever spawned. Its `where` is tested on the values as
+     * those commands leave them, a shared component's once per archetype. The query requires at least one component.
+     * Never the resource entity. Only on the world's thread: a joined thread's throws.
      */
-    despawnWhere(query: {
-        readonly with: readonly [Component.Key, ...Component.Key[]];
-        readonly not?: readonly Component.Key[];
-        readonly where?: WhereMatching;
-    }): void;
+    despawnWhere<const Q extends RowQuery>(query: Q & ([RequiredBy<Q>] extends [never] ? { readonly "error: despawnWhere's query requires at least one component, in with or where": true } : unknown)): void;
     /** Adds or replaces one component's value, marking it changed. */
-    add<K extends Essential>(entity: Entity, component: K, ...value: ValueArgument<K>): void;
+    add<K extends Component.Key>(entity: Entity, component: K, ...value: ValueArgument<K>): void;
     /** Adds or replaces the values of `components`, marking them changed. */
-    add<const C extends readonly Essential[]>(entity: Entity, components: C, values: ValuesOf<C>): void;
-    remove(entity: Entity, component: Essential): void;
-    remove(entity: Entity, components: readonly Essential[]): void;
+    add<const C extends readonly Component.Key[]>(entity: Entity, components: C, values: ValuesOf<C>): void;
+    remove(entity: Entity, component: Component.Key): void;
+    remove(entity: Entity, components: readonly Component.Key[]): void;
     /**
      * Spawns an entity for each row of `tables`, as a readonly system's `tables` gives them, of each table's components
      * with its columns' values: a block copy per column. Entity values are rewritten as the world's references would

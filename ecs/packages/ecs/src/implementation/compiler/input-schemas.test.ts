@@ -12,7 +12,7 @@ const passInputSchemas = async (code: string, file: string, host: InputHost) => 
     return { ...insertInto(code, result.insertions, file), dependencies: result.dependencies };
 };
 
-const header = `import { System, type Entity, type Vec2, type F32, type I32 } from "@adobe/ecs";\n`;
+const header = `import { type Entity, type F32, type I32, Query, System, type Vec2 } from "@adobe/ecs";\n`;
 
 /** The schemas the pass gives each system of `body`, in order. */
 const schemasOf = async (body: string, files: { readonly [path: string]: string } = {}): Promise<unknown> => {
@@ -30,10 +30,10 @@ describe("passInputSchemas", () => {
         ]);
     });
     test("finds the input after the row when the declaration has components", async () => {
-        expect(await schemasOf(`System.create({ components: { with: [a] } }, (row, context, input: { dx: number }) => {});`)).toEqual([
+        expect(await schemasOf(`System.create({ components: { query: Query.create({ with: [a] }) } }, (row, context, input: { dx: number }) => {});`)).toEqual([
             { type: "object", properties: { dx: { type: "number" } } },
         ]);
-        expect(await schemasOf(`System.create({ components: { with: [a] } }, (row, context) => {});`)).toBe(null);
+        expect(await schemasOf(`System.create({ components: { query: Query.create({ with: [a] }) } }, (row, context) => {});`)).toBe(null);
     });
     test("takes a declaration not written in place's input from a third parameter, or a second with a type", async () => {
         expect(await schemasOf([

@@ -5,6 +5,7 @@ import { Gpu } from "../../interface/gpu/gpu.js";
 import { Index } from "../../interface/indexes/index-type.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 import type { F32, U32, Vec3 } from "../../interface/math/index.js";
@@ -17,6 +18,7 @@ const image = Symbol("renderOrderTest/image");
 const size = Symbol("renderOrderTest/size");
 const visible = Symbol("renderOrderTest/visible");
 const hidden = Symbol("renderOrderTest/hidden");
+const layer = Symbol("renderOrderTest/layer");
 
 declare module "@adobe/ecs" {
     export interface Components {
@@ -27,6 +29,7 @@ declare module "@adobe/ecs" {
         [size]: { type: Vec3 };
         [visible]: { type: true };
         [hidden]: { type: true };
+        [layer]: { type: number; shared: true };
     }
 }
 
@@ -65,7 +68,7 @@ describe("render systems with an order", () => {
         const output = own.createBuffer({ size: (count + 16) * 8, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
         const tableCounts: number[][] = [];
         const draw = System.render({
-            components: { with: [visible], not: [hidden] },
+            query: Query.create({ with: [visible], not: [hidden] }),
             order: byDepth,
             shader: { accessors: { paintDepth: depth, paintCode: code } },
         }, ({ encoder, tables }) => {
@@ -132,7 +135,7 @@ describe("render systems with an order", () => {
         const withImage = expected.flatMap(i => i === 500 ? [[i, i], [500, 5001]] : [[i, i]]);
         expect(await read()).toEqual(withImage);
 
-        const toBack = System.create({ components: { with: [code, depth] } }, row => {
+        const toBack = System.create({ components: { query: Query.create({ with: [code, depth] }) } }, row => {
             if (row[code] === 10) row[depth] = count + 5;
         });
         await world.run(toBack);
@@ -152,7 +155,7 @@ describe("render systems with an order", () => {
 
     it.runIf(gpu)("write their order only when the index's entries change or move", async () => {
         const own = await device();
-        const draw = System.render({ components: { with: [visible], not: [hidden] }, order: byDepth, shader: { accessors: { paintDepth: depth } } }, () => {});
+        const draw = System.render({ query: Query.create({ with: [visible], not: [hidden] }), order: byDepth, shader: { accessors: { paintDepth: depth } } }, () => {});
         const world = createWorld({ [gpuDevice]: own });
         await world.run(spawn);
         await world.run(draw);
@@ -170,7 +173,7 @@ describe("render systems with an order", () => {
         await world.run(draw);
         expect([sizes, records]).toEqual([[], 0]);
         // A new key writes its chunk of the column and the order, in bytes; the record stays.
-        const toBack = System.create({ components: { with: [code, depth] } }, row => {
+        const toBack = System.create({ components: { query: Query.create({ with: [code, depth] }) } }, row => {
             if (row[code] === 10) row[depth] = count + 5;
         });
         await world.run(toBack);
@@ -186,7 +189,7 @@ describe("render systems with an order", () => {
     it.runIf(gpu)("give a shader one table when nothing matches", async () => {
         const own = await device();
         let tables: readonly System.RenderTable[] = [];
-        const draw = System.render({ components: { with: [hidden, image] }, order: byDepth, shader: { accessors: { paintDepth: depth } } }, context => { tables = context.tables; });
+        const draw = System.render({ query: Query.create({ with: [hidden, image] }), order: byDepth, shader: { accessors: { paintDepth: depth } } }, context => { tables = context.tables; });
         const world = createWorld({ [gpuDevice]: own });
         await world.run(spawn);
         expect((await runReported(world, draw)).failures).toEqual([]);
@@ -205,5 +208,23 @@ describe("render systems with an order", () => {
         expect(code).toContain("struct EcsTable { ecs_rows: u32, ecs_order: u32, ecs_tables: u32, ecs_shift: u32 }");
         const module = own.createShaderModule({ code: `${code}\n@compute @workgroup_size(1) fn main() { _ = paintDepth(0u); _ = paintSize(0u); _ = ecs_count(); }` });
         expect((await module.getCompilationInfo()).messages.filter(message => message.type === "error")).toEqual([]);
+    });
+});
+
+describe("render systems with a query", () => {
+    it.runIf(gpu)("draw the archetypes its query matches, its where's values among them, one table each", async () => {
+        const world = createWorld({ [gpuDevice]: await device() });
+        const counts: number[][] = [];
+        const draw = System.render({ query: Query.create({ not: [hidden], where: { [layer]: 1 } }), shader: { accessors: { paintDepth: depth } } }, ({ tables }) => {
+            counts.push(tables.map(table => table.count).sort((a, b) => a - b));
+        });
+        await world.run(System.create({}, ({ commands }) => {
+            for (let i = 0; i < 6; i++) commands.spawn([depth, layer], { [layer]: i % 3 })({ [depth]: i });
+            commands.spawn([depth, layer, shape], { [layer]: 1 })({ [depth]: 7, [shape]: true });
+            commands.spawn([depth, layer, hidden], { [layer]: 1 })({ [depth]: 8, [hidden]: true });
+        }));
+        await runReported(world, draw);
+        expect(counts).toEqual([[1, 2]]);
+        await world.dispose();
     });
 });

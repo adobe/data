@@ -29,30 +29,30 @@ const install = (): void => {
 };
 
 const consumer = `
-import { Component, Index, Plugin, System, World, gpuDevice, workers } from "@adobe/ecs";
+import { Index, Plugin, Query, System, World, gpuDevice, workers, type RowQuery } from "@adobe/ecs";
 export const position = Symbol("exportsTest/position");
 export const element = Symbol("exportsTest/element");
-export const shown = Symbol("exportsTest/shown");
 declare module "@adobe/ecs" {
-    interface Components { [position]: { type: number }; [element]: { type: HTMLElement; thread: "main" }; [shown]: { type: true; derived: true } }
+    interface Components { [position]: { type: number }; [element]: { type: HTMLElement; thread: "main" } }
 }
 export const Placed = [position, element] as const;
-Component.derive(shown, { from: [element] });
-export const hide = System.removed({ components: { with: [element] } }, row => { row[element].remove(); });
+export const hide = System.exited({ query: Query.create({ with: [element] }) }, row => { row[element].remove(); });
 export const paired = System.create([System.create({}, () => {}), hide]);
-export const move = System.create({ components: { with: [position] } }, row => { row[position] += 1; });
+export const move = System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] += 1; });
 export const all = System.create({ systems: [move] });
 export const draw = System.render({ shader: { accessors: {} } }, () => {});
-export const placed = Index.create({ key: [position], components: { with: [element] } });
+export const placed = Index.create({ key: [position], query: Query.create({ with: [element] }) });
 export const ranked = Index.create({ key: [position], sorted: true });
-export const after = System.create({ components: { with: [position] }, lookup: { next: { index: ranked } } }, (row, { lookup }) => { void lookup.next({ ">": row[position] }).length; });
+export const after = System.create({ components: { query: Query.create({ with: [position] }) }, lookup: { next: { index: ranked } } }, (row, { lookup }) => { void lookup.next({ ">": row[position] }).length; });
+export const visible = Query.create({ with: [position], not: [element] });
+export const moved: RowQuery = Query.and(visible, Query.create({ where: { [position]: { ">": 0 } } }));
 export const sortedName = (index: Index<{ readonly sorted: true }>): string => index.name;
 // A world comes from the one import every other value does.
 export const world: World = World.create({ [workers]: 0 });
 // Another thread joins it through the other end of a channel the world shares.
 declare const port: MessagePort;
 export const joined: Promise<World> = World.join(port, { threads: ["main"] });
-export const read = System.create({ readonly: true, components: { with: [position] }, lookup: { at: { with: [position] } } }, () => {});
+export const read = System.create({ readonly: true, components: { query: Query.create({ with: [position] }) }, lookup: { at: { query: Query.create({ with: [position] }) } } }, () => {});
 export const added = world.add(read);
 declare module "@adobe/ecs" { interface PluginConfig { canvas: HTMLCanvasElement } }
 export const canvasPlugin: Plugin<"canvas"> = { systems: [move, hide, paired], connect: (_, { canvas }) => () => canvas.remove() };
@@ -211,9 +211,9 @@ describe("package exports", () => {
         const emitted = readFileSync(join(temporary, "out", "index.d.ts"), "utf8");
         expect(emitted).toContain(`export declare const placed: Index<{
     readonly key: readonly [typeof position];
-    readonly components: {
+    readonly query: Query<{
         readonly with: readonly [typeof element];
-    };
+    }>;
 }>;`);
         expect(emitted).toContain(`export declare const ranked: Index<{
     readonly key: readonly [typeof position];

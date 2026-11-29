@@ -85,7 +85,7 @@ export const linkBorn = (state: State, born: ReadonlyMap<number, number>, writte
 
 /**
  * Despawns the holders that own a reference to an entity that is despawned or never lives, and removes `weak`
- * references to one, transitively, before derivations close the plan. A holder acts only if its value once the plan applies
+ * references to one, transitively, before `within` closes the plan. A holder acts only if its value once the plan applies
  * names the target, so a reference pointed elsewhere in the same sync point is left alone.
  */
 export const cascadeReferences = (state: State, queued: readonly Queued[], written: Written, entryOf: EntryOf): void => {
@@ -101,7 +101,7 @@ export const cascadeReferences = (state: State, queued: readonly Queued[], writt
             return;
         }
         const to = withoutComponent(state, archetypes[plan.to[entry]], component);
-        plan.to[entry] = closureOf(structure, state.derived, to, (components, shared) => archetypeOf(state, components, shared), archetypes).id;
+        plan.to[entry] = closureOf(structure, to, (components, shared) => archetypeOf(state, components, shared), archetypes).id;
     };
     let checked = 0;
     for (let next = 0; next < despawned.length || checked < written.length;) {

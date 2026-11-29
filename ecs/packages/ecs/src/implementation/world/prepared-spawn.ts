@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Component } from '../../interface/component/component.js';
 import type { Commands } from '../../interface/system/commands.js';
-import type { Essential } from '../../interface/component/value.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import { addCommand, pushCommand, pushComponent, type CommandBuffer } from './buffer.js';
 import { commandsTarget, type CommandsTarget } from './commands.js';
@@ -62,8 +62,8 @@ const spawnPlanOf = (state: State, shape: ListShape, site: readonly Key[]): Spaw
  * the shape so its stores are specialized, or null when the spawn must go through `fallback`.
  */
 export type PreparedSpawn = {
-    readonly begin: (commands: Commands, components: readonly Essential[]) => Positional | null;
-    readonly fallback: (commands: Commands, components: readonly Essential[], values: readonly unknown[]) => Entity;
+    readonly begin: (commands: Commands, components: readonly Component.Key[]) => Positional | null;
+    readonly fallback: (commands: Commands, components: readonly Component.Key[], values: readonly unknown[]) => Entity;
 };
 
 /**
@@ -116,10 +116,10 @@ const addPlanOf = (state: State, shape: ListShape, site: readonly Key[]): AddPla
  * the components the site gives no value.
  */
 export type PreparedAdd = {
-    readonly begin: (commands: Commands, entity: Entity, components: readonly Essential[]) => boolean;
+    readonly begin: (commands: Commands, entity: Entity, components: readonly Component.Key[]) => boolean;
     readonly value: (k: number, value: unknown) => void;
     readonly end: () => void;
-    readonly fallback: (commands: Commands, entity: Entity, components: readonly Essential[], values: readonly unknown[]) => void;
+    readonly fallback: (commands: Commands, entity: Entity, components: readonly Component.Key[], values: readonly unknown[]) => void;
 };
 
 /**

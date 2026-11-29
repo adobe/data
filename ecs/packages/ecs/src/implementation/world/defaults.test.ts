@@ -1,5 +1,4 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Component } from "../../interface/component/component.js";
 import { describe, expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
 import { createWorld } from "../index.js";
@@ -9,8 +8,6 @@ import { Entity, F32, I32, Mat4x4, Quat, U32, Vec2, Vec3, Vec4, type Resource } 
 const pool = Symbol();
 const names = Symbol();
 const count = Symbol();
-const tagged = Symbol();
-const index = Symbol();
 const turn = Symbol();
 const least = Symbol();
 const all = Symbol();
@@ -21,10 +18,6 @@ const keys = Symbol();
 type Pool = ReadonlyMap<string, number>;
 
 declare module "@adobe/ecs" {
-    export interface Components {
-        [tagged]: { type: true };
-        [index]: { type: ReadonlyMap<string, number>; derived: true };
-    }
     export interface Resources {
         [pool]: { type: Pool };
         [names]: { type: ReadonlyMap<string, number> };
@@ -36,8 +29,6 @@ declare module "@adobe/ecs" {
         [keys]: { type: ReadonlySet<symbol> };
     }
 }
-
-Component.derive(index, { from: [tagged] });
 
 describe("a resource declared without a default", () => {
     it("starts at its type's zero value, and a ReadonlyMap or ReadonlySet at an empty one of its world's own", async () => {
@@ -69,28 +60,6 @@ describe("a ReadonlyMap or ReadonlySet of what isn't data", () => {
         expect([read.get(count), await readResource(first, keys)]).toEqual([value, new Set([count])]);
         expect(read.get(count)).toBe(value);
         expect(await readResource(second, written)).toBe(secondWritten);
-    });
-});
-
-describe("a derived component declared without a default", () => {
-    it("starts every row of a world at one empty Map of its own, since values are replaced whole", async () => {
-        const spawn = System.create(({ commands }) => {
-            commands.spawn([tagged])({});
-            commands.spawn([tagged])({});
-        });
-        const seen: unknown[] = [];
-        const read = System.create({ readonly: true, components: { with: [index] } }, row => { seen.push(row[index]); });
-        await using first = createWorld();
-        await using second = createWorld();
-        for (const world of [first, second]) {
-            await world.run(spawn);
-            await world.run(read);
-        }
-        expect(seen).toHaveLength(4);
-        expect(seen[0]).toEqual(new Map());
-        expect(seen[1]).toBe(seen[0]);
-        expect(seen[3]).toBe(seen[2]);
-        expect(seen[2]).not.toBe(seen[0]);
     });
 });
 

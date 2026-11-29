@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, System, type Component, type Schema, type World } from "@adobe/ecs";
+import { Index, Query, System, type Component, type Schema, type World } from "@adobe/ecs";
 import type { Failure } from "../failure.js";
 import type { Contents } from "../program/contents.js";
 import { toJson } from "../values/values.js";
@@ -8,11 +8,20 @@ import { addKey, addKeyColumns, createKeyTable, findKey, type KeyColumns } from 
 /** An index whose entities are the same in two worlds where their keys are: a unique one. */
 export type Matching = Index<{ readonly unique: true }>;
 
+const noKeys: readonly Component.Key[] = [];
+
+/** The `with` and `not` of an index's query: an index's query has no `where`. */
+const listsOf = (declaration: Index.Declared): { readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] } =>
+    ({ with: declaration.query?.with ?? noKeys, not: declaration.query?.not ?? noKeys });
+
 /** What a match reads of a world: the tables of the entities an index holds, with its key's columns. */
-const keysSystemOf = (declaration: Index.Declared) => System.create({
-    readonly: true,
-    tables: { components: declaration.key, with: [...declaration.key, ...declaration.components.with ?? []], not: declaration.components.not ?? [] },
-}, ({ tables }) => tables.archetypes);
+const keysSystemOf = (declaration: Index.Declared) => {
+    const keyed = Query.create({ with: declaration.key });
+    return System.create({
+        readonly: true,
+        tables: { components: declaration.key, query: declaration.query === undefined ? keyed : Query.and(keyed, declaration.query) },
+    }, ({ tables }) => tables.archetypes);
+};
 
 /** A part of an index's key: its component, and that component's schema as the snapshot holds it. */
 type Part = { readonly key: Component.Key; readonly schema: Schema };
@@ -46,9 +55,11 @@ const keysOf = (table: World.Table, parts: readonly Part[]): ((row: number) => s
 };
 
 /** Whether a table holds the entities an index holds: every key part and `with` component, and none in `not`. */
-const covers = (table: World.Table, declaration: Index.Declared): boolean =>
-    [...declaration.key, ...declaration.components.with ?? []].every(key => table.columns[key] !== undefined)
-    && (declaration.components.not ?? []).every(key => table.columns[key] === undefined);
+const covers = (table: World.Table, declaration: Index.Declared): boolean => {
+    const lists = listsOf(declaration);
+    return [...declaration.key, ...lists.with].every(key => table.columns[key] !== undefined)
+        && lists.not.every(key => table.columns[key] === undefined);
+};
 
 /**
  * Adds to `existing` each of the snapshot's entities an index holds, to the world's with its key, or fails, as data,
@@ -154,7 +165,8 @@ export const existingFor = async (world: World, from: Contents, indexes: readonl
             if (found === undefined) return { failure: `Index "${index.name}" can't match: a part of its key isn't one the snapshot's trait covers, so the snapshot holds no key for it.` };
             parts.push({ key, schema: found.schema });
         }
-        if ([...declaration.components.with ?? [], ...declaration.components.not ?? []].some(key => !persisted.has(key))) {
+        const lists = listsOf(declaration);
+        if ([...lists.with, ...lists.not].some(key => !persisted.has(key))) {
             return { failure: `Index "${index.name}" can't match: its with or not names a component the snapshot's trait doesn't cover, so the snapshot can't tell which of its entities the index holds.` };
         }
         const matched = matchBytes(world, from, declaration, parts) ?? matchText(world, from, declaration, parts);

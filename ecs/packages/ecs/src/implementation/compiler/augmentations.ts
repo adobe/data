@@ -278,7 +278,7 @@ const identityOf = (schema: Schema, operator: unknown): Value | null => {
  * traits as declared, and each trait of `Traits` keyed by a symbol. A key is a top-level `Symbol()` constant of this
  * module, so importing a key registers it: its registration comes right after it, after any binding its declaration
  * names, and after a trait of this module it declares, wherever the block is. A literal default and the built-in
- * traits' values are checked as far as literals and types show. A resource or derived component without a literal
+ * traits' values are checked as far as literals and types show. A resource without a literal
  * default starts at its type's: its namespaced schema's, null, a zero value, or a fresh `Map` or `Set` per world.
  * Returns null when the module declares nothing.
  */
@@ -366,9 +366,6 @@ export const augmentationInsertions = async (module: Module, host: AugmentationH
 
     /** Fails for a built-in trait whose value, or whose key's type, its literal and type show can't hold. */
     const checkBuiltIns = async (name: string, kind: "component" | "resource", type: TypeNode, schema: Schema | undefined, builtIns: ReadonlyMap<string, { readonly node: TypeNode; readonly text: string }>): Promise<void> => {
-        const derived = builtIns.get("derived");
-        if (derived !== undefined && derived.text !== "true") fail(module, derived.node, `${name}'s derived is \`true\``);
-        if (derived !== undefined && kind !== "component") fail(module, derived.node, `${name} is a resource: only a component is derived`);
         const reference = builtIns.get("reference");
         if (reference !== undefined && reference.text !== `"owner"` && reference.text !== `"weak"`) fail(module, reference.node, `${name}'s reference is "owner" or "weak"`);
         if (reference !== undefined && (schema === undefined || !isEntity(schema))) fail(module, reference.node, `${name} is a reference, so a reference's type is Entity`);
@@ -395,7 +392,6 @@ export const augmentationInsertions = async (module: Module, host: AugmentationH
             if (kind !== "component") fail(module, shared.node, `${name} is a resource: only a component is shared`);
             if (schema === undefined || !isComparable(schema)) fail(module, shared.node, `${name} is shared, so its value is comparable data: numbers, booleans, strings, and arrays and objects of those`);
             if (placed !== undefined) fail(module, placed.node, `${name} is shared: a shared value lives in shared memory, so it has no thread`);
-            if (derived !== undefined) fail(module, derived.node, `${name} is shared, so it isn't derived: its derivation would add it with its default`);
             if (reference !== undefined) fail(module, reference.node, `${name} is shared, so it isn't a reference: its target despawning acts on each holder`);
         }
     };
@@ -837,10 +833,10 @@ export const augmentationInsertions = async (module: Module, host: AugmentationH
                 if (schema !== undefined && given !== undefined && !matchesSchema(schema, given)) fail(module, defaultNode ?? member, `${key.name}'s default isn't of its declared type`);
                 let start = given === undefined ? undefined : codeOf(given);
                 let fresh: "Map" | "Set" | null = null;
-                // Without a literal, only resources and derived components need a start of their own, and a component
+                // Without a literal, only resources need a start of their own, and a component
                 // holding an object, whose start a joined thread knows by identity.
                 // A typed array starts as its length of zeros, which each world makes.
-                const needed = (kind === "resource" && (schema === undefined || !isTypedArray(schema))) || builtIns.has("derived");
+                const needed = (kind === "resource" && (schema === undefined || !isTypedArray(schema)));
                 const oneObject = kind === "component" && (schema === undefined || !isStruct(schema));
                 const reduced = builtIns.get("reduce");
                 const operator: unknown = kind === "resource" && reduced !== undefined ? JSON.parse(reduced.text) : null;

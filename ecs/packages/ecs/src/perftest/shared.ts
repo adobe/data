@@ -3,6 +3,7 @@ import { Entity } from "../interface/entity/entity.js";
 import type { Vec2 } from "../interface/math/index.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { fastest } from "./suite.js";
@@ -44,16 +45,16 @@ const seedReads = System.create({}, ({ commands }) => {
         shared({ [height]: 0 });
     }
 });
-const raiseShared = System.create({ kernel: false, components: { with: [height, level] } }, row => {
+const raiseShared = System.create({ kernel: false, components: { query: Query.create({ with: [height, level] }) } }, row => {
     row[height] += row[level];
 });
-const raiseSharedKernel = System.create({ kernel: true, components: { with: [height, level] } }, row => {
+const raiseSharedKernel = System.create({ kernel: true, components: { query: Query.create({ with: [height, level] }) } }, row => {
     row[height] += row[level];
 });
-const raiseColumn = System.create({ kernel: false, components: { with: [height, lift] } }, row => {
+const raiseColumn = System.create({ kernel: false, components: { query: Query.create({ with: [height, lift] }) } }, row => {
     row[height] += row[lift];
 });
-const raiseColumnKernel = System.create({ kernel: true, components: { with: [height, lift] } }, row => {
+const raiseColumnKernel = System.create({ kernel: true, components: { query: Query.create({ with: [height, lift] }) } }, row => {
     row[height] += row[lift];
 });
 
@@ -83,7 +84,7 @@ const spawnBulkPreset = System.create(({ commands }) => {
 const spawnBulkPlain = System.create(({ commands }) => {
     for (let i = 0; i < rows; i++) commands.spawn([value, group])({ [value]: i, [group]: 0 });
 });
-const despawnValues = System.create({ components: { with: [value] } }, (row, { commands }) => { commands.despawn(row.entity); });
+const despawnValues = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
 
 const spawns = async (system: System<void>, bulk: boolean): Promise<number> => {
     const world = createWorld({ [workers]: 0 });
@@ -119,7 +120,7 @@ const pan = System.create(({ resources }) => {
 const visit = System.create({
     kernel: false,
     after: [pan],
-    components: { with: [value], where: { [cell]: (at, { resources }) => Math.max(Math.abs(at[0] - resources[camera].x), Math.abs(at[1] - resources[camera].y)) <= resources[camera].radius } },
+    components: { query: Query.create({ with: [value] }), filter: { [cell]: (at, { resources }) => Math.max(Math.abs(at[0] - resources[camera].x), Math.abs(at[1] - resources[camera].y)) <= resources[camera].radius } },
 }, row => {
     row[value] += 1;
 });
@@ -160,9 +161,9 @@ const drift = System.create(({ commands }) => {
 let seenChanged = 0;
 const seeChanged = System.create({
     kernel: false,
-    components: { with: [value], changed: [value], where: { [cell]: (at, { resources }) => Math.max(Math.abs(at[0] - resources[camera].x), Math.abs(at[1] - resources[camera].y)) <= resources[camera].radius } },
+    components: { query: Query.create({ with: [value] }), changed: [value], filter: { [cell]: (at, { resources }) => Math.max(Math.abs(at[0] - resources[camera].x), Math.abs(at[1] - resources[camera].y)) <= resources[camera].radius } },
 }, () => { seenChanged++; });
-const seeChangedEverywhere = System.create({ kernel: false, components: { with: [value], changed: [value] } }, () => { seenChanged++; });
+const seeChangedEverywhere = System.create({ kernel: false, components: { query: Query.create({ with: [value] }), changed: [value] } }, () => { seenChanged++; });
 
 /** The fastest of a system's runs, each after a run of `drift` and its sync point, the camera `radius` cells wide. */
 const drifting = async (system: System<void>, radius: number): Promise<number> => {
@@ -187,7 +188,7 @@ const seedWalker = System.create(({ commands }) => {
     walker = commands.spawn([cell, value], { [cell]: [0, 0] })({ [value]: 0 });
 });
 const walkTo = System.create({}, ({ commands }, input: { readonly x: number }) => { commands.add(walker, cell, [input.x, 0]); });
-const touchOne = System.create({ kernel: false, components: { with: [value] } }, row => { row[value] += 1; });
+const touchOne = System.create({ kernel: false, components: { query: Query.create({ with: [value] }) } }, row => { row[value] += 1; });
 
 const walking = async (cells: number): Promise<number> => {
     const world = createWorld({ [workers]: 0 });
@@ -230,7 +231,7 @@ const seedSmall = System.create({}, ({ commands }, input: { readonly shared: boo
         }
     }
 });
-const touchAll = System.create({ kernel: false, components: { with: [value] } }, row => {
+const touchAll = System.create({ kernel: false, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] += 1;
 });
 

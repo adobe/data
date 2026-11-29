@@ -14,7 +14,7 @@ src/                the root feature: the foundation every feature builds on, if
     main/           the feature that puts the others together: its entries start the app
     <feature>/      a vertical slice
       elements/     custom elements that know nothing of the ECS: the DOM only
-      model/        data, derivations and systems that make sense headless: what's persisted and inspected
+      model/        data and systems that make sense headless: what's persisted and inspected
       ports/        glue to outside sources independent of this feature's markup: device input, network, storage, timers
       view/         systems that render the model, binding the DOM or drawing on the GPU, and connect this feature's widgets
       features/     its sub-features, which build on its layers
@@ -63,8 +63,7 @@ or keys, is a port's.
 module that runs code as it loads: a page's `<script type="module" src>`, a worker's script or a node script. It exports
 nothing, its index doesn't re-export it, and what it imports from other components counts as used. It holds its own
 start-up, read top to bottom, in a local function when it returns early, its helpers beneath it as function
-declarations; what a test also needs, such as a function starting the app within any root, is declared in its layer. Any other module only declares: a top-level call, `new` or `await` is a violation, but for
-`Component.derive`. (check)
+declarations; what a test also needs, such as a function starting the app within any root, is declared in its layer. Any other module only declares: a top-level call, `new` or `await` is a violation. (check)
 
 **An application's start is a feature, `features/main`,** like any other: its entries create the world and start the other
 features' plugins, in the layers they need, `features/main/view/entry.page.ts` for a page and, say,
@@ -87,7 +86,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
 
 - **Public declarations live at a component's root, one per file, named `<kind>.<name>.ts`**, `<name>` kebab-case and
   the file named for its export: `component.todo-title.ts` exports `todoTitle`. Kinds: `type`, `constant`, `component`,
-  `resource`, `archetype`, `index`, `function`, `system`, `plugin`, `element`. (check)
+  `resource`, `archetype`, `index`, `query`, `function`, `system`, `plugin`, `element`. (check)
 - **Modifiers may come before the kind,** the app's own, to group files as it sees them: `persistent.component.done.ts`
   and `persistent.resource.filter.ts` sort together. The kind and the name are checked; the modifiers aren't. (check)
 - **A root file's export is its first declaration and its only export.** After the imports come its doc comment and the
@@ -96,6 +95,9 @@ feature, and of its sub-features, import them, and they add no systems to an app
   sit above it, with what fills it, such as a loop pushing into an array the export reads. A function declared beneath
   and called as the module loads may call other hoisted functions and read `var`s and imports, but a `const`, `let` or
   `class` it reads sits above the call: beneath it, it isn't initialized yet. (check)
+- **A query, `query.<name>.ts`, exports a module-scope `Query.create({ ... })` or `Query.and(a, b)`, its type left
+  inferred:** annotated `Query`, it loses the declaration rows are typed by. The build reads its components from it.
+  (check)
 - **A system is typed `System`**, with type arguments only for its input and result: `System<{ readonly amount: number }, Entity>`,
   `void` for no input. (check)
 - **Anything else is private, and lives with what uses it.** What only one declaration uses is its part: by default an
@@ -180,11 +182,9 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **Keys are top-level `Symbol()` constants** declared, by `declare module "@adobe/ecs"`, in the file that defines
   them. Archetypes are PascalCase `as const` arrays. An entity reference is a component of its own (`type: Entity`),
   never a field of a struct.
-- **A derived component is derived in the file that declares it:** `Component.derive(key, { from, not })` beneath its
-  key and `declare module` entry, so whoever imports the key gets its derivations. (check)
-- **A release is listed beside what creates it:** a removed system (`System.removed`) runs only while added, so it goes
-  in the same plugin as the system making what it releases.
-- **Persist only independent data;** derived data is derived again on load.
+- **A release is listed beside what creates it:** an exited system (`System.exited`) runs only while added, so it goes
+  in the same plugin as the system making what it releases, or as the entered system (`System.entered`) acquiring it.
+- **Persist only independent data;** what systems compute from it is computed again on load.
 - **Read with a query,** not an `Index`, unless the system looks up by key or reads a set from inside another system.
 - **Commands,** not row assignment, for anything a changes system must see.
 - **Prefer pure functions and immutable values.** Keep a component's or resource's value `readonly` throughout and

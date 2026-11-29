@@ -42,7 +42,7 @@ export type Replayed = "current" | "held" | "lapped";
 
 /**
  * Whether rebuilding is done; found a sync point applying before or during it, so it can rebuild once the structure
- * epoch is even; or waits for a component's key to be named or a removed system to be set up.
+ * epoch is even; or waits for a component's key to be named or an exited system to be set up.
  */
 export type Rebuilt = "rebuilt" | "moved" | "held";
 
@@ -93,9 +93,9 @@ export type Mirror = {
      */
     stagedTransfers: number;
     /**
-     * Runs this thread's removed systems for the stops of every sync through `sync`, before that sync's entries apply, so
+     * Runs this thread's exited systems for the stops of every sync through `sync`, before that sync's entries apply, so
      * they read its objects at the rows the stops name; after the log lapped, with `old`, which gives an entity's
-     * objects as they were before the rebuild. False while a removed system the stops name isn't set up here yet, so
+     * objects as they were before the rebuild. False while an exited system the stops name isn't set up here yet, so
      * replay holds before that sync.
      */
     runStops: ((sync: number, old: Previously | null) => boolean) | null;
@@ -522,7 +522,7 @@ const previousValue = (old: readonly (Mirrored | null | undefined)[], entity: nu
  * Rebuilds every column from the layout directory, as of the last published sync, under the structure epoch: rows
  * from each archetype's `entities` and count, values by the tag each row's storage holds, a staged slot's taken, any
  * other the thread's own kept by entity, and ticks from the world's. Short of `"rebuilt"`, its columns are as they
- * were, though the removed systems of stops through the sync it read may have run first.
+ * were, though the exited systems of stops through the sync it read may have run first.
  */
 export const rebuild = (mirror: Mirror): Rebuilt => {
     refresh(mirror);

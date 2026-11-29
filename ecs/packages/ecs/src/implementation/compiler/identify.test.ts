@@ -82,7 +82,7 @@ describe("identify, for symbols", () => {
 const declared = (code: string | undefined): readonly (readonly [string, string])[] =>
     [...(code ?? "").matchAll(/identify\$\((\{[^}]*\}), "([^"]*)"\)/g)].map(match => [match[1] ?? "", match[2] ?? ""]);
 
-describe("identify, for systems, derived components and indexes", () => {
+describe("identify, for systems and indexes", () => {
     test("gives the declaration of each top-level binding's constructor call its module's id and binding", async () => {
         const result = await identify([
             `import { System as S, Index } from "@adobe/ecs";`,
@@ -90,17 +90,14 @@ describe("identify, for systems, derived components and indexes", () => {
             `export const grid = Index.create({ tag: "grid" });`,
             `export const draw = S.render({ tag: "draw" }, () => {}), main = S.create({ tag: "main", systems: [move] });`,
             `const all = S.create([move]);`,
-            `import { Component } from "@adobe/ecs";`,
-            `var release = S.removed({ tag: "release" }, () => {});`,
-            `Component.derive(shown, { tag: "shown" });`,
-            `Component.derive(shown, { tag: "shownAgain" });`,
-            `Component.derive(hidden, { tag: "hidden" });`,
+            `var release = S.exited({ tag: "release" }, () => {});`,
+            `let acquire = S.entered({ tag: "acquire" }, () => {});`,
             `export default S.changes({ tag: "save" }, () => {});`,
         ].join("\n"));
         expect(declared(result?.code)).toEqual([
             [`{ tag: "move" }`, "src/keys.ts#move"], [`{ tag: "grid" }`, "src/keys.ts#grid"], [`{ tag: "draw" }`, "src/keys.ts#draw"], [`{ tag: "main", systems: [move] }`, "src/keys.ts#main"],
-            [`{ tag: "release" }`, "src/keys.ts#release"], [`{ tag: "shown" }`, "src/keys.ts#derive(shown)"], [`{ tag: "shownAgain" }`, "src/keys.ts#derive(shown)2"],
-            [`{ tag: "hidden" }`, "src/keys.ts#derive(hidden)"], [`{ tag: "save" }`, "src/keys.ts#default"],
+            [`{ tag: "release" }`, "src/keys.ts#release"], [`{ tag: "acquire" }`, "src/keys.ts#acquire"],
+            [`{ tag: "save" }`, "src/keys.ts#default"],
         ]);
         // A composite's list of members takes its id as a declaration does.
         expect(result?.code).toContain(`identify$([move], "src/keys.ts#all")`);
@@ -116,7 +113,7 @@ describe("identify, for systems, derived components and indexes", () => {
         expect(declared(result?.code)).toEqual([[`{ tag: "grow", kernel: true }`, "src/keys.ts#grow"]]);
     });
     test("follows the namespace to the module that exports it, under any local name", async () => {
-        const result = await identify(`import { System as Systems, Component } from "./system.js";\nconst a = Systems.create({ tag: "a" });\nComponent.derive(b, {});`);
+        const result = await identify(`import { System as Systems } from "./system.js";\nconst a = Systems.create({ tag: "a" });`);
         expect(declared(result?.code)).toEqual([[`{ tag: "a" }`, "src/keys.ts#a"]]);
     });
     test("labels a call that isn't a top-level binding's by the binding, function, property or method it's in, and leaves other namespaces and methods", async () => {

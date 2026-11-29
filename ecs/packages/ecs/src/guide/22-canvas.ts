@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { always, cadence, clock, Index, System, Vec2, World } from "../index.js";
+import { always, cadence, clock, Index, Query, System, Vec2, World } from "../index.js";
 
 const position = Symbol();
 const velocity = Symbol();
@@ -40,15 +40,15 @@ const spawn = System.create(({ commands }) => {
 });
 
 // Each tick moves every particle by its velocity, turning it back from the walls.
-const move = System.create({ components: { with: [position, velocity] } }, row => {
+const move = System.create({ components: { query: Query.create({ with: [position, velocity] }) } }, row => {
     const [x, y] = Vec2.add(row[position], row[velocity]);
     const [vx, vy] = row[velocity];
     row[velocity] = [x < 0 || x > 100 ? -vx : vx, y < 0 || y > 100 ? -vy : vy];
     row[position] = [Math.min(Math.max(x, 0), 100), Math.min(Math.max(y, 0), 100)];
 });
 
-const particles = Index.create({ key: [], components: { with: [position] } });
-const tracedOnes = Index.create({ key: [], components: { with: [position, traced] } });
+const particles = Index.create({ key: [], query: Query.create({ with: [position] }) });
+const tracedOnes = Index.create({ key: [], query: Query.create({ with: [position, traced] }) });
 // Clears the canvas and draws every particle, after each tick.
 const draw = System.create({
     readonly: true,

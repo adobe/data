@@ -17,7 +17,7 @@ A high-performance, multithreaded Entity Component System for web-based applicat
   - Components and resources declared once, as TypeScript types; the build registers them
   - Named types such as `F32`, `U32` and your own `Schema.Type`s give storage precision, width and bounds
 - **Systems**
-  - Plain TypeScript bodies with declared reads and writes
+  - Plain TypeScript bodies, whose reads and writes the build infers
   - Kernels compiled and checked at build time to optimized JavaScript, WASM and WGSL
   - Balanced scheduling across the main thread, workers and the GPU
   - Typed input, with its schema generated from the TypeScript type
@@ -28,8 +28,9 @@ A high-performance, multithreaded Entity Component System for web-based applicat
   - Per-component added and changed ticks: an O(1) check per entity, with each change seen exactly once
   - Filters that skip unchanged chunks and 64-row blocks
   - Structural changes batched at sync points, so memory never moves while systems run
-  - Derived components, changes and removed systems, and traits for derivation, cleanup and references
+  - Changes, entered and exited systems, and traits for acquiring, cleanup and references
 - **Queries**
+  - Queries as values, declared once and combined with `Query.and`, matched once per archetype or tested per row
   - Hash, unique, sorted and keyless indexes, all updated incrementally
   - Hierarchy traversal that reruns only below what changed
 - **Threads**

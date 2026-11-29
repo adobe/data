@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, Vec2, World } from "../index.js";
+import { Query, System, Vec2, World } from "../index.js";
 
 const cell = Symbol();
 const offset = Symbol();
@@ -38,16 +38,16 @@ const populate = System.create(({ commands }) => {
     }
 });
 
-const place = System.create({ components: { with: [cell, offset, position] } }, row => {
+const place = System.create({ components: { query: Query.create({ with: [cell, offset, position] }) } }, row => {
     row[position] = Vec2.add(Vec2.scale([row[cell][0], row[cell][1]], size), row[offset]);
 });
 
-const drift = System.create({ components: { with: [offset, velocity] } }, row => {
+const drift = System.create({ components: { query: Query.create({ with: [offset, velocity] }) } }, row => {
     row[offset] = Vec2.add(row[offset], row[velocity]);
 });
 
 // A unit past its chunk's edge moves into the next chunk.
-const cross = System.create({ components: { with: [cell, offset] } }, (row, { commands }) => {
+const cross = System.create({ components: { query: Query.create({ with: [cell, offset] }) } }, (row, { commands }) => {
     const [x, y] = row[offset];
     if (x >= size) commands.add(row.entity, [cell, offset], { [cell]: [row[cell][0] + 1, row[cell][1]], [offset]: [x - size, y] });
 });
@@ -57,7 +57,7 @@ let left = Infinity;
 let right = -Infinity;
 const draw = System.create({
     readonly: true,
-    components: { with: [position], where: { [cell]: (at, { resources }) => resources[camera]?.sees(at) === true } },
+    components: { query: Query.create({ with: [position] }), filter: { [cell]: (at, { resources }) => resources[camera]?.sees(at) === true } },
 }, row => {
     drawn += 1;
     left = Math.min(left, row[position][0]);
@@ -67,14 +67,14 @@ const draw = System.create({
 let refreshed = 0;
 const refresh = System.create({
     readonly: true,
-    components: { with: [position], changed: [position], where: { [cell]: (at, { resources }) => resources[camera]?.sees(at) === true } },
+    components: { query: Query.create({ with: [position] }), changed: [position], filter: { [cell]: (at, { resources }) => resources[camera]?.sees(at) === true } },
 }, () => {
     refreshed += 1;
 });
 
 // Only chunk [4, 0], which no unit is in until one crosses into it.
 let east = 0;
-const countEast = System.create({ readonly: true, components: { with: [position], where: { [cell]: [4, 0] } } }, () => {
+const countEast = System.create({ readonly: true, components: { query: Query.create({ with: [position], where: { [cell]: [4, 0] } }) } }, () => {
     east += 1;
 });
 

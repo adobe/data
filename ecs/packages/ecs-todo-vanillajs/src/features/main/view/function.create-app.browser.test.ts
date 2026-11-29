@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Entity, System } from "@adobe/ecs";
+import { Entity, Query, System } from "@adobe/ecs";
 import { toggleAll } from "../../todos/features/completion/model/index.js";
 import { setFilter } from "../../todos/features/filter/model/index.js";
 import { addGenerated } from "../../todos/features/generate/model/index.js";
@@ -194,10 +194,10 @@ describe("on the page's markup", () => {
     });
 
     // It runs in the tick after the todo is added.
-    const failing = System.create({ components: { with: [todo] } }, () => {
+    const failing = System.create({ components: { query: Query.create({ with: [todo] }) } }, () => {
         throw new Error("a tick's system failed");
     });
-    const failingObserver = System.create({ readonly: true, components: { with: [todo, label], changed: [label] } }, () => {
+    const failingObserver = System.create({ readonly: true, components: { query: Query.create({ with: [todo, label] }), changed: [label] } }, () => {
         throw new Error("a tick's observer failed");
     });
     const pass = System.create({ readonly: true }, () => {});

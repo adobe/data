@@ -3,6 +3,7 @@ import type { Component } from "../interface/component/component.js";
 import type { Entity } from "../interface/entity/entity.js";
 import { clock } from "../interface/resources/clock.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 
 // Benchmarks read a world as consumers do, through observer systems: a run of one made for a read leaves nothing added
@@ -52,7 +53,7 @@ export const ticksAfter = async (world: World, count: number): Promise<void> => 
 /** The entities with every component of `has` and none of `not`, in storage order, read by an observer run. */
 export const entitiesWith = async (world: World, has: readonly Component.Key[], not: readonly Component.Key[] = []): Promise<Entity[]> => {
     const found: Entity[] = [];
-    await world.run(System.create({ readonly: true, components: { with: [...has], not } }, row => { found.push(row.entity); }));
+    await world.run(System.create({ readonly: true, components: { query: Query.and(Query.create({ with: [...has] }), Query.create({ not })) } }, row => { found.push(row.entity); }));
     return found;
 };
 

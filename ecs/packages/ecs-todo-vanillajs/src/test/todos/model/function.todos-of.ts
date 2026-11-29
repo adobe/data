@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, System, type World } from "@adobe/ecs";
+import { type Entity, Query, System, type World } from "@adobe/ecs";
 import { done, label, order, ordered } from "../../../features/todos/model/index.js";
 
 /** The todos, in list order. */
@@ -10,7 +10,7 @@ export const todosOf = async (world: World): Promise<Listed[]> => {
 };
 
 const listed: Listed[] = [];
-const readTodos = System.create({ readonly: true, components: { with: [label, done, order] }, order: ordered }, row => {
+const readTodos = System.create({ readonly: true, components: { query: Query.create({ with: [label, done, order] }) }, order: ordered }, row => {
     listed.push({ entity: row.entity, label: row[label], done: row[done], order: row[order] });
 });
 

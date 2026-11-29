@@ -65,10 +65,11 @@ const namespaceOrigin = (graph: Graph, file: string, namespace: string, name: st
 const isMember = (node: Node): node is ESTree.StaticMemberExpression => node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier';
 
 /**
- * Whether an expression is `@adobe/ecs`'s namespace `namespace`: imported under any name, a namespace's member, or the
+ * Whether an expression is `@adobe/ecs`'s namespace `System`: imported under any name, a namespace's member, or the
  * name unbound.
  */
-const isEcs = (module: Module, expression: Node, namespace: 'System' | 'Component'): boolean => {
+const isSystem = (module: Module, expression: Node): boolean => {
+    const namespace = 'System';
     for (const statement of module.program.body) {
         if (statement.type !== 'ImportDeclaration' || statement.source.value !== '@adobe/ecs') continue;
         for (const specifier of statement.specifiers) {
@@ -80,8 +81,6 @@ const isEcs = (module: Module, expression: Node, namespace: 'System' | 'Componen
     }
     return expression.type === 'Identifier' && expression.name === namespace && !topLevelNames(module).has(namespace);
 };
-
-const isSystem = (module: Module, expression: Node): boolean => isEcs(module, expression, 'System');
 
 /**
  * The systems something runs: those listed in a `systems` list or property, members of a composite
@@ -132,23 +131,6 @@ export const checkSystems = ({ graph, violate }: Context): void => {
     }
 };
 
-/** `Component.derive(key, ...)` is in the file that declares `key`, beside its `declare module` entry. */
-export const checkDerivations = ({ graph, violate }: Context): void => {
-    for (const file of graph.tsPaths) {
-        if (isTest(file)) continue;
-        const module = graph.moduleOf(file);
-        walk(module, node => {
-            if (node.type !== 'CallExpression' || !isMember(node.callee) || node.callee.property.name !== 'derive' || !isEcs(module, node.callee.object, 'Component')) return;
-            const [derived] = node.arguments;
-            if (derived?.type !== 'Identifier') return;
-            const origin = isLocal(module, derived, derived.name) ? undefined : bindingOrigin(graph, file, derived.name);
-            if (origin === undefined || origin.file === file) return;
-            violate(file, 'derive-beside-component', `\`Component.derive(${derived.name}, ...)\` derives a component declared in ${origin.file}, not this file.`,
-                `Move it into ${origin.file}, below \`export const ${origin.name} = Symbol()\` and its declare module entry: a derived component is defined where it's declared, so whoever imports it gets its derivations.`);
-        });
-    }
-};
-
 /** The call, `new` or `await` a top-level expression statement runs as its module loads, or undefined for none. */
 const runsOnLoad = (expression: Node): Node | undefined => {
     const inner = expression.type === 'UnaryExpression' && expression.operator === 'void' ? expression.argument : expression;
@@ -156,8 +138,7 @@ const runsOnLoad = (expression: Node): Node | undefined => {
 };
 
 /**
- * Only an entry, `entry.<name>.ts`, runs code as it loads: any other module's top-level statements declare. A
- * derivation, `Component.derive(...)`, is a declaration: it registers as its component's module loads.
+ * Only an entry, `entry.<name>.ts`, runs code as it loads: any other module's top-level statements declare.
  */
 export const checkSideEffects = ({ graph, violate }: Context): void => {
     for (const file of graph.tsPaths) {
@@ -171,7 +152,6 @@ export const checkSideEffects = ({ graph, violate }: Context): void => {
             if (statement.type !== 'ExpressionStatement') continue;
             const run = runsOnLoad(statement.expression);
             if (run === undefined) continue;
-            if (run.type === 'CallExpression' && isMember(run.callee) && run.callee.property.name === 'derive' && isEcs(module, run.callee.object, 'Component')) continue;
             violate(file, 'runs-on-load', `\`${basename(file)}\` runs ${textOf(module, run).split('\n')[0]} as it loads.`,
                 'Only an entry, entry.<name>.ts in the layer it starts, runs code as it loads: move the call into a function the entry, a plugin\'s connect or a system calls.');
         }

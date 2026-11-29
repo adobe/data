@@ -1,0 +1,6 @@
+open [ 7, 8, 9 ]
+changed: null → 7, null → 8, null → 9
+changed: 7 → null, 8 → null
+open [ 9 ]
+written: size
+open []

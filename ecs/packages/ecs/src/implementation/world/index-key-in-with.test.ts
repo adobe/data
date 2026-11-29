@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { type Entity, Index, System, World, workers } from "../../index.js";
 
+import { Query } from "../../interface/query/query-type.js";
 const holder = Symbol();
 const cell = Symbol();
 const kind = Symbol();
@@ -19,8 +20,8 @@ declare module "@adobe/ecs" {
 // Each index lists its key in its `with` too.
 const Cell = [kind, cell, holder] as const;
 const Face = [face, holder, cell] as const;
-const cells = Index.create({ key: [holder], sorted: true, components: { with: [...Cell] } });
-const faces = Index.create({ key: [holder], sorted: true, components: { with: [...Face] } });
+const cells = Index.create({ key: [holder], sorted: true, query: Query.create({ with: [...Cell] }) });
+const faces = Index.create({ key: [holder], sorted: true, query: Query.create({ with: [...Face] }) });
 
 const spawn = System.create(({ commands }) => {
     const a = commands.spawn([kind, cell])({ [kind]: true, [cell]: 0 });

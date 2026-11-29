@@ -3,6 +3,7 @@ import { System } from "../../interface/system/system.js";
 import { Observe } from "../../observe/index.js";
 import type { World } from "../../interface/world/world.js";
 
+import { Query } from "../../interface/query/query-type.js";
 // Keys and systems both threads of the joining fixtures import, and the scenario a joined thread drives.
 
 export const point = Symbol("joiningTest/point");
@@ -70,9 +71,9 @@ export const drive = async (remote: World, unimported: System<void>) => {
     await remote.run(spawn, { x: 1 });
     await remote.run(spawn, { x: 2 });
     const observedTotal = await until(Observe.resource(remote, total), value => value === 123);
-    const selected = await until(Observe.select(remote, { required: [point], order: { [point]: false } }), entities => entities.length === 2);
-    const counted = await until(Observe.count(remote, { required: [point], where: { [point]: [2, -2] } }), count => count === 1);
-    const listed = await until(Observe.entity(remote, selected[0], { required: [point], optional: [marked] }), value => value !== null);
+    const selected = await until(Observe.select(remote, Query.create({ with: [point] }), { order: { [point]: false } }), entities => entities.length === 2);
+    const counted = await until(Observe.count(remote, Query.create({ with: [point], where: { [point]: [2, -2] } })), count => count === 1);
+    const listed = await until(Observe.entity(remote, selected[0], Query.create({ with: [point] }), { optional: [marked] }), value => value !== null);
     return {
         runs,
         failed,

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Entity } from "../../index.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, join } from "./create.js";
 
 // Readonly systems filtering on a trait's changes: run once something declaring it changed, on any thread.
@@ -36,8 +37,8 @@ const notice = System.create({ readonly: true, changed: [saved] }, () => { ran.c
 
 const input: { entity: Entity } = { entity: Entity.none };
 const spawnSized = System.create(({ commands }) => { input.entity = commands.spawn([size, other])({ [size]: 1, [other]: 1 }); });
-const writeOther = System.create({ components: { with: [other] } }, row => { row[other] = row[other] + 1; });
-const writeSize = System.create({ components: { with: [size] } }, row => { row[size] = row[size] + 1; });
+const writeOther = System.create({ components: { query: Query.create({ with: [other] }) } }, row => { row[other] = row[other] + 1; });
+const writeSize = System.create({ components: { query: Query.create({ with: [size] }) } }, row => { row[size] = row[size] + 1; });
 const addTint = System.create(({ commands }) => { commands.add(input.entity, tint, 3); });
 const removeTint = System.create(({ commands }) => { commands.remove(input.entity, tint); });
 const despawn = System.create(({ commands }) => { commands.despawn(input.entity); });

@@ -5,6 +5,7 @@ import { identify } from "../../interface/registry/ids.test-helper.js";
 import { Entity } from "../../interface/entity/entity.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { count, read, readEach, readEntity, readResource, select } from "./reads.test-helper.js";
 import { World } from "../../interface/world/world.js";
 import { attachKernel } from "./attach-kernel.js";
@@ -44,7 +45,7 @@ const spawn = System.create({
 });
 
 const move = System.create({
-    components: { with: [velocity, position], not: [frozen] },
+    components: { query: Query.create({ with: [velocity, position], not: [frozen] }) },
     after: [spawn],
 }, row => {
     const [x, y] = row[position];
@@ -61,14 +62,14 @@ const watch = System.create({
 
 /** A kernel whose module can't be imported. */
 const missing = attachKernel(
-    System.create({ kernel: true, components: { with: [velocity] } }, () => {}),
+    System.create({ kernel: true, components: { query: Query.create({ with: [velocity] }) } }, () => {}),
     { columns: [], shapes: [], resources: [], lookups: [], keys: [], spawns: [], structuredValues: [], url: "/@missing/kernel.js", program: null, reductions: [], reducedShapes: [] },
 );
 
 const main = System.create({ systems: [spawn, move, watch] });
 
 const positions = async (world: World): Promise<Vec2[]> =>
-    (await readEach(world, await select(world, { required: [position], order: { [position]: true } }), position)).map(value => value ?? [NaN, NaN]);
+    (await readEach(world, await select(world, Query.create({ with: [position] }), { order: { [position]: true } }), position)).map(value => value ?? [NaN, NaN]);
 
 describe("World.create", () => {
     it("spawns once from a changed resource, then integrates, from the run that spawns", async () => {
@@ -113,11 +114,11 @@ describe("World.create", () => {
         });
         const world = createWorld();
         await world.run(edit, { action: "spawn" });
-        expect(await count(world, { required: [velocity] })).toBe(2);
+        expect(await count(world, Query.create({ with: [velocity] }))).toBe(2);
         await world.run(edit, { action: "toggle" });
         expect(await readEntity(world, first, [velocity])).toBeNull();
         expect(await readEntity(world, second, [velocity, label])).toEqual({ [velocity]: 5, [label]: "second" });
-        expect(await select(world, { required: [velocity] })).toEqual([second]);
+        expect(await select(world, Query.create({ with: [velocity] }))).toEqual([second]);
     });
 
     it("reuses a despawned index only after a sync point, with a new generation", async () => {
@@ -150,14 +151,14 @@ describe("World.create", () => {
             expect(await read(world, entity, velocity)).toBe(i);
             expect(await read(world, entity, label)).toBe(i % 3 === 0 ? null : `${i}`);
         }
-        expect(await count(world, { required: [label] })).toBe(66);
+        expect(await count(world, Query.create({ with: [label] }))).toBe(66);
     });
 
     it("reads a component the world had no id for at an earlier read, once it has one", async () => {
         await using world = createWorld();
         const spawnPlain = System.create({}, ({ commands }) => { commands.spawn([velocity])({ [velocity]: 1 }); });
         await world.run(spawnPlain);
-        const [entity] = await select(world, { required: [velocity] });
+        const [entity] = await select(world, Query.create({ with: [velocity] }));
         expect(await read(world, entity, frozen)).toBe(null);
         const freeze = System.create({}, ({ commands }, input: { readonly entity: Entity }) => {
             commands.add(input.entity, frozen, true);
@@ -171,13 +172,13 @@ describe("World.create", () => {
             commands.despawn(row.entity);
         });
         const world = createWorld();
-        expect(await count(world, { required: [] })).toBe(0);
+        expect(await count(world, Query.create({ with: [] }))).toBe(0);
         await world.run(edit);
         expect(await readResource(world, seen)).toBe(0);
     });
 
     it("throws at creating a composite with an unordered conflict, naming nothing", () => {
-        const push = System.create({ components: { with: [position] } }, row => { row[position] = [0, 0]; });
+        const push = System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] = [0, 0]; });
         expect(() => System.create({ systems: [move, push] })).toThrow('"move" and "push"');
         expect(() => System.create({ systems: [move] })).not.toThrow();
     });
@@ -203,7 +204,7 @@ describe("World.create", () => {
         const [failure] = (await runReported(world, fail)).failures;
         expect([failure.kind, failure.name, failure.message]).toEqual(["system", "fail", "boom"]);
         expect(failure.error instanceof Error && failure.error.stack).toContain("boom");
-        expect(await count(world, { required: [velocity] })).toBe(1);
+        expect(await count(world, Query.create({ with: [velocity] }))).toBe(1);
     });
 
     it("spawns nothing of its own for a run, with nothing to report for runs that went right", async () => {
@@ -211,7 +212,7 @@ describe("World.create", () => {
         await using world = createWorld();
         expect(await world.run(quiet)).toBeUndefined();
         expect(await runReported(world, quiet)).toEqual({ failures: [], skipped: [], dropped: 0, warnings: [] });
-        expect(await count(world, {})).toBe(0);
+        expect(await count(world, Query.create({}))).toBe(0);
     });
 
     it("reports what isn't an Error as text, without a stack", async () => {
@@ -241,7 +242,7 @@ describe("World.create", () => {
 
     it("skips every row when a system's only filter is an unchanged resource", async () => {
         const count = System.create({
-            components: { with: [velocity] },
+            components: { query: Query.create({ with: [velocity] }) },
             resources: { changed: [spawnCount] },
         }, (_, { resources }) => {
             resources[seen] += 1;
@@ -279,11 +280,11 @@ describe("World.create", () => {
             if (input.action === "spawn") for (let i = 0; i < 2100; i++) spawned.push(commands.spawn([velocity])({ [velocity]: i }));
             else commands.despawn(spawned[5]);
         });
-        const writer = System.create({ components: { with: [velocity] } }, row => {
+        const writer = System.create({ components: { query: Query.create({ with: [velocity] }) } }, row => {
             if (row[velocity] === 2099) row[velocity] = -1;
         });
         const changes: number[] = [];
-        const observer = System.create({ components: { with: [velocity], changed: [velocity] } }, row => {
+        const observer = System.create({ components: { query: Query.create({ with: [velocity] }), changed: [velocity] } }, row => {
             changes.push(row[velocity]);
         });
         const world = createWorld();
@@ -304,13 +305,13 @@ describe("World.create", () => {
         const world = createWorld();
         await world.run(edit);
         const velocities = async (entities: Promise<readonly Entity[]>): Promise<(number | null)[]> => readEach(world, await entities, velocity);
-        expect(await velocities(select(world, { required: [velocity], where: { [velocity]: { "<": 3 } } }))).toEqual([0, 1, 2]);
-        expect(await velocities(select(world, { required: [velocity], where: { [velocity]: { ">=": 2, "!=": 4, "<": 6 } } }))).toEqual([2, 3, 5]);
-        expect(await velocities(select(world, { required: [position, velocity], where: { [position]: [1, 4] } }))).toEqual([4]);
-        expect(await velocities(select(world, { required: [velocity], order: { [velocity]: false } }))).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
-        expect(await velocities(select(world, { required: [position, velocity], where: { [velocity]: { ">": 1 } }, order: { [position]: true } })))
+        expect(await velocities(select(world, Query.create({ with: [velocity], where: { [velocity]: { "<": 3 } } })))).toEqual([0, 1, 2]);
+        expect(await velocities(select(world, Query.create({ with: [velocity], where: { [velocity]: { ">=": 2, "!=": 4, "<": 6 } } })))).toEqual([2, 3, 5]);
+        expect(await velocities(select(world, Query.create({ with: [position, velocity], where: { [position]: [1, 4] } })))).toEqual([4]);
+        expect(await velocities(select(world, Query.create({ with: [velocity] }), { order: { [velocity]: false } }))).toEqual([9, 8, 7, 6, 5, 4, 3, 2, 1, 0]);
+        expect(await velocities(select(world, Query.create({ with: [position, velocity], where: { [velocity]: { ">": 1 } } }), { order: { [position]: true } })))
             .toEqual([3, 6, 9, 4, 7, 2, 5, 8]);
-        expect(await count(world, { required: [velocity], where: { [velocity]: { "<": 3 } } })).toBe(3);
+        expect(await count(world, Query.create({ with: [velocity], where: { [velocity]: { "<": 3 } } }))).toBe(3);
     });
 
     it("spawns components named by symbols", async () => {
@@ -327,7 +328,7 @@ describe("World.create", () => {
         const world = createWorld({ [spawnCount]: 2 });
         expect(await readResource(world, spawnCount)).toBe(2);
         await world.run(spawn);
-        expect(await count(world, { required: [velocity] })).toBe(2);
+        expect(await count(world, Query.create({ with: [velocity] }))).toBe(2);
         expect(await readResource(createWorld(), spawnCount)).toBe(3);
         // @ts-expect-error resources takes only resource names
         expect(() => createWorld({ [velocity]: 1 })).toThrow(`"createTest/velocity" isn't a registered resource`);

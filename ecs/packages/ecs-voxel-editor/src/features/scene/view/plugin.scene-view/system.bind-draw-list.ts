@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, System } from "@adobe/ecs";
+import { type Entity, Query, System } from "@adobe/ecs";
 import { Frame } from "@adobe/ecs-gpu";
 import { faces } from "../../../selection/model/index.js";
 import { editFrame, editing, Instance, instancesIn, lookupsOf, mainModel, model, placements, scale, size } from "../../../voxels/model/index.js";
@@ -15,13 +15,7 @@ import { updateSlots } from "./system.update-slots.js";
  * of selected faces. Replaces the list only when it changed.
  */
 export const bindDrawList: System = System.create({
-    lookup: {
-        models: { with: [model, size, scale] },
-        instances: { with: [...Instance] },
-        placed: { index: instancesIn },
-        voxels: { index: drawn },
-        faces: { index: faces },
-    },
+    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, placed: { index: instancesIn }, voxels: { index: drawn }, faces: { index: faces } },
     after: [addSlots, updateSlots],
     before: [Frame.update],
 }, ({ lookup, resources }) => {

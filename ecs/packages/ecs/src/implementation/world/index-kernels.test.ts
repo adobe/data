@@ -6,6 +6,7 @@ import { Index } from "../../interface/indexes/index-type.js";
 import { Observe } from "../../observe/index.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld, type CreatedWorld } from "./create.js";
 import type { F32, U32, Vec2 } from "../../interface/math/index.js";
 
@@ -37,14 +38,14 @@ declare module "@adobe/ecs" {
     }
 }
 
-const grid = Index.create({ key: [cell], components: { with: [weight] } });
-const lanes = Index.create({ key: [lane, rank], sorted: true, components: { with: [ranked] } });
-const serials = Index.create({ key: [serial], unique: true, components: { with: [weight] } });
+const grid = Index.create({ key: [cell], query: Query.create({ with: [weight] }) });
+const lanes = Index.create({ key: [lane, rank], sorted: true, query: Query.create({ with: [ranked] }) });
+const serials = Index.create({ key: [serial], unique: true, query: Query.create({ with: [weight] }) });
 
 /** Each row's neighbors in the 3 by 3 cells around its own: how many, and their weights' sum. */
 const neighbors = System.create({
     kernel: true,
-    components: { with: [cell, total, count] },
+    components: { query: Query.create({ with: [cell, total, count] }) },
     lookup: { near: { index: grid } },
 }, (row, { lookup }) => {
     const [x, y] = row[cell];
@@ -64,7 +65,7 @@ const neighbors = System.create({
 });
 
 /** The same, on the main thread, for comparison. */
-const neighborsByHand = System.create({ components: { with: [cell, total, count] }, lookup: { near: { index: grid } } }, (row, { lookup }) => {
+const neighborsByHand = System.create({ components: { query: Query.create({ with: [cell, total, count] }) }, lookup: { near: { index: grid } } }, (row, { lookup }) => {
     const [x, y] = row[cell];
     let sum = 0;
     let found = 0;
@@ -82,7 +83,7 @@ const neighborsByHand = System.create({ components: { with: [cell, total, count]
 /** How many rows of the row's lane have a rank within 5 of its own, and the first of them, through a sorted range. */
 const window = System.create({
     kernel: true,
-    components: { with: [lane, rank, count, seen] },
+    components: { query: Query.create({ with: [lane, rank, count, seen] }) },
     lookup: { inLane: { index: lanes } },
 }, (row, { lookup }) => {
     const r = row[rank];
@@ -91,7 +92,7 @@ const window = System.create({
     row[seen] = near.at(0).entity;
 });
 
-const windowByHand = System.create({ components: { with: [lane, rank, count, seen] }, lookup: { inLane: { index: lanes } } }, (row, { lookup }) => {
+const windowByHand = System.create({ components: { query: Query.create({ with: [lane, rank, count, seen] }) }, lookup: { inLane: { index: lanes } } }, (row, { lookup }) => {
     const r = row[rank];
     const near = lookup.inLane(row[lane], { ">=": r - 5, "<": r + 5 });
     row[count] = near.length;
@@ -101,7 +102,7 @@ const windowByHand = System.create({ components: { with: [lane, rank, count, see
 /** The weight of the entity whose serial is the row's target, or -1. */
 const follow = System.create({
     kernel: true,
-    components: { with: [target, total] },
+    components: { query: Query.create({ with: [target, total] }) },
     lookup: { bySerial: { index: serials } },
 }, (row, { lookup }) => {
     const found = lookup.bySerial(row[target]);
@@ -111,7 +112,7 @@ const follow = System.create({
 /** Counts runs whose list of the row's cell changed. */
 const watch = System.create({
     kernel: true,
-    components: { with: [cell, changes] },
+    components: { query: Query.create({ with: [cell, changes] }) },
     lookup: { near: { index: grid, changed: [weight] } },
 }, (row, { lookup }) => {
     if (lookup.near([row[cell][0], row[cell][1]]).changed) row[changes] = row[changes] + 1;
@@ -126,9 +127,9 @@ const spawnLanes = System.create({}, ({ commands }, input: { readonly count: num
 });
 
 const read = async (world: CreatedWorld, required: readonly Component.Key[], keys: readonly Component.Key[]): Promise<readonly unknown[][]> => {
-    const entities = await Observe.toPromise(Observe.select(world, { required: [...required] }));
+    const entities = await Observe.toPromise(Observe.select(world, Query.create({ with: [...required] })));
     // Entities of this world hold these components, by their schemas.
-    const rows = await Promise.all(entities.map(entity => Observe.toPromise(Observe.entity(world, entity, { required: [...keys] })) as Promise<{ readonly [key: symbol]: unknown } | null>));
+    const rows = await Promise.all(entities.map(entity => Observe.toPromise(Observe.entity(world, entity, Query.create({ with: [...keys] }))) as Promise<{ readonly [key: symbol]: unknown } | null>));
     return rows.map(row => keys.map(key => row?.[key]));
 };
 
@@ -168,7 +169,7 @@ describe.each([[true], [false]])("kernels looking up through indexes, WASM %s", 
         await world.run(watch);
         const counted = async (): Promise<number> => (await read(world, [cell], [changes])).reduce((sum, [value]) => sum + Number(value), 0);
         expect(await counted()).toBe(20);
-        const entities = await Observe.toPromise(Observe.select(world, { required: [cell] }));
+        const entities = await Observe.toPromise(Observe.select(world, Query.create({ with: [cell] })));
         await world.run(System.create(({ commands }) => { commands.add(entities[0], weight, 100); }));
         await world.run(watch);
         // The rows of the changed entity's cell saw it change.
@@ -179,7 +180,7 @@ describe.each([[true], [false]])("kernels looking up through indexes, WASM %s", 
 /** A comparison on a hash index. */
 const compared = System.create({
     kernel: true,
-    components: { with: [serial, count] },
+    components: { query: Query.create({ with: [serial, count] }) },
     lookup: { bySerial: { index: serials } },
 }, (row, { lookup }) => {
     // @ts-expect-error a hash index takes whole keys

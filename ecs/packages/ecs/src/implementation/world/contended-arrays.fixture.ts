@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { readResource } from "./reads.test-helper.js";
 
@@ -23,7 +24,7 @@ const rows = 40000;
 const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < rows; i++) commands.spawn([cell])({ [cell]: i });
 });
-const mark = System.create({ kernel: true, components: { with: [cell] } }, (row, { resources }) => {
+const mark = System.create({ kernel: true, components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => {
     resources[cells][row[cell] % 64] = row[cell];
 });
 

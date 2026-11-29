@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { takeAccessOf } from '../registry/ids.js';
 import { indexDefinitionOf } from '../registry/indexes.js';
-import { declarationOf, labelOf } from '../registry/names.js';
+import { declarationOf, firstKeyOf, labelOf } from '../registry/names.js';
+import { requireArchetypeQuery, requiredBy, type Created } from '../query/declaration.js';
 import { isString, isStruct, isTypedArray } from '../registry/schemas.js';
 import type { CommandLists, ComponentAccess, ComponentLists, Lookup, SystemLookup, SystemLookupLists } from './access.js';
 
@@ -21,7 +22,7 @@ export type Access = {
     readonly resources: (Used & { readonly reduce: readonly Key[] }) | null;
     readonly lookup: { readonly [name: string]: readonly Key[] | null } | null;
     readonly up: readonly Key[] | null;
-    /** The resources the predicates of its declaration's `where` read; absent without predicates. */
+    /** The resources the predicates of its declaration's `filter` read; absent without predicates. */
     readonly where?: readonly Key[] | null;
     /**
      * What its commands name, keys or lists of them, by kind, and whether it despawns, or a function giving that; absent
@@ -102,18 +103,36 @@ export const compact = <T extends object>(lists: T): T => {
     return result as T;
 };
 
+/** The archetype query a declaration gives, or undefined without one; throws for anything else. */
+const queryOf = (what: string, query: unknown): Created | undefined => query === undefined ? undefined : requireArchetypeQuery(what, query);
+
+/** A query's `where` and a declaration's `filter`, by shared component, or undefined without either. */
+const whereOf = (what: string, query: Created | undefined, filter: { readonly [key: symbol]: unknown } | undefined): { readonly [key: symbol]: unknown } | undefined => {
+    const values = query === undefined ? [] : Object.getOwnPropertySymbols(query.where);
+    const predicates = filter === undefined ? [] : Object.getOwnPropertySymbols(filter);
+    if (filter === undefined || predicates.length === 0) return values.length === 0 ? undefined : query?.where;
+    if (values.length === 0) return filter;
+    const where: { [key: symbol]: unknown } = { ...query?.where };
+    for (const key of predicates) {
+        if (values.some(other => firstKeyOf(other) === firstKeyOf(key))) throw new Error(`${what} names "${labelOf(key)}" in both its query's where and its filter; give one of them.`);
+        where[key] = filter[key];
+    }
+    return where;
+};
+
 /**
  * A row's lists: what the body reads and writes of its members, the others only required. Without the body's uses,
  * conservatively every member is written but references and shared components, which change only through commands,
  * or read where it only reads.
  */
-export const componentLists = (components: ComponentAccess, used: Used | null, reading: boolean, whereReads: readonly Key[] = []): ComponentLists => {
-    // A row holds what its added and changed filters name too, and its optional components where an entity has them.
-    const members = [...new Set([...components.with ?? [], ...components.added ?? [], ...components.changed ?? []])];
-    // Its `where` names shared components it requires, as `with` does.
-    const where = components.where === undefined ? undefined : components.where;
-    const named: readonly Key[] = members;
-    const filtered = where === undefined ? [] : Object.getOwnPropertySymbols(where).filter(key => !named.includes(key));
+export const componentLists = (what: string, components: ComponentAccess, used: Used | null, reading: boolean, whereReads: readonly Key[] = []): ComponentLists => {
+    const query = queryOf(what, components.query);
+    // A row holds what its query requires, its added and changed filters name, and its optional components where an
+    // entity has them.
+    const members = [...new Set([...requiredBy(query), ...components.added ?? [], ...components.changed ?? []])];
+    // Its filter names shared components it requires, as `with` does.
+    const where = whereOf(what, query, components.filter);
+    const filtered = components.filter === undefined ? [] : Object.getOwnPropertySymbols(components.filter).filter(key => !members.includes(key));
     const optional = without(components.optional ?? [], members);
     const held = [...members, ...optional];
     const write = used === null
@@ -121,14 +140,15 @@ export const componentLists = (components: ComponentAccess, used: Used | null, r
         : used.write;
     const read = used === null ? without(held, write) : without(used.read, write);
     const has = [...without(members, read, write), ...without(filtered, read, write)];
-    return compact({ read, write, has, optional, not: components.not, added: components.added, changed: components.changed, where, whereReads, whole: components.whole });
+    return compact({ read, write, has, optional, not: query?.not, added: components.added, changed: components.changed, where, whereReads, whole: components.whole });
 };
 
 /**
- * A lookup's lists: what the body reads of its rows, the rest of its `with` only required. Without the body's uses,
- * conservatively everything its rows hold is read: its `with`, or every component its index holds.
+ * A lookup's lists: what the body reads of its rows, the rest of what its query requires only required. Without the
+ * body's uses, conservatively everything its rows hold is read: what its query requires, or every component its index
+ * holds.
  */
-export const lookupLists = (lookup: SystemLookup | Lookup, reads: readonly Key[] | null): SystemLookupLists => {
+export const lookupLists = (what: string, lookup: SystemLookup | Lookup, reads: readonly Key[] | null): SystemLookupLists => {
     if (lookup.index !== undefined) {
         const index = indexDefinitionOf(lookup.index)?.declaration;
         // A key may be listed in `with` too; each is read once.
@@ -136,21 +156,24 @@ export const lookupLists = (lookup: SystemLookup | Lookup, reads: readonly Key[]
         const { changed } = lookup;
         return changed === true ? { index: lookup.index, read, changed } : compact({ index: lookup.index, read, changed });
     }
+    const query = queryOf(what, lookup.query);
+    const required = requiredBy(query);
     // Its optional components are read where an entity has them and never required.
-    const optional = without(lookup.optional ?? [], lookup.with ?? []);
-    const read = reads ?? [...lookup.with ?? [], ...optional];
-    return compact({ read, has: without(lookup.with ?? [], read), optional, not: lookup.not, changed: lookup.changed });
+    const optional = without(lookup.optional ?? [], required);
+    const read = reads ?? [...required, ...optional];
+    const lists = compact({ read, has: without(required, read), optional, not: query?.not, changed: lookup.changed });
+    return query === undefined || Object.getOwnPropertySymbols(query.where).length === 0 ? lists : { ...lists, where: query.where };
 };
 
 /** Each lookup's lists, by name. */
-export const lookupsLists = <L extends SystemLookup | Lookup>(lookups: { readonly [name: string]: L } | undefined, access: Access): { readonly [name: string]: SystemLookupLists } | undefined => {
+export const lookupsLists = <L extends SystemLookup | Lookup>(what: string, lookups: { readonly [name: string]: L } | undefined, access: Access): { readonly [name: string]: SystemLookupLists } | undefined => {
     if (lookups === undefined) return undefined;
     const lists: { [name: string]: SystemLookupLists } = {};
     for (const name in lookups) {
         const lookup = lookups[name];
         // A lookup whose rows the build didn't follow is null; one it saw unused has no entry.
         const reads = access.lookup === null ? null : name in access.lookup ? access.lookup[name] ?? null : [];
-        if (lookup !== undefined) lists[name] = lookupLists(lookup, reads);
+        if (lookup !== undefined) lists[name] = lookupLists(`${what}'s lookup "${name}"`, lookup, reads);
     }
     return lists;
 };
@@ -173,14 +196,14 @@ export const resourceUses = (what: string, access: Access, is: readonly Key[] | 
 };
 
 /**
- * The resources a declaration's `where` predicates read: none without predicates; throws when the build couldn't follow
- * them, since the world couldn't tell when to evaluate them again.
+ * The resources a declaration's `filter` predicates read: none without predicates; throws when the build couldn't
+ * follow them, since the world couldn't tell when to evaluate them again.
  */
 export const whereReadsOf = (what: string, components: ComponentAccess | undefined, access: Access): readonly Key[] => {
-    const where = components?.where;
-    if (where === undefined || !Object.getOwnPropertySymbols(where).some(key => typeof Reflect.get(where, key) === "function")) return [];
+    const filter = components?.filter;
+    if (filter === undefined || Object.getOwnPropertySymbols(filter).length === 0) return [];
     const reads = access.where;
-    if (reads === undefined || reads === null) throw new Error(`${what}'s where predicates (${access.at}) read resources in a way the build can't follow, so it can't tell when to evaluate them again: index them by key directly, or destructure them by key, in a predicate written in place in a module built with Compiler.plugin().`);
+    if (reads === undefined || reads === null) throw new Error(`${what}'s filter predicates (${access.at}) read resources in a way the build can't follow, so it can't tell when to evaluate them again: index them by key directly, or destructure them by key, in a predicate written in place in a module built with Compiler.plugin().`);
     return reads;
 };
 

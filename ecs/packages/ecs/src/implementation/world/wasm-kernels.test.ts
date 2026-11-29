@@ -4,6 +4,7 @@ import { Component } from "../../interface/component/component.js";
 import { Entity } from "../../interface/entity/entity.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { definitionOf } from "../../interface/registry/index.js";
 import { kernelOf } from "./attach-kernel.js";
@@ -52,7 +53,7 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
 });
 
 /** Despawns every seventh entity and spawns replacements, so some targets go stale and their indexes are reused. */
-const cull = System.create({ components: { with: [position, bounces] } }, (row, { commands }, input: { readonly frame: number }) => {
+const cull = System.create({ components: { query: Query.create({ with: [position, bounces] }) } }, (row, { commands }, input: { readonly frame: number }) => {
     if ((row.entity >>> 0) % 7 !== input.frame % 7) return;
     commands.despawn(row.entity);
     commands.spawn([position, velocity, bounces, flipped, score, target])({ [position]: row[position], [velocity]: [1, 1], [bounces]: 0, [flipped]: true, [score]: 0, [target]: row.entity });
@@ -62,7 +63,7 @@ const halve = (value: number) => value * 0.5;
 
 const integrate = System.create({
     kernel: true,
-    components: { with: [position, velocity] },
+    components: { query: Query.create({ with: [position, velocity] }) },
 }, (row, { resources }) => {
     const [x, y] = row[position];
     const [vx, vy] = row[velocity];
@@ -73,7 +74,7 @@ const integrate = System.create({
 
 const bounce = System.create({
     kernel: true,
-    components: { with: [position, velocity, bounces, flipped] },
+    components: { query: Query.create({ with: [position, velocity, bounces, flipped] }) },
     after: [integrate],
 }, (row, { resources }) => {
     const [x, y] = row[position];
@@ -91,7 +92,7 @@ const bounce = System.create({
 
 const tally = System.create({
     kernel: true,
-    components: { with: [bounces, flipped, position, score] },
+    components: { query: Query.create({ with: [bounces, flipped, position, score] }) },
     after: [bounce],
 }, row => {
     let total = 0;
@@ -106,7 +107,7 @@ const tally = System.create({
 
 const scale = System.create({
     kernel: true,
-    components: { with: [score] },
+    components: { query: Query.create({ with: [score] }) },
 }, (row, _context, input: { readonly factor: number }) => {
     row[score] = row[score] * input.factor;
 });
@@ -114,7 +115,7 @@ const scale = System.create({
 /** Component-wise vector math: one f32x4 operation per row. */
 const drift = System.create({
     kernel: true,
-    components: { with: [velocity, position] },
+    components: { query: Query.create({ with: [velocity, position] }) },
     after: [tally],
 }, (row, { resources }) => {
     const [x, y] = row[position];
@@ -126,7 +127,7 @@ const drift = System.create({
 /** Runs only for rows whose bounces changed since it last ran. */
 const react = System.create({
     kernel: true,
-    components: { with: [score], changed: [bounces] },
+    components: { query: Query.create({ with: [score] }), changed: [bounces] },
     after: [tally],
 }, row => {
     row[score] = row[score] + 1000;
@@ -135,8 +136,8 @@ const react = System.create({
 /** A lookup per row: found targets pull, missing or stale ones cost a point. */
 const chase = System.create({
     kernel: true,
-    components: { with: [target, score] },
-    lookup: { targets: { with: [position, flipped] } },
+    components: { query: Query.create({ with: [target, score] }) },
+    lookup: { targets: { query: Query.create({ with: [position, flipped] }) } },
     after: [react, drift],
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
@@ -161,8 +162,8 @@ const seedBoosted = System.create({}, ({ commands }, input: { readonly count: nu
 /** A lookup with an optional component: a target's boost where it holds one, 100 where it doesn't. */
 const peek = System.create({
     kernel: true,
-    components: { with: [target, score] },
-    lookup: { targets: { with: [position], optional: [boost] } },
+    components: { query: Query.create({ with: [target, score] }) },
+    lookup: { targets: { query: Query.create({ with: [position] }), optional: [boost] } },
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
     if (other === null) return;
@@ -173,8 +174,8 @@ const peek = System.create({
 /** A target's boost tested for truth, which a boost of 0 fails as the entity lacking one does. */
 const truthy = System.create({
     kernel: true,
-    components: { with: [target, score] },
-    lookup: { targets: { with: [position], optional: [boost] } },
+    components: { query: Query.create({ with: [target, score] }) },
+    lookup: { targets: { query: Query.create({ with: [position] }), optional: [boost] } },
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
     if (other === null) return;
@@ -195,8 +196,8 @@ const seedMoving = System.create({}, ({ commands }, input: { readonly count: num
 /** A target's velocity tested for truth, which holding one passes whatever its leaves. */
 const moving = System.create({
     kernel: true,
-    components: { with: [target, score] },
-    lookup: { targets: { with: [position], optional: [velocity] } },
+    components: { query: Query.create({ with: [target, score] }) },
+    lookup: { targets: { query: Query.create({ with: [position] }), optional: [velocity] } },
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
     if (other === null) return;
@@ -207,7 +208,7 @@ const moving = System.create({
 const along = (value: number, by: number) => value + by;
 const glide = System.create({
     kernel: true,
-    components: { with: [score] },
+    components: { query: Query.create({ with: [score] }) },
 }, (row, { resources }) => {
     row[score] = along(row[score], resources[seconds]);
 });
@@ -218,7 +219,7 @@ const snapshotted = [position, velocity, bounces, flipped, score] as const;
 
 /** Each entity's values in `snapshotted` order, as arrays, since JSON leaves out symbol keys. */
 const snapshot = async (world: World): Promise<unknown[]> =>
-    Promise.all((await select(world, { required: [position] })).map(async entity => {
+    Promise.all((await select(world, Query.create({ with: [position] }))).map(async entity => {
         const values = await readEntity(world, entity, snapshotted);
         return snapshotted.map(key => values?.[key]);
     }));
@@ -238,17 +239,17 @@ const simulate = async (wasm: boolean, simd = false): Promise<unknown[]> => {
 };
 
 /** Counts the runs of rows whose score changed. */
-const recount = System.create({ kernel: true, components: { with: [bounces], changed: [score] } }, row => {
+const recount = System.create({ kernel: true, components: { query: Query.create({ with: [bounces] }), changed: [score] } }, row => {
     row[bounces] += 1;
 });
 const chosen = new Set<Entity>();
-const rescore = System.create({ components: { with: [score] } }, row => {
+const rescore = System.create({ components: { query: Query.create({ with: [score] }) } }, row => {
     if (chosen.has(row.entity)) row[score] += 1;
 });
 
 /** Keeps ticks of `score` without observing its changes, so kernels writing it mute their stamps. */
 const scoreAdded = System.create({ components: { added: [score] } }, () => {});
-const raise = System.create({ kernel: true, components: { with: [score] } }, row => {
+const raise = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => {
     row[score] += 1;
 });
 let raised = 0;
@@ -276,7 +277,7 @@ describe("WASM kernels", () => {
             await using ecs = createWorld({ [workers]: 0 }, { wasm, simd });
             await ecs.run(seed, { count: 100 });
             await ecs.run(recount);
-            const entities = await select(ecs, { required: [score] });
+            const entities = await select(ecs, Query.create({ with: [score] }));
             chosen.clear();
             for (const row of rows) chosen.add(entities[row]);
             await ecs.run(rescore);
@@ -309,7 +310,7 @@ describe("WASM kernels", () => {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
             await ecs.run(seedBoosted, { count: 6 });
             await ecs.run(peek);
-            scores.push(await readEach(ecs, await select(ecs, { required: [score] }), score));
+            scores.push(await readEach(ecs, await select(ecs, Query.create({ with: [score] })), score));
         }
         // Entity i targets entity i - 1, which holds a boost of (i - 1) * 10 when i - 1 is even.
         expect(scores[0]).toEqual([0, 0, 101, 22, 103, 44]);
@@ -326,7 +327,7 @@ describe("WASM kernels", () => {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
             await ecs.run(seedBoosted, { count: 6 });
             await ecs.run(truthy);
-            scores.push(await readEach(ecs, await select(ecs, { required: [score] }), score));
+            scores.push(await readEach(ecs, await select(ecs, Query.create({ with: [score] })), score));
         }
         // Entity 1 targets entity 0, whose boost is 0.
         expect(scores[0]).toEqual([0, 22, 22, 11, 22, 11]);
@@ -343,7 +344,7 @@ describe("WASM kernels", () => {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
             await ecs.run(seedMoving, { count: 6 });
             await ecs.run(moving);
-            scores.push(await readEach(ecs, await select(ecs, { required: [score] }), score));
+            scores.push(await readEach(ecs, await select(ecs, Query.create({ with: [score] })), score));
         }
         expect(scores[0]).toEqual([0, 1, 2, 1, 2, 1]);
         expect(scores[1]).toEqual(scores[0]);
@@ -359,7 +360,7 @@ describe("WASM kernels", () => {
             await using ecs = createWorld({ [workers]: 0, [seconds]: 0.25 }, { wasm });
             await ecs.run(seed, { count: 3 });
             await ecs.run(glide);
-            scores.push(await readEach(ecs, await select(ecs, { required: [score] }), score));
+            scores.push(await readEach(ecs, await select(ecs, Query.create({ with: [score] })), score));
         }
         expect(scores).toEqual([[0.25, 0.25, 0.25], [0.25, 0.25, 0.25]]);
     });

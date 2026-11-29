@@ -5,44 +5,43 @@ import { matchesSchema } from '../../interface/registry/schemas.js';
 import type { Schema } from '../../interface/schema/schema.js';
 import type { Archetype, Storage } from './archetype.js';
 import { readCell } from './cells.js';
+import { compareStrings } from './index-keys.js';
 
-/** The operators of bounds on a number. */
-const operators = new Set(["<", "<=", ">", ">=", "!=="]);
+/** The operators of a comparison. */
+const operators = new Set(["==", "!=", "<", "<=", ">", ">="]);
 
 const isRecord = (value: unknown): value is { readonly [key: string]: unknown } => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const isBounds = (value: unknown): value is { readonly [operator: string]: number } =>
-    isRecord(value) && Object.keys(value).length > 0 && Object.entries(value).every(([operator, bound]) => operators.has(operator) && typeof bound === "number");
+type Scalar = number | string | boolean;
 
-/** Whether `value` passes `bounds`, each one it gives. */
-const withinBounds = (value: number, bounds: { readonly [operator: string]: number }): boolean => {
-    for (const operator in bounds) {
-        const bound = bounds[operator];
+const isScalar = (value: unknown): value is Scalar => typeof value === "number" || typeof value === "string" || typeof value === "boolean";
+
+const isComparison = (value: unknown): value is { readonly [operator: string]: Scalar } =>
+    isRecord(value) && Object.keys(value).length > 0 && Object.entries(value).every(([operator, operand]) => operators.has(operator) && isScalar(operand));
+
+/** Two scalars in order: numbers numerically, booleans false first, strings by code point; NaN against anything is unordered. */
+const compareScalars = (a: Scalar, b: Scalar): number => {
+    if (typeof a === "string" && typeof b === "string") return compareStrings(a, b);
+    const x = Number(a);
+    const y = Number(b);
+    return x < y ? -1 : x > y ? 1 : x === y ? 0 : NaN;
+};
+
+/** Whether `value` passes `comparison`, each operator it gives. */
+const passes = (value: unknown, comparison: { readonly [operator: string]: Scalar }): boolean => {
+    if (!isScalar(value)) return false;
+    for (const operator in comparison) {
+        const order = compareScalars(value, comparison[operator]);
         switch (operator) {
-            case "<": if (!(value < bound)) return false; break;
-            case "<=": if (!(value <= bound)) return false; break;
-            case ">": if (!(value > bound)) return false; break;
-            case ">=": if (!(value >= bound)) return false; break;
-            default: if (!(value !== bound)) return false;
+            case "==": if (!(order === 0)) return false; break;
+            case "!=": if (order === 0) return false; break;
+            case "<": if (!(order < 0)) return false; break;
+            case "<=": if (!(order <= 0)) return false; break;
+            case ">": if (!(order > 0)) return false; break;
+            default: if (!(order >= 0)) return false;
         }
     }
     return true;
-};
-
-/**
- * Whether `matching` is what a value of `schema` can match: a value of it; for a number, bounds too; for a struct or
- * tuple, matches of any of its members.
- */
-export const isMatching = (schema: Schema, matching: unknown): boolean => {
-    if (matchesSchema(schema, matching)) return true;
-    if ("anyOf" in schema) return schema.anyOf.some(member => isMatching(member, matching));
-    if ("allOf" in schema || "const" in schema) return false;
-    switch (schema.type) {
-        case "number": case "integer": return isBounds(matching);
-        case "object": return isRecord(matching) && Object.entries(matching).every(([field, member]) => field in schema.properties && isMatching(schema.properties[field] ?? { allOf: [] }, member));
-        case "array": return isRecord(matching) && Object.entries(matching).every(([index, member]) => /^\d+$/.test(index) && Number(index) < (schema.maxItems ?? Infinity) && isMatching(schema.items, member));
-        default: return false;
-    }
 };
 
 /** Whether `matching` is or holds a Set or Map, whose contents a match can't name. */
@@ -50,11 +49,11 @@ export const holdsCollection = (matching: unknown): boolean =>
     matching instanceof Set || matching instanceof Map || (typeof matching === "object" && matching !== null && !ArrayBuffer.isView(matching) && Object.values(matching).some(holdsCollection));
 
 /**
- * Whether a value matches `matching`, as `isMatching` takes it: a number its bounds, a struct or tuple its members', an
- * array given whole an array of its length.
+ * Whether a value matches `matching`, a row query's match of it: a scalar its comparison, a struct or tuple its
+ * members', an array given whole an array of its length.
  */
 export const matchesValue = (value: unknown, matching: unknown): boolean => {
-    if (typeof value === "number" && isBounds(matching)) return withinBounds(value, matching);
+    if (isComparison(matching)) return passes(value, matching);
     if (typeof matching === "object" && matching !== null && typeof value === "object" && value !== null) {
         if (Array.isArray(matching) && Reflect.get(value, "length") !== matching.length) return false;
         for (const key of Object.keys(matching)) if (!matchesValue(Reflect.get(value, key), Reflect.get(matching, key))) return false;
@@ -63,12 +62,12 @@ export const matchesValue = (value: unknown, matching: unknown): boolean => {
     return value === matching;
 };
 
-/** A test of one scalar leaf of a row: the leaf's place, and the value or bounds it matches. */
+/** A test of one scalar leaf of a row: the leaf's place, and the value or comparison it matches. */
 type LeafTest = { readonly path: Path; readonly matching: unknown };
 
 /** The leaf tests a match of a linear component makes, by the paths of its scalars. */
 const leafTestsOf = (matching: unknown, path: Path, tests: LeafTest[]): void => {
-    if (typeof matching === "object" && matching !== null && !isBounds(matching)) {
+    if (typeof matching === "object" && matching !== null && !isComparison(matching)) {
         for (const key of Object.keys(matching)) leafTestsOf(Reflect.get(matching, key), [...path, Array.isArray(matching) || /^\d+$/.test(key) ? Number(key) : key], tests);
         return;
     }
@@ -78,15 +77,29 @@ const leafTestsOf = (matching: unknown, path: Path, tests: LeafTest[]): void => 
 /** Whether a row of an archetype matches: a test of its values, made for the archetype once. */
 export type RowTest = (row: number) => boolean;
 
-/** Bounds as numbers a row's value is compared with, each one not given open: `!==` is NaN, which no value equals. */
-type CompiledBounds = { readonly above: number; readonly from: number; readonly below: number; readonly to: number; readonly not: number };
+/**
+ * A comparison as numbers a row's stored value is compared with, each one not given open: `"=="` is both `">="` and
+ * `"<="`, and `"!="` is NaN, which no value equals, when not given.
+ */
+type Bounds = { readonly above: number; readonly from: number; readonly below: number; readonly to: number; readonly not: number };
 
-const compiled = (bounds: { readonly [operator: string]: number }): CompiledBounds => ({
-    above: bounds[">"] ?? -Infinity, from: bounds[">="] ?? -Infinity, below: bounds["<"] ?? Infinity, to: bounds["<="] ?? Infinity, not: bounds["!=="] ?? NaN,
-});
+/** A comparison of a leaf a view stores as numbers, booleans as 0 and 1; null for one of strings, which a view doesn't hold. */
+const boundsOf = (comparison: { readonly [operator: string]: Scalar }): Bounds | null => {
+    const numbers: { [operator: string]: number } = {};
+    for (const operator in comparison) {
+        const operand = comparison[operator];
+        if (typeof operand === "string") return null;
+        numbers[operator] = Number(operand);
+    }
+    const equal = numbers["=="];
+    return {
+        above: numbers[">"] ?? -Infinity, from: Math.max(numbers[">="] ?? -Infinity, equal ?? -Infinity),
+        below: numbers["<"] ?? Infinity, to: Math.min(numbers["<="] ?? Infinity, equal ?? Infinity), not: numbers["!="] ?? NaN,
+    };
+};
 
 /** One leaf a row test reads: its view and place in it, and the value it equals or the bounds it passes. */
-type LeafRead = { readonly array: Views[keyof Views]; readonly stride: number; readonly offset: number; readonly boolean: boolean; readonly bounds: CompiledBounds | null; readonly equals: unknown };
+type LeafRead = { readonly array: Views[keyof Views]; readonly stride: number; readonly offset: number; readonly boolean: boolean; readonly bounds: Bounds | null; readonly equals: unknown };
 
 /** A row test reading each leaf straight from its view, comparing as JS compares the value read, or null for a layout it can't. */
 const linearTest = (storage: Storage, tests: readonly LeafTest[]): RowTest | null => {
@@ -96,7 +109,9 @@ const linearTest = (storage: Storage, tests: readonly LeafTest[]): RowTest | nul
     for (const { path, matching } of tests) {
         const leaf = layout.leaves.find(candidate => samePath(candidate.path, path));
         if (leaf === undefined) return null;
-        reads.push({ array: storage.views[leaf.view], stride: leaf.unitStride, offset: leaf.unitOffset, boolean: leaf.scalar === "boolean", bounds: isBounds(matching) ? compiled(matching) : null, equals: matching });
+        const bounds = isComparison(matching) ? boundsOf(matching) : null;
+        if (bounds === null && isComparison(matching)) return null;
+        reads.push({ array: storage.views[leaf.view], stride: leaf.unitStride, offset: leaf.unitOffset, boolean: leaf.scalar === "boolean", bounds, equals: matching });
     }
     return row => {
         for (let k = 0; k < reads.length; k++) {

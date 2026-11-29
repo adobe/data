@@ -7,6 +7,8 @@ import { createCoreTestSuite, positionSchema, healthSchema, nameSchema } from ".
 import { Schema } from "../../../schema/index.js";
 import { F32 } from "../../../math/f32/index.js";
 import { Time } from "../../../schema/index.js";
+import { Entity } from "../../entity/entity.js";
+import { I32 } from "../../../math/i32/index.js";
 
 describe("createStore", () => {
     // Test that store passes all core functionality tests
@@ -71,6 +73,28 @@ describe("createStore", () => {
                     } as any),
                 ).toThrow(/reserved/);
             }
+        });
+    });
+
+    describe("entity-valued partitions", () => {
+        const owner = { ...Entity.schema, partition: true } as const;
+        const make = () => createStore({ components: { owner, name: nameSchema }, resources: {}, archetypes: { Named: ["name"], Owned: ["owner", "name"] } });
+
+        it("stores the partition value in the i32 form and restores it", () => {
+            const store = make();
+            store.delete(store.archetypes.Named.insert({ name: "temp" }));
+            const parent = store.archetypes.Named.insert({ name: "parent" });
+            const child = store.archetypes.Owned.insert({ owner: parent, name: "child" });
+            // Runtime invariant: a store's toData is a SerializedCore.
+            const snapshot = store.toData({ copy: true }) as { archetypesData: { partitionValues?: Record<string, number>; data?: { columns: Record<string, { schema: Schema }> } }[] };
+            const owned = snapshot.archetypesData.find((a) => a.partitionValues !== undefined)!;
+            expect(owned.partitionValues!.owner).toBeLessThanOrEqual(I32.schema.maximum);
+            expect(owned.data!.columns.owner!.schema.const).toBe(owned.partitionValues!.owner);
+            const restored = make();
+            restored.fromData(snapshot);
+            const childOwner = restored.get(child, "owner");
+            expect(childOwner).toBeDefined();
+            expect(restored.get(childOwner!, "name")).toBe("parent");
         });
     });
 

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, System } from "@adobe/ecs";
+import { type Entity, Query, System } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
 import { faces } from "../../selection/model/index.js";
 import { editing, instanceOf, instancesIn, instancesOf, model, position, scale, size, voxels } from "../../voxels/model/index.js";
@@ -12,7 +12,7 @@ import { cameraFollows } from "./function.camera-follows.js";
  * each direction; a model with none keeps its size.
  */
 export const fitModel: System<{ readonly model: Entity }> = System.create({
-    lookup: { voxels: { index: voxels }, placed: { index: instancesIn }, faces: { index: faces }, placements: { index: instancesOf }, models: { with: [model, size, scale] } },
+    lookup: { voxels: { index: voxels }, placed: { index: instancesIn }, faces: { index: faces }, placements: { index: instancesOf }, models: { query: Query.create({ with: [model, size, scale] }) } },
 }, ({ lookup, commands, resources }, input: { readonly model: Entity }) => {
     const row = lookup.models(input.model);
     if (row === null) return;

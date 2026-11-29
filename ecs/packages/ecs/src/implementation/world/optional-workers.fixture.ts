@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 
@@ -22,15 +23,15 @@ const spawn = System.create(({ commands }) => {
         commands.spawn([position, velocity])({ [position]: 10, [velocity]: 5 });
     }
 });
-const move = System.create({ kernel: true, components: { with: [position], optional: [velocity] } }, row => {
+const move = System.create({ kernel: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     const speed = row[velocity];
     if (speed !== undefined) row[position] += speed;
 });
-const assign = System.create({ kernel: true, components: { with: [position], optional: [velocity] } }, row => {
+const assign = System.create({ kernel: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     row[velocity] = row[position];
 });
 const totals = { moved: 0, still: 0 };
-const sum = System.create({ readonly: true, components: { with: [position], optional: [velocity] } }, row => {
+const sum = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), optional: [velocity] } }, row => {
     if (row[velocity] === undefined) totals.still += row[position];
     else totals.moved += row[position];
 });

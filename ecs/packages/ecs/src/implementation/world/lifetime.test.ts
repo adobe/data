@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import { createWorld } from "./create.js";
@@ -28,7 +29,7 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** A module-level system, run between and after the fresh ones, as an app's own systems are. */
-const steady = System.create({ components: { with: [count], changed: [count] } }, row => { void row[count]; });
+const steady = System.create({ components: { query: Query.create({ with: [count] }), changed: [count] } }, row => { void row[count]; });
 
 let copied = 0;
 
@@ -36,8 +37,8 @@ let copied = 0;
 const freshSystems = (k: number): readonly System[] => [
     System.create(() => {}),
     System.create({}, ({ resources }) => { copied = resources[score] + k; }),
-    System.create({ components: { with: [count], changed: [count] } }, row => { row[count] += 1; }),
-    System.create({ components: { with: [count] }, up: { through: parent } }, (row, { up }) => { copied = row[count] + (up?.[count] ?? 0); }),
+    System.create({ components: { query: Query.create({ with: [count] }), changed: [count] } }, row => { row[count] += 1; }),
+    System.create({ components: { query: Query.create({ with: [count] }) }, up: { through: parent } }, (row, { up }) => { copied = row[count] + (up?.[count] ?? 0); }),
 ];
 
 const fresh = 10_000;

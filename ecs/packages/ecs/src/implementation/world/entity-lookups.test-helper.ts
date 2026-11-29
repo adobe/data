@@ -2,6 +2,7 @@
 import { giveAccess } from "../../interface/registry/ids.test-helper.js";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import type { F32 } from "../../interface/math/index.js";
 
@@ -71,40 +72,40 @@ const seenOf = (subject: Entity, lookup: {
 const probeReads = (read: readonly symbol[]) => ({ read, lookup: { found: [value], tagged: [], empty: [], has: [] } });
 
 export const probe = System.create(giveAccess({
-    components: { with: [target] },
-    lookup: { found: { with: [value], changed: [value] }, tagged: { with: [tag], changed: [tag] }, empty: {}, has: { with: [tag] } },
+    components: { query: Query.create({ with: [target] }) },
+    lookup: { found: { query: Query.create({ with: [value] }), changed: [value] }, tagged: { query: Query.create({ with: [tag] }), changed: [tag] }, empty: {}, has: { query: Query.create({ with: [tag] }) } },
 }, probeReads([target])), (row, { lookup }) => {
     scene.seen.push(seenOf(row[target], lookup));
 });
 
 /** The same, registered later, so its first run comes after every change. */
 export const lateProbe = System.create(giveAccess({
-    components: { with: [target] },
-    lookup: { found: { with: [value], changed: [value] }, tagged: { with: [tag], changed: [tag] }, empty: {}, has: { with: [tag] } },
+    components: { query: Query.create({ with: [target] }) },
+    lookup: { found: { query: Query.create({ with: [value] }), changed: [value] }, tagged: { query: Query.create({ with: [tag] }), changed: [tag] }, empty: {}, has: { query: Query.create({ with: [tag] }) } },
 }, probeReads([target])), (row, { lookup }) => {
     scene.seen.push(seenOf(row[target], lookup));
 });
 
 /** On thread "entityLookupsTest", as it reads the probe's label there. */
 export const threadProbe = System.create(giveAccess({
-    components: { with: [target, label] },
-    lookup: { found: { with: [value], changed: [value] }, tagged: { with: [tag], changed: [tag] }, empty: {}, has: { with: [tag] } },
+    components: { query: Query.create({ with: [target, label] }) },
+    lookup: { found: { query: Query.create({ with: [value] }), changed: [value] }, tagged: { query: Query.create({ with: [tag] }), changed: [tag] }, empty: {}, has: { query: Query.create({ with: [tag] }) } },
 }, probeReads([target, label])), (row, { lookup }) => {
     if (row[label]?.text === "probe") scene.seen.push(seenOf(row[target], lookup));
 });
 
 /** Writes every `value` in its rows, stamping them. */
-export const bump = System.create({ components: { with: [value] } }, row => {
+export const bump = System.create({ components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] += 1;
 });
 
 /** The same as a kernel, whose stamps are muted unless something watches `value`. */
-export const bumpKernel = System.create({ kernel: true, components: { with: [value] } }, row => {
+export const bumpKernel = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });
 
 /** Writes every `other`, which no lookup watches. */
-export const touch = System.create({ components: { with: [other] } }, row => {
+export const touch = System.create({ components: { query: Query.create({ with: [other] }) } }, row => {
     row[other] += 1;
 });
 
@@ -130,7 +131,7 @@ export const edit = System.create({
 });
 
 /** Points every probe at the subject. */
-export const retarget = System.create({ components: { with: [target] } }, row => {
+export const retarget = System.create({ components: { query: Query.create({ with: [target] }) } }, row => {
     row[target] = scene.subject;
 });
 

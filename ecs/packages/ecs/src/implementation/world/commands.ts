@@ -6,7 +6,8 @@ import { reserve } from './entities.js';
 import { listShapeOf, presetSpawnerOf, spawnerOf, type ListShape } from './lists.js';
 import { commandIdOf, idOf, queryIdOf, storedShared, type Key, type State } from './state.js';
 import { spawnTables } from './tables.js';
-import { despawnMatchOf, holdsCollection, isMatching, type DespawnMatch } from './matching.js';
+import { despawnMatchOf, holdsCollection, type DespawnMatch } from './matching.js';
+import { queryDefinitionOf, requiredBy } from '../../interface/query/declaration.js';
 import { holdsValuesOf } from './where.js';
 import { declarationOf, isWorldWritten, kindOf, labelOf, threadOfDeclaration, whyUnregistered } from '../../interface/registry/index.js';
 import { matchesSchema } from '../../interface/registry/schemas.js';
@@ -87,23 +88,33 @@ const queueResources = (state: State, resources: object): void => {
 /** Values of a list add given none, which only an untyped caller does. */
 const empty = {};
 
-const noKeys: readonly unknown[] = [];
+/** What a `despawnWhere` takes of its query: what it requires and excludes, and its `where` and the keys it names. */
+type Despawned = { readonly including: readonly symbol[]; readonly excluding: readonly symbol[]; readonly where: { readonly [key: symbol]: unknown }; readonly keys: readonly symbol[] };
 
-const noSymbols: readonly symbol[] = [];
+/** By query, what `despawnWhere` takes of it, read once: a query is a constant, despawned by again and again. */
+const despawned = new WeakMap<object, Despawned>();
+
+const despawnedOf = (given: unknown): Despawned => {
+    const known = typeof given === "object" && given !== null ? despawned.get(given) : undefined;
+    if (known !== undefined) return known;
+    const query = queryDefinitionOf(given);
+    if (query === undefined) throw new Error("commands.despawnWhere takes a query, a value Query.create or Query.and returned.");
+    const including = requiredBy(query);
+    if (including.length === 0) throw new Error("commands.despawnWhere's query requires at least one component, in with or where.");
+    const found: Despawned = { including, excluding: query.not, where: query.where, keys: Object.getOwnPropertySymbols(query.where) };
+    despawned.set(query, found);
+    return found;
+};
 
 /**
  * Queues a `despawnWhere`, its ids resolved and its `where` checked first, so a key that isn't a component, or a match
- * a component's values can't make, queues nothing.
+ * of a Set or Map, queues nothing. `Query.create` checked the rest.
  */
-const pushDespawnWhere = (state: State, buffer: CommandBuffer, query: Parameters<Commands["despawnWhere"]>[0]): void => {
-    const including: readonly unknown[] = query.with;
-    const excluding: readonly unknown[] = query.not ?? noKeys;
-    const { where } = query;
-    if (including.length === 0) throw new Error("commands.despawnWhere's `with` names at least one component.");
+const pushDespawnWhere = (state: State, buffer: CommandBuffer, given: unknown): void => {
+    const { including, excluding, where, keys } = despawnedOf(given);
     for (let k = 0; k < including.length; k++) queryIdOf(state, including[k]);
     for (let k = 0; k < excluding.length; k++) queryIdOf(state, excluding[k]);
     let match: DespawnMatch | null = null;
-    const keys = where === undefined ? noSymbols : Object.getOwnPropertySymbols(where);
     if (keys.length > 0) {
         const matched = new Map<number, unknown>();
         const shared = new Set<number>();
@@ -111,18 +122,15 @@ const pushDespawnWhere = (state: State, buffer: CommandBuffer, query: Parameters
         const exact: { [key: symbol]: unknown } = {};
         const exactIds = new Set<number>();
         for (const key of keys) {
-            if (kindOf(key) !== "component") throw new Error(`commands.despawnWhere: where names "${labelOf(key)}", which isn't a component.`);
-            const given: unknown = Reflect.get(where ?? {}, key);
-            if (typeof given === "function") throw new Error(`commands.despawnWhere: where gives "${labelOf(key)}" a predicate, and takes only values and bounds.`);
-            if (holdsCollection(given)) throw new Error(`commands.despawnWhere: where gives "${labelOf(key)}" a Set or Map, whose contents it can't match.`);
+            const value: unknown = Reflect.get(where, key);
+            if (holdsCollection(value)) throw new Error(`commands.despawnWhere: where gives "${labelOf(key)}" a Set or Map, whose contents it can't match.`);
             const declaration = declarationOf(key);
-            if (declaration?.type !== undefined && !isMatching(declaration.type, given)) throw new Error(`commands.despawnWhere: where gives "${labelOf(key)}" ${labelOf(given)}, which none of its type's values match.`);
             const id = queryIdOf(state, key);
-            matched.set(id, given);
+            matched.set(id, value);
             if (declaration?.shared === true) {
                 shared.add(id);
-                if (declaration.type === undefined || matchesSchema(declaration.type, given)) {
-                    exact[key] = given;
+                if (declaration.type === undefined || matchesSchema(declaration.type, value)) {
+                    exact[key] = value;
                     exactIds.add(id);
                 }
             }

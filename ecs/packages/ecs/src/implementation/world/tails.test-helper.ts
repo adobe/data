@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import type { Vec3 } from "../../interface/math/index.js";
 
@@ -65,7 +66,7 @@ export const count = System.create({}, ({ resources }) => {
 export const wordOf = (value: number): string => `${"·".repeat(value % 37)}${value}`;
 
 /** On the world's thread: every row's stamp, spot and word take the counter. */
-export const advance = System.create({ components: { with: [stamp, spot, word], optional: [extra] }, after: [count] }, (row, { resources }) => {
+export const advance = System.create({ components: { query: Query.create({ with: [stamp, spot, word] }), optional: [extra] }, after: [count] }, (row, { resources }) => {
     const value = resources[counter];
     row[stamp] = value;
     if (row[extra] !== undefined) row[extra] = value;
@@ -73,7 +74,7 @@ export const advance = System.create({ components: { with: [stamp, spot, word], 
     row[word] = wordOf(value);
 });
 /** On the world's thread: every row's word as another, of the size of the first ticks', so their records are reused. */
-export const reword = System.create({ components: { with: [word] } }, (row, _context, input: { readonly round: number }) => {
+export const reword = System.create({ components: { query: Query.create({ with: [word] }) } }, (row, _context, input: { readonly round: number }) => {
     row[word] = `r${input.round}`;
 });
 /** On the world's thread: spawns rows stamped with this tick's counter, `spawning` of them, then no more. */
@@ -116,7 +117,7 @@ export const lead = System.create({}, ({ resources }) => {
  * must be the last tick's where it wrote one.
  */
 export const watch = System.create({
-    components: { with: [stamp, spot, word, label, tint], optional: [extra] }, after: [advance, grow, lead],
+    components: { query: Query.create({ with: [stamp, spot, word, label, tint] }), optional: [extra] }, after: [advance, grow, lead],
 }, (row, { resources }) => {
     const value = resources[counter];
     let last = seen.at(-1);
@@ -136,7 +137,7 @@ export const watch = System.create({
 });
 
 /** Not terminal: it reaches its commands, so its tier blocks. */
-export const blocking = System.create({ components: { with: [label] } }, (row, { commands }) => {
+export const blocking = System.create({ components: { query: Query.create({ with: [label] }) } }, (row, { commands }) => {
     if (row[label]?.text === "never") commands.despawn(row.entity);
 });
 
@@ -146,7 +147,7 @@ export const changed = new Map<number, number>();
  * On the tail's thread, ahead of the watcher, reaching its commands, so its tier blocks: counts the labels the watcher
  * wrote since it last ran, which it sees once the world stamped them, from the watcher's snapshot too.
  */
-export const tally = System.create({ components: { with: [label], changed: [label] }, after: [count], before: [watch] }, (row, { resources, commands }) => {
+export const tally = System.create({ components: { query: Query.create({ with: [label] }), changed: [label] }, after: [count], before: [watch] }, (row, { resources, commands }) => {
     if (row[label]?.text === "never") commands.despawn(row.entity);
     changed.set(resources[counter], (changed.get(resources[counter]) ?? 0) + 1);
 });

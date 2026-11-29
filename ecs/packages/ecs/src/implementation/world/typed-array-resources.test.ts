@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Resource } from "../../interface/resource/resource.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import type { Commands } from "../../interface/system/commands.js";
@@ -55,7 +56,7 @@ const observeCells = async (world: World): Promise<Resource.ReadonlyTypedArray<U
     return seen;
 };
 
-const mark = System.create({ components: { with: [cell] } }, (row, { resources }) => { resources[cells][row[cell]] = row[cell] + 100; });
+const mark = System.create({ components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => { resources[cells][row[cell]] = row[cell] + 100; });
 const marked: number[] = [];
 const readChanged = System.create({ resources: { changed: [cells] } }, ({ resources }) => { marked.push(resources[cells][3]); });
 /** Advances cell 2. */
@@ -64,18 +65,18 @@ const advance = System.create({}, ({ resources }) => { resources[cells][2] = res
 const advanceChanged = System.create({ resources: { changed: [cells] } }, ({ resources }) => { resources[cells][2] = resources[cells][2] + 1; });
 
 /** Writes each row's level at its cell, beyond the ends doing nothing; of two rows writing one cell, either. */
-const paint = System.create({ kernel: true, components: { with: [cell, level] } }, (row, { resources }) => { resources[levels][row[cell]] = row[level]; });
+const paint = System.create({ kernel: true, components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { resources[levels][row[cell]] = row[level]; });
 /** Copies each cell's level, NaN past the end, into the row. */
-const sample = System.create({ kernel: true, components: { with: [cell, level] } }, (row, { resources }) => { row[level] = resources[levels][row[cell]] + 0.5; });
+const sample = System.create({ kernel: true, components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { row[level] = resources[levels][row[cell]] + 0.5; });
 /** Numbers each row from the counter at cell 0, which it advances. */
-const count = System.create({ kernel: true, components: { with: [cell, level] } }, (row, { resources }) => {
+const count = System.create({ kernel: true, components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => {
     const before = resources[cells][0];
     resources[cells][0] = before + 1;
     row[level] = before;
 });
 /** Advances cell 1 once per row, reading it at a literal index. */
-const tallyRows = System.create({ kernel: true, components: { with: [cell] } }, (row, { resources }) => { resources[cells][1] = resources[cells][1] + 1; });
-const clamp = System.create({ kernel: true, components: { with: [cell, level] } }, (row, { resources }) => { resources[clamped][row[cell]] = row[level]; });
+const tallyRows = System.create({ kernel: true, components: { query: Query.create({ with: [cell] }) } }, (row, { resources }) => { resources[cells][1] = resources[cells][1] + 1; });
+const clamp = System.create({ kernel: true, components: { query: Query.create({ with: [cell, level] }) } }, (row, { resources }) => { resources[clamped][row[cell]] = row[level]; });
 
 describe("typed array resources", () => {
     it("start as their length of zeros in each world", async () => {
@@ -206,7 +207,7 @@ describe("typed array resources", () => {
             expect(written.filter((_, cell) => cell !== 2)).toEqual([7, 0, 0, 0, 0, 0, 12]);
             await world.run(sample);
             const levelsRead: number[] = [];
-            const collect = System.create({ components: { with: [cell, level] } }, row => { levelsRead.push(row[level]); });
+            const collect = System.create({ components: { query: Query.create({ with: [cell, level] }) } }, row => { levelsRead.push(row[level]); });
             await world.run(collect);
             expect(levelsRead).toEqual([7.5, (written[2] ?? NaN) + 0.5, (written[2] ?? NaN) + 0.5, 12.5, NaN, NaN, NaN]);
             await world.dispose();
@@ -220,7 +221,7 @@ describe("typed array resources", () => {
             await world.run(count);
             await world.run(tallyRows);
             const levelsRead: number[] = [];
-            await world.run(System.create({ components: { with: [cell, level] } }, row => { levelsRead.push(row[level]); }));
+            await world.run(System.create({ components: { query: Query.create({ with: [cell, level] }) } }, row => { levelsRead.push(row[level]); }));
             expect(levelsRead).toEqual([0, 1, 2]);
             expect([...await readResource(world, cells)].slice(0, 2)).toEqual([3, 3]);
             await world.dispose();

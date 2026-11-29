@@ -20,7 +20,7 @@ import type { IndexChanges } from './cascade.js';
 import { createEntities, type Entities, type Reserved } from './entities.js';
 import type { SyncSystemRunner, Thrown } from './sync-systems.js';
 import { createPlan, type Plan } from './plan.js';
-import { createStructure, owner, restratify, weak, type Structure } from './structure.js';
+import { createStructure, owner, weak, type Structure } from './structure.js';
 import { layoutOf, objectLayout, type Layout } from '../../interface/registry/layout.js';
 import { isTypedArray, numberConstants } from '../../interface/registry/schemas.js';
 import { createMemory, type Memory } from './memory.js';
@@ -162,8 +162,6 @@ export type State = {
     recording: Recording | null;
     /** The records strings' columns name, in shared memory; null without it, where strings are held as objects. */
     readonly strings: StringStore | null;
-    /** Whether each component is derived, so only its derivations add and remove it. */
-    readonly derived: boolean[];
     /** Whether each component is declared `transfer`, so a value whose command drops is released; and whether any is. */
     readonly transfers: boolean[];
     transferring: boolean;
@@ -259,8 +257,6 @@ export type State = {
         /** By batch target archetype id, the first row its batches added. */
         readonly born: Map<number, number>;
         readonly index: IndexChanges | null;
-        /** Whether derivations or `within` declarations can change archetypes. */
-        readonly deriving: boolean;
         /** Applies only its queued buffers, for registration's own changes. */
         readonly isolated: boolean;
         /** Reservations returned unused, which no spawn consumes. */
@@ -275,19 +271,21 @@ export type State = {
     readonly structure: Structure;
     /** The sync systems this world has activated, in their order. */
     readonly syncSystems: SyncSystemRunner[];
+    /** Those of `syncSystems` that are entered systems, in their order: empty, a sync point does nothing for them. */
+    readonly entered: SyncSystemRunner[];
     /**
-     * The changes and removed systems added to the world, sync systems internally, in run order, and how many times that
+     * The changes, exited and entered systems added to the world, sync systems internally, in run order, and how many times that
      * list changed.
      */
     added: readonly SyncSystem[];
     addedVersion: number;
     /**
-     * The program's derivations and the added sync systems active here, which apply from the first sync point after the world
+     * The added sync systems active here, which apply from the first sync point after the world
      * meets their components.
      */
     readonly activated: Set<object>;
-    /** The program's version when the world last activated, and whether it has met a component, or had a sync system added, since. */
-    activation: { version: number; met: boolean };
+    /** Whether the world has met a component, or had a sync system added, since it last activated. */
+    readonly activation: { met: boolean };
     /** Resource values given at creation, in place of their defaults. */
     readonly initial: Map<Key, unknown>;
     /** The world's GPU, where render systems and GPU kernels run. */
@@ -331,7 +329,7 @@ export type State = {
     readonly unplaced: Thrown[];
     readonly unplacedSeen: Set<object>;
     /**
-     * Indexes of entities despawned with stops of joined threads' removed systems, held apart from `released` until those
+     * Indexes of entities despawned with stops of joined threads' exited systems, held apart from `released` until those
      * threads acknowledge them.
      */
     readonly holds: Holds;
@@ -385,7 +383,6 @@ export const createState = (shared?: boolean, wasm = true, simd = true, gpu = fa
         rowsTested: 0,
         recording: null,
         strings: memory.shared ? createStrings(memory) : null,
-        derived: [],
         transfers: [],
         transferring: false,
         resources: new Set(),
@@ -427,10 +424,11 @@ export const createState = (shared?: boolean, wasm = true, simd = true, gpu = fa
         born: null,
         structure: createStructure(),
         syncSystems: [],
+        entered: [],
         added: [],
         addedVersion: 0,
         activated: new Set(),
-        activation: { version: -1, met: true },
+        activation: { met: true },
         initial,
         gpu: null,
         touched: gpu ? new Set() : null,
@@ -496,8 +494,7 @@ export const idOf = (state: State, key: Key): number => {
     const declaration = declarationOf(key);
     if (declaration === undefined) throw new Error(`"${labelOf(key)}" has no registered schema: ${whyUnregistered(key)}.`);
     const { structure } = state;
-    // A host gets its id first, so stratifying with the new edge can name it; a cycle throws before anything is
-    // recorded.
+    // A host gets its id first; a cycle throws before anything is recorded.
     const within = declaration.within;
     let host = -1;
     if (typeof within === "symbol") {
@@ -511,11 +508,7 @@ export const idOf = (state: State, key: Key): number => {
         }
     }
     const id = state.keys.length;
-    if (host >= 0) {
-        const hosts = [...structure.hosts];
-        hosts[id] = host;
-        restratify(structure, structure.derivations, hosts, other => labelOf(other === id ? key : state.keys[other]));
-    }
+    if (host >= 0) structure.within = true;
     state.ids.set(key, id);
     state.keys.push(key);
     const shared = declaration.shared === true;
@@ -532,7 +525,6 @@ export const idOf = (state: State, key: Key): number => {
     state.starts.push(layout.kind === "constant" ? layout.value : defaultOf(key));
     state.commandable.push(false);
     state.written.push(0);
-    state.derived.push(declaration.derived === true);
     state.transfers.push(declaration.transfer === true);
     if (declaration.transfer === true) state.transferring = true;
     structure.hosts[id] = host;
@@ -547,7 +539,7 @@ export const idOf = (state: State, key: Key): number => {
 };
 
 /**
- * What a resource or derived component starts at: a new empty `Map` or `Set` when it starts fresh, and a typed
+ * What a resource or component starts at: a new empty `Map` or `Set` when it starts fresh, and a typed
  * array's length of zeros, so each world has its own; its declaration's default, which the build gives; or `null`
  * when its type allows leaving it out.
  */
@@ -569,7 +561,7 @@ export const defaultOf = (key: Key): unknown => {
 
 /**
  * The id of a component a command names. Throws for a key that isn't a symbol, isn't registered, or is a resource,
- * for a derived component, which only its derivations add and remove, and for one only the world writes.
+ * and for one only the world writes.
  */
 export const commandIdOf = (state: State, key: unknown): number => {
     const known = typeof key === "symbol" ? state.ids.get(key) : undefined;
@@ -578,12 +570,11 @@ export const commandIdOf = (state: State, key: unknown): number => {
     if (typeof key !== "symbol") throw new Error(`"${labelOf(key)}" isn't a component: a component's key is a symbol.`);
     if (kindOf(key) === "resource") throw new Error(`"${labelOf(key)}" is a resource, not a component.`);
     const id = idOf(state, key);
-    if (state.derived[id]) throw new Error(`"${labelOf(key)}" is derived, so only its derivations add and remove it.`);
     state.commandable[id] = true;
     return id;
 };
 
-/** The id of a component a query names, derived ones included. Throws for a key that isn't a registered component. */
+/** The id of a component a query names. Throws for a key that isn't a registered component. */
 export const queryIdOf = (state: State, key: unknown): number => {
     const known = typeof key === "symbol" ? state.ids.get(key) : undefined;
     if (known !== undefined && !state.resources.has(known)) return known;

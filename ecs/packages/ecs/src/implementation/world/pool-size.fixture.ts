@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { Observe } from "../../observe/index.js";
@@ -34,7 +35,7 @@ const seed = System.create({}, ({ commands }) => {
 const few = System.create({}, ({ commands }) => {
     for (let i = 0; i < 16; i++) commands.spawn([value])({ [value]: i });
 });
-const double = System.create({ kernel: true, components: { with: [value] } }, row => { row[value] = row[value] * 2; });
+const double = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => { row[value] = row[value] * 2; });
 const resize = System.create({}, ({ resources }, input: { readonly size: number | null }) => {
     resources[workers] = input.size;
 });
@@ -73,7 +74,7 @@ export const resized = async (initial: number, sizes: readonly (number | null)[]
             await world.run(double);
             started.push(counting.started());
         }
-        return { started, values: await readEach(world, await select(world, { required: [value] }), value) };
+        return { started, values: await readEach(world, await select(world, Query.create({ with: [value] })), value) };
     }
     finally {
         await world.dispose();
@@ -94,7 +95,7 @@ export const whenWarranted = async (): Promise<{ readonly started: readonly numb
         await world.run(seed);
         await world.run(double);
         started.push(counting.started());
-        return { started, values: (await readEach(world, await select(world, { required: [value] }), value)).slice(0, 4) };
+        return { started, values: (await readEach(world, await select(world, Query.create({ with: [value] })), value)).slice(0, 4) };
     }
     finally {
         await world.dispose();
@@ -134,7 +135,7 @@ export const failedLoad = async (): Promise<{ readonly failures: readonly (reado
             failures.push(reported.messages().slice(before));
             loads.push(failing.loads());
         }
-        return { failures, loads, values: (await readEach(world, await select(world, { required: [value] }), value)).slice(0, 4) };
+        return { failures, loads, values: (await readEach(world, await select(world, Query.create({ with: [value] })), value)).slice(0, 4) };
     }
     finally {
         await world.dispose();

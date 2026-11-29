@@ -2,46 +2,72 @@
 import { describe, expect, it } from "vitest";
 import "../registry/declarations.js";
 import { create as createIndex } from "../indexes/create.js";
+import { Query } from "../query/query-type.js";
 import { commandListsOf, componentLists, lookupsLists, resourceUses, type Access } from "./resolve.js";
 
 const mass = Symbol("resolveTest/mass");
 const pool = Symbol("resolveTest/pool");
 const position = Symbol("resolveTest/position");
+const team = Symbol("resolveTest/team");
+const level = Symbol("resolveTest/level");
 declare module "@adobe/ecs" {
     interface Components {
+        [team]: { type: "red" | "blue"; shared: true };
+        [level]: { type: number; shared: true };
         [mass]: { type: number };
         [position]: { type: number };
-        [pool]: { type: ReadonlyMap<string, number>; derived: true };
+        [pool]: { type: ReadonlyMap<string, number> };
     }
 }
 const access = (lookup: Access["lookup"]): Access => ({ components: null, resources: null, lookup, up: null, at: "a test" });
 
 describe("lookupsLists", () => {
     it("takes a lookup whose rows the build didn't follow as reading everything it requires", () => {
-        expect(lookupsLists({ others: { with: [mass, position] } }, access({ others: null }))).toEqual({ others: { read: [mass, position] } });
+        expect(lookupsLists("System \"s\"", { others: { query: Query.create({ with: [mass, position] }) } }, access({ others: null }))).toEqual({ others: { read: [mass, position] } });
     });
     it("takes an index lookup whose rows the build didn't follow as reading each component its index holds once, a key its `with` lists too", () => {
-        const byMass = createIndex({ key: [mass], components: { with: [mass, position] } });
-        expect(lookupsLists({ heavy: { index: byMass } }, access({ heavy: null }))).toEqual({ heavy: { index: byMass, read: [mass, position] } });
+        const byMass = createIndex({ key: [mass], query: Query.create({ with: [mass, position] }) });
+        expect(lookupsLists("System \"s\"", { heavy: { index: byMass } }, access({ heavy: null }))).toEqual({ heavy: { index: byMass, read: [mass, position] } });
     });
     it("takes a lookup the body never used as reading nothing, and one it followed as reading what it read", () => {
-        expect(lookupsLists({ others: { with: [mass, position] } }, access({}))).toEqual({ others: { has: [mass, position] } });
-        expect(lookupsLists({ others: { with: [mass, position] } }, access({ others: [position] }))).toEqual({ others: { read: [position], has: [mass] } });
+        expect(lookupsLists("System \"s\"", { others: { query: Query.create({ with: [mass, position] }) } }, access({}))).toEqual({ others: { has: [mass, position] } });
+        expect(lookupsLists("System \"s\"", { others: { query: Query.create({ with: [mass, position] }) } }, access({ others: [position] }))).toEqual({ others: { read: [position], has: [mass] } });
     });
 });
 
 describe("componentLists", () => {
     it("takes a row the build didn't follow as writing every member, its added and changed filters' included", () => {
-        expect(componentLists({ with: [mass], changed: [position] }, null, false)).toEqual({ write: [mass, position], changed: [position] });
+        expect(componentLists("System \"s\"", { query: Query.create({ with: [mass] }), changed: [position] }, null, false)).toEqual({ write: [mass, position], changed: [position] });
     });
     it("takes an observer's row the build didn't follow as reading every member, writing none", () => {
-        expect(componentLists({ with: [mass], changed: [position] }, null, true)).toEqual({ read: [mass, position], changed: [position] });
+        expect(componentLists("System \"s\"", { query: Query.create({ with: [mass] }), changed: [position] }, null, true)).toEqual({ read: [mass, position], changed: [position] });
     });
     it("lists optional components apart, reading and writing them as the body does, or as members when unfollowed", () => {
         const used = { read: [position], write: [mass] };
-        expect(componentLists({ with: [mass], optional: [position] }, used, false)).toEqual({ read: [position], write: [mass], optional: [position] });
-        expect(componentLists({ with: [mass], optional: [position] }, null, false)).toEqual({ write: [mass, position], optional: [position] });
-        expect(componentLists({ with: [mass], optional: [mass, position] }, used, false)).toEqual({ read: [position], write: [mass], optional: [position] });
+        expect(componentLists("System \"s\"", { query: Query.create({ with: [mass] }), optional: [position] }, used, false)).toEqual({ read: [position], write: [mass], optional: [position] });
+        expect(componentLists("System \"s\"", { query: Query.create({ with: [mass] }), optional: [position] }, null, false)).toEqual({ write: [mass, position], optional: [position] });
+        expect(componentLists("System \"s\"", { query: Query.create({ with: [mass] }), optional: [mass, position] }, used, false)).toEqual({ read: [position], write: [mass], optional: [position] });
+    });
+});
+
+describe("componentLists and lookupsLists with a query", () => {
+    /** Calls as an untyped caller would, bypassing the types' checks. */
+    const untyped = (components: object): unknown => Reflect.apply(componentLists, undefined, ["System \"s\"", components, null, false]);
+    it("requires what the query's where names, and takes its values and the filter's predicates as one where", () => {
+        const predicate = (value: number): boolean => value > 1;
+        const lists = componentLists("System \"s\"", { query: Query.create({ with: [mass], not: [position], where: { [team]: "red" } }), filter: { [level]: predicate } }, null, true);
+        expect(lists).toEqual({ read: [mass, team], has: [level], not: [position], where: { [team]: "red", [level]: predicate } });
+    });
+    it("throws for a component in both its query's where and its filter", () => {
+        expect(() => componentLists("System \"s\"", { query: Query.create({ where: { [team]: "red" } }), filter: { [team]: () => true } }, null, false)).toThrow(`System "s" names "resolveTest/team" in both its query's where and its filter`);
+    });
+    it("throws for a row query or a value no Query function made", () => {
+        expect(() => untyped({ query: Query.create({ where: { [mass]: { ">": 1 } } }) })).toThrow(`System "s" takes an archetype query`);
+        expect(() => untyped({ query: { with: [mass] } })).toThrow(`System "s": query is a value Query.create or Query.and returned`);
+    });
+    it("takes a lookup's query's where, whose components it requires", () => {
+        expect(lookupsLists("System \"s\"", { others: { query: Query.create({ with: [mass], where: { [team]: "red" } }) } }, access({ others: [mass] })))
+            .toEqual({ others: { read: [mass], has: [team], where: { [team]: "red" } } });
     });
 });
 

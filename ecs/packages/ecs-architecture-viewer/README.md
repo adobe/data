@@ -80,7 +80,13 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
 - **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes red, an event reaching a
   listener dotted orange, a listener running a system dashed orange, and a link a `public` trait doesn't allow red
-  and dashed. They stay outside a module until they turn in to a port. An end folded away joins its folder's heading.
+  and dashed. Everything takes its links in on its left and sends them out on its right: data is written on the left
+  and read on the right; a system reads, and is run, on the left, and writes on the right; an event leaves on the right;
+  a listener hears its event on the left and runs its systems on the right. A link leaves going right and arrives going
+  right. A link between two things in one layer stays inside it. One crossing a layer's border passes through a port
+  on it: an input on its left border, an output on its right, one per thing inside, level with it, and runs outside
+  every layer between. Where a layer is folded, or an end is hidden in it, the end joins the layer's one port on that
+  side, level with its heading.
 - **Hovering** anything outlines, with marching dashes, every place showing it or what it's related to: what it refers
   to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
@@ -125,9 +131,11 @@ test/             documents/model, a small document; maps/view, a world showing 
   folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
   place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
-- **Routing** (`createRouter`) is A* on a grid of the lines just outside every box and module, with a cost per bend
-  and per unit of length inside a module, dear up or down. Its estimate counts what entering the end's modules costs at
-  least, weighted 2 to find a path far sooner than the cheapest, at most twice its cost.
+- **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and
+  places their ports; `createRouter` routes each segment with A* on a grid of the lines just outside every box and just
+  inside and outside every layer, whose borders are walls: a segment within a layer stays in it, one between layers
+  stays out of them. A segment costs its length and a toll per bend; it leaves going right, up or down, and arrives
+  going right. Its estimate is weighted 2, to find a path far sooner than the cheapest, at most twice its cost.
 
 ## Performance
 
@@ -136,8 +144,8 @@ hover outlines what's related and brings its links forward. Links count every fe
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 56 | 131 | 9 | 0.5 |
-| ecs-particles-webgpu | 24 | 4 | 121 | 2 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 319 | 171 | 0.4 |
+| ecs-todo-vanillajs | 133 | 56 | 111 | 14 | 0.5 |
+| ecs-particles-webgpu | 24 | 4 | 105 | 4 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 183 | 91 | 0.4 |
 
-Of the voxel editor's load, the map is drawn by 129 ms and its links by 319: routing takes most of a fold too.
+Routing takes most of the voxel editor's fold.

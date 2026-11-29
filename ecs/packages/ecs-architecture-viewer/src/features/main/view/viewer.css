@@ -95,6 +95,13 @@ svg.links .event .line { stroke-dasharray: 2 3; }
 svg.links .runs .line { stroke-dasharray: 6 3; }
 svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; opacity: 1; }
 svg.links.front .hit { display: none; }
+svg.links.ports circle { fill: #fff; stroke-width: 1.5; stroke: currentColor; pointer-events: all; cursor: pointer; }
+svg.links.ports circle.closed { stroke-dasharray: 1.5 1.5; opacity: 0.45; }
+svg.links.ports .components, svg.links.ports .module, svg.links.ports .plugin { color: #3b6fd8; }
+svg.links.ports .resources { color: #2e9e6a; }
+svg.links.ports .element { color: #8a4fc7; }
+svg.links.ports .system, svg.links.ports .connect { color: #d08a2c; }
+svg.links.ports .outside { color: #888; }
 
 map-tip { position: fixed; z-index: 3; max-width: 420px; padding: 5px 8px; border: 1px solid #bbb; border-radius: 4px; background: #fffef8;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); pointer-events: none; white-space: pre-wrap; font: 12px/1.4 system-ui, sans-serif; color: #333; }

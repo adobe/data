@@ -3,13 +3,16 @@ import { pathOf } from "./element.map-links/function.path-of.js";
 
 /**
  * `<map-links>`: lines drawn over a map, each through its `points`, styled by its `kind`: a read, a write, an add, a
- * remove, an event reaching a listener, or a listener running a system; a `violation` red and dashed. Its `width` and
- * `height` are the area drawn on. The links whose `groups` hold `hot` are drawn thick, in front; so are those within a
- * few pixels of the pointer while it's on a link, every link stacked there.
+ * remove, an event reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are
+ * circles on boxes' borders that links pass through, an input on the `left` side, an output on the `right`, colored as
+ * what they serve and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
+ * hold `hot` are drawn thick, in front; so are those within a few pixels of the pointer while it's on a link, every
+ * link stacked there, and a port's links while it's on the port.
  */
 export class MapLinks extends HTMLElement {
     #parts: Parts | null = null;
     #links: readonly Link[] = [];
+    #ports: readonly Port[] = [];
     #groups: SVGGElement[] = [];
     #hot: string | null = null;
     #stacked: readonly number[] = [];
@@ -38,6 +41,24 @@ export class MapLinks extends HTMLElement {
         back.replaceChildren(...this.#groups);
         this.#stacked = [];
         this.#front();
+    }
+
+    get ports(): readonly Port[] {
+        return this.#ports;
+    }
+
+    set ports(value: readonly Port[]) {
+        this.#ports = value;
+        const { ports } = this.#built();
+        ports.replaceChildren(...value.map((port, index) => {
+            const circle = document.createElementNS(svg, "circle");
+            circle.setAttribute("cx", String(port.x));
+            circle.setAttribute("cy", String(port.y));
+            circle.setAttribute("r", "4");
+            circle.setAttribute("class", `port ${port.side} ${port.variant}${port.closed ? " closed" : ""}`);
+            circle.dataset["port"] = String(index);
+            return circle;
+        }));
     }
 
     get hot(): string | null {
@@ -87,8 +108,8 @@ export class MapLinks extends HTMLElement {
     }
 
     #layers(): readonly SVGSVGElement[] {
-        const { back, front } = this.#built();
-        return [back, front];
+        const { back, front, ports } = this.#built();
+        return [back, front, ports];
     }
 
     #built(): Parts {
@@ -97,9 +118,16 @@ export class MapLinks extends HTMLElement {
         back.setAttribute("class", "links");
         const front = this.appendChild(document.createElementNS(svg, "svg"));
         front.setAttribute("class", "links front");
+        const ports = this.appendChild(document.createElementNS(svg, "svg"));
+        ports.setAttribute("class", "links ports");
         back.addEventListener("mousemove", event => this.#stack(event));
         back.addEventListener("mouseleave", () => this.#stack(null));
-        this.#parts = { back, front };
+        ports.addEventListener("mouseover", event => {
+            const index = event.target instanceof SVGElement ? event.target.dataset["port"] : undefined;
+            this.#show(index === undefined ? [] : this.#ports[Number(index)]?.links ?? []);
+        });
+        ports.addEventListener("mouseout", () => this.#show([]));
+        this.#parts = { back, front, ports };
         return this.#parts;
     }
 
@@ -107,7 +135,11 @@ export class MapLinks extends HTMLElement {
     #stack(event: MouseEvent | null): void {
         const box = this.#built().back.getBoundingClientRect();
         const x = event === null ? NaN : event.clientX - box.left, y = event === null ? NaN : event.clientY - box.top;
-        const stacked = this.#links.flatMap((link, index) => passesNear(link.points, x, y) ? [index] : []);
+        this.#show(this.#links.flatMap((link, index) => passesNear(link.points, x, y) ? [index] : []));
+    }
+
+    /** Brings `stacked` to the front, or the hot group's where it's empty. */
+    #show(stacked: readonly number[]): void {
         if (stacked.length === this.#stacked.length && stacked.every((each, at) => each === this.#stacked[at])) return;
         this.#stacked = stacked;
         this.#front();
@@ -136,7 +168,17 @@ type Link = {
     readonly groups: readonly string[];
 };
 
-type Parts = { readonly back: SVGSVGElement; readonly front: SVGSVGElement };
+/** A port on a box's border: where it is, its side, what it serves, whether it's closed, and the links through it. */
+type Port = {
+    readonly x: number;
+    readonly y: number;
+    readonly side: "left" | "right";
+    readonly variant: "components" | "resources" | "element" | "system" | "plugin" | "connect" | "outside" | "module";
+    readonly closed: boolean;
+    readonly links: readonly number[];
+};
+
+type Parts = { readonly back: SVGSVGElement; readonly front: SVGSVGElement; readonly ports: SVGSVGElement };
 
 declare global {
     interface HTMLElementTagNameMap {

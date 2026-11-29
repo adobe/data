@@ -8,7 +8,10 @@ import { linkLayer } from "./resource.link-layer.js";
 import { createRouter } from "./system.draw-links/function.create-router.js";
 import { shownOf } from "./system.draw-links/function.shown-of.js";
 import type { Box } from "./system.draw-links/type.box.js";
-import type { End } from "./system.draw-links/type.end.js";
+import { segmentsOf } from "./system.draw-links/function.segments-of.js";
+import type { LayoutBox } from "./system.draw-links/type.layout-box.js";
+import type { LayoutEnd } from "./system.draw-links/type.layout-end.js";
+import type { Point } from "./system.draw-links/type.point.js";
 
 /** How far a link runs straight out of its port before it turns. */
 const stub = 12;
@@ -17,10 +20,12 @@ const stub = 12;
  * Draws the links between the map's places, at 90 degrees around its boxes, as it's drawn and as its layout changes:
  * from the read port of what each system reads to its own, and from its write port to the write port of what it
  * writes, adds and removes; and from each element's event of a listener's name to the listener, and from the listener
- * to each system it runs. An end folded away joins the heading of the folder hiding it; an end hidden in a collapsed
- * sub-feature joins the layer showing it, and a link within that layer isn't drawn. Links sharing both ends are drawn
- * as one, in each one's groups. A link from a system outside a component's module that its `public` trait doesn't
- * allow is a violation.
+ * to each system it runs. Each leaves its source's right side and enters its target's left. A link crossing the border
+ * of a layer holding an end passes through a port on it, `segmentsOf` placing them; walled in by the layers, it's
+ * routed inside them and between them. An end folded away joins the heading of the folder hiding it, or its layer's
+ * one port; an end hidden in a collapsed sub-feature joins the layer showing it, and a link within that layer isn't
+ * drawn. Links sharing both ends are drawn as one, in each one's groups. A link from a system outside a component's
+ * module that its `public` trait doesn't allow is a violation.
  */
 export const drawLinks: System = System.create({
     readonly: true,
@@ -31,7 +36,7 @@ export const drawLinks: System = System.create({
     const origin = map.overlay.getBoundingClientRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
-        return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
+        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
     };
     const rowOf = (entity: Entity | undefined): MapRow | null => {
         for (const element of entity === undefined ? [] : placed.get(entity) ?? []) if (element instanceof MapRow) return element;
@@ -47,22 +52,39 @@ export const drawLinks: System = System.create({
         const folder = (placed.get(at.place) ?? []).find(element => element instanceof MapFolder);
         return folder instanceof MapFolder ? { element: folder, place: at.place, box: at.box, hidden: true } : null;
     };
-    const endOf = (element: MapRow | MapFolder, side: -1 | 1): End => {
-        if (element instanceof MapFolder) {
-            const heading = shownOf(element.summary);
-            // A layer shown ends on its border, level with its heading; one folded away, on the heading hiding it.
-            const edge = boxOf(heading === element.summary ? element.firstElementChild ?? element : heading), level = boxOf(heading);
-            return { x: Math.round(side < 0 ? edge.left : edge.right), y: Math.round((level.top + level.bottom) / 2), side };
-        }
+    const boxes = new Map<string, LayoutBox>(), folders = new Map<string, MapFolder | null>();
+    /** The folder of a box links' ends lie in, where it shows; its border and heading in `boxes`. */
+    const boxFolderOf = (box: Entity): MapFolder | null => {
+        const key = String(box), known = folders.get(key);
+        if (known !== undefined) return known;
+        const found = (placed.get(box) ?? []).find(element => element instanceof MapFolder);
+        const folder = found instanceof MapFolder && visible(found.summary) ? found : null;
+        folders.set(key, folder);
+        if (folder !== null) boxes.set(key, { rect: boxOf(folder.firstElementChild ?? folder), heading: Math.round(middleOf(boxOf(folder.summary))) });
+        return folder;
+    };
+    const sideOf = (element: Element, side: "left" | "right"): Point => {
+        const box = boxOf(element);
+        return { x: Math.round(side === "left" ? box.left : box.right), y: Math.round(middleOf(box)) };
+    };
+    /**
+     * Where a link joins a target on a side: its row's port, or what shows the row folded away; bundled in its box where
+     * its box is folded or what it is folded away inside it, or it's hidden in a collapsed sub-feature, the box's layer.
+     */
+    const endOf = (target: Target, side: "left" | "right"): LayoutEnd<PortStyle> => {
+        const folder = boxFolderOf(target.box), box = folder === null ? null : String(target.box);
+        const { element } = target;
+        if (element instanceof MapFolder) return { point: sideOf(shownOf(element.summary), side), box, bundled: box !== null, style: { variant: "module", closed: false } };
         const shownRow = shownOf(element);
-        const box = boxOf(shownRow === element ? element.portAt(side < 0 ? "left" : "right") : shownRow);
-        return { x: Math.round(side < 0 ? box.left : box.right), y: Math.round((box.top + box.bottom) / 2), side };
+        const point = sideOf(shownRow === element ? element.portAt(side) : shownRow, side);
+        const style: PortStyle = { variant: element.parentElement instanceof MapBox ? element.parentElement.variant : "module", closed: element[side] === "closed" };
+        return { point, box, bundled: folder !== null && (!folder.open || !folder.contains(shownRow)), style };
     };
     const folderOf = (id: string | undefined): string => {
         for (let at = id; at !== undefined; at = lookup.byId(at)?.[node].parent) if (at.startsWith("folder:")) return at;
         return "folder:.";
     };
-    const links = new Map<string, { from: End; to: End; kind: MapLinks["links"][number]["kind"]; violation: boolean; groups: Set<string> }>();
+    const links = new Map<string, { from: LayoutEnd<PortStyle>; to: LayoutEnd<PortStyle>; kind: MapLinks["links"][number]["kind"]; violation: boolean; groups: Set<string> }>();
     const join = (from: Target, to: Target, kind: MapLinks["links"][number]["kind"], violation: boolean, groups: readonly Entity[]): void => {
         // Stubs of what's outside a folder shown alone link only to what's inside it.
         if (isStub(from.element) && isStub(to.element)) return;
@@ -75,7 +97,7 @@ export const drawLinks: System = System.create({
             for (const each of groups) found.groups.add(String(each));
             return;
         }
-        links.set(key, { from: endOf(from.element, 1), to: endOf(to.element, -1), kind, violation, groups: new Set(groups.map(String)) });
+        links.set(key, { from: endOf(from, "right"), to: endOf(to, "left"), kind, violation, groups: new Set(groups.map(String)) });
     };
     for (const [entity] of shown) {
         const facts = lookup.nodes(entity)?.[node];
@@ -107,20 +129,39 @@ export const drawLinks: System = System.create({
             }
         }
     }
-    const visible = (element: Element): boolean => element.getClientRects().length > 0;
-    const boxes: Box[] = [], modules: Box[] = [];
-    for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && blocking.has(box.variant) && visible(box)) boxes.push(boxOf(box));
+    const obstacles: Box[] = [], walls = new Map<string, Box>();
+    for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && blocking.has(box.variant) && visible(box)) obstacles.push(boxOf(box));
     for (const folder of map.content.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
-        boxes.push(boxOf(folder.summary));
-        if (folder.variant === "module") (folder.open ? modules : boxes).push(boxOf(folder.open ? folder.firstElementChild ?? folder : folder));
+        obstacles.push(boxOf(folder.summary));
+        if (folder.variant !== "module") continue;
+        // A folded module is in the way; an open one is walled, links running inside it or around it, but for those inside another.
+        if (!folder.open) obstacles.push(boxOf(folder));
+        else if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, boxOf(folder.firstElementChild ?? folder));
     }
-    const leave = (end: End): End => ({ x: end.x + end.side * stub, y: end.y, side: end.side });
     const drawn = [...links.values()];
-    const route = createRouter(boxes, modules, drawn.flatMap(link => [leave(link.from), leave(link.to)]));
+    const { ports, chains } = segmentsOf(boxes, drawn);
+    for (const [key, box] of boxes) {
+        const folder = folders.get(key);
+        if (folder?.open === true && folder.variant === "module") walls.set(key, box.rect);
+    }
+    const leave = (point: Point): Point => ({ x: point.x + stub, y: point.y }), enter = (point: Point): Point => ({ x: point.x - stub, y: point.y });
+    const route = createRouter(obstacles, [...walls.values()], chains.flatMap(chain => (chain ?? []).flatMap(segment => [leave(segment.from), enter(segment.to)])));
+    const kept = new Map<number, number>();
+    const routed = drawn.flatMap((link, index) => {
+        const chain = chains[index];
+        if (chain === null || chain === undefined) return [];
+        kept.set(index, kept.size);
+        const points = chain.flatMap(segment => [segment.from, ...route(leave(segment.from), enter(segment.to)), segment.to]);
+        return [{ points, kind: link.kind, violation: link.violation, groups: [...link.groups] }];
+    });
     layer.width = map.content.scrollWidth;
     layer.height = map.content.scrollHeight;
-    layer.links = drawn.map(link => ({ points: [link.from, ...route(leave(link.from), leave(link.to)), link.to], kind: link.kind, violation: link.violation, groups: [...link.groups] }));
+    layer.links = routed;
+    layer.ports = ports.map(port => ({
+        x: port.x, y: port.y, side: port.side, variant: port.style?.variant ?? "module", closed: port.style?.closed ?? false,
+        links: port.links.flatMap(index => kept.get(index) ?? []),
+    }));
 });
 
 /** The boxes links go around: the rest, plugins and connects, they run inside. */
@@ -128,6 +169,15 @@ const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resourc
 
 /** Whether a row is a stub of what's outside a folder shown alone. */
 const isStub = (row: MapRow | MapFolder): boolean => row instanceof MapRow && row.parentElement instanceof MapBox && row.parentElement.variant === "outside";
+
+/** Whether an element shows. */
+const visible = (element: Element): boolean => element.checkVisibility();
+
+/** The height of a box's middle. */
+const middleOf = (box: Box): number => (box.top + box.bottom) / 2;
+
+/** How a port is styled: as the box of the row it serves, or a module's, and faint where closed. */
+type PortStyle = { readonly variant: MapLinks["ports"][number]["variant"]; readonly closed: boolean };
 
 /** Where a link ends: the element it ends on, the node shown there, the layer holding it, and whether its node is hidden there. */
 type Target = { readonly element: MapRow | MapFolder; readonly place: Entity; readonly box: Entity; readonly hidden: boolean };

@@ -95,10 +95,69 @@ describe("linksView", () => {
         model?.summary.click();
         await frame();
         expect(document.querySelector("svg.links > g.runs > .line")?.getAttribute("d")).not.toBe(before);
-        // The links of what's folded away end at the folder's heading.
-        const summary = model?.summary.getBoundingClientRect();
+        // The links of what's folded away end at the folded module's one input port, on its left border.
+        const border = model?.firstElementChild?.getBoundingClientRect();
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
         const end = /L(-?[\d.]+) (-?[\d.]+)$/.exec(document.querySelector("svg.links > g.runs > .line")?.getAttribute("d") ?? "");
-        expect(Number(end?.[1])).toBe(Math.round((summary?.left ?? 0) - (origin?.left ?? 0)));
+        expect(Number(end?.[1])).toBe(Math.round((border?.left ?? 0) - (origin?.left ?? 0)));
+    });
+
+    it("puts a port on a module's border for each end inside it a link crosses it to, inputs left and outputs right", async () => {
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+        const borders = [...document.querySelectorAll("map-folder")].filter(folder => folder.open).map(folder => {
+            const box = folder.firstElementChild?.getBoundingClientRect() ?? new DOMRect();
+            return { left: Math.round(box.left - origin.left), right: Math.round(box.right - origin.left), top: box.top - origin.top, bottom: box.bottom - origin.top };
+        });
+        const layer = document.querySelector("map-links");
+        const ports = layer?.ports ?? [];
+        expect(ports.length).toBeGreaterThan(0);
+        for (const port of ports) {
+            expect(borders.some(box => port.x === (port.side === "left" ? box.left : box.right) && box.top <= port.y && port.y <= box.bottom), JSON.stringify([port, borders])).toBe(true);
+            // Each link through a port passes through it.
+            for (const index of port.links) expect(layer?.links[index]?.points.some(point => point.x === port.x && point.y === port.y), JSON.stringify([port, layer?.links[index]])).toBe(true);
+        }
+        // done is read outside the model: an output port on the model's right border, level with done's own.
+        const done = [...document.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("done :"))?.portAt("right").getBoundingClientRect();
+        const model = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "model")?.firstElementChild?.getBoundingClientRect();
+        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round(((done?.top ?? 0) + (done?.bottom ?? 0)) / 2 - origin.top))).toBe(true);
+        expect(document.querySelectorAll("svg.ports circle")).toHaveLength(ports.length);
+    });
+
+    it("draws a port's links in front while the pointer is on it", async () => {
+        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        const layer = document.querySelector("map-links");
+        const circle = document.querySelector("svg.ports circle");
+        const port = layer?.ports[Number(circle instanceof SVGElement ? circle.dataset["port"] : -1)];
+        circle?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        expect(layer?.front).toEqual(port?.links);
+        circle?.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+        expect(layer?.front).toEqual([]);
+    });
+
+    it("leaves every output going right and enters every input going right, folded or not", async () => {
+        await using map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        const check = (): void => {
+            for (const path of document.querySelectorAll("svg.links:not(.front) > g > .line")) {
+                const numbers = (path.getAttribute("d") ?? "").match(/-?[\d.]+/g)?.map(Number) ?? [];
+                const [x0, y0, x1, y1] = numbers, [xa, ya, xb, yb] = numbers.slice(-4);
+                expect(y1, path.getAttribute("d") ?? "").toBe(y0);
+                expect(x1, path.getAttribute("d") ?? "").toBeGreaterThan(x0 ?? Infinity);
+                expect(yb, path.getAttribute("d") ?? "").toBe(ya);
+                expect(xb, path.getAttribute("d") ?? "").toBeGreaterThan(xa ?? Infinity);
+            }
+        };
+        check();
+        // The view layer folded: its links leave its one output port, on its right border, and enter the model's inputs from the left.
+        const at = await map.world.run(entityOf);
+        for (const folder of document.querySelectorAll("map-folder")) if (folder.heading === "view" && folder.variant === "module") folder.summary.click();
+        await frame();
+        check();
+        const view = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "view" && folder.firstElementChild?.querySelector("map-row") !== null);
+        const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
+        const right = Math.round((view?.firstElementChild?.getBoundingClientRect().right ?? 0) - (origin?.left ?? 0));
+        const addTodo = String(at(`system:${app}/model/system.add-todo.ts#addTodo`));
+        const runs = document.querySelector("map-links")?.links.find(link => link.kind === "runs" && link.groups.includes(addTodo));
+        expect(runs?.points[0]?.x).toBe(right);
     });
 });

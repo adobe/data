@@ -11,7 +11,7 @@ import type { Point } from "./type.point.js";
  * between them, else the lines just above and below what is, and a few more past them, a port's spacing apart.
  */
 export const lanesOf = (boxes: readonly Box[], point: Point, side: "left" | "right", border: Box): number[] => {
-    const exit = exitOf(boxes, point, side);
+    const exit = exitOf(boxes, [border], point, side);
     const from = Math.min(exit, side === "right" ? border.right : border.left), to = Math.max(exit, side === "right" ? border.right : border.left);
     const across = boxes.filter(box => box.left - margin < to && from < box.right + margin);
     const heights = new Set([point.y, ...across.flatMap(box => steps.flatMap(step => [box.top - margin - step, box.bottom + margin + step]))]);

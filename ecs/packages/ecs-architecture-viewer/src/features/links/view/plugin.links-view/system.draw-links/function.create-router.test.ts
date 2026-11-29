@@ -1,5 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
+import { borderClearance } from "./constant.border-clearance.js";
+import { wallClearance } from "./constant.wall-clearance.js";
 import { createRouter } from "./function.create-router.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
@@ -28,7 +30,8 @@ const facesRight = (points: readonly Point[]): boolean => {
 };
 
 /** Routes one link from `from` to `to` among `boxes` and `walls`. */
-const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = []): readonly Point[] => createRouter(boxes, walls, [from, to]).route(from, to);
+const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = [], borders: readonly Box[] = []): readonly Point[] =>
+    createRouter(boxes, walls, borders, [from, to]).route(from, to);
 
 describe("createRouter", () => {
     it("joins two ends facing each other straight", () => {
@@ -100,5 +103,31 @@ describe("createRouter", () => {
         // Kept from turning at once, it turns as soon as it may.
         const corners = cornersOf(route({ x: 0, y: 0 }, { x: 400, y: 120 }, [{ left: -20, right: 20, top: 10, bottom: 60 }]));
         expect(corners).toEqual([{ x: 0, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 120 }, { x: 400, y: 120 }]);
+    });
+
+    it("keeps a link between two ends in a wall inside it, though a wall stacked below leaves a gap to come round through", () => {
+        // A layer and one under it, 28 apart, as stacked layers are; a box in the upper one between the ends.
+        const upper = { left: 400, right: 1000, top: 60, bottom: 440 }, lower = { left: 400, right: 1000, top: 468, bottom: 880 };
+        const box = { left: 430, right: 900, top: 150, bottom: 380 };
+        const points = route({ x: 906, y: 260 }, { x: 424, y: 160 }, [box], [upper, lower]);
+        expect(facesRight(points)).toBe(true);
+        expect(points.every(point => upper.left < point.x && point.x < upper.right && upper.top < point.y && point.y < upper.bottom)).toBe(true);
+    });
+
+    it("runs outside a wall no nearer than its clearance but across to or from its side, and off a dashed border", () => {
+        const wall = { left: 100, right: 300, top: 100, bottom: 300 }, border = { left: 60, right: 340, top: 60, bottom: 400 };
+        // From a port on its right side round to the left of the wall.
+        const points = route({ x: 300 + wallClearance, y: 200 }, { x: 100 - wallClearance, y: 150 }, [], [wall], [border]);
+        expect(facesRight(points)).toBe(true);
+        for (const [a, b] of stretches(points)) {
+            if (a.x !== b.x) continue;
+            const overlaps = Math.min(a.y, b.y) < wall.bottom + wallClearance && Math.max(a.y, b.y) > wall.top - wallClearance;
+            if (overlaps) expect(a.x <= wall.left - wallClearance || a.x >= wall.right + wallClearance).toBe(true);
+            for (const x of [border.left, border.right]) expect(Math.abs(a.x - x)).toBeGreaterThanOrEqual(borderClearance);
+        }
+        for (const [a, b] of stretches(points)) {
+            if (a.y !== b.y || Math.min(a.x, b.x) >= wall.right || Math.max(a.x, b.x) <= wall.left) continue;
+            expect(a.y <= wall.top - wallClearance || a.y >= wall.bottom + wallClearance).toBe(true);
+        }
     });
 });

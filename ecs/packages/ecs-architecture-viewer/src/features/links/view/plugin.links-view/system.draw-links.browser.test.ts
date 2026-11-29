@@ -10,8 +10,10 @@ import { MapBox, MapFolder } from "../../../map/elements/index.js";
 import { mapModel, toggleFeature, toggleLayer } from "../../../map/model/index.js";
 import { mapView } from "../../../map/view/index.js";
 import { linksView } from "../index.js";
+import { borderClearance } from "./system.draw-links/constant.border-clearance.js";
 import { margin } from "./system.draw-links/constant.margin.js";
 import { portSpacing } from "./system.draw-links/constant.port-spacing.js";
+import { wallClearance } from "./system.draw-links/constant.wall-clearance.js";
 import type { Box } from "./system.draw-links/type.box.js";
 import type { Point } from "./system.draw-links/type.point.js";
 
@@ -36,23 +38,30 @@ const runsOf = (points: readonly Point[]): Run[] => {
 
 const opposite = { right: "left", left: "right", down: "up", up: "down" } as const;
 
-/** What links go around, and the open modules' borders, which they cross only at a port, as the map shows them. */
-const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[] } => {
+/**
+ * What links go around; the modules' borders, which they cross only at a port, every outermost module's and every open
+ * one's; and the groups' dashed borders, as the map shows them.
+ */
+const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonly borders: Box[] } => {
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
         return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
     };
-    const obstacles: Box[] = [], walls: Box[] = [];
+    const obstacles: Box[] = [], walls: Box[] = [], borders: Box[] = [];
     for (const box of document.querySelectorAll("map-box")) {
         if (box instanceof MapBox && ["components", "resources", "element", "system", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
     }
     for (const folder of document.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !folder.summary.checkVisibility()) continue;
         obstacles.push(boxOf(folder.summary));
-        if (folder.variant === "module") (folder.open ? walls : obstacles).push(boxOf(folder.open ? folder.firstElementChild ?? folder : folder));
+        if (folder.variant !== "module") {
+            if (folder.open) borders.push(boxOf(folder.firstElementChild ?? folder));
+        }
+        else if (folder.open || folder.parentElement?.closest("details.module") === null) walls.push(boxOf(folder.firstElementChild ?? folder));
+        else obstacles.push(boxOf(folder));
     }
-    return { obstacles, walls };
+    return { obstacles, walls, borders };
 };
 
 /** Whether a straight stretch keeps clear of every obstacle and crosses no wall's border. */
@@ -63,9 +72,28 @@ const clear = (a: Point, b: Point, { obstacles, walls }: ReturnType<typeof layou
     return obstacles.every(box => !meets(box, margin - 1)) && walls.every(box => !meets(box, 0) || within(box));
 };
 
+/**
+ * Whether a straight stretch outside every wall runs `wallClearance` off each, but straight across to or from its side,
+ * and `borderClearance` off every dashed border it runs along.
+ */
+const keepsOff = (a: Point, b: Point, { walls, borders }: ReturnType<typeof layoutOf>): boolean => {
+    const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+    const inside = (box: Box): boolean => box.left <= left && right <= box.right && box.top <= top && bottom <= box.bottom;
+    if (walls.some(inside)) return true;
+    const vertical = a.x === b.x;
+    const near = (line: number, from: number, to: number, start: number, end: number, by: number): boolean =>
+        Math.abs((vertical ? a.x : a.y) - line) < by && from < end && start < to;
+    return walls.every(wall => vertical
+        ? ![wall.left, wall.right].some(x => near(x, top, bottom, wall.top - wallClearance, wall.bottom + wallClearance, wallClearance) && (x === wall.left ? a.x < x : a.x > x))
+        : ![wall.top, wall.bottom].some(y => near(y, left, right, wall.left - wallClearance, wall.right + wallClearance, wallClearance) && (y === wall.top ? a.y < y : a.y > y)))
+        && borders.every(border => vertical
+            ? ![border.left, border.right].some(x => near(x, top, bottom, border.top, border.bottom, borderClearance))
+            : ![border.top, border.bottom].some(y => near(y, left, right, border.left, border.right, borderClearance)));
+};
+
 /** Whether the path `points` takes keeps clear of everything. */
 const clearPath = (points: readonly Point[], layout: ReturnType<typeof layoutOf>): boolean =>
-    points.every((point, at) => at === 0 || clear(points[at - 1] ?? point, point, layout));
+    points.every((point, at) => at === 0 || (clear(points[at - 1] ?? point, point, layout) && keepsOff(points[at - 1] ?? point, point, layout)));
 
 /**
  * The jogs in a link that a shorter path with two bends fewer avoids: a run out one way and, after a run on as before,
@@ -83,15 +111,15 @@ const jogsOf = (points: readonly Point[], layout: ReturnType<typeof layoutOf>, p
         const vertical = out.direction === "up" || out.direction === "down";
         const corner = vertical ? { x: out.from.x, y: back.to.y } : { x: back.to.x, y: out.from.y };
         const own = [out, on, back].flatMap(run => [run.from, run.to]);
-        const crossed = (wall: Box): boolean => [out, on, back].some(run => !clear(run.from, run.to, { obstacles: [], walls: [wall] }));
+        const crossed = (wall: Box): boolean => [out, on, back].some(run => !clear(run.from, run.to, { obstacles: [], walls: [wall], borders: [] }));
         const through = (a: Point, b: Point, wall: Box): boolean => a.y === b.y && wall.top < a.y && a.y < wall.bottom
             && ports.every(port => own.some(point => point.x === port.x && point.y === port.y) || (port.x !== wall.left && port.x !== wall.right) || Math.abs(port.y - a.y) >= portSpacing);
         const shortcut = [out.from, corner, back.to];
         const fits = shortcut.every((point, index) => {
             const from = shortcut[index - 1];
             if (from === undefined) return true;
-            return clear(from, point, { obstacles: layout.obstacles, walls: [] })
-                && layout.walls.every(wall => clear(from, point, { obstacles: [], walls: [wall] }) || (crossed(wall) && through(from, point, wall)));
+            return clear(from, point, { ...layout, walls: [] }) && keepsOff(from, point, layout)
+                && layout.walls.every(wall => clear(from, point, { obstacles: [], walls: [wall], borders: [] }) || (crossed(wall) && through(from, point, wall)));
         });
         if (fits) jogs.push([out, on, back]);
     }
@@ -146,7 +174,7 @@ const views: readonly { readonly name: string; readonly app: string; readonly ch
 
 describe("drawLinks", () => {
     for (const view of views) {
-        it(`draws ${view.name}'s links without jogs, each stretch between ports with two bends where nothing's in the way`, async () => {
+        it(`draws ${view.name}'s links without jogs, each stretch between ports with two bends where nothing's in the way, between dashed borders`, async () => {
             const text = inject("documents")[view.app];
             if (text === undefined) throw new Error(`No document of ${view.app}.`);
             // The document `ecs-architecture map --json` wrote.
@@ -167,6 +195,11 @@ describe("drawLinks", () => {
                 return from !== undefined && to !== undefined && from.y !== to.y && bendsOf(piece) > 2 && straightClear(from, to, layout);
             });
             expect(crooked).toEqual([]);
+            // Outside the modules, a link runs down or up between the dashed borders around them, not on them.
+            const near = links.flatMap(link => runsOf(link.points)).filter(run => (run.direction === "up" || run.direction === "down") && !keepsOff(run.from, run.to, { obstacles: [],
+                walls: layout.walls.map(wall => ({ left: wall.left + 1, right: wall.right - 1, top: wall.top, bottom: wall.bottom })), borders: layout.borders,
+            }));
+            expect(near).toEqual([]);
         });
     }
 });

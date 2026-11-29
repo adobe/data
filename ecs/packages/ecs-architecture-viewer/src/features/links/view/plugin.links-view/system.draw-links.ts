@@ -52,15 +52,20 @@ export const drawLinks: System = System.create({
         const folder = (placed.get(at.place) ?? []).find(element => element instanceof MapFolder);
         return folder instanceof MapFolder ? { element: folder, place: at.place, box: at.box, hidden: true } : null;
     };
-    const obstacles: Box[] = [], walls = new Map<string, Box>();
+    const obstacles: Box[] = [], walls = new Map<string, Box>(), borders: Box[] = [];
     for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && blocking.has(box.variant) && visible(box)) obstacles.push(boxOf(box));
     for (const folder of map.content.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
         obstacles.push(boxOf(folder.summary));
-        if (folder.variant !== "module") continue;
-        // A folded module is in the way; an open one is walled, links running inside it or around it, but for those inside another.
-        if (!folder.open) obstacles.push(boxOf(folder));
-        else if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, boxOf(folder.firstElementChild ?? folder));
+        if (folder.variant !== "module") {
+            // A group's dashed border, which links cross but don't run along.
+            if (folder.open) borders.push(boxOf(folder.firstElementChild ?? folder));
+            continue;
+        }
+        // An outermost module is walled, open or folded: links run inside it or around it, `wallClearance` out. A folded one
+        // inside another is in the way.
+        if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, boxOf(folder.firstElementChild ?? folder));
+        else if (!folder.open) obstacles.push(boxOf(folder));
     }
     const boxes = new Map<string, LayoutBox>(), folders = new Map<string, MapFolder | null>();
     /** The folder of a box links' ends lie in, where it shows; its border and heading in `boxes`. */
@@ -146,11 +151,11 @@ export const drawLinks: System = System.create({
         const folder = folders.get(key);
         if (folder?.open === true && folder.variant === "module") walls.set(key, box.rect);
     }
-    const leave = (point: Point): Point => ({ x: exitOf(obstacles, point, "right"), y: point.y });
-    const enter = (point: Point): Point => ({ x: exitOf(obstacles, point, "left"), y: point.y });
+    const leave = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "right"), y: point.y });
+    const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left"), y: point.y });
     // Ports are placed on the ways a router through every height they may take finds; links are routed through them,
     // by another router where a port lies off its lines.
-    const placing = createRouter(obstacles, [...walls.values()], drawn.flatMap(link => [link.from, link.to].flatMap(end => {
+    const placing = createRouter(obstacles, [...walls.values()], borders, drawn.flatMap(link => [link.from, link.to].flatMap(end => {
         const rect = end.box === null ? undefined : boxes.get(end.box);
         const heights = [end.point.y, ...end.lanes, ...rect === undefined ? [] : [rect.heading]];
         const xs = [end.point, ...rect === undefined ? [] : [{ x: rect.rect.left, y: 0 }, { x: rect.rect.right, y: 0 }]].flatMap(point => [leave(point).x, enter(point).x]);
@@ -161,7 +166,7 @@ export const drawLinks: System = System.create({
     let more: Router | null = null;
     const route = (from: Point, to: Point): readonly Point[] => {
         if (placing.covers(leave(from)) && placing.covers(enter(to))) return through(placing)(from, to);
-        more ??= createRouter(obstacles, [...walls.values()], chains.flatMap(chain => (chain ?? []).flatMap(segment => [leave(segment.from), enter(segment.to)])));
+        more ??= createRouter(obstacles, [...walls.values()], borders, chains.flatMap(chain => (chain ?? []).flatMap(segment => [leave(segment.from), enter(segment.to)])));
         return through(more)(from, to);
     };
     const kept = new Map<number, number>();

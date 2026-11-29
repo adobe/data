@@ -1,5 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { borderClearance } from "./constant.border-clearance.js";
 import { margin } from "./constant.margin.js";
+import { wallClearance } from "./constant.wall-clearance.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
 import type { Router } from "./type.router.js";
@@ -7,22 +9,24 @@ import type { Router } from "./type.router.js";
 /**
  * A router over `boxes`, which links go around, and `walls`, boxes whose borders links don't cross, running wholly
  * inside or wholly outside each: it finds a link's path between two of `ends`, at 90 degrees, on a grid of the lines
- * just outside every box, just inside and outside every wall, and through every end. It takes the path of fewest
+ * just outside every box, just inside every wall and `wallClearance` outside it, and through every end. Outside a wall
+ * it runs no nearer than `wallClearance`, but straight across to or from its side; it crosses `borders`, the dashed
+ * borders of the folders around the walls, but keeps `borderClearance` off them as it runs. It takes the path of fewest
  * bends, and of those the shortest: a bend costs more than any path's length, and the search, estimating what's left
  * by no more than it can cost, finds the cheapest. Its ends are where a link may first turn out of an output and last
  * turn into an input: it leaves its start going right, up or down, never back left, and arrives at its end going
  * right; with no such path, it gives one that does too, through whatever's in the way. `covers` says whether a point
  * is on the grid, as each end must be; each path is found once, and given again for the same ends.
  */
-export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends: readonly Point[]): Router => {
+export const createRouter = (boxes: readonly Box[], walls: readonly Box[], borders: readonly Box[], ends: readonly Point[]): Router => {
     const xs = linesOf([
         ...boxes.flatMap(box => [box.left - margin, box.right + margin]),
-        ...walls.flatMap(box => [box.left - margin, box.left + margin, box.right - margin, box.right + margin]),
+        ...walls.flatMap(box => [box.left - wallClearance, box.left + margin, box.right - margin, box.right + wallClearance]),
         ...ends.map(end => end.x),
     ]);
     const ys = linesOf([
         ...boxes.flatMap(box => [box.top - margin, box.bottom + margin]),
-        ...walls.flatMap(box => [box.top - margin, box.top + margin, box.bottom - margin, box.bottom + margin]),
+        ...walls.flatMap(box => [box.top - wallClearance, box.top + margin, box.bottom - margin, box.bottom + wallClearance]),
         ...ends.map(end => end.y),
     ]);
     const nx = xs.length, ny = ys.length, cells = nx * ny;
@@ -36,7 +40,18 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
         }
     }
     for (const box of boxes) block({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 });
-    for (const box of walls) wall(box);
+    for (const box of walls) {
+        wall(box);
+        const { left, right, top, bottom } = box, clearance = wallClearance;
+        blockVertical({ left: left - clearance, right: left, top: top - clearance, bottom: bottom + clearance });
+        blockVertical({ left: right, right: right + clearance, top: top - clearance, bottom: bottom + clearance });
+        blockHorizontal({ left: left - clearance, right: right + clearance, top: top - clearance, bottom: top });
+        blockHorizontal({ left: left - clearance, right: right + clearance, top: bottom, bottom: bottom + clearance });
+    }
+    for (const { left, right, top, bottom } of borders) {
+        for (const x of [left, right]) blockVertical({ left: x - borderClearance, right: x + borderClearance, top, bottom });
+        for (const y of [top, bottom]) blockHorizontal({ left, right, top: y - borderClearance, bottom: y + borderClearance });
+    }
     // More than the length of every edge of the grid together, so more than any path's.
     const bend = ny * (xs[nx - 1] - xs[0]) + nx * (ys[ny - 1] - ys[0]) + 1;
     // How many edges are cut along each line, from its start to each node: whether a straight run is open, at once.
@@ -52,10 +67,19 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
     let generation = 0;
 
     function block(box: Box): void {
-        // Horizontal edges at a line strictly inside the box, overlapping it; vertical ones alike.
+        blockHorizontal(box);
+        blockVertical(box);
+    }
+
+    function blockHorizontal(box: Box): void {
+        // Horizontal edges at a line strictly inside the box, overlapping it.
         for (let j = upper(ys, box.top); j < ny && ys[j] < box.bottom; j++) {
             for (let i = Math.max(0, upper(xs, box.left) - 1); i + 1 < nx && xs[i] < box.right; i++) if (xs[i + 1] > box.left) costH[i + j * nx] = Infinity;
         }
+    }
+
+    function blockVertical(box: Box): void {
+        // Vertical edges at a line strictly inside the box, overlapping it.
         for (let i = upper(xs, box.left); i < nx && xs[i] < box.right; i++) {
             for (let j = Math.max(0, upper(ys, box.top) - 1); j + 1 < ny && ys[j] < box.bottom; j++) if (ys[j + 1] > box.top) costV[i + j * nx] = Infinity;
         }

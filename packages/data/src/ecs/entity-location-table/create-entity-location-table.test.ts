@@ -238,10 +238,14 @@ describe('entity generations', () => {
         expect(table.create({ archetype: 1, row: 0 })).toBe(a);
     });
 
-    it('claim throws for a slot in use', () => {
+    it('claim returns false and changes nothing for a slot in use', () => {
         const table = createEntityLocationTable();
         const a = table.create({ archetype: 1, row: 0 });
-        expect(() => table.claim(a)).toThrow(/in use/);
+        expect(table.claim(a)).toBe(false);
+        expect(table.locate(a)).toEqual({ archetype: 1, row: 0 });
+        const b = table.create({ archetype: 1, row: 1 });
+        expect(b).not.toBe(a);
+        expect(toLocalIndex(b)).toBe(1);
     });
 
     it('reset leaves ids issued before it stale', () => {

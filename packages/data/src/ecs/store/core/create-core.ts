@@ -17,7 +17,7 @@ import { Archetype, ReadonlyArchetype } from "../../archetype/archetype.js";
 import { RequiredComponents, ID, RESERVED_COMPONENT_NAMES } from "../../required-components.js";
 import { Entity } from "../../entity/entity.js";
 import { QUADRANT_COUNT, isPersistentQuadrant, quadrantFor, quadrantOf } from "../../entity/persistence-sharing.js";
-import { fromStoredArchetypeData, fromStoredSchema, toStoredArchetypeData, toStoredSchema } from "../../entity/stored-entities.js";
+import { fromStoredArchetypeData, fromStoredSchema, fromStoredValue, toStoredArchetypeData, toStoredSchema, toStoredValue } from "../../entity/stored-entities.js";
 import { PersistenceScope, ToDataOptions } from "../../persistence-scope.js";
 import { Core, EntityUpdateValues, ArchetypeQueryOptions } from "./core.js";
 import { Assert, Equal, Simplify, StringKeyof } from "../../../types/index.js";
@@ -591,7 +591,7 @@ export function createCore<NC extends ComponentSchemas>(
                     const componentNames = [...archetype.components];
                     const partitionNames = partitionNamesIn(componentNames.slice().sort());
                     const partitionValues = partitionNames.length > 0
-                        ? Object.fromEntries(partitionNames.map((n) => [n, archetype.columns[n]!.get(0)]))
+                        ? Object.fromEntries(partitionNames.map((n) => [n, toStoredValue(archetype.columns[n]!.get(0), componentSchemas[n] as Schema)]))
                         : undefined;
                     return inScope.has(archetypeQuadrant(archetype))
                         ? { componentNames, partitionValues, data: toStoredArchetypeData(archetype.toData(copy, omit) as StoredArchetypeData) }
@@ -679,9 +679,14 @@ export function createCore<NC extends ComponentSchemas>(
                         liveSchemas[name] = fromStoredSchema(snapshotSchemas[name]!);
                     }
                 }
+                // Partition values are stored like column values (see toData).
+                const livePartitionValues = partitionValues === undefined
+                    ? undefined
+                    : Object.fromEntries(Object.entries(partitionValues).map(([n, v]) =>
+                        [n, liveSchemas[n] !== undefined ? fromStoredValue(v, liveSchemas[n]!) : v]));
                 // resolveArchetype (not the public ensureArchetype) so a
                 // partition archetype restores as its concrete value-child.
-                const archetype = resolveArchetype(componentNames, partitionValues);
+                const archetype = resolveArchetype(componentNames, livePartitionValues);
                 archetypeIdMap.push(archetype.id);
                 // rehome: re-home restored columns onto the core's allocator so a
                 // loaded arena-backed store keeps its arena backing.

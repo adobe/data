@@ -2,6 +2,7 @@
 import { Schema } from "../../schema/index.js";
 import { I32 } from "../../math/i32/index.js";
 import { createTypedBuffer } from "../../typed-buffer/create-typed-buffer.js";
+import { createConstBuffer } from "../../typed-buffer/create-const-buffer.js";
 import { TypedBuffer } from "../../typed-buffer/typed-buffer.js";
 import { schema as entitySchema } from "./schema.js";
 import { fromStoredEntity, toStoredEntity } from "./persistence-sharing.js";
@@ -123,12 +124,14 @@ const mapColumns = <T extends ArchetypeData>(
 ): T => {
     let columns: Record<string, TypedBuffer<unknown>> | undefined;
     for (const [name, column] of Object.entries(data.columns)) {
-        // A const column holds one value for the whole archetype, recorded by its partition value.
-        if (column.type === "const" || !hasEntity(column.schema)) continue;
+        if (!hasEntity(column.schema)) continue;
         const schema = schemaOf(name, column);
         if (schema === undefined) continue;
         columns ??= { ...data.columns };
-        columns[name] = mapColumn(column, schema, map);
+        // A const column (a partition) holds one value for the whole archetype, in its schema.
+        columns[name] = column.type === "const"
+            ? createConstBuffer({ ...schema, const: mapValue(column.schema.const, column.schema, map) }, column.capacity)
+            : mapColumn(column, schema, map);
     }
     return columns === undefined ? data : { ...data, columns };
 };

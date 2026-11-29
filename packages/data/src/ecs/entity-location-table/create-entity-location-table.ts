@@ -101,16 +101,16 @@ export const createEntityLocationTable = (initialCapacity: number = 16, quadrant
         entities[index + 1] = location.row;
     }
 
-    const claimEntity = (entity: Entity) => {
+    const claimEntity = (entity: Entity): boolean => {
         const index = toLocalIndex(entity);
+        if (index < nextIndex && entities[index << 1] >= 0) {
+            return false;
+        }
         while (index >= nextIndex) {
             // Slots below the claimed one that were never issued are freed.
             const unused = nextIndex++;
             if (nextIndex >= capacity) grow();
             free(unused);
-        }
-        if (entities[index << 1] >= 0) {
-            throw new Error(`claim entity ${entity}: its slot is in use`);
         }
         // Unlink the slot from the free list (a retired slot is not on it), then push it at the head.
         if (freeListHead === index) {
@@ -126,6 +126,7 @@ export const createEntityLocationTable = (initialCapacity: number = 16, quadrant
         entities[(index << 1) + 1] = freeListHead;
         freeListHead = index;
         generations[index] = generationOf(entity);
+        return true;
     }
 
     return {

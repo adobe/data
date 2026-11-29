@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../check.js';
-import { map } from '../../map.js';
+import { architectureOf } from '../../map.js';
+import { nestedMapOf } from '../map/nested.js';
 import { loadBuildAccess } from '../map/build-access.js';
 import { htmlOf } from '../map/html.js';
 import type { Config } from '../../config.js';
@@ -17,7 +18,8 @@ export type Outcome = { readonly output: string; readonly code: number };
 const usage = `Usage: ecs-architecture <command> [options], in the app's package folder
 
   check [--format text|github|json]   report what breaks the standard, 1 if anything does
-  map [--out <file>]                  write the source's folders and modules as one HTML page, dist/architecture.html
+  map [--out <file>] [--json <file>]  write the source's folders and modules as one HTML page, dist/architecture.html,
+                                      and with --json its architecture document too
   agents [--check]                    write the agent rules at the repository's root, or say which are out of date
 `;
 
@@ -95,10 +97,16 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const out = join(folder, at < 0 ? join('dist', 'architecture.html') : options[at + 1] ?? '');
     const manifest: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
     const name = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : undefined;
-    const html = htmlOf(await map(filesOf(source), typeof name === 'string' ? name : basename(folder), config, await loadBuildAccess()), source);
+    const files = filesOf(source), title = typeof name === 'string' ? name : basename(folder), accessOf = await loadBuildAccess();
+    const html = htmlOf(await nestedMapOf(files, title, config, accessOf), source);
     mkdirSync(dirname(out), { recursive: true });
     writeFileSync(out, html);
-    return { output: `wrote ${relative(folder, out)}\n`, code: 0 };
+    const jsonAt = options.indexOf('--json');
+    if (jsonAt < 0) return { output: `wrote ${relative(folder, out)}\n`, code: 0 };
+    const json = join(folder, options[jsonAt + 1] ?? join('dist', 'architecture.json'));
+    mkdirSync(dirname(json), { recursive: true });
+    writeFileSync(json, `${JSON.stringify({ ...await architectureOf(files, title, config, accessOf), source }, null, 2)}\n`);
+    return { output: `wrote ${relative(folder, out)}\nwrote ${relative(folder, json)}\n`, code: 0 };
 };
 
 /** The rule sources in a package's `rules` folder. */

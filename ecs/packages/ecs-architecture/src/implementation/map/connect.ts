@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { ConnectSummary } from '../../map.js';
+import type { ConnectSummary } from './nested.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
@@ -46,6 +46,17 @@ const inputOf = (module: Module, input: Node | undefined): string => {
     return `{ ${names.join(', ')} }`;
 };
 
+/** An object literal input's fields, each with the event detail field it's given, `label` of `event.detail.label`, or else its value as written. */
+const fieldsGiven = (module: Module, input: Node | undefined): { readonly name: string; readonly detail?: string; readonly value: string }[] =>
+    input?.type !== 'ObjectExpression' ? [] : input.properties.flatMap(property => {
+        if (property.type !== 'Property' || property.computed || property.key.type !== 'Identifier') return [];
+        const value = property.value;
+        const detail = value.type === 'MemberExpression' && !value.computed && value.property.type === 'Identifier'
+            && value.object.type === 'MemberExpression' && !value.object.computed && value.object.property.type === 'Identifier' && value.object.property.name === 'detail'
+            ? value.property.name : undefined;
+        return [{ name: property.key.name, ...(detail === undefined ? {} : { detail }), value: textOf(module, value) }];
+    });
+
 /**
  * What a plugin's `connect` does, in `file`: the events it listens for and the systems each runs, with what input; the
  * tags it defines elements as, and the elements layers' constants naming them; and the other plugins it connects, by
@@ -64,7 +75,7 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
                 event: listener.event,
                 runs: runsIn(module, listener.handler).flatMap(({ call, system }) => {
                     const origin = bindingOrigin(graph, file, system);
-                    return origin === undefined ? [] : [{ system: `${origin.file}#${origin.name}`, name: system, input: inputOf(module, call.arguments[1]) }];
+                    return origin === undefined ? [] : [{ system: `${origin.file}#${origin.name}`, name: system, input: inputOf(module, call.arguments[1]), fields: fieldsGiven(module, call.arguments[1]) }];
                 }),
                 source: textOf(module, node),
                 line: lineOf(module, node),

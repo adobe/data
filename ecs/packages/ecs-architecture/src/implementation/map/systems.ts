@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { SystemSummary } from '../../map.js';
+import type { FieldSummary, SystemSummary } from './nested.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
 
@@ -93,12 +93,20 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
         ...(match === undefined ? {} : { query: queryOf(module, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
         ...(input === undefined ? {} : { input: textOf(module, input) }),
+        ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(module, input.members) } : {}),
         ...(used === undefined || keysOf === undefined ? {} : {
             access: { read: [...keysOf(used.read), ...gets], write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
         }),
         file,
     };
 };
+
+/** The fields of a type literal's members, each by its type as written, without `readonly`. */
+export const fieldsOf = (module: Module, members: readonly ESTree.TSSignature[]): FieldSummary[] => members.flatMap(member => {
+    if (member.type !== 'TSPropertySignature' || member.typeAnnotation === null) return [];
+    const name = member.key.type === 'Identifier' ? member.key.name : member.key.type === 'Literal' ? String(member.key.value) : undefined;
+    return name === undefined ? [] : [{ name, type: textOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), line: lineOf(module, member) }];
+});
 
 /** The variable `name` a module declares, exported or not. */
 export const declaratorIn = (module: Module, name: string): ESTree.VariableDeclarator | undefined => {

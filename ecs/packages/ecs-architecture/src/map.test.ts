@@ -1,63 +1,74 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from 'vitest';
-import { map } from './map.js';
+import { architectureOf, type ArchitectureDocument, type ArchitectureNode } from './map.js';
+import type { AccessOf } from './implementation/map/access.js';
 
 const component = (name: string, type: string): string =>
     `export const ${name} = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Components {\n        [${name}]: { type: ${type} };\n    }\n}\n`;
 
-describe('map', () => {
-    it('nests folders holding modules, each module listing what it declares', async () => {
-        const { root } = await map({
+/** A node's facts but where it comes from, to compare. */
+const factsOf = (document: ArchitectureDocument, id: string): Omit<ArchitectureNode, 'doc' | 'source' | 'file' | 'line'> | undefined => {
+    const node = document.nodes[id];
+    if (node === undefined) return undefined;
+    const { doc: _, source: __, file: ___, line: ____, ...facts } = node;
+    return facts;
+};
+
+const childrenOf = (document: ArchitectureDocument, parent: string): string[] =>
+    Object.entries(document.nodes).filter(([, node]) => node.parent === parent).map(([id]) => id);
+
+describe('architectureOf', () => {
+    it('lists folders holding modules, ordered, and the components and resources each module declares', async () => {
+        const document = await architectureOf({
             'features/thing/model/index.ts': "export * from './component.size.js';\n",
             'features/thing/model/component.size.ts': `/** How big. */\n${component('size', 'number')}`,
             'features/thing/model/internal/component.hidden.ts': component('hidden', 'true'),
-            'features/thing/model/system.grow.ts': component('mass', 'number').replace('export const', 'const'),
             'features/thing/model/part/index.ts': "export * from './resource.count.js';\n",
             'features/thing/model/part/resource.count.ts':
-                "export const count = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Resources {\n        [count]: { type: 0 | 1; default: 0 };\n    }\n}\n",
+                "export const count = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Resources {\n        [count]: { type: 0 | 1; default: 0; public: 'read' };\n    }\n}\n",
             'notes/README.md': '# notes\n',
         }, 'app');
-        expect(root.name).toBe('app');
-        const thing = root.folders[0]?.folders[0];
-        expect(root.folders.map(folder => folder.path)).toEqual(['features']);
-        expect(thing?.module).toBe(false);
-        const model = thing?.folders[0];
-        expect(model?.module).toBe(true);
-        expect(model?.declarations).toEqual([{
-            kind: 'component', name: 'size', type: 'number', public: true, doc: 'How big.', record: '[size]: { type: number };', file: 'features/thing/model/component.size.ts', line: 6,
-        }]);
-        expect(model?.folders.map(folder => [folder.name, folder.declarations.map(declaration => `${declaration.kind} ${declaration.name} : ${declaration.type}`)]))
-            .toEqual([['part', ['resource count : 0 | 1']]]);
+        expect(document.format).toBe(1);
+        expect(document.root).toBe('folder:.');
+        expect(factsOf(document, 'folder:.')).toEqual({ kind: 'folder', name: 'app', module: false, layer: false, order: 0 });
+        expect(factsOf(document, 'folder:features/thing/model')).toEqual({ kind: 'folder', name: 'model', parent: 'folder:features/thing', module: true, layer: true, order: 0 });
+        expect(document.nodes['component:features/thing/model/component.size.ts#size']).toEqual({
+            kind: 'component', name: 'size', parent: 'folder:features/thing/model', type: 'number', public: true,
+            doc: 'How big.', source: '[size]: { type: number };', file: 'features/thing/model/component.size.ts', line: 6,
+        });
+        expect(factsOf(document, 'resource:features/thing/model/part/resource.count.ts#count'))
+            .toEqual({ kind: 'resource', name: 'count', parent: 'folder:features/thing/model/part', type: '0 | 1', public: 'read' });
+        expect(Object.keys(document.nodes).some(id => id.includes('hidden'))).toBe(false);
     });
 
-    it('lists the systems a module exports, how each runs and what it matches', async () => {
-        const { root } = await map({
-            'model/index.ts': "export * from './system.move.js';\n",
+    it('lists systems, how each runs, what it matches and uses, its group\'s members and its input\'s fields', async () => {
+        const accessOf: AccessOf = () => ({ read: ['velocity'], write: ['position'], add: [], remove: [] });
+        const document = await architectureOf({
+            'model/index.ts': "export * from './component.position.js';\nexport * from './system.move.js';\n",
+            'model/component.position.ts': component('position', 'number'),
             'model/system.move.ts': [
                 "import { Query, System } from '@adobe/ecs';",
+                "import { position } from './component.position.js';",
                 "/** Moves. */",
-                "export const move: System = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [velocity, position], not: [hidden] }) } }, row => {});",
+                "export const move: System = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [position], not: [hidden] }) } }, row => {});",
                 "export const spawn: System<{ readonly count: number }> = System.create({}, () => {});",
                 "export const frame = System.create({ systems: [move, spawn] });",
-                "export const shown = System.entered({ query: visible }, () => {});",
-                "const hiddenOne = System.create({}, () => {});",
             ].join('\n'),
-        }, 'app');
-        const systems = root.folders[0]?.systems ?? [];
-        expect(systems[0]?.doc).toBe('Moves.');
-        expect(systems[2]?.source).toBe('export const frame = System.create({ systems: [move, spawn] });');
-        expect(systems[0]?.line).toBe(3);
-        expect(systems.map(({ file: _, doc: __, source: ___, line: ____, ...system }) => system)).toEqual([
-            { name: 'move', runs: 'gpu kernel', query: { with: ['velocity', 'position'], not: ['hidden'], where: false } },
-            { name: 'spawn', runs: 'system', input: '{ readonly count: number }' },
-            { name: 'frame', runs: 'group', systems: ['move', 'spawn'] },
-            { name: 'shown', runs: 'entered', query: { with: ['visible'], not: [], where: false } },
-        ]);
+        }, 'app', undefined, accessOf);
+        const move = document.nodes['system:model/system.move.ts#move'];
+        expect(move).toMatchObject({
+            kind: 'system', name: 'move', parent: 'folder:model', runs: 'gpu kernel', doc: 'Moves.', line: 4, file: 'model/system.move.ts',
+            query: { with: ['position'], not: ['hidden'], where: false },
+            reads: [], writes: ['component:model/component.position.ts#position'], adds: [], removes: [],
+        });
+        expect(factsOf(document, 'system:model/system.move.ts#spawn')).toMatchObject({ runs: 'system', input: ['field:model/system.move.ts#spawn.count'] });
+        expect(factsOf(document, 'field:model/system.move.ts#spawn.count')).toEqual({ kind: 'field', name: 'count', parent: 'system:model/system.move.ts#spawn', type: 'number' });
+        expect(factsOf(document, 'system:model/system.move.ts#frame')).toMatchObject({ runs: 'group', group: ['system:model/system.move.ts#move', 'system:model/system.move.ts#spawn'] });
     });
 
     it('orders features by what they depend on, and a feature\'s layers model, elements, view', async () => {
         const layer = (path: string, imports = ''): Record<string, string> => ({ [`${path}/index.ts`]: `${imports}export {};\n` });
-        const { root } = await map({
+        const document = await architectureOf({
             ...layer('features/a/view', "import '../../b/model/index.js';\n"),
             ...layer('features/a/elements'),
             ...layer('features/a/model'),
@@ -65,19 +76,21 @@ describe('map', () => {
             ...layer('features/c/model'),
             ...layer('test/helpers/model'),
         }, 'app');
-        expect(root.folders.map(folder => folder.name)).toEqual(['features', 'test']);
-        const features = root.folders[0]?.folders ?? [];
-        expect(features.map(folder => folder.name)).toEqual(['c', 'b', 'a']);
-        expect(features[2]?.folders.map(folder => [folder.name, folder.layer])).toEqual([['model', true], ['elements', true], ['view', true]]);
+        const ordered = (parent: string): string[] => childrenOf(document, parent)
+            .sort((a, b) => (document.nodes[a]?.kind === 'folder' && document.nodes[b]?.kind === 'folder' ? document.nodes[a].order - document.nodes[b].order : 0));
+        expect(ordered('folder:.')).toEqual(['folder:features', 'folder:test']);
+        expect(ordered('folder:features')).toEqual(['folder:features/c', 'folder:features/b', 'folder:features/a']);
+        expect(ordered('folder:features/a')).toEqual(['folder:features/a/model', 'folder:features/a/elements', 'folder:features/a/view']);
     });
 
-    it('lists elements\' properties and events, the element properties view systems get and set, and the events a plugin\'s connect runs systems for', async () => {
-        const { root } = await map({
-            'elements/index.ts': "export * from './element.base-list.ts';\n".replace('.ts', '.js'),
+    it('lists elements, their properties and events with detail fields, plugins, connects, definitions and listeners mapping event fields to inputs', async () => {
+        const accessOf: AccessOf = () => ({ read: [], write: [], add: [], remove: [] });
+        const document = await architectureOf({
+            'elements/index.ts': "export * from './element.base-list.js';\nexport * from './element.todo-list.js';\nexport * from './elements.lists.js';\n",
             'elements/element.base-list.ts': [
                 'export class BaseList extends HTMLElement {',
                 '    /** Rows shown. */',
-                '    count = 0;',
+                '    count: number = 0;',
                 '    get range(): number { return 0; }',
                 '}',
                 "type BaseListEvents = { readonly 'list-range': CustomEvent<number> };",
@@ -86,22 +99,61 @@ describe('map', () => {
                 '    interface HTMLElementEventMap extends BaseListEvents {}',
                 '}',
             ].join('\n'),
+            'elements/element.todo-list.ts': [
+                "import { BaseList } from './element.base-list.js';",
+                'export class TodoList extends BaseList {}',
+                'type Added = { readonly label: string };',
+                'declare global {',
+                "    interface HTMLElementTagNameMap { 'todo-list': TodoList }",
+                "    interface HTMLElementEventMap { 'todo-add': CustomEvent<Added>; 'todo-clear': CustomEvent<{ readonly all: boolean }> }",
+                '}',
+            ].join('\n'),
+            'elements/elements.lists.ts': [
+                "import { TodoList } from './element.todo-list.js';",
+                '/** The lists. */',
+                "export const lists = { 'todo-list': TodoList };",
+            ].join('\n'),
             'view/index.ts': "export * from './plugin.list-view.js';\n",
             'view/plugin.list-view.ts': [
                 "import { System } from '@adobe/ecs';",
-                "import { BaseList } from '../elements/index.js';",
+                "import { BaseList, lists } from '../elements/index.js';",
                 'const list = (): BaseList => new BaseList();',
                 '/** Draws. */',
                 'const draw: System = System.create(() => { const element = list(); element.count = element.range; });',
-                'export const listView = { systems: [draw], connect: (world: { run: (system: System) => void }) => on(document, "list-range", () => world.run(draw)) };',
-                'declare const on: (target: unknown, type: string, handler: () => void) => void;',
+                'const add: System<{ readonly label: string; readonly at: number }> = System.create({}, () => {});',
+                'export const listView = { systems: [draw, add], connect: (world: { run: (system: System, input?: object) => void }) => {',
+                '    define(lists);',
+                '    on(document, "list-range", () => world.run(draw));',
+                '    on(document, "todo-add", e => world.run(add, { label: e.detail.label, at: entityOf(e) }));',
+                '} };',
+                'declare const on: (target: unknown, type: string, handler: (e: CustomEvent) => void) => void;',
             ].join('\n'),
-        }, 'app');
-        const [elements, view] = root.folders;
-        expect(elements?.elements.map(element => [element.tag, element.properties.map(property => [property.name, property.get, property.set]), element.events.map(event => [event.name, event.type])]))
-            .toEqual([['base-list', [['count', true, true], ['range', true, false]], [['list-range', 'CustomEvent<number>']]]]);
-        const draw = view?.plugins[0]?.systems[0];
-        expect(draw?.name).toBe('draw');
-        expect(view?.plugins[0]?.connect?.listeners.map(listener => [listener.event, listener.runs])).toEqual([['list-range', [{ system: 'view/plugin.list-view.ts#draw', name: 'draw', input: '' }]]]);
+        }, 'app', undefined, accessOf);
+        const base = 'elements/element.base-list.ts#BaseList', todo = 'elements/element.todo-list.ts#TodoList', view = 'view/plugin.list-view.ts#listView';
+        expect(factsOf(document, `element:${base}`)).toEqual({ kind: 'element', name: 'BaseList', parent: 'folder:elements', tag: 'base-list' });
+        expect(factsOf(document, `element:${todo}`)).toEqual({ kind: 'element', name: 'TodoList', parent: 'folder:elements', tag: 'todo-list', extends: `element:${base}` });
+        expect(factsOf(document, `property:${base}.count`)).toEqual({ kind: 'property', name: 'count', parent: `element:${base}`, type: 'number', get: true, set: true });
+        expect(document.nodes[`property:${base}.count`]?.doc).toBe('Rows shown.');
+        expect(factsOf(document, `property:${todo}.range`)).toEqual({ kind: 'property', name: 'range', parent: `element:${todo}`, type: 'number', get: true, set: false });
+        expect(factsOf(document, `event:${base}.list-range`)).toEqual({ kind: 'event', name: 'list-range', eventName: 'list-range', parent: `element:${base}`, type: 'CustomEvent<number>' });
+        expect(factsOf(document, `event:${todo}.todo-add`)).toEqual({ kind: 'event', name: 'todo-add', eventName: 'todo-add', parent: `element:${todo}`, type: 'CustomEvent<Added>', fields: [`field:${todo}.todo-add.label`] });
+        expect(factsOf(document, `field:${todo}.todo-clear.all`)).toEqual({ kind: 'field', name: 'all', parent: `event:${todo}.todo-clear`, type: 'boolean' });
+        expect(factsOf(document, `plugin:${view}`)).toEqual({ kind: 'plugin', name: 'listView', parent: 'folder:view' });
+        expect(factsOf(document, 'system:view/plugin.list-view.ts#draw')).toMatchObject({
+            parent: `plugin:${view}`, reads: [`property:${base}.range`], writes: [`property:${base}.count`],
+        });
+        expect(factsOf(document, `connect:${view}`)).toEqual({ kind: 'connect', name: 'connect', parent: `plugin:${view}`, defines: ['definitions:elements/elements.lists.ts#lists'], connects: [] });
+        expect(factsOf(document, 'definitions:elements/elements.lists.ts#lists')).toEqual({ kind: 'definitions', name: 'lists', parent: 'folder:elements', tags: [`element:${todo}`] });
+        expect(document.nodes['definitions:elements/elements.lists.ts#lists']?.doc).toBe('The lists.');
+        expect(factsOf(document, `listener:${view}.list-range`)).toEqual({
+            kind: 'listener', name: 'list-range', parent: `connect:${view}`, event: 'list-range',
+            events: [`event:${base}.list-range`, `event:${todo}.list-range`], runs: [{ system: 'system:view/plugin.list-view.ts#draw', fields: {} }],
+        });
+        expect(factsOf(document, `listener:${view}.todo-add`)).toMatchObject({
+            events: [`event:${todo}.todo-add`],
+            runs: [{ system: 'system:view/plugin.list-view.ts#add', fields: { 'field:view/plugin.list-view.ts#add.label': `field:${todo}.todo-add.label`, 'field:view/plugin.list-view.ts#add.at': 'entityOf(e)' } }],
+        });
+        const dangling = Object.entries(document.nodes).filter(([, node]) => node.parent !== undefined && document.nodes[node.parent] === undefined);
+        expect(dangling).toEqual([]);
     });
 });

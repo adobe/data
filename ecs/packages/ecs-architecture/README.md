@@ -23,22 +23,26 @@ Run in the app's package folder:
   `@AGENTS.md`, since Claude Code reads `AGENTS.md` only without one. Commit what it writes, so every agent, in the
   cloud and in review too, reads it; run it again after upgrading either package.
 
-- `ecs-architecture map [--out <file>]` writes the source as one HTML page, `dist/architecture.html` by default, that
+- `ecs-architecture map [--out <file>] [--json <file>]` writes the source as one HTML page, `dist/architecture.html` by default, that
   opens from disk with nothing else. Each folder holding a module is a box you fold: a folder with an `index.ts` is a
   module, listing the components and resources its public files declare as `name : type`, and the systems they export
   with how each runs (a plain, readonly, kernel, GPU kernel, render, entered, exited or changes system, or a group), its
   input and what its query matches. A module with none of these starts folded, and the modules inside any module are
   folded away; any other folder groups what's under it. An app adds `"architecture": "ecs-architecture map"` to its
-  scripts. The page embeds the map as JSON in `<script id="architecture-map">`.
+  scripts. The page embeds the map as JSON in `<script id="architecture-map">`. `--json` also writes the
+  architecture document, below, `dist/architecture.json` when no file follows it.
 
 An app's tests can run both, `agents` with `--check`, so CI fails once the source or the rules drift.
 
 ## Library
 
 `check(files, config?)` takes every `.ts` and `.md` file of the source folder, by its path there, to its text, and
-resolves to the violations the command reports. `map(files, name, config?)` takes the same files and resolves to
-the map `ecs-architecture map` draws: the folders holding modules, nested, and each module's components, resources
-and systems. It reads no file and writes none. In node they parse
+resolves to the violations the command reports. `architectureOf(files, name, config?)` takes the same files and resolves to
+the app's `ArchitectureDocument`: flat, `{ format: 1, name, root, nodes }`, every node by an id such as
+`system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
+Its kinds are `folder`, `component`, `resource`, `system`, `element`, `property`, `event`, `field` (a system's input's
+or an event's detail's), `plugin`, `connect`, `definitions` (an elements constant) and `listener` (an event a connect
+handles, with each system it runs and which event field each input field is given). It reads no file and writes none. In node they parse
 with the app's Vite; in a browser, built by Vite, with oxc's WebAssembly parser, `@oxc-parser/binding-wasm32-wasip1`,
 which the app installs to run them there. It loads its parser on the first call.
 

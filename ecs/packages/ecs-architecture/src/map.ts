@@ -1,264 +1,263 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { loadParser } from '#parser';
 import type { Config } from './config.js';
-import { analyze, settingsOf } from './implementation/graph.js';
-import { declarationsOf } from './implementation/map/declarations.js';
 import type { AccessOf } from './implementation/map/access.js';
-import { keysIn } from './implementation/map/keys.js';
-import { declaratorIn, systemAt, systemsOf, type ElementAccess } from './implementation/map/systems.js';
-import { elementsOf } from './implementation/map/elements.js';
-import { connectOf } from './implementation/map/connect.js';
-import type { ESTree } from 'vite';
-import { bindingOrigin } from './implementation/check/systems.js';
-import { docOf, exportedVariables, lineOf, statementOf, textOf } from './implementation/syntax.js';
-import { basename, dirname } from './implementation/path.js';
+import { nestedMapOf, type ElementSummary, type FieldSummary, type Folder, type PluginSummary, type SystemSummary } from './implementation/map/nested.js';
+import { dirname } from './implementation/path.js';
 
-/** A component or resource a module declares in its public files: `label : string`. */
-export type Declaration = {
-    readonly kind: 'component' | 'resource';
+/**
+ * A node's id: `<kind>:<where>`, stable, readable and unique. `<where>` is a folder's path in the source folder, `.` for
+ * the root; `<file>#<name>` for what a file declares (component, resource, system, element, plugin, definitions); a
+ * part of one after a dot: `property:<file>#<Class>.<property>`, `event:<file>#<Class>.<event>`,
+ * `field:<file>#<system>.<field>`, `field:<file>#<Class>.<event>.<field>`, `connect:<file>#<plugin>`,
+ * `listener:<file>#<plugin>.<event>` (then `.2`, `.3` for the same event again).
+ */
+export type NodeId = string;
+
+/** What every node has: its name, its parent (but the root), and where the source declares it, if it does. */
+type Common = {
     readonly name: string;
+    readonly parent?: NodeId;
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
+    readonly file?: string;
+    readonly line?: number;
+    /** Its doc comment, and its declaration's code as written. */
+    readonly doc?: string;
+    readonly source?: string;
+};
+
+/** A folder holding a module somewhere under it; its children name it as their parent. */
+export type FolderNode = Common & {
+    readonly kind: 'folder';
+    /** Whether it's a module: a folder with a public `index.ts`. */
+    readonly module: boolean;
+    /** Whether it's one of a feature's layers: `model`, `ports`, `elements`, `view`. */
+    readonly layer: boolean;
+    /** Its place among its siblings: layers as data flows to the screen, then the rest by what they depend on, `test` last. */
+    readonly order: number;
+};
+
+/** A component or resource a module's public files declare. */
+export type DeclarationNode = Common & {
+    readonly kind: 'component' | 'resource';
     /** Its `type`, as written. */
     readonly type: string;
     /** What other modules may do with it, by its `public` trait: read and write it (`true`), only read or write it, or neither. */
     readonly public: boolean | 'read' | 'write';
-    /** The doc comment of its key. */
-    readonly doc: string;
-    /** Its record of traits as written: `[done]: { type: boolean }`. */
-    readonly record: string;
-    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
-    readonly file: string;
-    readonly line: number;
 };
 
-/** A custom element a module exports: its class, the tag it's defined as, and the properties code may set on it. */
-export type ElementSummary = {
-    readonly name: string;
+/** A system a module exports or a plugin adds. */
+export type SystemNode = Common & {
+    readonly kind: 'system';
+    readonly runs: SystemSummary['runs'];
+    /** What its query matches, each part as written. */
+    readonly query?: SystemSummary['query'];
+    /** A group's systems that resolve. */
+    readonly group?: readonly NodeId[];
+    /** The fields of its input, when its type is an object type literal. */
+    readonly input?: readonly NodeId[];
+    /** The components, resources and element properties its body reads, writes, adds and removes, as the build infers it. */
+    readonly reads?: readonly NodeId[];
+    readonly writes?: readonly NodeId[];
+    readonly adds?: readonly NodeId[];
+    readonly removes?: readonly NodeId[];
+};
+
+/** A custom element a module exports. */
+export type ElementNode = Common & {
+    readonly kind: 'element';
     readonly tag?: string;
-    /** The class's doc comment. */
-    readonly doc: string;
-    /** Each property other code may get or set, its superclasses' included, by its type as written, with its doc comment. */
-    readonly properties: readonly { readonly name: string; readonly type: string; readonly get: boolean; readonly set: boolean; readonly doc: string; readonly file: string; readonly line: number }[];
-    /** Each event it dispatches, by name, with its type as written, `CustomEvent<Range>`, and its doc comment. */
-    readonly events: readonly { readonly name: string; readonly type: string; readonly doc: string; readonly file: string; readonly line: number }[];
-    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
-    readonly file: string;
-    readonly line: number;
+    /** The element it extends, when that's one of this app's. */
+    readonly extends?: NodeId;
+};
+
+/** A property of an element other code may get or set, its superclasses' included. */
+export type PropertyNode = Common & { readonly kind: 'property'; readonly type: string; readonly get: boolean; readonly set: boolean };
+
+/** An event an element dispatches. */
+export type EventNode = Common & {
+    readonly kind: 'event';
+    readonly eventName: string;
+    /** Its type as written: `CustomEvent<Range>`. */
+    readonly type: string;
+    /** The fields of its detail, when that's an object type. */
+    readonly fields?: readonly NodeId[];
+};
+
+/** A field of a system's input or an event's detail, by its type as written, without `readonly`. */
+export type FieldNode = Common & { readonly kind: 'field'; readonly type: string };
+
+/** A plugin a module exports; its systems and `connect` name it as their parent. */
+export type PluginNode = Common & { readonly kind: 'plugin' };
+
+/** A plugin's `connect`: the elements constants it defines elements by, and the plugins it connects. */
+export type ConnectNode = Common & { readonly kind: 'connect'; readonly defines: readonly NodeId[]; readonly connects: readonly NodeId[] };
+
+/** An elements layer's constant of the elements it defines, `todosElements`. */
+export type DefinitionsNode = Common & { readonly kind: 'definitions'; readonly tags: readonly NodeId[] };
+
+/**
+ * An event a `connect` listens for and the systems its handler runs: each with its input's fields, by field id where
+ * the system's input resolves, else name, to the event's detail field id it's given, else the value as written.
+ */
+export type ListenerNode = Common & {
+    readonly kind: 'listener';
+    readonly event: string;
+    /** The events of that name elements dispatch. */
+    readonly events: readonly NodeId[];
+    readonly runs: readonly { readonly system: NodeId; readonly fields: Readonly<Record<string, string>> }[];
+};
+
+export type ArchitectureNode =
+    | FolderNode | DeclarationNode | SystemNode | ElementNode | PropertyNode | EventNode | FieldNode
+    | PluginNode | ConnectNode | DefinitionsNode | ListenerNode;
+
+/** An application's architecture, flat: every node by its id, each referring to others by id. */
+export type ArchitectureDocument = {
+    readonly format: 1;
+    readonly name: string;
+    /** The source folder's absolute path, for links to an editor. */
+    readonly source?: string;
+    readonly root: NodeId;
+    readonly nodes: Readonly<Record<NodeId, ArchitectureNode>>;
 };
 
 /**
- * What a plugin's `connect` does: each event it listens for, with the systems its handler runs, by `file#name`, and the
- * input it gives each, by its fields' names; the tags it defines elements as; and the plugins it connects, by `file#name`.
+ * The architecture of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path
+ * in that folder, posix, to its text; `name` names the root. `accessOf` gives what each system uses, as the build
+ * infers it.
  */
-export type ConnectSummary = {
-    readonly listeners: readonly {
-        readonly event: string;
-        readonly runs: readonly { readonly system: string; readonly name: string; readonly input: string }[];
-        readonly source: string;
-        readonly line: number;
-    }[];
-    readonly defines: readonly string[];
-    /** The elements layers' constants it defines elements by, `todosElements`, each with the tags it names and where it's declared. */
-    readonly definitions: readonly { readonly name: string; readonly tags: readonly string[]; readonly doc: string; readonly source: string; readonly file: string; readonly line: number }[];
-    readonly connects: readonly string[];
-    readonly source: string;
-    readonly line: number;
-};
+export const architectureOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureDocument> =>
+    documentOf(await nestedMapOf(files, name, config, accessOf).then(map => map.root), name);
 
-/** A plugin a module exports, with the systems it adds that this app declares, and what its `connect` does, if it has one. */
-export type PluginSummary = {
-    readonly name: string;
-    readonly systems: readonly SystemSummary[];
-    readonly connect?: ConnectSummary;
-    /** Its doc comment, and its declaration's code as written. */
-    readonly doc: string;
-    readonly source: string;
-    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
-    readonly file: string;
-    readonly line: number;
-};
-
-/** A system a module exports. */
-export type SystemSummary = {
-    readonly name: string;
-    /** How it runs: a GPU kernel, a kernel on the world's workers, a group of systems, a render, entered, exited or changes system, or a plain or readonly one. */
-    readonly runs: 'system' | 'readonly' | 'kernel' | 'gpu kernel' | 'group' | 'render' | 'entered' | 'exited' | 'changes';
-    /** Its doc comment. */
-    readonly doc: string;
-    /** Its declaration's code, as written. */
-    readonly source: string;
-    /** What its query matches, each part as written: a query not written in place is its text in `with`. */
-    readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: boolean };
-    /** A group's systems, as written. */
-    readonly systems?: readonly string[];
-    /**
-     * What its body reads, writes, adds and removes, as the build infers it: each a declaration by `file#name`, a list
-     * of keys standing for its keys. Left out where the build can't tell.
-     */
-    readonly access?: { readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[] };
-    /** The type of the input it's run with, as written. */
-    readonly input?: string;
-    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
-    readonly file: string;
-    readonly line: number;
-};
-
-/**
- * A folder of the source holding a module somewhere under it. A module is a folder with an `index.ts`: its public
- * interface. A folder that isn't one only groups those under it.
- */
-export type Folder = {
-    readonly name: string;
-    /** Its path in the source folder. */
-    readonly path: string;
-    /** Whether it's a module: a folder with a public interface. */
-    readonly module: boolean;
-    /** Whether it's one of a feature's layers: `model`, `elements`, `view`, `ports`. */
-    readonly layer: boolean;
-    /** What a module declares; empty for a group. */
-    readonly declarations: readonly Declaration[];
-    /** The systems a module exports, but those its plugins add; empty for a group. */
-    readonly systems: readonly SystemSummary[];
-    /** The custom elements a module exports; empty for a group. */
-    readonly elements: readonly ElementSummary[];
-    /** The plugins a module exports, each with its systems; empty for a group. */
-    readonly plugins: readonly PluginSummary[];
-    readonly folders: readonly Folder[];
-};
-
-/** An application's source as nested folders and the modules they hold. */
-export type ArchitectureMap = { readonly name: string; readonly root: Folder };
-
-/**
- * The map of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path in that
- * folder, posix, to its text; `name` names the root. `accessOf` gives what each system uses, as the build infers it.
- */
-export const map = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureMap> => {
-    const graph = analyze(files, settingsOf(config), await loadParser());
-    const keysOf = keysIn(graph);
-    const held = new Set<string>(['.']);
-    for (const module of graph.components) for (let dir = module; dir !== '.'; dir = dirname(dir)) held.add(dir);
-    const childrenOf = new Map<string, string[]>();
-    for (const dir of [...held].sort()) {
-        if (dir === '.') continue;
-        const parent = dirname(dir);
-        childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), dir]);
-    }
-    const layerOrder = ['model', 'ports', 'elements', 'view', ...graph.layers];
-    const isLayer = (path: string): boolean => graph.componentSet.has(path) && graph.layers.includes(basename(path));
-    /** The folders each folder's files import from, by folder: what it depends on. */
-    const importsFrom = new Map<string, Set<string>>();
-    for (const file of graph.tsPaths) {
-        for (const { spec } of graph.importsOf(file)) {
-            const target = spec.startsWith('.') ? graph.resolve(file, spec) : undefined;
-            if (target !== undefined) importsFrom.set(file, (importsFrom.get(file) ?? new Set()).add(target));
-        }
-    }
-    const within = (path: string, folder: string): boolean => path.startsWith(`${folder}/`);
-    const dependsOn = (folder: string, other: string): boolean =>
-        [...importsFrom].some(([file, targets]) => within(file, folder) && [...targets].some(target => within(target, other)));
-    /**
-     * A folder's folders in order: its layers first, as data flows to the screen, then the rest, `features` before
-     * `test`; each folder's other folders by what they depend on, those depending on nothing among them first.
-     */
-    const ordered = (folders: readonly string[]): string[] => {
-        const layers = folders.filter(isLayer).sort((a, b) => layerOrder.indexOf(basename(a)) - layerOrder.indexOf(basename(b)));
-        const rest = folders.filter(folder => !isLayer(folder));
-        const sorted: string[] = [];
-        const left = new Set(rest);
-        while (left.size > 0) {
-            const ready = [...left].filter(folder => ![...left].some(other => other !== folder && dependsOn(folder, other)));
-            const next = ready.length > 0 ? ready : [...left];
-            const first = next.sort((a, b) => (basename(a) === 'test' ? 1 : 0) - (basename(b) === 'test' ? 1 : 0) || a.localeCompare(b))[0];
-            if (first === undefined) break;
-            sorted.push(first);
-            left.delete(first);
-        }
-        return [...layers, ...sorted];
+/** The flat document of the nested map's folders. */
+const documentOf = (root: Folder, name: string): ArchitectureDocument => {
+    const nodes: Record<NodeId, ArchitectureNode> = {};
+    const folders: Folder[] = [];
+    const visit = (folder: Folder): void => { folders.push(folder); folder.folders.forEach(visit); };
+    visit(root);
+    const elements = folders.flatMap(folder => folder.elements);
+    const declarationKinds = new Map(folders.flatMap(folder => folder.declarations.map((declaration): [string, DeclarationNode['kind']] => [`${declaration.file}#${declaration.name}`, declaration.kind])));
+    const properties = new Set(elements.flatMap(element => element.properties.map(property => `${element.file}#${element.name}.${property.name}`)));
+    /** The node a key or element property the analysis names by `file#name` is. */
+    const referenceOf = (key: string): NodeId[] => {
+        const kind = declarationKinds.get(key);
+        return kind !== undefined ? [`${kind}:${key}`] : properties.has(key) ? [`property:${key}`] : [];
     };
-    /** Every custom element a module exports, by `file#Class`. */
-    const elements = new Map<string, ElementSummary>();
-    for (const module of graph.components) {
-        for (const file of graph.rootFiles(module)) for (const element of elementsOf(graph, file)) elements.set(`${file}#${element.name}`, element);
-    }
-    /**
-     * The element properties, `file#Class.property`, that getting or setting these names gets or sets in a module: those
-     * of the elements its files import that have a property of the name to get or set. A guess by name, as the build
-     * doesn't follow the DOM.
-     */
-    const setsIn = (path: string) => {
-        const imported = new Map<string, ElementSummary>();
-        for (const file of graph.tsPaths) {
-            if (graph.componentOf(file) !== path) continue;
-            for (const { names } of graph.importsOf(file)) {
-                for (const name of names) {
-                    const origin = bindingOrigin(graph, file, name);
-                    const element = origin === undefined ? undefined : elements.get(`${origin.file}#${origin.name}`);
-                    if (origin !== undefined && element !== undefined) imported.set(`${origin.file}#${origin.name}`, element);
-                }
-            }
+    const elementIds = new Set(elements.map(element => `${element.file}#${element.name}`));
+    const tagged = new Map(elements.flatMap((element): [string, NodeId][] => (element.tag === undefined ? [] : [[element.tag, `element:${element.file}#${element.name}`]])));
+    const eventsNamed = (event: string): NodeId[] => elements.flatMap(element => element.events.filter(each => each.name === event).map(each => `event:${element.file}#${element.name}.${each.name}`));
+    const folderIds = new Set(folders.map(folder => `folder:${folder.path}`));
+    /** The folder holding a file. */
+    const folderHolding = (file: string): NodeId => {
+        for (let dir = dirname(file); ; dir = dirname(dir)) {
+            if (folderIds.has(`folder:${dir}`) || dir === '.') return `folder:${dir}`;
         }
-        return (names: readonly string[], how: 'get' | 'set'): string[] => [...imported].flatMap(([id, element]) =>
-            element.properties.filter(property => property[how] && names.includes(property.name)).map(property => `${id}.${property.name}`));
     };
-    /** The plugins a module's file exports: each `{ systems: [...] }` value, with the systems it lists that are declared in this app. */
-    /** A plugin's value, a plugin being an exported object literal with `systems` or `connect`; its properties by name. */
-    const pluginValue = (declarator: ESTree.VariableDeclarator): ReadonlyMap<string, ESTree.Expression> | undefined => {
-        const init = declarator.init;
-        if (declarator.id.type !== 'Identifier' || init?.type !== 'ObjectExpression') return undefined;
-        const properties = new Map<string, ESTree.Expression>();
-        for (const property of init.properties) {
-            if (property.type === 'Property' && !property.computed && property.key.type === 'Identifier') properties.set(property.key.name, property.value);
-        }
-        return properties.has('systems') || properties.has('connect') ? properties : undefined;
-    };
-    /** Every plugin a module exports, by `file#name`. */
-    const pluginIds = new Set<string>();
-    for (const module of graph.components) {
-        for (const file of graph.rootFiles(module)) {
-            for (const variable of exportedVariables(graph.moduleOf(file))) {
-                for (const declarator of variable.declarations) if (declarator.id.type === 'Identifier' && pluginValue(declarator) !== undefined) pluginIds.add(`${file}#${declarator.id.name}`);
-            }
-        }
-    }
-    /** The plugins a module's file exports, each with the systems it lists that are declared in this app, and what its `connect` does. */
-    const pluginsIn = (file: string, setsOf: ElementAccess): PluginSummary[] =>
-        exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap((declarator): PluginSummary[] => {
-            const properties = pluginValue(declarator);
-            if (declarator.id.type !== 'Identifier' || properties === undefined) return [];
-            const listed = properties.get('systems');
-            const systems = (listed?.type === 'ArrayExpression' ? listed.elements : []).flatMap(element => {
-                if (element?.type !== 'Identifier') return [];
-                const origin = bindingOrigin(graph, file, element.name);
-                const found = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
-                const system = origin === undefined || found === undefined ? undefined : systemAt(graph.moduleOf(origin.file), origin.file, found, accessOf, keysOf(origin.file), setsOf);
-                return system === undefined ? [] : [system];
-            });
-            const connect = properties.get('connect');
-            const id = `${file}#${declarator.id.name}`;
-            const declaring = graph.moduleOf(file);
-            const statement = statementOf(declaring, declarator);
-            return [{
-                name: declarator.id.name, systems, ...(connect === undefined ? {} : { connect: connectOf(graph, file, connect, each => pluginIds.has(each), id) }),
-                doc: docOf(declaring, statement), source: textOf(declaring, statement), file, line: lineOf(declaring, statement),
-            }];
-        }));
-    const folderOf = (path: string): Folder => {
-        const module = graph.componentSet.has(path);
-        const setsOf = setsIn(path);
-        const plugins = module ? graph.rootFiles(path).flatMap(file => pluginsIn(file, setsOf)) : [];
-        const inPlugins = new Set(plugins.flatMap(plugin => plugin.systems.map(system => `${system.file}#${system.name}`)));
-        return {
-            name: path === '.' ? name : basename(path),
-            path,
-            module,
-            layer: isLayer(path),
-            declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
-            systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph.moduleOf(file), file, accessOf, keysOf(file), setsOf))
-                .filter(system => !inPlugins.has(`${system.file}#${system.name}`)) : [],
-            elements: module ? graph.rootFiles(path).flatMap(file => elementsOf(graph, file)) : [],
-            plugins,
-            folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
+    const fieldNodes = (owner: string, fields: readonly FieldSummary[] | undefined, file: string, parent: NodeId): NodeId[] => (fields ?? []).map(field => {
+        const id = `field:${owner}.${field.name}`;
+        nodes[id] = { kind: 'field', name: field.name, parent, type: field.type, doc: field.doc, file, line: field.line };
+        return id;
+    });
+    /** Each system's input fields by name, by system id. */
+    const inputs = new Map<NodeId, ReadonlyMap<string, NodeId>>();
+    const addSystem = (system: SystemSummary, parent: NodeId): void => {
+        const key = `${system.file}#${system.name}`, id = `system:${key}`;
+        const input = system.fields === undefined ? undefined : fieldNodes(key, system.fields, system.file, id);
+        if (system.fields !== undefined) inputs.set(id, new Map(system.fields.map(field => [field.name, `field:${key}.${field.name}`])));
+        const access = system.access;
+        nodes[id] = {
+            kind: 'system', name: system.name, parent, runs: system.runs, doc: system.doc, source: system.source, file: system.file, line: system.line,
+            ...(system.query === undefined ? {} : { query: system.query }),
+            ...(system.members === undefined ? {} : { group: system.members.map(member => `system:${member}`) }),
+            ...(input === undefined ? {} : { input }),
+            ...(access === undefined ? {} : {
+                reads: access.read.flatMap(referenceOf), writes: access.write.flatMap(referenceOf), adds: access.add.flatMap(referenceOf), removes: access.remove.flatMap(referenceOf),
+            }),
         };
     };
-    return { name, root: folderOf('.') };
+    const addElement = (element: ElementSummary, parent: NodeId): void => {
+        const key = `${element.file}#${element.name}`, id = `element:${key}`;
+        nodes[id] = {
+            kind: 'element', name: element.name, parent, doc: element.doc, file: element.file, line: element.line,
+            ...(element.tag === undefined ? {} : { tag: element.tag }),
+            ...(element.extends !== undefined && elementIds.has(element.extends) ? { extends: `element:${element.extends}` } : {}),
+        };
+        for (const property of element.properties) {
+            nodes[`property:${key}.${property.name}`] = { kind: 'property', name: property.name, parent: id, type: property.type, get: property.get, set: property.set, doc: property.doc, file: property.file, line: property.line };
+        }
+        for (const event of element.events) {
+            const eventId = `event:${key}.${event.name}`;
+            const fields = event.fields === undefined ? undefined : fieldNodes(`${key}.${event.name}`, event.fields, event.file, eventId);
+            nodes[eventId] = { kind: 'event', name: event.name, eventName: event.name, parent: id, type: event.type, ...(fields === undefined ? {} : { fields }), doc: event.doc, file: event.file, line: event.line };
+        }
+    };
+    const addPlugin = (plugin: PluginSummary, parent: NodeId): void => {
+        const key = `${plugin.file}#${plugin.name}`, id = `plugin:${key}`;
+        nodes[id] = { kind: 'plugin', name: plugin.name, parent, doc: plugin.doc, source: plugin.source, file: plugin.file, line: plugin.line };
+        for (const system of plugin.systems) addSystem(system, id);
+    };
+    const addConnect = (plugin: PluginSummary): void => {
+        const key = `${plugin.file}#${plugin.name}`, id = `plugin:${key}`;
+        const connect = plugin.connect;
+        if (connect === undefined) return;
+        const connectId = `connect:${key}`;
+        const defines = connect.definitions.map(definition => {
+            const definitionId = `definitions:${definition.file}#${definition.name}`;
+            nodes[definitionId] = {
+                kind: 'definitions', name: definition.name, parent: folderHolding(definition.file), doc: definition.doc, source: definition.source, file: definition.file, line: definition.line,
+                tags: definition.tags.flatMap(tag => { const element = tagged.get(tag); return element === undefined ? [] : [element]; }),
+            };
+            return definitionId;
+        });
+        nodes[connectId] = { kind: 'connect', name: 'connect', parent: id, defines, connects: connect.connects.map(each => `plugin:${each}`), source: connect.source, file: plugin.file, line: connect.line };
+        const seen = new Map<string, number>();
+        for (const listener of connect.listeners) {
+            const count = (seen.get(listener.event) ?? 0) + 1;
+            seen.set(listener.event, count);
+            const events = eventsNamed(listener.event);
+            /** The detail field ids of the listened events, by name. */
+            const details = new Map<string, NodeId>();
+            for (const event of events) {
+                const found = nodes[event];
+                for (const field of found?.kind === 'event' ? found.fields ?? [] : []) {
+                    const fieldName = nodes[field]?.name;
+                    if (fieldName !== undefined && !details.has(fieldName)) details.set(fieldName, field);
+                }
+            }
+            nodes[`listener:${key}.${listener.event}${count === 1 ? '' : `.${count}`}`] = {
+                kind: 'listener', name: listener.event, parent: connectId, event: listener.event, events, source: listener.source, file: plugin.file, line: listener.line,
+                runs: listener.runs.map(run => {
+                    const system = `system:${run.system}`;
+                    const input = inputs.get(system);
+                    return {
+                        system,
+                        fields: Object.fromEntries(run.fields.map(field => [
+                            input?.get(field.name) ?? field.name,
+                            (field.detail === undefined ? undefined : details.get(field.detail)) ?? field.value,
+                        ])),
+                    };
+                }),
+            };
+        }
+    };
+    const addFolder = (folder: Folder, parent: NodeId | undefined, order: number): void => {
+        const id = `folder:${folder.path}`;
+        nodes[id] = { kind: 'folder', name: folder.name, ...(parent === undefined ? {} : { parent }), module: folder.module, layer: folder.layer, order };
+        for (const declaration of folder.declarations) {
+            nodes[`${declaration.kind}:${declaration.file}#${declaration.name}`] = {
+                kind: declaration.kind, name: declaration.name, parent: id, type: declaration.type, public: declaration.public,
+                doc: declaration.doc, source: declaration.record, file: declaration.file, line: declaration.line,
+            };
+        }
+        for (const element of folder.elements) addElement(element, id);
+        folder.folders.forEach((child, index) => addFolder(child, id, index));
+    };
+    addFolder(root, undefined, 0);
+    for (const folder of folders) {
+        for (const system of folder.systems) addSystem(system, `folder:${folder.path}`);
+        for (const plugin of folder.plugins) addPlugin(plugin, `folder:${folder.path}`);
+    }
+    // Connects last, so their listeners find every event and system input they name.
+    for (const plugin of folders.flatMap(folder => folder.plugins)) addConnect(plugin);
+    return { format: 1, name, root: `folder:${root.path}`, nodes };
 };

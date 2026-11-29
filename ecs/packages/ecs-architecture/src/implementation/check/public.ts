@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { Declaration } from '../../map.js';
+import type { Declaration } from '../map/nested.js';
 import type { AccessOf } from '../map/access.js';
 import { declarationsOf } from '../map/declarations.js';
 import { keysIn } from '../map/keys.js';

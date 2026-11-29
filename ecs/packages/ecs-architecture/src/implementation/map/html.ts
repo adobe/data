@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { linksScript } from './links-script.js';
 import { noteScript } from './note-script.js';
-import type { ArchitectureMap, ConnectSummary, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from '../../map.js';
+import type { ArchitectureMap, ConnectSummary, Declaration, ElementSummary, Folder, PluginSummary, SystemSummary } from './nested.js';
 
 /** What drawing a module needs of the whole map: every system, for its columns, and every plugin, by `file#name`. */
 type Context = { readonly systems: readonly SystemSummary[]; readonly plugins: ReadonlyMap<string, PluginSummary> };

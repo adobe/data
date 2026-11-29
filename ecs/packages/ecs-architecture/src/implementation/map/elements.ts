@@ -1,8 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { ElementSummary } from '../../map.js';
+import type { ElementSummary } from './nested.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
+import { fieldsOf } from './systems.js';
 import { docOf, lineOf, statementOf, textOf, walk, type Module } from '../syntax.js';
 
 type Property = ElementSummary['properties'][number];
@@ -79,7 +80,9 @@ const eventsIn = (module: Module, file: string): Event[] => {
     const add = (members: readonly ESTree.TSSignature[]): void => {
         for (const member of members) {
             if (member.type !== 'TSPropertySignature' || member.key.type !== 'Literal' || typeof member.key.value !== 'string' || member.typeAnnotation === null) continue;
-            events.push({ name: member.key.value, type: textOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), file, line: lineOf(module, member) });
+            const type = member.typeAnnotation.typeAnnotation;
+            const fields = detailOf(type);
+            events.push({ name: member.key.value, type: textOf(module, type), ...(fields === undefined ? {} : { fields: fieldsOf(module, fields) }), doc: docOf(module, member), file, line: lineOf(module, member) });
         }
     };
     /** The members of the type literal a type alias or interface of the module named `name` declares. */
@@ -89,6 +92,16 @@ const eventsIn = (module: Module, file: string): Event[] => {
             if (node.type === 'TSTypeAliasDeclaration' && node.id.name === name && node.typeAnnotation.type === 'TSTypeLiteral') found = node.typeAnnotation.members;
             else if (node.type === 'TSInterfaceDeclaration' && node.id.name === name) found = node.body.body;
         });
+        return found;
+    };
+    /** The members of a `CustomEvent<T>`'s detail, when `T` is a type literal or names a type alias of one in the module. */
+    const detailOf = (type: ESTree.TSType): readonly ESTree.TSSignature[] | undefined => {
+        const detail = type.type === 'TSTypeReference' && type.typeName.type === 'Identifier' && type.typeName.name === 'CustomEvent' ? type.typeArguments?.params[0] : undefined;
+        if (detail?.type === 'TSTypeLiteral') return detail.members;
+        if (detail?.type !== 'TSTypeReference' || detail.typeName.type !== 'Identifier') return undefined;
+        const name = detail.typeName.name;
+        let found: readonly ESTree.TSSignature[] | undefined;
+        walk(module, node => { if (node.type === 'TSTypeAliasDeclaration' && node.id.name === name && node.typeAnnotation.type === 'TSTypeLiteral') found = node.typeAnnotation.members; });
         return found;
     };
     walk(module, node => {
@@ -121,6 +134,7 @@ export const elementsOf = (graph: Graph, file: string): ElementSummary[] => {
         if (declaration?.type !== 'ClassDeclaration' || declaration.id === null || declaration.superClass === null) return [];
         const name = declaration.id.name;
         const tag = tags.get(name);
-        return [{ name, ...(tag === undefined ? {} : { tag }), doc: docOf(module, statementOf(module, declaration)), line: lineOf(module, declaration), properties: propertiesOf(graph, file, name), events: eventsOf(file, name), file }];
+        const parent = declaration.superClass.type === 'Identifier' ? bindingOrigin(graph, file, declaration.superClass.name) : undefined;
+        return [{ name, ...(tag === undefined ? {} : { tag }), ...(parent === undefined ? {} : { extends: `${parent.file}#${parent.name}` }), doc: docOf(module, statementOf(module, declaration)), line: lineOf(module, declaration), properties: propertiesOf(graph, file, name), events: eventsOf(file, name), file }];
     });
 };

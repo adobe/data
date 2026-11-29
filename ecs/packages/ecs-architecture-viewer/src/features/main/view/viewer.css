@@ -52,7 +52,7 @@ map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px; font: 
 map-row { display: block; position: relative; color: #222; }
 map-row[place] { cursor: pointer; }
 /* Every other row of a box listing rows with ports is striped across the box, the first under its heading included, so a short row reads across to its port and the heading stands apart from the rows. */
-map-box:is(.components, .resources, .element, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
+map-box:is(.components, .resources, .element, .connect, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
     background-color: rgba(60, 80, 120, 0.06); box-shadow: -8px 0 0 rgba(60, 80, 120, 0.06), 8px 0 0 rgba(60, 80, 120, 0.06); }
 map-row.heading { font-weight: 600; color: #555; margin-bottom: 2px; }
 map-row.text { color: #666; }

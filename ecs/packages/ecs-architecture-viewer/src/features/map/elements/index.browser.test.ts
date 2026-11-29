@@ -168,4 +168,13 @@ describe("map-row and map-box", () => {
         const own = system.appendChild(row([{ text: "a" }], "system")), next = system.appendChild(row([{ text: "b" }], "system"));
         expect([own, next].map(line => getComputedStyle(line).backgroundColor)).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
     });
+
+    it("stripe a connect's rows as any box listing rows with ports", () => {
+        const box = document.body.appendChild(document.createElement("map-box"));
+        box.variant = "connect";
+        const lines = [row([{ text: "connect", style: "tag" }], "heading"), ...["defines todosElements", "todo-add → addTodo", "todo-edit → editTodo"]
+            .map(text => row([{ text, style: "name" }], "declaration"))];
+        box.append(...lines);
+        expect(lines.map(line => getComputedStyle(line).backgroundColor !== "rgba(0, 0, 0, 0)")).toEqual([false, true, false, true]);
+    });
 });

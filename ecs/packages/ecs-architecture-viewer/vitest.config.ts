@@ -26,6 +26,7 @@ export default defineConfig({
                 test: {
                     ...timeouts,
                     name: "browser",
+                    globalSetup: ["vitest.documents.ts"],
                     include: ["src/**/*.browser.test.ts"],
                     fileParallelism: false,
                     sequence: { groupOrder: 1 },

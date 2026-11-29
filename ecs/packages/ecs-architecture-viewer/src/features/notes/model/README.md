@@ -1,3 +1,4 @@
 # model
 
-The note shown in full: `pin` sets `pinned`, a node, or clears it for the node already pinned or none.
+The notes shown: `pin` sets `pinned`, the node whose note is shown in full, or clears it for the node already pinned or
+none; `peek` sets `peeked`, the node whose doc comment shows beside its name, or clears it for none.

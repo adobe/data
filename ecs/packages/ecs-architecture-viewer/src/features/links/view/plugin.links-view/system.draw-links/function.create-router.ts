@@ -1,26 +1,20 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { margin } from "./constant.margin.js";
 import type { Box } from "./type.box.js";
 import type { Point } from "./type.point.js";
-
-/** How far a link keeps from a box, and from a wall on either side. */
-const margin = 6;
-/** What a bend costs, as so much length. */
-const bendCost = 24;
-/**
- * How much more than its least possible cost a path is taken to cost on to its end: past 1, the search finds a path
- * that may cost a little more than the cheapest, far sooner.
- */
-const greed = 2;
+import type { Router } from "./type.router.js";
 
 /**
  * A router over `boxes`, which links go around, and `walls`, boxes whose borders links don't cross, running wholly
  * inside or wholly outside each: it finds a link's path between two of `ends`, at 90 degrees, on a grid of the lines
- * just outside every box, just inside and outside every wall, and through every end. A path costs its length plus
- * `bendCost` a bend. Its ends are a link's points just right of an output and just left of an input: it leaves its
- * start going right, up or down, never back left, and arrives at its end going right; with no such path, it gives one
- * that does too, through whatever's in the way.
+ * just outside every box, just inside and outside every wall, and through every end. It takes the path of fewest
+ * bends, and of those the shortest: a bend costs more than any path's length, and the search, estimating what's left
+ * by no more than it can cost, finds the cheapest. Its ends are where a link may first turn out of an output and last
+ * turn into an input: it leaves its start going right, up or down, never back left, and arrives at its end going
+ * right; with no such path, it gives one that does too, through whatever's in the way. `covers` says whether a point
+ * is on the grid, as each end must be; each path is found once, and given again for the same ends.
  */
-export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends: readonly Point[]): ((from: Point, to: Point) => readonly Point[]) => {
+export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends: readonly Point[]): Router => {
     const xs = linesOf([
         ...boxes.flatMap(box => [box.left - margin, box.right + margin]),
         ...walls.flatMap(box => [box.left - margin, box.left + margin, box.right - margin, box.right + margin]),
@@ -43,6 +37,14 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
     }
     for (const box of boxes) block({ left: box.left - margin + 1, right: box.right + margin - 1, top: box.top - margin + 1, bottom: box.bottom + margin - 1 });
     for (const box of walls) wall(box);
+    // More than the length of every edge of the grid together, so more than any path's.
+    const bend = ny * (xs[nx - 1] - xs[0]) + nx * (ys[ny - 1] - ys[0]) + 1;
+    // How many edges are cut along each line, from its start to each node: whether a straight run is open, at once.
+    const cutAlongRow = new Int32Array(cells), cutAlongColumn = new Int32Array(cells);
+    for (let j = 0; j < ny; j++) for (let i = 1; i < nx; i++) cutAlongRow[i + j * nx] = cutAlongRow[i - 1 + j * nx] + (costH[i - 1 + j * nx] === Infinity ? 1 : 0);
+    for (let i = 0; i < nx; i++) for (let j = 1; j < ny; j++) cutAlongColumn[j + i * ny] = cutAlongColumn[j - 1 + i * ny] + (costV[i + (j - 1) * nx] === Infinity ? 1 : 0);
+    const rowOpen = (j: number, from: number, to: number): boolean => cutAlongRow[Math.max(from, to) + j * nx] === cutAlongRow[Math.min(from, to) + j * nx];
+    const columnOpen = (i: number, from: number, to: number): boolean => cutAlongColumn[Math.max(from, to) + i * ny] === cutAlongColumn[Math.min(from, to) + i * ny];
     const xAt = new Map(xs.map((x, index) => [x, index])), yAt = new Map(ys.map((y, index) => [y, index]));
     const states = cells * 4;
     const best = new Float64Array(states), came = new Int32Array(states), stamp = new Uint32Array(states), closed = new Uint32Array(states);
@@ -69,7 +71,19 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
         }
     }
 
-    return (from, to) => {
+    const paths = new Map<string, readonly Point[]>();
+    const route = (from: Point, to: Point): readonly Point[] => {
+        const key = `${from.x},${from.y},${to.x},${to.y}`;
+        const known = paths.get(key);
+        if (known !== undefined) return known;
+        const path = search(from, to);
+        paths.set(key, path);
+        return path;
+    };
+    const covers = (point: Point): boolean => xAt.has(Math.round(point.x)) && yAt.has(Math.round(point.y));
+    return { route, covers };
+
+    function search(from: Point, to: Point): readonly Point[] {
         const si = xAt.get(Math.round(from.x)), sj = yAt.get(Math.round(from.y)), gi = xAt.get(Math.round(to.x)), gj = yAt.get(Math.round(to.y));
         if (si === undefined || sj === undefined || gi === undefined || gj === undefined) return straight(from, to);
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
@@ -80,7 +94,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
         stamp[first] = generation;
         best[first] = 0;
         came[first] = -1;
-        heap.push(0, first);
+        heap.push(0, 0, first);
         let found = -1;
         while (heap.size() > 0) {
             const state = heap.pop();
@@ -116,14 +130,19 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
                     length = costV[cell - nx];
                 }
                 if (length === Infinity) continue;
-                const total = spent + length + (next === move ? 0 : bendCost);
+                const total = spent + length + (next === move ? 0 : bend);
                 const reached = target * 4 + next;
                 if (stamp[reached] === generation && total >= best[reached]) continue;
                 stamp[reached] = generation;
                 best[reached] = total;
                 came[reached] = state;
-                const x = xs[target % nx], y = ys[(target - target % nx) / nx];
-                heap.push(total + greed * (Math.abs(x - goalX) + Math.abs(y - goalY)), reached);
+                const ti = target % nx, tj = (target - ti) / nx, dx = goalX - xs[ti], dy = goalY - ys[tj];
+                let bends = bendsTo(next, dx, dy);
+                // Straight on to the end, or a turn onto its line, only where that's open; else two bends more at least.
+                if (bends === 0 && !rowOpen(tj, ti, gi)) bends = 4;
+                else if (bends === 1 && !(columnOpen(ti, tj, gj) && rowOpen(gj, ti, gi))) bends = 3;
+                const rest = bends * bend + Math.abs(dx) + Math.abs(dy);
+                heap.push(total + rest, rest, reached);
             }
         }
         if (found === -1) return straight(from, to);
@@ -133,7 +152,17 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Box[], ends:
             points.push({ x: xs[cell % nx], y: ys[(cell - cell % nx) / nx] });
         }
         return points.reverse();
-    };
+    }
+};
+
+/**
+ * The fewest bends from a point to one `dx` right and `dy` down of it, going `move` (0 right, 1 left, 2 down, 3 up)
+ * and arriving going right, with nothing in the way: never more than the fewest around what is.
+ */
+const bendsTo = (move: number, dx: number, dy: number): number => {
+    if (move === 0) return dy === 0 && dx >= 0 ? 0 : dx > 0 ? 2 : 4;
+    if (move === 1) return dy === 0 ? 4 : 2;
+    return dx > 0 && (move === 2 ? dy >= 0 : dy <= 0) ? 1 : 3;
 };
 
 /**
@@ -175,48 +204,59 @@ const upper = (values: readonly number[], value: number): number => {
     return low;
 };
 
-/** A binary heap of states by priority, the least first, reusing its memory from one search to the next. */
+/**
+ * A binary heap of states by priority, the least first, and of equal priority the least `tie`, reusing its memory from
+ * one search to the next.
+ */
 const createHeap = () => {
-    let priorities = new Float64Array(1024), states = new Int32Array(1024), size = 0;
+    let priorities = new Float64Array(1024), ties = new Float64Array(1024), states = new Int32Array(1024), size = 0;
+    const earlier = (at: number, priority: number, tie: number): boolean => priorities[at] < priority || (priorities[at] === priority && ties[at] <= tie);
+    const move = (to: number, from: number): void => {
+        priorities[to] = priorities[from];
+        ties[to] = ties[from];
+        states[to] = states[from];
+    };
     return {
         size: (): number => size,
         clear: (): void => {
             size = 0;
         },
-        push: (priority: number, state: number): void => {
+        push: (priority: number, tie: number, state: number): void => {
             if (size === priorities.length) {
-                const morePriorities = new Float64Array(size * 2), moreStates = new Int32Array(size * 2);
+                const morePriorities = new Float64Array(size * 2), moreTies = new Float64Array(size * 2), moreStates = new Int32Array(size * 2);
                 morePriorities.set(priorities);
+                moreTies.set(ties);
                 moreStates.set(states);
                 priorities = morePriorities;
+                ties = moreTies;
                 states = moreStates;
             }
             let at = size++;
             while (at > 0) {
                 const above = (at - 1) >> 1;
-                if (priorities[above] <= priority) break;
-                priorities[at] = priorities[above];
-                states[at] = states[above];
+                if (earlier(above, priority, tie)) break;
+                move(at, above);
                 at = above;
             }
             priorities[at] = priority;
+            ties[at] = tie;
             states[at] = state;
         },
         pop: (): number => {
             const top = states[0];
             size--;
-            const priority = priorities[size], state = states[size];
+            const priority = priorities[size], tie = ties[size], state = states[size];
             let at = 0;
             for (;;) {
                 const left = at * 2 + 1;
                 if (left >= size) break;
-                const least = left + 1 < size && priorities[left + 1] < priorities[left] ? left + 1 : left;
-                if (priorities[least] >= priority) break;
-                priorities[at] = priorities[least];
-                states[at] = states[least];
+                const least = left + 1 < size && !earlier(left, priorities[left + 1], ties[left + 1]) ? left + 1 : left;
+                if (priorities[least] > priority || (priorities[least] === priority && ties[least] >= tie)) break;
+                move(at, least);
                 at = least;
             }
             priorities[at] = priority;
+            ties[at] = tie;
             states[at] = state;
             return top;
         },

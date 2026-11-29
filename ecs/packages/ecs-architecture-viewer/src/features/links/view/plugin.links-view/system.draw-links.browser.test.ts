@@ -1,0 +1,172 @@
+// © 2026 Adobe. MIT License. See /LICENSE for details.
+import "../../../main/view/viewer.css";
+import { describe, expect, inject, it } from "vitest";
+import { type Entity, type Plugin, System, type World } from "@adobe/ecs";
+import type { ArchitectureDocument } from "@adobe/ecs-architecture";
+import { byNodeId } from "../../../../model/index.js";
+import { mapWith } from "../../../../test/maps/view/index.js";
+import type { root } from "../../../../view/index.js";
+import { MapBox, MapFolder } from "../../../map/elements/index.js";
+import { mapModel, toggleFeature, toggleLayer } from "../../../map/model/index.js";
+import { mapView } from "../../../map/view/index.js";
+import { linksView } from "../index.js";
+import { margin } from "./system.draw-links/constant.margin.js";
+import { portSpacing } from "./system.draw-links/constant.port-spacing.js";
+import type { Box } from "./system.draw-links/type.box.js";
+import type { Point } from "./system.draw-links/type.point.js";
+
+const plugins: readonly Plugin<typeof root>[] = [mapModel, mapView, linksView];
+
+/** A stretch of a path, its direction and its length. */
+type Run = { readonly from: Point; readonly to: Point; readonly direction: "right" | "left" | "down" | "up" };
+
+/** A path's runs, each as long as it goes one way. */
+const runsOf = (points: readonly Point[]): Run[] => {
+    const runs: Run[] = [];
+    for (let at = 1; at < points.length; at++) {
+        const from = points[at - 1], to = points[at];
+        if (from === undefined || to === undefined || (from.x === to.x && from.y === to.y)) continue;
+        const direction = to.x > from.x ? "right" : to.x < from.x ? "left" : to.y > from.y ? "down" : "up";
+        const last = runs.at(-1);
+        if (last?.direction === direction) runs[runs.length - 1] = { ...last, to };
+        else runs.push({ from, to, direction });
+    }
+    return runs;
+};
+
+const opposite = { right: "left", left: "right", down: "up", up: "down" } as const;
+
+/** What links go around, and the open modules' borders, which they cross only at a port, as the map shows them. */
+const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[] } => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const boxOf = (element: Element): Box => {
+        const rect = element.getBoundingClientRect();
+        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+    };
+    const obstacles: Box[] = [], walls: Box[] = [];
+    for (const box of document.querySelectorAll("map-box")) {
+        if (box instanceof MapBox && ["components", "resources", "element", "system", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
+    }
+    for (const folder of document.querySelectorAll("map-folder")) {
+        if (!(folder instanceof MapFolder) || !folder.summary.checkVisibility()) continue;
+        obstacles.push(boxOf(folder.summary));
+        if (folder.variant === "module") (folder.open ? walls : obstacles).push(boxOf(folder.open ? folder.firstElementChild ?? folder : folder));
+    }
+    return { obstacles, walls };
+};
+
+/** Whether a straight stretch keeps clear of every obstacle and crosses no wall's border. */
+const clear = (a: Point, b: Point, { obstacles, walls }: ReturnType<typeof layoutOf>): boolean => {
+    const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+    const meets = (box: Box, by: number): boolean => box.left - by < right && left < box.right + by && box.top - by < bottom && top < box.bottom + by;
+    const within = (box: Box): boolean => box.left <= left && right <= box.right && box.top <= top && bottom <= box.bottom;
+    return obstacles.every(box => !meets(box, margin - 1)) && walls.every(box => !meets(box, 0) || within(box));
+};
+
+/** Whether the path `points` takes keeps clear of everything. */
+const clearPath = (points: readonly Point[], layout: ReturnType<typeof layoutOf>): boolean =>
+    points.every((point, at) => at === 0 || clear(points[at - 1] ?? point, point, layout));
+
+/**
+ * The jogs in a link that a shorter path with two bends fewer avoids: a run out one way and, after a run on as before,
+ * one back past where it began, where going straight to where that ends is clear, crossing a wall the jog crosses only
+ * through its left or right side, where a port could be, `portSpacing` from every other.
+ */
+const jogsOf = (points: readonly Point[], layout: ReturnType<typeof layoutOf>, ports: readonly Point[]): Run[][] => {
+    const runs = runsOf(points), jogs: Run[][] = [];
+    for (let at = 1; at + 2 < runs.length; at++) {
+        const before = runs[at - 1], out = runs[at], on = runs[at + 1], back = runs[at + 2];
+        if (before === undefined || out === undefined || on === undefined || back === undefined) continue;
+        if (before.direction !== on.direction || back.direction !== opposite[out.direction]) continue;
+        const length = (run: Run): number => Math.abs(run.to.x - run.from.x) + Math.abs(run.to.y - run.from.y);
+        if (length(back) <= length(out)) continue;
+        const vertical = out.direction === "up" || out.direction === "down";
+        const corner = vertical ? { x: out.from.x, y: back.to.y } : { x: back.to.x, y: out.from.y };
+        const own = [out, on, back].flatMap(run => [run.from, run.to]);
+        const crossed = (wall: Box): boolean => [out, on, back].some(run => !clear(run.from, run.to, { obstacles: [], walls: [wall] }));
+        const through = (a: Point, b: Point, wall: Box): boolean => a.y === b.y && wall.top < a.y && a.y < wall.bottom
+            && ports.every(port => own.some(point => point.x === port.x && point.y === port.y) || (port.x !== wall.left && port.x !== wall.right) || Math.abs(port.y - a.y) >= portSpacing);
+        const shortcut = [out.from, corner, back.to];
+        const fits = shortcut.every((point, index) => {
+            const from = shortcut[index - 1];
+            if (from === undefined) return true;
+            return clear(from, point, { obstacles: layout.obstacles, walls: [] })
+                && layout.walls.every(wall => clear(from, point, { obstacles: [], walls: [wall] }) || (crossed(wall) && through(from, point, wall)));
+        });
+        if (fits) jogs.push([out, on, back]);
+    }
+    return jogs;
+};
+
+/**
+ * Each link's stretches between its ports: from its start to the first, from port to port, and from the last to its
+ * end, each routed on its own.
+ */
+const piecesOf = (): Point[][] => {
+    const layer = document.querySelector("map-links");
+    const ports = new Set((layer?.ports ?? []).map(port => `${port.x},${port.y}`));
+    return (layer?.links ?? []).flatMap(link => {
+        const pieces: Point[][] = [[]];
+        link.points.forEach((point, at) => {
+            pieces.at(-1)?.push(point);
+            if (at > 0 && at < link.points.length - 1 && ports.has(`${point.x},${point.y}`)) pieces.push([point]);
+        });
+        return pieces;
+    });
+};
+
+/** The bends of a path. */
+const bendsOf = (points: readonly Point[]): number => Math.max(0, runsOf(points).length - 1);
+
+/** Whether a path from `from` to `to` right of it with one run down or up between two right is clear. */
+const straightClear = (from: Point, to: Point, layout: ReturnType<typeof layoutOf>): boolean => {
+    if (to.x - from.x < 2 * margin) return false;
+    const lines = [from.x + margin, to.x - margin, ...layout.obstacles.flatMap(box => [box.left - margin, box.right + margin]), ...layout.walls.flatMap(box => [box.left - margin, box.left + margin, box.right - margin, box.right + margin])];
+    return lines.some(x => x >= from.x + margin && x <= to.x - margin && clearPath([from, { x, y: from.y }, { x, y: to.y }, to], layout));
+};
+
+const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNodeId } } }, ({ lookup }) => (id: string): Entity | undefined => lookup.byId(id)?.entity);
+
+/** The views drawn of each app's document: as it loads, and the todo sample's with its view folded and with todos' sub-features expanded. */
+const views: readonly { readonly name: string; readonly app: string; readonly change?: (world: World) => Promise<void> }[] = [
+    { name: "the todo sample", app: "ecs-todo-vanillajs" },
+    { name: "the todo sample, its view folded", app: "ecs-todo-vanillajs", change: async world => void await world.run(toggleLayer, { layer: "view" }) },
+    {
+        name: "the todo sample, todos' sub-features expanded", app: "ecs-todo-vanillajs", change: async world => {
+            const entity = (await world.run(entityOf))("folder:features/todos");
+            if (entity !== undefined) await world.run(toggleFeature, { entity });
+        },
+    },
+    { name: "the particles sample", app: "ecs-particles-webgpu" },
+    { name: "the voxel editor", app: "ecs-voxel-editor" },
+    { name: "the viewer itself", app: "ecs-architecture-viewer" },
+];
+
+describe("drawLinks", () => {
+    for (const view of views) {
+        it(`draws ${view.name}'s links without jogs, each stretch between ports with two bends where nothing's in the way`, async () => {
+            const text = inject("documents")[view.app];
+            if (text === undefined) throw new Error(`No document of ${view.app}.`);
+            // The document `ecs-architecture map --json` wrote.
+            const document: ArchitectureDocument = JSON.parse(text);
+            await using map = await mapWith(document, plugins);
+            await frame();
+            if (view.change !== undefined) {
+                await view.change(map.world);
+                await frame();
+            }
+            const layout = layoutOf();
+            const links = globalThis.document.querySelector("map-links")?.links ?? [];
+            expect(links.length).toBeGreaterThan(0);
+            const ports = globalThis.document.querySelector("map-links")?.ports ?? [];
+            expect(links.flatMap(link => jogsOf(link.points, layout, ports))).toEqual([]);
+            const crooked = piecesOf().filter(piece => {
+                const from = piece[0], to = piece.at(-1);
+                return from !== undefined && to !== undefined && from.y !== to.y && bendsOf(piece) > 2 && straightClear(from, to, layout);
+            });
+            expect(crooked).toEqual([]);
+        });
+    }
+});

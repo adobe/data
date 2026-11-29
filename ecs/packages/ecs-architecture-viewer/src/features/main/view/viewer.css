@@ -104,7 +104,7 @@ svg.links.ports .system, svg.links.ports .connect { color: #d08a2c; }
 svg.links.ports .outside { color: #888; }
 
 map-tip { position: fixed; z-index: 3; max-width: 420px; padding: 5px 8px; border: 1px solid #bbb; border-radius: 4px; background: #fffef8;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); pointer-events: none; white-space: pre-wrap; font: 12px/1.4 system-ui, sans-serif; color: #333; }
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); opacity: 0.88; pointer-events: none; white-space: pre-wrap; font: 12px/1.4 system-ui, sans-serif; color: #333; }
 map-note { position: fixed; z-index: 3; max-width: min(720px, 60vw); max-height: 70vh; overflow: auto; padding: 8px 10px; border: 1px solid #bbb;
     border-radius: 6px; background: #fffef8; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
 map-tip code { display: block; font: 11.5px/1.45 ui-monospace, monospace; color: #222; }

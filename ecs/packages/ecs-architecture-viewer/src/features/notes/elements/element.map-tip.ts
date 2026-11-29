@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
- * `<map-tip>`: a short note beside what the pointer is on: `text`, and under it `code`, shown beside `anchor`, to its
+ * `<map-tip>`: a short note beside the name the pointer rests on: `text`, and under it `code`, shown beside `anchor`, to its
  * right, or to its left where the window ends; hidden while both are empty or it has no anchor, and once the window
  * scrolls, until it's given an anchor again.
  */

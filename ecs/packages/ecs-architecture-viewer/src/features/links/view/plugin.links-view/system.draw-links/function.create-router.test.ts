@@ -28,7 +28,7 @@ const facesRight = (points: readonly Point[]): boolean => {
 };
 
 /** Routes one link from `from` to `to` among `boxes` and `walls`. */
-const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = []): readonly Point[] => createRouter(boxes, walls, [from, to])(from, to);
+const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = []): readonly Point[] => createRouter(boxes, walls, [from, to]).route(from, to);
 
 describe("createRouter", () => {
     it("joins two ends facing each other straight", () => {
@@ -74,5 +74,31 @@ describe("createRouter", () => {
         const points = route({ x: 300, y: 0 }, { x: 220, y: 50 }, [], walls);
         expect(facesRight(points)).toBe(true);
         expect(points.at(-1)).toEqual({ x: 220, y: 50 });
+    });
+
+    it("takes the path of fewest bends, however much longer than one with more", () => {
+        // Two barriers, each with a gap, one low and one high: through them takes six bends; around both, four.
+        const boxes = [
+            { left: 100, right: 140, top: -1000, bottom: 300 }, { left: 100, right: 140, top: 340, bottom: 1000 },
+            { left: 300, right: 340, top: -1000, bottom: -340 }, { left: 300, right: 340, top: -300, bottom: 1000 },
+        ];
+        const corners = cornersOf(route({ x: 0, y: 0 }, { x: 600, y: 0 }, boxes));
+        expect(corners).toHaveLength(6);
+        expect(Math.max(...corners.map(point => Math.abs(point.y)))).toBeGreaterThan(1000);
+    });
+
+    it("of the paths with fewest bends, takes the shortest", () => {
+        // Under or over a box across the way: the nearer side.
+        const box = { left: 100, right: 140, top: -10, bottom: 300 };
+        const corners = cornersOf(route({ x: 0, y: 0 }, { x: 400, y: 0 }, [box]));
+        expect(corners).toEqual([{ x: 0, y: 0 }, { x: 94, y: 0 }, { x: 94, y: -16 }, { x: 146, y: -16 }, { x: 146, y: 0 }, { x: 400, y: 0 }]);
+    });
+
+    it("turns once from its start to the height of its end, with no jog though boxes make lines on the way", () => {
+        const boxes = [{ left: 60, right: 80, top: 200, bottom: 240 }, { left: 260, right: 280, top: -100, bottom: -60 }];
+        expect(cornersOf(route({ x: 0, y: 0 }, { x: 400, y: 120 }, boxes))).toEqual([{ x: 0, y: 0 }, { x: 0, y: 120 }, { x: 400, y: 120 }]);
+        // Kept from turning at once, it turns as soon as it may.
+        const corners = cornersOf(route({ x: 0, y: 0 }, { x: 400, y: 120 }, [{ left: -20, right: 20, top: 10, bottom: 60 }]));
+        expect(corners).toEqual([{ x: 0, y: 0 }, { x: 26, y: 0 }, { x: 26, y: 120 }, { x: 400, y: 120 }]);
     });
 });

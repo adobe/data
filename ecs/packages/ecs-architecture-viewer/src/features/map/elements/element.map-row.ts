@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
  * `<map-row>`: a line of a box, its `parts` side by side, each in the style it names; a part marked `place` is a place
- * of its own. `left` and `right` are its ports, where links join it: `open`, `closed`, drawn faint, or `none`. Its
+ * of its own. A part naming a place, a place of its own or a place's first, is its `label`. `left` and `right` are its ports, where links join it: `open`, `closed`, drawn faint, or `none`. Its
  * `variant` styles it: a `heading`, a `declaration`, an `event`, a `system`, a `listener`, or `text`. Every row but
  * `text` is a place.
  */
@@ -20,11 +20,12 @@ export class MapRow extends HTMLElement {
     set parts(value: readonly MapRowPart[]) {
         this.#parts = value;
         const ports = this.#built();
-        this.#spans = value.map(part => {
+        this.#spans = value.map((part, index) => {
             const span = document.createElement("span");
             span.textContent = part.text;
             if (part.style !== undefined) span.className = part.style;
             if (part.place === true) span.setAttribute("place", "");
+            if (part.place === true || index === 0) span.setAttribute("label", "");
             return span;
         });
         this.replaceChildren(ports.left, ...this.#spans, ports.right);

@@ -7,8 +7,10 @@
  *
  * Anything in it with a `place` attribute is a place: as the pointer enters one it dispatches `map-hover` from it, or
  * from itself as the pointer leaves every place, and a click dispatches `map-pin` from the place clicked, or from
- * itself for a click on none. A trail's button dispatches `map-crumb`. The place last hovered and the last clicked are
- * `hoveredPlace` and `pickedPlace`.
+ * itself for a click on none. An element with a `label` attribute in a place names it: as the pointer rests on one for
+ * `peekDelay` milliseconds it dispatches `map-peek` from its place, at once while one is peeked or was a moment ago,
+ * and from itself as the pointer leaves it. A trail's button dispatches `map-crumb`. The place last hovered, the one
+ * peeked and the last clicked are `hoveredPlace`, `peekedPlace` and `pickedPlace`.
  */
 export class ArchitectureMap extends HTMLElement {
     #parts: Parts | null = null;
@@ -18,9 +20,16 @@ export class ArchitectureMap extends HTMLElement {
     #message = "";
     #hovered: Element | null = null;
     #picked: Element | null = null;
+    #peeked: Element | null = null;
+    #peekTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+    #unpeekedAt = -Infinity;
 
     connectedCallback(): void {
         this.#built();
+    }
+
+    disconnectedCallback(): void {
+        clearTimeout(this.#peekTimer);
     }
 
     get heading(): string {
@@ -103,6 +112,10 @@ export class ArchitectureMap extends HTMLElement {
         return this.#hovered;
     }
 
+    get peekedPlace(): Element | null {
+        return this.#peeked;
+    }
+
     get pickedPlace(): Element | null {
         return this.#picked;
     }
@@ -133,8 +146,14 @@ export class ArchitectureMap extends HTMLElement {
     }
 
     #listen(trail: HTMLElement, layers: HTMLElement): void {
-        this.addEventListener("mouseover", event => this.#hover(placeOf(event.target)));
-        this.addEventListener("mouseleave", () => this.#hover(null));
+        this.addEventListener("mouseover", event => {
+            this.#hover(placeOf(event.target));
+            this.#peek(namedOf(event.target));
+        });
+        this.addEventListener("mouseleave", () => {
+            this.#hover(null);
+            this.#peek(null);
+        });
         this.addEventListener("click", event => {
             if (event.target instanceof Node && (trail.contains(event.target) || layers.contains(event.target))) return;
             this.#picked = placeOf(event.target);
@@ -155,12 +174,37 @@ export class ArchitectureMap extends HTMLElement {
         this.#hovered = place;
         dispatch(place ?? this, "map-hover");
     }
+
+    #peek(place: Element | null): void {
+        clearTimeout(this.#peekTimer);
+        if (place === this.#peeked) return;
+        const show = (): void => {
+            if (place === null) this.#unpeekedAt = performance.now();
+            this.#peeked = place;
+            dispatch(place ?? this, "map-peek");
+        };
+        if (place === null || this.#peeked !== null || performance.now() - this.#unpeekedAt < peekWarm) show();
+        else this.#peekTimer = setTimeout(show, peekDelay);
+    }
 }
 
 /** A layer's toggle: its name, and whether its folders are open. */
 type MapLayer = { readonly name: string; readonly open: boolean };
 
 type Parts = { readonly heading: HTMLElement; readonly trail: HTMLElement; readonly layers: HTMLElement; readonly message: HTMLElement; readonly content: HTMLElement; readonly overlay: HTMLElement };
+
+/** How long the pointer rests on a label before its place is peeked. */
+const peekDelay = 400;
+
+/** How long after a place is no longer peeked another is peeked at once. */
+const peekWarm = 500;
+
+/** The place named by the label an event's target is in, or null. */
+const namedOf = (target: EventTarget | null): Element | null => {
+    const label = target instanceof Element ? target.closest("[label]") : null;
+    const place = label?.closest("[place]") ?? null;
+    return place === label || place === label?.parentElement ? place : null;
+};
 
 /** The place an event's target is in, or null. */
 const placeOf = (target: EventTarget | null): Element | null => target instanceof Element ? target.closest("[place]") : null;
@@ -171,6 +215,7 @@ const dispatch = (target: Element, type: keyof ArchitectureMapEvents): void => {
 
 type ArchitectureMapEvents = {
     readonly "map-hover": CustomEvent<null>;
+    readonly "map-peek": CustomEvent<null>;
     readonly "map-pin": CustomEvent<null>;
     readonly "map-crumb": CustomEvent<null>;
     readonly "layer-toggle": CustomEvent<{ readonly layer: string }>;

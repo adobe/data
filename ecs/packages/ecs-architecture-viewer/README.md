@@ -60,7 +60,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 ## What it shows
 
 - **Types** show as written, without `readonly`. A type named, `System<Range>` or `CustomEvent<Range>`, shows by its
-  name; hovering it shows what it names, `Range = { start: number; end: number }`, in the tip. A listener running a
+  name; resting on the name of what it types shows what it names, `Range = { start: number; end: number }`, in the tip. A listener running a
   system the document doesn't hold shows it by name.
 - **Folders** flow left to right in their order, a feature's layers stacked top to bottom. Groups are dashed and open;
   modules are boxes, open where they show anything of their own, the modules inside them folded away. Only a folder
@@ -83,14 +83,16 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   and dashed. Everything takes its links in on its left and sends them out on its right: data is written on the left
   and read on the right; a system reads, and is run, on the left, and writes on the right; an event leaves on the right;
   a listener hears its event on the left and runs its systems on the right. A link leaves going right and arrives going
-  right. A link between two things in one layer stays inside it. One crossing a layer's border passes through a port
-  on it: an input on its left border, an output on its right, one per thing inside, level with it, and runs outside
-  every layer between. Where a layer is folded, or an end is hidden in it, the end joins the layer's one port on that
+  right. A link takes the fewest bends it can, then the shortest way. A link between two things in one layer stays
+  inside it. One crossing a layer's border passes through a port on it: an input on its left border, an output on its
+  right, one per thing inside, level with it where nothing inside is in the way, else on the line just past what is
+  that its links run on best, and runs outside every layer between. Where a layer is folded, or an end is hidden in it, the end joins the layer's one port on that
   side, level with its heading.
 - **Hovering** anything outlines, with marching dashes, every place showing it or what it's related to: what it refers
   to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
-  outlined too. Its doc comment shows beside it.
+  outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
+  slightly translucent tip that never takes the pointer.
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's in the
   window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
@@ -132,10 +134,13 @@ test/             documents/model, a small document; maps/view, a world showing 
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
   place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and
-  places their ports; `createRouter` routes each segment with A* on a grid of the lines just outside every box and just
-  inside and outside every layer, whose borders are walls: a segment within a layer stays in it, one between layers
-  stays out of them. A segment costs its length and a toll per bend; it leaves going right, up or down, and arrives
-  going right. Its estimate is weighted 2, to find a path far sooner than the cheapest, at most twice its cost.
+  places their ports, a port of a thing with something in its way on the lane, of those `lanesOf` gives, its links take
+  with fewest bends; `createRouter` routes each segment with A* on a grid of the lines just outside every box and
+  just inside and outside every layer, whose borders are walls: a segment within a layer stays in it, one between
+  layers stays out of them. It runs straight out of its end to the line just outside the boxes holding it, `exitOf`,
+  leaves going right, up or down, and arrives going right. It takes the fewest bends, then the shortest: a bend costs
+  more than any path's length, and the estimate, the fewest bends and the distance left with the way straight on
+  checked, never more than the rest costs, so the path found is the cheapest. Each path is found once a drawing.
 
 ## Performance
 
@@ -144,8 +149,8 @@ hover outlines what's related and brings its links forward. Links count every fe
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 56 | 111 | 14 | 0.5 |
-| ecs-particles-webgpu | 24 | 4 | 105 | 4 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 183 | 91 | 0.4 |
+| ecs-todo-vanillajs | 133 | 56 | 97 | 17 | 0.5 |
+| ecs-particles-webgpu | 24 | 4 | 85 | 17 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 250 | 127 | 0.4 |
 
-Routing takes most of the voxel editor's fold.
+Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends.

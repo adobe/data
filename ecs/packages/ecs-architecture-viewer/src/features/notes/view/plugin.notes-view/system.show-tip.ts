@@ -2,21 +2,20 @@
 import { Query, System } from "@adobe/ecs";
 import { node, type MapNode } from "../../../../model/index.js";
 import { surface } from "../../../map/view/index.js";
-import { hovered } from "../../../related/model/index.js";
-import { pinned } from "../../model/index.js";
+import { peeked, pinned } from "../../model/index.js";
 import { tip } from "./resource.tip.js";
 
 /**
- * Shows the hovered node's doc comment beside the place under the pointer, and the object type its type names,
+ * Shows the peeked node's doc comment beside the place whose name the pointer rests on, and the object type its type names,
  * expanded, unless its note is pinned.
  */
 export const showTip: System = System.create({
     readonly: true,
-    resources: { changed: [hovered, pinned, tip], is: [tip, surface] },
+    resources: { changed: [peeked, pinned, tip], is: [tip, surface] },
     lookup: { nodes: { query: Query.create({ with: [node] }) } },
 }, ({ resources, lookup }) => {
-    const shown = resources[tip], over = resources[hovered];
-    const place = resources[surface].hoveredPlace;
+    const shown = resources[tip], over = resources[peeked];
+    const place = resources[surface].peekedPlace;
     const shownNode = over === null || over === resources[pinned] ? undefined : lookup.nodes(over)?.[node];
     shown.text = shownNode?.doc ?? "";
     shown.code = shownNode === undefined ? "" : expansionOf(shownNode);

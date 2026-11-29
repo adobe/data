@@ -1,6 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { FieldSummary, SystemSummary } from './nested.js';
+import type { SystemSummary } from './folders.js';
+import type { Graph } from '../graph.js';
+import { fieldsOf, namedTypeOf, plain } from './types.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
 
@@ -69,7 +71,8 @@ const propertiesUsedIn = (module: Module, node: Node): { readonly get: string[];
 };
 
 /** The system a variable declares, made by a call of `System.create`, `render`, `entered`, `exited` or `changes`; undefined for anything else. */
-export const systemAt = (module: Module, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary | undefined => {
+export const systemAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary | undefined => {
+    const module = graph.moduleOf(file);
     const call = declarator.init;
     if (declarator.id.type !== 'Identifier' || call?.type !== 'CallExpression' || call.callee.type !== 'MemberExpression') return undefined;
     const { object, property } = call.callee;
@@ -78,6 +81,7 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
     const declaration = first?.type === 'ObjectExpression' ? first : undefined;
     const annotation = declarator.id.typeAnnotation?.typeAnnotation;
     const input = annotation?.type === 'TSTypeReference' ? annotation.typeArguments?.params[0] : undefined;
+    const named = input === undefined ? undefined : namedTypeOf(graph, file, input);
     const match = declaration === undefined ? undefined : matchOf(module, declaration);
     const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
     const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
@@ -92,21 +96,15 @@ export const systemAt = (module: Module, file: string, declarator: ESTree.Variab
         source: textOf(module, statement),
         ...(match === undefined ? {} : { query: queryOf(module, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
-        ...(input === undefined ? {} : { input: textOf(module, input) }),
-        ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(module, input.members) } : {}),
+        ...(input === undefined ? {} : { input: plain(textOf(module, input)) }),
+        ...(named === undefined ? {} : { expanded: named.expanded }),
+        ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(graph, file, input.members) } : named === undefined ? {} : { fields: named.fields }),
         ...(used === undefined || keysOf === undefined ? {} : {
             access: { read: [...keysOf(used.read), ...gets], write: [...keysOf(used.write), ...sets], add: keysOf(used.add), remove: keysOf(used.remove) },
         }),
         file,
     };
 };
-
-/** The fields of a type literal's members, each by its type as written, without `readonly`. */
-export const fieldsOf = (module: Module, members: readonly ESTree.TSSignature[]): FieldSummary[] => members.flatMap(member => {
-    if (member.type !== 'TSPropertySignature' || member.typeAnnotation === null) return [];
-    const name = member.key.type === 'Identifier' ? member.key.name : member.key.type === 'Literal' ? String(member.key.value) : undefined;
-    return name === undefined ? [] : [{ name, type: textOf(module, member.typeAnnotation.typeAnnotation), doc: docOf(module, member), line: lineOf(module, member) }];
-});
 
 /** The variable `name` a module declares, exported or not. */
 export const declaratorIn = (module: Module, name: string): ESTree.VariableDeclarator | undefined => {
@@ -120,5 +118,5 @@ export const declaratorIn = (module: Module, name: string): ESTree.VariableDecla
 };
 
 /** The systems a file exports. */
-export const systemsOf = (module: Module, file: string, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary[] =>
-    exportedVariables(module).flatMap(variable => variable.declarations.flatMap(declarator => systemAt(module, file, declarator, accessOf, keysOf, setsOf) ?? []));
+export const systemsOf = (graph: Graph, file: string, accessOf?: AccessOf, keysOf?: KeysOf, setsOf?: ElementAccess): SystemSummary[] =>
+    exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap(declarator => systemAt(graph, file, declarator, accessOf, keysOf, setsOf) ?? []));

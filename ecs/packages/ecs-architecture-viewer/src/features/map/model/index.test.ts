@@ -36,16 +36,21 @@ describe("subtreeOf and outsideOf", () => {
         const model = subtreeOf(nodes, `folder:${app}/model`);
         expect([...model].sort()).toEqual([
             `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `field:${app}/model/system.add-todo.ts#addTodo.label`,
+            `field:${app}/model/system.move-todo.ts#moveTodo.by`, `field:${app}/model/system.move-todo.ts#moveTodo.index`,
             `folder:${app}/model`, `resource:${app}/model/resource.shown.ts#shown`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
+            `system:${app}/model/system.move-todo.ts#moveTodo`,
         ]);
         // A listener outside runs addTodo; renderRows reads label and done.
         expect(outsideOf(nodes, model)).toEqual({
             before: [`listener:${app}/view/plugin.todos-view.ts#todosView.todo-add`],
             after: [`system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`],
         });
-        // The view reads the model's data, writes a row's label, and hears an entry's event.
+        // The view reads the model's data, writes a row's label, and hears an entry's and a row's events.
         expect(outsideOf(nodes, subtreeOf(nodes, `folder:${app}/view`))).toEqual({
-            before: [`component:${app}/model/component.label.ts#label`, `component:${app}/model/component.done.ts#done`, `event:${app}/elements/element.todo-entry.ts#TodoEntry.todo-add`],
+            before: [
+                `component:${app}/model/component.label.ts#label`, `component:${app}/model/component.done.ts#done`,
+                `event:${app}/elements/element.todo-entry.ts#TodoEntry.todo-add`, `event:${app}/elements/element.todo-row.ts#TodoRow.todo-delete`,
+            ],
             after: [`system:${app}/model/system.add-todo.ts#addTodo`, `property:${app}/elements/element.todo-row.ts#TodoRow.label`],
         });
         expect(outsideOf(nodes, subtreeOf(nodes, "folder:."))).toEqual({ before: [], after: [] });

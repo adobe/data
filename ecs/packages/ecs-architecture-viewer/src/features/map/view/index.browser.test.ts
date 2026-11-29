@@ -47,7 +47,7 @@ describe("mapView", () => {
         const columns = [...model.querySelectorAll(".interface > .column")].map(column => [...column.querySelectorAll("map-row")].map(row => row.textContent));
         // countShown reads label and done, so shown, which it writes, is right of them.
         expect(columns).toEqual([
-            ["label : string", "done : boolean"], ["addTodo({ label: string })"],
+            ["label : string", "done : boolean"], ["addTodo({ label: string })", "moveTodo(Move)"],
             ["shown : number"], ["countShown [label, done]"],
         ]);
         expect(model.querySelector("map-box.components")).not.toBe(null);
@@ -63,7 +63,11 @@ describe("mapView", () => {
             "<todo-entry>", "todo-add : CustomEvent<{ label: string }>",
             "<todo-row>", "label : string", "todo-delete : CustomEvent",
         ]);
-        expect(texts("map-box.connect > map-row")).toEqual(["connect", "defines todosElements <todo-entry> <todo-row> ", "todo-add → addTodo({ label })"]);
+        expect(texts("map-box.connect > map-row")).toEqual([
+            "connect", "defines todosElements <todo-entry> <todo-row> ", "todo-add → addTodo({ label })", "todo-delete → deleteTodo",
+        ]);
+        // A system the document doesn't hold shows by its name, not a place.
+        expect(document.querySelector("map-box.connect > map-row:last-child span.muted:not([place])")?.textContent).toBe("deleteTodo");
         expect(texts("map-box.plugin > map-box.system > map-row")).toEqual(["renderRows"]);
         const at = await map.world.run(entityOf);
         const placed = await map.world.run(placesOf) ?? new Map<Entity, readonly Element[]>();

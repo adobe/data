@@ -27,6 +27,10 @@ describe("map-tip", () => {
         expect(parseFloat(tip.style.left)).toBeLessThan(innerWidth - 100);
         tip.text = "";
         expect(tip.hidden).toBe(true);
+        tip.code = "Range = { start: number; end: number }";
+        expect(tip.hidden).toBe(false);
+        expect(tip.querySelector("code")?.textContent).toBe("Range = { start: number; end: number }");
+        expect(tip.querySelector("div")?.hidden).toBe(true);
     });
 
     it("hides as the window scrolls, until given an anchor again", () => {

@@ -14,5 +14,5 @@ export const mapDocumentOf = (document: ArchitectureDocument): MapDocument => ({
 const mapNodeOf = (id: string, each: ArchitectureNode): MapNode => {
     if (each.kind !== "listener") return { id, ...each };
     const { runs, ...rest } = each;
-    return { id, ...rest, calls: runs.map(run => ({ system: run.system, fields: Object.entries(run.fields).map(([field, value]) => ({ field, value })) })) };
+    return { id, ...rest, calls: runs.map(run => ({ system: run.system, ...(run.name === undefined ? {} : { name: run.name }), fields: Object.entries(run.fields).map(([field, value]) => ({ field, value })) })) };
 };

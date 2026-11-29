@@ -1,10 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
- * `<map-tip>`: a short note beside what the pointer is on: `text`, shown beside `anchor`, to its right, or to its left
- * where the window ends; hidden while either is empty, and once the window scrolls, until it's given an anchor again.
+ * `<map-tip>`: a short note beside what the pointer is on: `text`, and under it `code`, shown beside `anchor`, to its
+ * right, or to its left where the window ends; hidden while both are empty or it has no anchor, and once the window
+ * scrolls, until it's given an anchor again.
  */
 export class MapTip extends HTMLElement {
     #text = "";
+    #code = "";
+    #textPart: HTMLElement | null = null;
+    #codePart: HTMLElement | null = null;
     #anchor: DOMRect | null = null;
     readonly #scrolled = (): void => {
         this.hidden = true;
@@ -25,7 +29,28 @@ export class MapTip extends HTMLElement {
 
     set text(value: string) {
         this.#text = value;
-        this.textContent = value;
+        this.#show();
+    }
+
+    get code(): string {
+        return this.#code;
+    }
+
+    set code(value: string) {
+        this.#code = value;
+        this.#show();
+    }
+
+    #show(): void {
+        if (this.#textPart === null || this.#codePart === null) {
+            this.#textPart = document.createElement("div");
+            this.#codePart = document.createElement("code");
+            this.replaceChildren(this.#textPart, this.#codePart);
+        }
+        this.#textPart.textContent = this.#text;
+        this.#textPart.hidden = this.#text === "";
+        this.#codePart.textContent = this.#code;
+        this.#codePart.hidden = this.#code === "";
         this.#place();
     }
 
@@ -40,7 +65,7 @@ export class MapTip extends HTMLElement {
 
     #place(): void {
         const anchor = this.#anchor;
-        this.hidden = anchor === null || this.#text === "";
+        this.hidden = anchor === null || (this.#text === "" && this.#code === "");
         if (anchor === null || this.hidden) return;
         placeBeside(this, anchor);
     }

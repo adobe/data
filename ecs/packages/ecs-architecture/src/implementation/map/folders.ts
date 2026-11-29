@@ -30,8 +30,8 @@ export type Declaration = {
     readonly line: number;
 };
 
-/** A field of an object type literal: a system's input's or an event's detail's, by its type as written, without `readonly`. */
-export type FieldSummary = { readonly name: string; readonly type: string; readonly doc: string; readonly line: number };
+/** A field of an object type: a system's input's or an event's detail's, by its type as written, without `readonly`, and where it's declared. */
+export type FieldSummary = { readonly name: string; readonly optional: boolean; readonly type: string; readonly expanded?: string; readonly doc: string; readonly file: string; readonly line: number };
 
 /** A custom element a module exports: its class, the tag it's defined as, and the properties code may set on it. */
 export type ElementSummary = {
@@ -42,9 +42,9 @@ export type ElementSummary = {
     /** The class's doc comment. */
     readonly doc: string;
     /** Each property other code may get or set, its superclasses' included, by its type as written, with its doc comment. */
-    readonly properties: readonly { readonly name: string; readonly type: string; readonly get: boolean; readonly set: boolean; readonly doc: string; readonly file: string; readonly line: number }[];
+    readonly properties: readonly { readonly name: string; readonly type: string; readonly expanded?: string; readonly get: boolean; readonly set: boolean; readonly doc: string; readonly file: string; readonly line: number }[];
     /** Each event it dispatches, by name, with its type as written, `CustomEvent<Range>`, and its doc comment. */
-    readonly events: readonly { readonly name: string; readonly type: string; readonly fields?: readonly FieldSummary[]; readonly doc: string; readonly file: string; readonly line: number }[];
+    readonly events: readonly { readonly name: string; readonly type: string; readonly expanded?: string; readonly fields?: readonly FieldSummary[]; readonly doc: string; readonly file: string; readonly line: number }[];
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
     readonly line: number;
@@ -108,9 +108,10 @@ export type SystemSummary = {
      * of keys standing for its keys. Left out where the build can't tell.
      */
     readonly access?: { readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[] };
-    /** The type of the input it's run with, as written. */
+    /** The type of the input it's run with, as written, without `readonly`, and its expansion where it names an object type of the app. */
     readonly input?: string;
-    /** The fields of its input, when its type is an object type literal. */
+    readonly expanded?: string;
+    /** The fields of its input, when its type is an object type, written in place or named. */
     readonly fields?: readonly FieldSummary[];
     /** The file declaring it, by its path in the source folder, and the line it starts on there. */
     readonly file: string;
@@ -140,14 +141,12 @@ export type Folder = {
     readonly folders: readonly Folder[];
 };
 
-/** An application's source as nested folders and the modules they hold. */
-export type ArchitectureMap = { readonly name: string; readonly root: Folder };
-
 /**
- * The map of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path in that
- * folder, posix, to its text; `name` names the root. `accessOf` gives what each system uses, as the build infers it.
+ * An application's source as nested folders and the modules they hold, from its root: `files` is every `.ts` and `.md`
+ * file of its source folder, by its path in that folder, posix, to its text; `name` names the root. `accessOf` gives
+ * what each system uses, as the build infers it.
  */
-export const nestedMapOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureMap> => {
+export const foldersOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<Folder> => {
     const graph = analyze(files, settingsOf(config), await loadParser());
     const keysOf = keysIn(graph);
     const held = new Set<string>(['.']);
@@ -252,7 +251,7 @@ export const nestedMapOf = async (files: Readonly<Record<string, string>>, name:
                 if (element?.type !== 'Identifier') return [];
                 const origin = bindingOrigin(graph, file, element.name);
                 const found = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
-                const system = origin === undefined || found === undefined ? undefined : systemAt(graph.moduleOf(origin.file), origin.file, found, accessOf, keysOf(origin.file), setsOf);
+                const system = origin === undefined || found === undefined ? undefined : systemAt(graph, origin.file, found, accessOf, keysOf(origin.file), setsOf);
                 return system === undefined ? [] : [withMembers(system)];
             });
             const connect = properties.get('connect');
@@ -275,12 +274,12 @@ export const nestedMapOf = async (files: Readonly<Record<string, string>>, name:
             module,
             layer: isLayer(path),
             declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
-            systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph.moduleOf(file), file, accessOf, keysOf(file), setsOf))
+            systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph, file, accessOf, keysOf(file), setsOf))
                 .filter(system => !inPlugins.has(`${system.file}#${system.name}`)).map(withMembers) : [],
             elements: module ? graph.rootFiles(path).flatMap(file => elementsOf(graph, file)) : [],
             plugins,
             folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };
-    return { name, root: folderOf('.') };
+    return folderOf('.');
 };

@@ -42,7 +42,7 @@ describe("the viewer", () => {
         app = createApp(document.body);
         await until(() => document.querySelectorAll("svg.links > g").length > 0);
         expect(document.querySelector("h1")?.textContent).toBe("todos-app");
-        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(10);
+        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(11);
         row("todo-add →")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
         expect(document.querySelectorAll("[related]")).toHaveLength(4);
@@ -56,8 +56,9 @@ describe("the viewer", () => {
         expect([...document.querySelectorAll(".map-crumb")].map(crumb => crumb.textContent)).toEqual(["todos-app", "features", "todos", "view"]);
         expect(document.querySelectorAll("map-box.outside")).toHaveLength(2);
         await settle();
-        // renderRows reads label and done and writes a row's label; todo-add reaches its listener, which runs addTodo.
-        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(5);
+        // renderRows reads label and done and writes a row's label; todo-add and todo-delete reach their listeners, the
+        // first running addTodo.
+        expect(document.querySelectorAll("svg.links:not(.front) > g")).toHaveLength(6);
     });
 
     it("says how to give it a document when it has none", async () => {

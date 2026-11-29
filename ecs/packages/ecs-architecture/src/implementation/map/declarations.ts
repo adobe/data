@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { Declaration } from './nested.js';
+import type { Declaration } from './folders.js';
 import { docOf, exportsOf, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import { declaratorIn } from './systems.js';
 

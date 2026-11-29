@@ -23,8 +23,8 @@ describe("linksView", () => {
     it("draws each system's reads, writes and adds, and each listener's event and runs", async () => {
         await using _map = await mapWith(todosDocument, [mapView, linksView]);
         // addTodo adds label and done; countShown reads them and writes shown; renderRows reads them and writes a row's
-        // label; todo-add reaches its listener, which runs addTodo.
-        expect(kinds()).toEqual(["add", "add", "event", "read", "read", "read", "read", "runs", "write", "write"]);
+        // label; todo-add and todo-delete reach their listeners, the first running addTodo.
+        expect(kinds()).toEqual(["add", "add", "event", "event", "read", "read", "read", "read", "runs", "write", "write"]);
     });
 
     it("joins a link to its ports at 90 degrees, its ends at the ports' outer sides", async () => {

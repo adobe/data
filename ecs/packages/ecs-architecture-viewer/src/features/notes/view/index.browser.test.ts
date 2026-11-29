@@ -19,12 +19,24 @@ describe("notesView", () => {
         done?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
         expect(tip()?.hidden).toBe(false);
-        expect(tip()?.textContent).toBe("Whether a todo is done.");
+        expect(tip()?.querySelector("div")?.textContent).toBe("Whether a todo is done.");
         expect(tip()?.getBoundingClientRect().left).toBeGreaterThan(done?.getBoundingClientRect().right ?? Infinity);
         // A field has no doc comment.
         row("todo-add →")?.partAt(4)?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
         await settle();
         expect(tip()?.hidden).toBe(true);
+    });
+
+    it("shows the object type a named type stands for, expanded, under the doc comment", async () => {
+        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        row("moveTodo")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        await settle();
+        expect(tip()?.hidden).toBe(false);
+        expect(tip()?.querySelector("div")?.textContent).toBe("Moves a todo.");
+        expect(tip()?.querySelector("code")?.textContent).toBe("Move = { index: number; by: number }");
+        row("done :")?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        await settle();
+        expect(tip()?.querySelector("code")?.hidden).toBe(true);
     });
 
     it("pins the node clicked, its file linked to its line, its doc and its code, until a click elsewhere or Escape", async () => {

@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { ConnectSummary } from './nested.js';
+import type { ConnectSummary } from './folders.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';

@@ -3,9 +3,10 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 
 /**
  * A small app's document, one of each kind of node: a todos feature whose model has `label` and `done` and `addTodo`,
- * which reads nothing and adds both; whose elements have `<todo-entry>`, dispatching `todo-add` with a `label`, and
- * `<todo-row>`, its `label` settable; and whose view's plugin renders rows and listens for `todo-add`, running
- * `addTodo` with the event's label. A test feature holds nothing the app's links reach.
+ * which reads nothing and adds both, and `moveTodo`, its input a named type, `Move`; whose elements have
+ * `<todo-entry>`, dispatching `todo-add` with a `label`, and `<todo-row>`, its `label` settable; and whose view's plugin
+ * renders rows and listens for `todo-add`, running `addTodo` with the event's label, and for `todo-delete`, running a
+ * system the document doesn't hold. A test feature holds nothing the app's links reach.
  */
 export const todosDocument: ArchitectureDocument = {
     format: 1,
@@ -45,6 +46,21 @@ export const todosDocument: ArchitectureDocument = {
         "field:features/todos/model/system.add-todo.ts#addTodo.label": {
             kind: "field", name: "label", parent: "system:features/todos/model/system.add-todo.ts#addTodo", type: "string",
             file: "features/todos/model/system.add-todo.ts", line: 6,
+        },
+        "system:features/todos/model/system.move-todo.ts#moveTodo": {
+            kind: "system", name: "moveTodo", parent: "folder:features/todos/model", runs: "system",
+            doc: "Moves a todo.", source: "export const moveTodo: System<Move> = System.create({}, () => {});",
+            file: "features/todos/model/system.move-todo.ts", line: 8, inputType: "Move", expanded: "{ index: number; by: number }",
+            input: ["field:features/todos/model/system.move-todo.ts#moveTodo.index", "field:features/todos/model/system.move-todo.ts#moveTodo.by"],
+            reads: [], writes: [], adds: [], removes: [],
+        },
+        "field:features/todos/model/system.move-todo.ts#moveTodo.index": {
+            kind: "field", name: "index", parent: "system:features/todos/model/system.move-todo.ts#moveTodo", type: "number",
+            file: "features/todos/model/type.move.ts", line: 3,
+        },
+        "field:features/todos/model/system.move-todo.ts#moveTodo.by": {
+            kind: "field", name: "by", parent: "system:features/todos/model/system.move-todo.ts#moveTodo", type: "number",
+            file: "features/todos/model/type.move.ts", line: 4,
         },
         "system:features/todos/model/system.count-shown.ts#countShown": {
             kind: "system", name: "countShown", parent: "folder:features/todos/model", runs: "system",
@@ -111,6 +127,13 @@ export const todosDocument: ArchitectureDocument = {
             }],
             source: "on(page, \"todo-add\", event => void world.run(addTodo, { label: event.detail.label }))",
             file: "features/todos/view/plugin.todos-view.ts", line: 12,
+        },
+        "listener:features/todos/view/plugin.todos-view.ts#todosView.todo-delete": {
+            kind: "listener", name: "todo-delete", parent: "connect:features/todos/view/plugin.todos-view.ts#todosView", event: "todo-delete",
+            events: ["event:features/todos/elements/element.todo-row.ts#TodoRow.todo-delete"],
+            runs: [{ system: "system:features/todos/view/plugin.todos-view.ts#deleteTodo", name: "deleteTodo", fields: {} }],
+            source: "on(page, \"todo-delete\", event => void world.run(deleteTodo))",
+            file: "features/todos/view/plugin.todos-view.ts", line: 13,
         },
     },
 };

@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import type { ElementSummary } from './nested.js';
+import type { ElementSummary } from './folders.js';
 import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
-import { fieldsOf } from './systems.js';
-import { docOf, lineOf, statementOf, textOf, walk, type Module } from '../syntax.js';
+import { fieldsOf, typeOf, namedTypeOf, type NamedType } from './types.js';
+import { docOf, lineOf, statementOf, walk, type Module } from '../syntax.js';
 
 type Property = ElementSummary['properties'][number];
 
@@ -32,10 +32,11 @@ const propertiesOf = (graph: Graph, file: string, name: string, seen = new Set<s
     const properties = new Map<string, Property>();
     for (const property of inherited === undefined ? [] : propertiesOf(graph, inherited.file, inherited.name, seen)) properties.set(property.name, property);
     /** Adds to a property what a member says of it, its own accessors joined. */
-    const add = (member: ESTree.ClassElement, name: string, type: string, get: boolean, set: boolean, own: boolean): void => {
+    const add = (member: ESTree.ClassElement, name: string, type: ESTree.TSType | undefined, get: boolean, set: boolean, own: boolean): void => {
         const before = own ? properties.get(name) : undefined;
+        const typed = before ?? (type === undefined ? { type: 'unknown' } : typeOf(graph, file, module, type));
         properties.set(name, {
-            name, type: before?.type ?? type, get: get || (before?.get ?? false), set: set || (before?.set ?? false),
+            name, type: typed.type, ...(typed.expanded === undefined ? {} : { expanded: typed.expanded }), get: get || (before?.get ?? false), set: set || (before?.set ?? false),
             doc: before?.doc || docOf(module, member), file, line: before?.line ?? lineOf(module, member),
         });
     };
@@ -47,12 +48,12 @@ const propertiesOf = (graph: Graph, file: string, name: string, seen = new Set<s
                 const parameter = member.value.params[0];
                 return parameter !== undefined && 'typeAnnotation' in parameter ? parameter.typeAnnotation : null;
             })();
-            add(member, member.key.name, annotation ? textOf(module, annotation.typeAnnotation) : 'unknown', member.kind === 'get', member.kind === 'set', accessors.has(member.key.name));
+            add(member, member.key.name, annotation?.typeAnnotation, member.kind === 'get', member.kind === 'set', accessors.has(member.key.name));
             accessors.add(member.key.name);
         }
         else if (member.type === 'PropertyDefinition' && !member.static && member.key.type === 'Identifier'
             && member.accessibility !== 'private' && member.accessibility !== 'protected') {
-            add(member, member.key.name, member.typeAnnotation ? textOf(module, member.typeAnnotation.typeAnnotation) : 'unknown', true, !member.readonly, false);
+            add(member, member.key.name, member.typeAnnotation?.typeAnnotation, true, !member.readonly, false);
         }
     }
     return [...properties.values()];
@@ -75,16 +76,22 @@ const tagsIn = (module: Module): Map<string, string> => {
 type Event = ElementSummary['events'][number];
 
 /** The events a module adds to `HTMLElementEventMap`: its own members, and those of the event maps it extends there. */
-const eventsIn = (module: Module, file: string): Event[] => {
+const eventsIn = (graph: Graph, module: Module, file: string): Event[] => {
     const events: Event[] = [];
     const add = (members: readonly ESTree.TSSignature[]): void => {
         for (const member of members) {
             if (member.type !== 'TSPropertySignature' || member.key.type !== 'Literal' || typeof member.key.value !== 'string' || member.typeAnnotation === null) continue;
             const type = member.typeAnnotation.typeAnnotation;
-            const fields = detailOf(type);
-            events.push({ name: member.key.value, type: textOf(module, type), ...(fields === undefined ? {} : { fields: fieldsOf(module, fields) }), doc: docOf(module, member), file, line: lineOf(module, member) });
+            const detail = detailOf(type);
+            const fields = detail?.type === 'TSTypeLiteral' ? fieldsOf(graph, file, detail.members) : named(detail)?.fields;
+            const expanded = named(detail)?.expanded;
+            events.push({
+                name: member.key.value, type: typeOf(graph, file, module, type).type, ...(expanded === undefined ? {} : { expanded }),
+                ...(fields === undefined ? {} : { fields }), doc: docOf(module, member), file, line: lineOf(module, member),
+            });
         }
     };
+    const named = (detail: ESTree.TSType | undefined): NamedType | undefined => detail === undefined ? undefined : namedTypeOf(graph, file, detail);
     /** The members of the type literal a type alias or interface of the module named `name` declares. */
     const membersOf = (name: string): readonly ESTree.TSSignature[] => {
         let found: readonly ESTree.TSSignature[] = [];
@@ -94,16 +101,9 @@ const eventsIn = (module: Module, file: string): Event[] => {
         });
         return found;
     };
-    /** The members of a `CustomEvent<T>`'s detail, when `T` is a type literal or names a type alias of one in the module. */
-    const detailOf = (type: ESTree.TSType): readonly ESTree.TSSignature[] | undefined => {
-        const detail = type.type === 'TSTypeReference' && type.typeName.type === 'Identifier' && type.typeName.name === 'CustomEvent' ? type.typeArguments?.params[0] : undefined;
-        if (detail?.type === 'TSTypeLiteral') return detail.members;
-        if (detail?.type !== 'TSTypeReference' || detail.typeName.type !== 'Identifier') return undefined;
-        const name = detail.typeName.name;
-        let found: readonly ESTree.TSSignature[] | undefined;
-        walk(module, node => { if (node.type === 'TSTypeAliasDeclaration' && node.id.name === name && node.typeAnnotation.type === 'TSTypeLiteral') found = node.typeAnnotation.members; });
-        return found;
-    };
+    /** The detail type of a `CustomEvent<T>`. */
+    const detailOf = (type: ESTree.TSType): ESTree.TSType | undefined =>
+        type.type === 'TSTypeReference' && type.typeName.type === 'Identifier' && type.typeName.name === 'CustomEvent' ? type.typeArguments?.params[0] : undefined;
     walk(module, node => {
         if (node.type !== 'TSInterfaceDeclaration' || node.id.name !== 'HTMLElementEventMap') return;
         add(node.body.body);
@@ -125,7 +125,7 @@ export const elementsOf = (graph: Graph, file: string): ElementSummary[] => {
         seen.add(classFile);
         const declaration = classIn(graph.moduleOf(classFile), name);
         const inherited = declaration?.superClass?.type === 'Identifier' ? bindingOrigin(graph, classFile, declaration.superClass.name) : undefined;
-        const own = eventsIn(graph.moduleOf(classFile), classFile);
+        const own = eventsIn(graph, graph.moduleOf(classFile), classFile);
         const names = new Set(own.map(event => event.name));
         return [...(inherited === undefined ? [] : eventsOf(inherited.file, inherited.name, seen).filter(event => !names.has(event.name))), ...own];
     };

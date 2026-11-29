@@ -19,12 +19,15 @@ export type MapNode = {
     readonly order?: number;
     /** A component's, resource's, property's, event's or field's type, as written. */
     readonly type?: string;
+    /** The object type a property's, field's or system's input type names, an event's detail names, expanded. */
+    readonly expanded?: string;
     /** What other modules may do with a component or resource. */
     readonly public?: boolean | "read" | "write";
     /** A system's: how it runs, what its query matches, its group's members and input's fields, and what it uses. */
     readonly runs?: string;
     readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: boolean };
     readonly group?: readonly string[];
+    readonly inputType?: string;
     readonly input?: readonly string[];
     readonly reads?: readonly string[];
     readonly writes?: readonly string[];
@@ -43,8 +46,11 @@ export type MapNode = {
     readonly connects?: readonly string[];
     /** An elements constant's elements. */
     readonly tags?: readonly string[];
-    /** A listener's event's name, the events of that name, and the systems it runs, each with the values of its input's fields. */
+    /**
+     * A listener's event's name, the events of that name, and the systems it runs, each with the values of its input's
+     * fields, and its name where the document doesn't hold it.
+     */
     readonly event?: string;
     readonly events?: readonly string[];
-    readonly calls?: readonly { readonly system: string; readonly fields: readonly { readonly field: string; readonly value: string }[] }[];
+    readonly calls?: readonly { readonly system: string; readonly name?: string; readonly fields: readonly { readonly field: string; readonly value: string }[] }[];
 };

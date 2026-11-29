@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Config } from './config.js';
 import type { AccessOf } from './implementation/map/access.js';
-import { nestedMapOf, type ElementSummary, type FieldSummary, type Folder, type PluginSummary, type SystemSummary } from './implementation/map/nested.js';
+import { foldersOf, type ElementSummary, type FieldSummary, type Folder, type PluginSummary, type SystemSummary } from './implementation/map/folders.js';
 import { dirname } from './implementation/path.js';
 
 /**
@@ -53,7 +53,10 @@ export type SystemNode = Common & {
     readonly query?: SystemSummary['query'];
     /** A group's systems that resolve. */
     readonly group?: readonly NodeId[];
-    /** The fields of its input, when its type is an object type literal. */
+    /** Its input's type as written, without `readonly`, and its expansion where it names an object type of the app. */
+    readonly inputType?: string;
+    readonly expanded?: string;
+    /** The fields of its input, when its type is an object type, written in place or named. */
     readonly input?: readonly NodeId[];
     /** The components, resources and element properties its body reads, writes, adds and removes, as the build infers it. */
     readonly reads?: readonly NodeId[];
@@ -71,20 +74,21 @@ export type ElementNode = Common & {
 };
 
 /** A property of an element other code may get or set, its superclasses' included. */
-export type PropertyNode = Common & { readonly kind: 'property'; readonly type: string; readonly get: boolean; readonly set: boolean };
+export type PropertyNode = Common & { readonly kind: 'property'; readonly type: string; readonly expanded?: string; readonly get: boolean; readonly set: boolean };
 
 /** An event an element dispatches. */
 export type EventNode = Common & {
     readonly kind: 'event';
     readonly eventName: string;
-    /** Its type as written: `CustomEvent<Range>`. */
+    /** Its type as written, without `readonly`: `CustomEvent<Range>`; and its detail's expansion where that names an object type of the app. */
     readonly type: string;
-    /** The fields of its detail, when that's an object type. */
+    readonly expanded?: string;
+    /** The fields of its detail, when that's an object type, written in place or named. */
     readonly fields?: readonly NodeId[];
 };
 
-/** A field of a system's input or an event's detail, by its type as written, without `readonly`. */
-export type FieldNode = Common & { readonly kind: 'field'; readonly type: string };
+/** A field of a system's input or an event's detail, by its type as written, without `readonly`, and its expansion where it names an object type of the app. */
+export type FieldNode = Common & { readonly kind: 'field'; readonly type: string; readonly expanded?: string };
 
 /** A plugin a module exports; its systems and `connect` name it as their parent. */
 export type PluginNode = Common & { readonly kind: 'plugin' };
@@ -97,14 +101,15 @@ export type DefinitionsNode = Common & { readonly kind: 'definitions'; readonly 
 
 /**
  * An event a `connect` listens for and the systems its handler runs: each with its input's fields, by field id where
- * the system's input resolves, else name, to the event's detail field id it's given, else the value as written.
+ * the system's input resolves, else name, to the event's detail field id it's given, else the value as written; and
+ * its name, where the system isn't a node.
  */
 export type ListenerNode = Common & {
     readonly kind: 'listener';
     readonly event: string;
     /** The events of that name elements dispatch. */
     readonly events: readonly NodeId[];
-    readonly runs: readonly { readonly system: NodeId; readonly fields: Readonly<Record<string, string>> }[];
+    readonly runs: readonly { readonly system: NodeId; readonly name?: string; readonly fields: Readonly<Record<string, string>> }[];
 };
 
 export type ArchitectureNode =
@@ -127,9 +132,9 @@ export type ArchitectureDocument = {
  * infers it.
  */
 export const architectureOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureDocument> =>
-    documentOf(await nestedMapOf(files, name, config, accessOf).then(map => map.root), name);
+    documentOf(await foldersOf(files, name, config, accessOf), name);
 
-/** The flat document of the nested map's folders. */
+/** The flat document of an application's folders, from its root. */
 const documentOf = (root: Folder, name: string): ArchitectureDocument => {
     const nodes: Record<NodeId, ArchitectureNode> = {};
     const folders: Folder[] = [];
@@ -153,22 +158,24 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
             if (folderIds.has(`folder:${dir}`) || dir === '.') return `folder:${dir}`;
         }
     };
-    const fieldNodes = (owner: string, fields: readonly FieldSummary[] | undefined, file: string, parent: NodeId): NodeId[] => (fields ?? []).map(field => {
+    const fieldNodes = (owner: string, fields: readonly FieldSummary[] | undefined, parent: NodeId): NodeId[] => (fields ?? []).map(field => {
         const id = `field:${owner}.${field.name}`;
-        nodes[id] = { kind: 'field', name: field.name, parent, type: field.type, doc: field.doc, file, line: field.line };
+        nodes[id] = { kind: 'field', name: field.name, parent, type: field.type, ...(field.expanded === undefined ? {} : { expanded: field.expanded }), doc: field.doc, file: field.file, line: field.line };
         return id;
     });
     /** Each system's input fields by name, by system id. */
     const inputs = new Map<NodeId, ReadonlyMap<string, NodeId>>();
     const addSystem = (system: SystemSummary, parent: NodeId): void => {
         const key = `${system.file}#${system.name}`, id = `system:${key}`;
-        const input = system.fields === undefined ? undefined : fieldNodes(key, system.fields, system.file, id);
+        const input = system.fields === undefined ? undefined : fieldNodes(key, system.fields, id);
         if (system.fields !== undefined) inputs.set(id, new Map(system.fields.map(field => [field.name, `field:${key}.${field.name}`])));
         const access = system.access;
         nodes[id] = {
             kind: 'system', name: system.name, parent, runs: system.runs, doc: system.doc, source: system.source, file: system.file, line: system.line,
             ...(system.query === undefined ? {} : { query: system.query }),
             ...(system.members === undefined ? {} : { group: system.members.map(member => `system:${member}`) }),
+            ...(system.input === undefined ? {} : { inputType: system.input }),
+            ...(system.expanded === undefined ? {} : { expanded: system.expanded }),
             ...(input === undefined ? {} : { input }),
             ...(access === undefined ? {} : {
                 reads: access.read.flatMap(referenceOf), writes: access.write.flatMap(referenceOf), adds: access.add.flatMap(referenceOf), removes: access.remove.flatMap(referenceOf),
@@ -183,12 +190,12 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
             ...(element.extends !== undefined && elementIds.has(element.extends) ? { extends: `element:${element.extends}` } : {}),
         };
         for (const property of element.properties) {
-            nodes[`property:${key}.${property.name}`] = { kind: 'property', name: property.name, parent: id, type: property.type, get: property.get, set: property.set, doc: property.doc, file: property.file, line: property.line };
+            nodes[`property:${key}.${property.name}`] = { kind: 'property', name: property.name, parent: id, type: property.type, ...(property.expanded === undefined ? {} : { expanded: property.expanded }), get: property.get, set: property.set, doc: property.doc, file: property.file, line: property.line };
         }
         for (const event of element.events) {
             const eventId = `event:${key}.${event.name}`;
-            const fields = event.fields === undefined ? undefined : fieldNodes(`${key}.${event.name}`, event.fields, event.file, eventId);
-            nodes[eventId] = { kind: 'event', name: event.name, eventName: event.name, parent: id, type: event.type, ...(fields === undefined ? {} : { fields }), doc: event.doc, file: event.file, line: event.line };
+            const fields = event.fields === undefined ? undefined : fieldNodes(`${key}.${event.name}`, event.fields, eventId);
+            nodes[eventId] = { kind: 'event', name: event.name, eventName: event.name, parent: id, type: event.type, ...(event.expanded === undefined ? {} : { expanded: event.expanded }), ...(fields === undefined ? {} : { fields }), doc: event.doc, file: event.file, line: event.line };
         }
     };
     const addPlugin = (plugin: PluginSummary, parent: NodeId): void => {
@@ -231,6 +238,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
                     const input = inputs.get(system);
                     return {
                         system,
+                        ...(nodes[system] === undefined ? { name: run.name } : {}),
                         fields: Object.fromEntries(run.fields.map(field => [
                             input?.get(field.name) ?? field.name,
                             (field.detail === undefined ? undefined : details.get(field.detail)) ?? field.value,

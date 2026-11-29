@@ -8,14 +8,16 @@ import type { Drawing } from "./type.drawing.js";
 import type { RowPart } from "./type.row-part.js";
 
 /**
- * A system in its own box: its name, its input's fields, what its query matches and a group's members. What it reads
+ * A system in its own box: its name, its input, a named type by its name, else its fields, what its query matches and a
+ * group's members. What it reads
  * joins it on the left; what it writes, adds and removes leaves it on the right.
  */
 export const drawSystem = (drawing: Drawing, system: MapNode): MapBox => {
     const box = document.createElement("map-box");
     box.variant = "system";
     const fields = (system.input ?? []).flatMap(id => drawing.byId.get(id) ?? []);
-    const input = fields.length === 0 ? [] : [
+    const named = system.inputType !== undefined && !system.inputType.startsWith("{");
+    const input = named ? [part("(", "input"), part(system.inputType ?? "", "type"), part(")", "input")] : fields.length === 0 ? [] : [
         part("({ ", "input"),
         ...separated(fields.map(field => [part(field.name, "input", field.id), part(`: ${plain(field.type ?? "")}`, "input")]), part("; ", "input")),
         part(" })", "input"),

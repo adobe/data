@@ -136,7 +136,7 @@ describe('architectureOf', () => {
         expect(document.nodes[`property:${base}.count`]?.doc).toBe('Rows shown.');
         expect(factsOf(document, `property:${todo}.range`)).toEqual({ kind: 'property', name: 'range', parent: `element:${todo}`, type: 'number', get: true, set: false });
         expect(factsOf(document, `event:${base}.list-range`)).toEqual({ kind: 'event', name: 'list-range', eventName: 'list-range', parent: `element:${base}`, type: 'CustomEvent<number>' });
-        expect(factsOf(document, `event:${todo}.todo-add`)).toEqual({ kind: 'event', name: 'todo-add', eventName: 'todo-add', parent: `element:${todo}`, type: 'CustomEvent<Added>', fields: [`field:${todo}.todo-add.label`] });
+        expect(factsOf(document, `event:${todo}.todo-add`)).toEqual({ kind: 'event', name: 'todo-add', eventName: 'todo-add', parent: `element:${todo}`, type: 'CustomEvent<Added>', expanded: '{ label: string }', fields: [`field:${todo}.todo-add.label`] });
         expect(factsOf(document, `field:${todo}.todo-clear.all`)).toEqual({ kind: 'field', name: 'all', parent: `event:${todo}.todo-clear`, type: 'boolean' });
         expect(factsOf(document, `plugin:${view}`)).toEqual({ kind: 'plugin', name: 'listView', parent: 'folder:view' });
         expect(factsOf(document, 'system:view/plugin.list-view.ts#draw')).toMatchObject({
@@ -155,5 +155,54 @@ describe('architectureOf', () => {
         });
         const dangling = Object.entries(document.nodes).filter(([, node]) => node.parent !== undefined && document.nodes[node.parent] === undefined);
         expect(dangling).toEqual([]);
+    });
+
+    it('shows a named type as written and its expansion, through aliases, interfaces and imports, its fields as nodes', async () => {
+        const document = await architectureOf({
+            'model/index.ts': "export * from './system.select.js';\n",
+            'model/types.ts': [
+                'export interface Range { readonly start: number; readonly end?: number }',
+                'export type Span = Range;',
+                'export type Box = { readonly range: Range };',
+            ].join('\n'),
+            'model/system.select.ts': [
+                "import { System } from '@adobe/ecs';",
+                "import type { Span, Box } from './types.js';",
+                'type Local = { readonly at: number };',
+                'export const select: System<Span> = System.create({}, () => {});',
+                'export const place: System<Local> = System.create({}, () => {});',
+                'export const frame: System<Box> = System.create({}, () => {});',
+                'export const inline: System<{ readonly count: number }> = System.create({}, () => {});',
+                'export const outside: System<Element> = System.create({}, () => {});',
+            ].join('\n'),
+        }, 'app');
+        const at = 'model/system.select.ts';
+        expect(factsOf(document, `system:${at}#select`)).toMatchObject({ inputType: 'Span', expanded: '{ start: number; end?: number }', input: [`field:${at}#select.start`, `field:${at}#select.end`] });
+        expect(document.nodes[`field:${at}#select.start`]).toMatchObject({ type: 'number', file: 'model/types.ts', line: 1 });
+        expect(factsOf(document, `system:${at}#place`)).toMatchObject({ inputType: 'Local', expanded: '{ at: number }' });
+        expect(factsOf(document, `system:${at}#frame`)).toMatchObject({ inputType: 'Box', expanded: '{ range: Range }' });
+        expect(factsOf(document, `field:${at}#frame.range`)).toMatchObject({ type: 'Range', expanded: '{ start: number; end?: number }' });
+        const inline = factsOf(document, `system:${at}#inline`);
+        expect(inline).toMatchObject({ inputType: '{ count: number }', input: [`field:${at}#inline.count`] });
+        expect(inline).not.toHaveProperty('expanded');
+        expect(factsOf(document, `system:${at}#outside`)).toMatchObject({ inputType: 'Element' });
+        expect(factsOf(document, `system:${at}#outside`)).not.toHaveProperty('input');
+    });
+
+    it('names a listener\'s run whose system isn\'t a node', async () => {
+        const document = await architectureOf({
+            'view/index.ts': "export * from './plugin.page-view.js';\n",
+            'view/plugin.page-view.ts': [
+                "import { System } from '@adobe/ecs';",
+                'const hidden = System.create(() => {});',
+                'export const pageView = { systems: [], connect: (world: { run: (system: System) => void }) => {',
+                '    on(document, "page-open", () => world.run(hidden));',
+                '} };',
+                'declare const on: (target: unknown, type: string, handler: () => void) => void;',
+            ].join('\n'),
+        }, 'app');
+        expect(factsOf(document, 'listener:view/plugin.page-view.ts#pageView.page-open')).toMatchObject({
+            runs: [{ system: 'system:view/plugin.page-view.ts#hidden', name: 'hidden', fields: {} }],
+        });
     });
 });

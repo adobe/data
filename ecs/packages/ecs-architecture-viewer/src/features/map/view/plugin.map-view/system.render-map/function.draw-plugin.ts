@@ -54,7 +54,7 @@ const drawConnect = (drawing: Drawing, connect: MapNode): MapBox => {
             });
             return [
                 ...index === 0 ? [] : [part(", ")],
-                system === undefined ? part(call.system, "name") : part(system.name, "name", system.id),
+                system === undefined ? part(call.system.slice(call.system.lastIndexOf("#") + 1), "name") : part(system.name, "name", system.id),
                 ...fields.length === 0 ? [] : [part("({ ", "input"), ...fields, part(" })", "input")],
             ];
         });

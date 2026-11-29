@@ -15,13 +15,10 @@ export const mapView: Plugin<typeof root> = {
     systems: [findSurface, renderMap],
     connect: (world, { [root]: page }) => {
         define(mapElements);
-        const changed = (): void => void world.run(relayout);
-        addEventListener("resize", changed);
         return all(
             on(page, "folder-focus", event => void world.run(focusFolder, { entity: entityOf(event) })),
             on(page, "map-crumb", event => void world.run(focusFolder, { entity: entityOf(event) })),
-            on(page, "folder-toggle", changed),
-            () => removeEventListener("resize", changed),
+            on(page, "folder-toggle", () => void world.run(relayout)),
         );
     },
 };

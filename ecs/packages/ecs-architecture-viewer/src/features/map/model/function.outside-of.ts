@@ -2,24 +2,26 @@
 import type { MapNode } from "../../../model/index.js";
 
 /**
- * What a folder's links reach outside it, when it's shown alone: of the nodes links join, data, element properties
- * and events, systems and listeners, those outside `inside` that one inside refers to or that refer to one inside, by
- * id, in the order `nodes` lists them.
+ * What a folder's links reach outside it, when it's shown alone, by id, in the order `nodes` lists them: `before` it,
+ * what its links leave, data its systems read, systems writing its data, events its listeners hear and listeners
+ * running its systems; and `after` it, what its links enter, the rest. A node both leaves and enters is before it.
  */
-export const outsideOf = (nodes: readonly MapNode[], inside: ReadonlySet<string>): readonly string[] => {
-    const reached = new Set<string>();
+export const outsideOf = (nodes: readonly MapNode[], inside: ReadonlySet<string>): { readonly before: readonly string[]; readonly after: readonly string[] } => {
+    const before = new Set<string>(), after = new Set<string>();
+    /** Records the outside end of a link from `from` to `to` that has one end inside. */
+    const link = (from: string, to: string): void => {
+        if (inside.has(from) === inside.has(to)) return;
+        if (inside.has(to)) before.add(from);
+        else after.add(to);
+    };
     for (const each of nodes) {
-        const linked = linksOf(each);
-        if (inside.has(each.id)) for (const id of linked) if (!inside.has(id)) reached.add(id);
-        if (!inside.has(each.id) && linked.some(id => inside.has(id))) reached.add(each.id);
+        for (const id of each.reads ?? []) link(id, each.id);
+        for (const id of [...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? []]) link(each.id, id);
+        for (const id of each.events ?? []) link(id, each.id);
+        for (const call of each.calls ?? []) link(each.id, call.system);
     }
-    return nodes.flatMap(each => reached.has(each.id) && linkable.has(each.kind) ? [each.id] : []);
+    return {
+        before: nodes.flatMap(each => before.has(each.id) ? [each.id] : []),
+        after: nodes.flatMap(each => after.has(each.id) && !before.has(each.id) ? [each.id] : []),
+    };
 };
-
-const linkable: ReadonlySet<MapNode["kind"]> = new Set(["component", "resource", "property", "event", "system", "listener"]);
-
-/** The ids a node's links join it to: what a system uses, and a listener's events and systems. */
-const linksOf = (each: MapNode): readonly string[] => [
-    ...each.reads ?? [], ...each.writes ?? [], ...each.adds ?? [], ...each.removes ?? [],
-    ...each.events ?? [], ...(each.calls ?? []).map(call => call.system),
-];

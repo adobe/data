@@ -29,6 +29,7 @@ export class MapFolder extends HTMLElement {
     }
 
     set open(value: boolean) {
+        this.#open = value;
         this.#built().details.open = value;
     }
 
@@ -51,6 +52,8 @@ export class MapFolder extends HTMLElement {
     }
 
     #variant: MapFolderVariant = "group";
+    /** Whether it's open as last set or toggled, so only a user's toggle dispatches `folder-toggle`. */
+    #open = false;
 
     #built(): Parts {
         if (this.#parts !== null) return this.#parts;
@@ -71,7 +74,11 @@ export class MapFolder extends HTMLElement {
             event.preventDefault();
             this.dispatchEvent(new CustomEvent("folder-focus", { detail: null, bubbles: true }));
         });
-        details.addEventListener("toggle", () => this.dispatchEvent(new CustomEvent("folder-toggle", { detail: null, bubbles: true })));
+        details.addEventListener("toggle", () => {
+            if (details.open === this.#open) return;
+            this.#open = details.open;
+            this.dispatchEvent(new CustomEvent("folder-toggle", { detail: null, bubbles: true }));
+        });
         this.#parts = { details, summary, name, focus, body };
         return this.#parts;
     }

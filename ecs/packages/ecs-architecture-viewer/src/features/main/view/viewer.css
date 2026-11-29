@@ -36,7 +36,7 @@ map-box.element { border-color: #8a4fc7; color: #8a4fc7; }
 map-box.system { max-width: 26em; border-color: #d08a2c; color: #d08a2c; padding: 2px 8px; }
 map-box.plugin { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 8px 8px; border: 1px dashed #d08a2c; background: transparent; color: #d08a2c; }
 map-box.connect { border-color: #d08a2c; color: #d08a2c; font-size: 11.5px; }
-map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px 4px 4px; font: 12px/1.5 ui-monospace, monospace; }
+map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px; font: 12px/1.5 ui-monospace, monospace; }
 
 map-row { display: block; position: relative; color: #222; }
 map-row[place] { cursor: pointer; }

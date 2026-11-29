@@ -7,7 +7,8 @@ import type { Drawing } from "./type.drawing.js";
 
 /**
  * The map of `nodes`, in the document's order: the folders the root holds, or, given `focus`, that folder alone, with
- * the stubs of what its links reach outside it on its left. `place` records each place drawn.
+ * the stubs of what its links reach outside it: on its left, what they leave, and on its right, what they enter.
+ * `place` records each place drawn.
  */
 export const drawMap = (nodes: readonly MapNode[], root: string, focus: string | null, place: (element: Element, id: string) => void): readonly Element[] => {
     const byId = new Map(nodes.map(each => [each.id, each]));
@@ -24,11 +25,13 @@ export const drawMap = (nodes: readonly MapNode[], root: string, focus: string |
         const folders = drawFolders(drawing, drawing.childrenOf(root).filter(each => each.kind === "folder"));
         return folders === null ? [] : [folders];
     }
-    const outside = drawOutside(drawing, outsideOf(nodes, subtreeOf(nodes, shown.id)));
+    const outside = outsideOf(nodes, subtreeOf(nodes, shown.id));
+    const before = drawOutside(drawing, outside.before, true), after = drawOutside(drawing, outside.after, false);
     const folders = drawFolders(drawing, [shown]);
     const row = document.createElement("div");
     row.className = "folders";
-    if (outside !== null) row.append(outside);
+    if (before !== null) row.append(before);
     if (folders !== null) row.append(...folders.childNodes);
+    if (after !== null) row.append(after);
     return [row];
 };

@@ -12,6 +12,7 @@ export class MapTip extends HTMLElement {
 
     connectedCallback(): void {
         addEventListener("scroll", this.#scrolled);
+        this.#place();
     }
 
     disconnectedCallback(): void {

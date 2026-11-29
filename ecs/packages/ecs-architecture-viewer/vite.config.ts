@@ -48,11 +48,15 @@ const shell: Plugin = {
 
 /**
  * Serves the dev page, `index.html`, with the sibling packages' documents; builds the viewer into `dist` as
- * `viewer.js` and `viewer.css`, with fixed names, and its page, `index.html`, which loads them and `map.js`.
+ * `viewer.js` and `viewer.css`, with fixed names, and its page, `index.html`, which loads them and `map.js`. The ECS's
+ * worker script, which the viewer never starts, as it runs its world on the page's thread, is `viewer-worker.js`; a
+ * classic script has no `import.meta`, which only starting a worker reads.
  */
 export default defineConfig({
     plugins: [Compiler.plugin(), { name: "architecture-maps", configureServer: maps }, shell],
+    worker: { rolldownOptions: { output: { entryFileNames: "viewer-worker.js" } } },
     build: {
+        rolldownOptions: { transform: { define: { "import.meta": "{}" } } },
         outDir: fileURLToPath(new URL("dist", import.meta.url)),
         emptyOutDir: true,
         cssCodeSplit: false,

@@ -15,6 +15,8 @@ export const mapView: Plugin<typeof root> = {
     systems: [findSurface, renderMap],
     connect: (world, { [root]: page }) => {
         define(mapElements);
+        // What's held is drawn as the page is first laid out, a document or the message saying how to load one.
+        void world.run(relayout);
         return all(
             on(page, "folder-focus", event => void world.run(focusFolder, { entity: entityOf(event) })),
             on(page, "map-crumb", event => void world.run(focusFolder, { entity: entityOf(event) })),

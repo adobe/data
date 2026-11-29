@@ -1,0 +1,62 @@
+// © 2026 Adobe. MIT License. See /LICENSE for details.
+import "../../main/view/viewer.css";
+import { describe, expect, it } from "vitest";
+import { todosDocument } from "../../../test/documents/model/index.js";
+import { mapWith } from "../../../test/maps/view/index.js";
+import { mapView } from "../../map/view/index.js";
+import { relatedView } from "../../related/view/index.js";
+import { notesView } from "./index.js";
+
+const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...document.querySelectorAll("map-row")].find(each => each.textContent?.startsWith(text));
+const settle = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 20));
+const tip = (): HTMLElementTagNameMap["map-tip"] | null => document.querySelector("map-tip");
+const note = (): HTMLElementTagNameMap["map-note"] | null => document.querySelector("map-note");
+
+describe("notesView", () => {
+    it("shows the hovered node's doc comment beside it", async () => {
+        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        const done = row("done :");
+        done?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        await settle();
+        expect(tip()?.hidden).toBe(false);
+        expect(tip()?.textContent).toBe("Whether a todo is done.");
+        expect(tip()?.getBoundingClientRect().left).toBeGreaterThan(done?.getBoundingClientRect().right ?? Infinity);
+        // A field has no doc comment.
+        row("todo-add →")?.partAt(4)?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        await settle();
+        expect(tip()?.hidden).toBe(true);
+    });
+
+    it("pins the node clicked, its file linked to its line, its doc and its code, until a click elsewhere or Escape", async () => {
+        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        expect(note()?.hidden).toBe(true);
+        row("done :")?.click();
+        await settle();
+        expect(note()?.hidden).toBe(false);
+        expect(note()?.querySelector(".file a")?.getAttribute("href")).toBe("vscode://file/work/todos-app/src/features/todos/model/component.done.ts:4");
+        expect(note()?.querySelector(".doc")?.textContent).toBe("Whether a todo is done.");
+        expect(note()?.querySelector("pre")?.textContent).toBe("[done]: { type: boolean };");
+        // A click in the note stays there.
+        note()?.querySelector("pre")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await settle();
+        expect(note()?.hidden).toBe(false);
+        document.querySelector<HTMLElement>(".map-content")?.click();
+        await settle();
+        expect(note()?.hidden).toBe(true);
+        row("<todo-row>")?.click();
+        await settle();
+        expect(note()?.querySelector("pre")?.textContent).toBe("class TodoRow");
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        await settle();
+        expect(note()?.hidden).toBe(true);
+    });
+
+    it("shows a system's note in the window's bottom right corner", async () => {
+        await using _map = await mapWith(todosDocument, [mapView, relatedView, notesView]);
+        row("countShown")?.click();
+        await settle();
+        const box = note()?.getBoundingClientRect();
+        expect(Math.round(box?.right ?? 0)).toBe(innerWidth - 12);
+        expect(Math.round(box?.bottom ?? 0)).toBe(innerHeight - 12);
+    });
+});

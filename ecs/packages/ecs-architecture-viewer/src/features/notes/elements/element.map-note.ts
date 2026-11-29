@@ -13,6 +13,11 @@ export class MapNote extends HTMLElement {
     #corner = false;
     #listening = false;
 
+    connectedCallback(): void {
+        this.#listen();
+        this.#place();
+    }
+
     get note(): Note | null {
         return this.#note;
     }

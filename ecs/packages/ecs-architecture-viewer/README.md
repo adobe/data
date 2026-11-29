@@ -1,0 +1,86 @@
+# @adobe/ecs-architecture-viewer
+
+A viewer for the documents `@adobe/ecs-architecture` writes of an `@adobe/ecs` app: its folders, its components and
+resources, its systems, its custom elements and its plugins, and the links between them. It's an app on `@adobe/ecs`
+itself, following the architecture standard, so `ecs-architecture map` draws it too.
+
+## Using it
+
+`pnpm build` writes `dist/`: `index.html`, `viewer.js`, `viewer.css`, and `viewer-worker.js`, the ECS's worker script,
+which the viewer never starts. Beside them, a `map.js` gives the document:
+
+```js
+globalThis.architectureMap = { "format": 1, "name": "my-app", "root": "folder:.", "nodes": { /* ... */ } };
+```
+
+The page loads both as classic scripts, so it opens from disk. With `?map=<url>` in its address it loads the JSON
+at that url instead.
+
+`pnpm dev` serves the viewer with the todo sample's document, from `../ecs-todo-vanillajs/dist/architecture.json`, as
+its `map.js`; `?map=/maps/<package>.json` loads any sibling package's, such as `?map=/maps/ecs-voxel-editor.json`.
+Write a package's document with `pnpm exec ecs-architecture map --json` in it.
+
+## What it shows
+
+- **Folders** flow left to right in their order, a feature's layers stacked top to bottom. Groups are dashed and open;
+  modules are boxes, open where they show anything of their own, the modules inside them folded away.
+- **A module's interface:** its data in columns as data flows, components over resources, its elements in the first
+  column, and its systems and plugins under what they compute. Rows are `name : type`; a component's or resource's
+  ports are faint where its `public` trait closes them to other modules. An element lists its properties, joined where
+  they may be set and read, and its events. A plugin holds its systems and its `connect`: the elements constants it
+  defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
+- **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes red, an event reaching a
+  listener dotted orange, a listener running a system dashed orange, and a link a `public` trait doesn't allow red
+  and dashed. They stay outside a module until they turn in to a port. An end folded away joins its folder's heading.
+- **Hovering** anything outlines, with marching dashes, every place showing it or what it's related to: what it refers
+  to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
+  are drawn thick, in front; hovering a link brings forward every link stacked there. Its doc comment shows beside it.
+- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's in the
+  window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
+- **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
+  folder`: what they leave on its left, what they enter on its right. The trail above leads back out.
+
+## How it's built
+
+`src/` follows the architecture standard, as `../ecs-todo-vanillajs` does:
+
+```
+model/            the foundation: a document held as entities, one per node
+view/             the foundation of the DOM: the app's root, attach and entityOf, on, all, define
+features/
+    map/          model: focus, columns, what a folder's links reach outside it; elements: <architecture-map>,
+                  <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document
+    links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
+    related/      model: hover and what's related; view: outlining it
+    notes/        model: pin; elements: <map-tip>, <map-note>; view: tips and notes
+    main/view/    the page's entry and createApp
+test/             documents/model, a small document; maps/view, a world showing one
+```
+
+- **The document as entities.** `mapDocumentOf` lists a document's nodes, and `loadDocument` spawns each as an entity:
+  its id (`nodeId`), its facts (`node`), its place in the document (`sequence`), the entity holding it (`parent`, an
+  owner reference) and its `neighbours`, the entities it refers to or that refer to it, and the field a listener gives
+  a system's input and the event field it's given. Indexes find a node by id (`byNodeId`) and list them in order
+  (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `hovered`, `related` and `pinned`.
+- **Systems do the work.** `hover`, `pin` and `focusFolder` are the model's, run by the views' `connect`s from their
+  elements' events. `renderMap` draws the map as the document or focus changes, attaching each place to its node and
+  listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
+  folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
+- **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
+  place under the pointer, `folder-focus`, `folder-toggle` and `map-crumb`.
+- **Routing** (`createRouter`) is A* on a grid of the lines just outside every box and module, with a cost per bend
+  and per unit of length inside a module, dear up or down. Its estimate counts what entering the end's modules costs at
+  least, weighted 2 to find a path far sooner than the cheapest, at most twice its cost.
+
+## Performance
+
+Apple M4 Max, Chromium, the dev server. Load is from navigation to the links drawn; a fold draws every link again; a
+hover outlines what's related and brings its links forward.
+
+| Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
+|---|---:|---:|---:|---:|---:|
+| ecs-todo-vanillajs | 133 | 56 | 131 | 9 | 0.5 |
+| ecs-particles-webgpu | 24 | 4 | 121 | 2 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 319 | 171 | 0.4 |
+
+Of the voxel editor's load, the map is drawn by 129 ms and its links by 319: routing takes most of a fold too.

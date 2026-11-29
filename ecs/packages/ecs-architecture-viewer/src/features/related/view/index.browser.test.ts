@@ -1,0 +1,37 @@
+// © 2026 Adobe. MIT License. See /LICENSE for details.
+import "../../main/view/viewer.css";
+import { describe, expect, it } from "vitest";
+import { todosDocument } from "../../../test/documents/model/index.js";
+import { mapWith } from "../../../test/maps/view/index.js";
+import { mapView } from "../../map/view/index.js";
+import { relatedView } from "./index.js";
+
+/** The text of each outlined place. */
+const outlined = (): string[] => [...document.querySelectorAll("[related]")].map(element => element.textContent ?? "");
+
+/** Moves the pointer onto an element, and waits for what it relates to be outlined. */
+const point = async (element: Element | null | undefined): Promise<void> => {
+    element?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+};
+
+const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...document.querySelectorAll("map-row")].find(each => each.textContent?.startsWith(text));
+
+describe("relatedView", () => {
+    it("outlines every place of what's under the pointer and of what it refers to or what refers to it", async () => {
+        await using _map = await mapWith(todosDocument, [mapView, relatedView]);
+        await point(row("todo-add →")?.querySelector(".event"));
+        expect(outlined()).toEqual(["addTodo({ label: string })", "todo-add : CustomEvent<{ label: string }>", "todo-add → addTodo({ label })", "addTodo"]);
+        // A field a listener gives a system: the system's input field, and the event's field it's given.
+        await point(row("todo-add →")?.partAt(4));
+        expect(outlined()).toEqual(["label", "label", "label"]);
+        await point(row("done :"));
+        expect(outlined()).toEqual(["done : boolean", "addTodo({ label: string })", "countShown [label, done]", "renderRows", "addTodo"]);
+        // An elements constant: the elements it names, wherever they're shown.
+        await point(row("defines")?.partAt(1));
+        expect(outlined()).toEqual(["<todo-entry>", "<todo-row>", "connect", "todosElements", "<todo-entry>", "<todo-row>"]);
+        document.querySelector("architecture-map")?.dispatchEvent(new MouseEvent("mouseleave"));
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(outlined()).toEqual([]);
+    });
+});

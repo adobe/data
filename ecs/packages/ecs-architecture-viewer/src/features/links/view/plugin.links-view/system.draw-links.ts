@@ -155,7 +155,7 @@ export const drawLinks: System = System.create({
                     const target = entityOf(id), end = targetOf(target);
                     const used = target === undefined ? undefined : lookup.nodes(target)?.[node];
                     if (end === null || target === undefined || used === undefined) continue;
-                    const owner = folderOf(used.parent), access = used.public ?? true;
+                    const owner = folderOf(used.parent), access = used.exported === false ? false : used.public ?? true;
                     const outside = owner !== module && !module.startsWith(`${owner}/`);
                     const allowed = access === true || (kind === "read" ? access === "read" : access === "write");
                     const label = `${nameOf(entity)} ${verbs[kind]} ${nameOf(target)}`;

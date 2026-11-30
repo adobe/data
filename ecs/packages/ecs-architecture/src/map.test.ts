@@ -33,12 +33,39 @@ describe('architectureOf', () => {
         expect(factsOf(document, 'folder:.')).toEqual({ kind: 'folder', name: 'app', module: false, layer: false, order: 0 });
         expect(factsOf(document, 'folder:features/thing/model')).toEqual({ kind: 'folder', name: 'model', parent: 'folder:features/thing', module: true, layer: true, order: 0 });
         expect(document.nodes['component:features/thing/model/component.size.ts#size']).toEqual({
-            kind: 'component', name: 'size', parent: 'folder:features/thing/model', type: 'number', public: true,
+            kind: 'component', name: 'size', parent: 'folder:features/thing/model', type: 'number', public: true, exported: true,
             doc: 'How big.', source: '[size]: { type: number };', file: 'features/thing/model/component.size.ts', line: 6,
         });
         expect(factsOf(document, 'resource:features/thing/model/part/resource.count.ts#count'))
-            .toEqual({ kind: 'resource', name: 'count', parent: 'folder:features/thing/model/part', type: '0 | 1', public: 'read' });
+            .toEqual({ kind: 'resource', name: 'count', parent: 'folder:features/thing/model/part', type: '0 | 1', public: 'read', exported: true });
         expect(Object.keys(document.nodes).some(id => id.includes('hidden'))).toBe(false);
+    });
+
+    it('lists the components and resources no module exports that systems use, in the module holding their file', async () => {
+        const accessOf: AccessOf = () => ({ read: ['velocity', 'mass'], write: ['summary'], add: [], remove: [], despawns: false });
+        const document = await architectureOf({
+            'model/index.ts': "export * from './system.move.js';\n",
+            'model/internal/component.velocity.ts': component('velocity', 'number'),
+            'model/internal/component.unused.ts': component('unused', 'number'),
+            'model/plugin.view/resource.summary.ts': "export const summary = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Resources {\n        [summary]: { type: string; default: '' };\n    }\n}\n",
+            'model/system.move.ts': [
+                "import { System } from '@adobe/ecs';",
+                "import { velocity } from './internal/component.velocity.js';",
+                "import { summary } from './plugin.view/resource.summary.js';",
+                'const mass = Symbol();',
+                "declare module '@adobe/ecs' {\n    interface Components {\n        [mass]: { type: number; public: false };\n    }\n}",
+                'export const move = System.create({}, () => { void velocity; void mass; void summary; });',
+            ].join('\n'),
+        }, 'app', undefined, accessOf);
+        expect(factsOf(document, 'component:model/internal/component.velocity.ts#velocity'))
+            .toEqual({ kind: 'component', name: 'velocity', parent: 'folder:model', type: 'number', public: true, exported: false });
+        expect(factsOf(document, 'component:model/system.move.ts#mass')).toMatchObject({ parent: 'folder:model', public: false, exported: false });
+        expect(factsOf(document, 'resource:model/plugin.view/resource.summary.ts#summary')).toMatchObject({ parent: 'folder:model', exported: false });
+        expect(Object.keys(document.nodes).some(id => id.includes('unused'))).toBe(false);
+        expect(factsOf(document, 'system:model/system.move.ts#move')).toMatchObject({
+            reads: ['component:model/internal/component.velocity.ts#velocity', 'component:model/system.move.ts#mass'],
+            writes: ['resource:model/plugin.view/resource.summary.ts#summary'],
+        });
     });
 
     it('lists systems, how each runs, what it matches and uses, its group\'s members and its input\'s fields', async () => {
@@ -289,12 +316,12 @@ describe('architectureOf', () => {
         const at = (file: string, name: string): string => `component:model/component.${file}.ts#${name}`;
         expect(document.nodes['index:model/index.by-done.ts#byDone']).toMatchObject({
             kind: 'index', name: 'byDone', parent: 'folder:model', key: [at('done', 'done'), at('order', 'order')], query: { with: [at('todo', 'todo')], not: [] },
-            sorted: true, unique: false, public: true, doc: 'By done, in order.', line: 6,
+            sorted: true, unique: false, exported: true, doc: 'By done, in order.', line: 6,
         });
         expect(factsOf(document, 'index:model/index.shown.ts#byOrder')).toMatchObject({
-            key: [at('order', 'order')], query: { with: [at('todo', 'todo')], not: [at('hidden', 'hidden')] }, sorted: false, unique: true, public: true,
+            key: [at('order', 'order')], query: { with: [at('todo', 'todo')], not: [at('hidden', 'hidden')] }, sorted: false, unique: true, exported: true,
         });
-        expect(factsOf(document, 'index:view/system.bind.ts#flagged')).toMatchObject({ parent: 'folder:view', key: [at('done', 'done')], public: false });
+        expect(factsOf(document, 'index:view/system.bind.ts#flagged')).toMatchObject({ parent: 'folder:view', key: [at('done', 'done')], exported: false });
         expect(factsOf(document, 'system:view/system.bind.ts#bind')).toMatchObject({
             lookups: [
                 { index: 'index:model/index.by-done.ts#byDone', changed: true },

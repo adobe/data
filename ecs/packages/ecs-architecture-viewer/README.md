@@ -44,8 +44,8 @@ alone adds an entry to the history, so Back leaves it; every other change replac
 `@adobe/ecs-architecture`'s `ArchitectureDocument`, format 1: `name`, `source`, the source folder's path for links to
 an editor, `root`, the root folder's id, and `nodes`, every node by its id, `<kind>:<where>`. Every node has its `kind`,
 `name`, `parent` (but the root), and where the source declares it: `file`, `line`, `doc`, `source`. Its kinds:
-`folder`; `component` and `resource`, with `type` and `public`; `index`, with its `key`, its `query`'s `with` and
-`not`, `sorted`, `unique` and `public`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
+`folder`; `component` and `resource`, with `type`, `public` and `exported`; `index`, with its `key`, its `query`'s `with` and
+`not`, `sorted`, `unique` and `exported`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
 watches it), `group`, `inputType`,
 `input` (its fields) and the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them; `element`, with its `property` and `event`
 nodes; `field`, of a system's input or an event's detail; `plugin`; `connect`, with what it `defines` and `connects`;
@@ -78,7 +78,9 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 - **A module's interface:** its data in columns as data flows, components over resources over indexes, its elements in
   the first column, and its systems and plugins under what they compute. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches, right of what it's built from; a component's or resource's ports are faint where its `public` trait closes them to other modules. An element lists its properties, joined where
+  its key, `sorted` or `unique`, and what its query matches, right of what it's built from; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
+  doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
+  its ports faint. An element lists its properties, joined where
   they may be set and read, and its events. A plugin holds its systems and its `connect`: the elements constants it
   defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
 - **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, what an index is built from

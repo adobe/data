@@ -40,8 +40,10 @@ An app's tests can run both, `agents` with `--check`, so CI fails once the sourc
 resolves to the violations the command reports. `architectureOf(files, name, config?)` takes the same files and resolves to
 the app's `ArchitectureDocument`: flat, `{ format: 1, name, root, nodes }`, every node by an id such as
 `system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
-Its kinds are `folder`, `component`, `resource`, `index` (with the components it's keyed by, in order, those its
-query matches `with` and `not`, whether it's `sorted` and `unique`, and whether it's `public`), `system` (with the
+Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
+files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its
+file), `index` (with the components it's keyed by, in order, those its query matches `with` and `not`, whether it's
+`sorted` and `unique`, and whether it's `exported`), `system` (with the
 indexes its `lookups` look up, each `changed` where it watches them), `element`, `property`, `event`, `field` (a system's input's
 or an event's detail's, written in place or named), `plugin`, `connect`, `definitions` (an elements constant) and
 `listener` (an event a connect handles, with each system it runs and which event field each input field is given).

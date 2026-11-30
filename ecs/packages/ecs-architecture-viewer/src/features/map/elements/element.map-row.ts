@@ -85,7 +85,7 @@ export class MapRow extends HTMLElement {
 type MapRowPart = { readonly text: string; readonly style?: MapRowStyle; readonly place?: boolean };
 
 /** How a part of a row is shown. */
-type MapRowStyle = "name" | "type" | "input" | "match" | "not" | "event" | "muted" | "tag";
+type MapRowStyle = "name" | "type" | "input" | "match" | "not" | "event" | "muted" | "private" | "tag";
 
 /** A port: where links join, drawn faint where what joins it isn't allowed, or none. */
 type MapPort = "open" | "closed" | "none";

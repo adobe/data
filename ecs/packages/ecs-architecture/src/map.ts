@@ -36,19 +36,24 @@ export type FolderNode = Common & {
     readonly order: number;
 };
 
-/** A component or resource a module's public files declare. */
+/**
+ * A component or resource a module declares: one its public files export, or one its internals or a plugin's parts
+ * declare that a system, index or query uses.
+ */
 export type DeclarationNode = Common & {
     readonly kind: 'component' | 'resource';
     /** Its `type`, as written. */
     readonly type: string;
     /** What other modules may do with it, by its `public` trait: read and write it (`true`), only read or write it, or neither. */
     readonly public: boolean | 'read' | 'write';
+    /** Whether its module's public files export it. */
+    readonly exported: boolean;
 };
 
 /**
  * An index a module declares by `Index.create`: the components it's keyed by, in order, and those its query matches
- * with and without. A public one its public files export; the rest are its internals' or a plugin's, found by the
- * systems looking them up.
+ * with and without: one its public files export, or one its internals or a plugin's parts declare, found by the
+ * systems looking it up.
  */
 export type IndexNode = Common & {
     readonly kind: 'index';
@@ -56,7 +61,8 @@ export type IndexNode = Common & {
     readonly query: { readonly with: readonly NodeId[]; readonly not: readonly NodeId[] };
     readonly sorted: boolean;
     readonly unique: boolean;
-    readonly public: boolean;
+    /** Whether its module's public files export it. */
+    readonly exported: boolean;
 };
 
 /** A system a module exports or a plugin adds. */
@@ -190,7 +196,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
         nodes[id] ??= {
             kind: 'index', name: index.name, parent, key: index.key.flatMap(referenceOf),
             query: { with: index.query.with.flatMap(referenceOf), not: index.query.not.flatMap(referenceOf) },
-            sorted: index.sorted, unique: index.unique, public: index.public, doc: index.doc, source: index.source, file: index.file, line: index.line,
+            sorted: index.sorted, unique: index.unique, exported: index.exported, doc: index.doc, source: index.source, file: index.file, line: index.line,
         };
         return id;
     };
@@ -284,7 +290,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
         nodes[id] = { kind: 'folder', name: folder.name, ...(parent === undefined ? {} : { parent }), module: folder.module, layer: folder.layer, order };
         for (const declaration of folder.declarations) {
             nodes[`${declaration.kind}:${declaration.file}#${declaration.name}`] = {
-                kind: declaration.kind, name: declaration.name, parent: id, type: declaration.type, public: declaration.public,
+                kind: declaration.kind, name: declaration.name, parent: id, type: declaration.type, public: declaration.public, exported: declaration.exported,
                 doc: declaration.doc, source: declaration.record, file: declaration.file, line: declaration.line,
             };
         }

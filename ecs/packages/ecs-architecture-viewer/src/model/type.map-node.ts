@@ -21,8 +21,10 @@ export type MapNode = {
     readonly type?: string;
     /** The object type a property's, field's or system's input type names, an event's detail names, expanded. */
     readonly expanded?: string;
-    /** What other modules may do with a component or resource; whether an index is one a module's public files export. */
+    /** What other modules may do with a component or resource, by its `public` trait. */
     readonly public?: boolean | "read" | "write";
+    /** Whether a component's, resource's or index's module exports it from its public files. */
+    readonly exported?: boolean;
     /** An index's: the components it's keyed by, in order, and whether it's sorted and unique. */
     readonly key?: readonly string[];
     readonly sorted?: boolean;

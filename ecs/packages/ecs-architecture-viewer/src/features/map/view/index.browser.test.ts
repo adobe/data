@@ -61,6 +61,18 @@ describe("mapView", () => {
         expect([done?.left, done?.right]).toEqual(["closed", "open"]);
     });
 
+    it("shows data its module doesn't export in its module's data, its name muted and its ports faint", async () => {
+        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        const at = await map.world.run(entityOf);
+        await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
+        await frame();
+        const view = folderNamed("view", 1);
+        expect(view.querySelector("map-box.resources")?.textContent).toBe("summary : string");
+        const summary = view.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.resources > map-row");
+        expect(summary?.querySelector(".private")?.textContent).toBe("summary");
+        expect([summary?.left, summary?.right]).toEqual(["closed", "closed"]);
+    });
+
     it("draws elements, plugins, their connects and listeners, each field in an event or input a place of its own", async () => {
         await using map = await mapWith(todosDocument, [mapModel, mapView]);
         expect(texts("map-box.element > map-row")).toEqual([

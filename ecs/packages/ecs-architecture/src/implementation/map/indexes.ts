@@ -46,7 +46,7 @@ const queryKeysOf = (graph: Graph, file: string, value: Node | undefined): Index
 };
 
 /** The index a variable of `file` declares by `Index.create`; undefined for anything else. */
-export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, isPublic: boolean): IndexSummary | undefined => {
+export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, exported: boolean): IndexSummary | undefined => {
     const module = graph.moduleOf(file);
     const declaration = createdBy(module, declarator.init, 'Index');
     if (declarator.id.type !== 'Identifier' || declaration === undefined) return undefined;
@@ -54,7 +54,7 @@ export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableD
     const statement = statementOf(module, declarator);
     return {
         name: declarator.id.name, key: keysIn(graph)(file)(namesIn(module, propertyOf(declaration, 'key'))),
-        query: queryKeysOf(graph, file, propertyOf(declaration, 'query')), sorted: flag('sorted'), unique: flag('unique'), public: isPublic,
+        query: queryKeysOf(graph, file, propertyOf(declaration, 'query')), sorted: flag('sorted'), unique: flag('unique'), exported,
         doc: docOf(module, statement), source: textOf(module, statement), file, line: lineOf(module, statement),
     };
 };

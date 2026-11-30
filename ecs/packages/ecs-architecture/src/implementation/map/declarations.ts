@@ -43,7 +43,7 @@ export const declarationsOf = (module: Module, file: string, all = false): Decla
             if (name !== undefined && (all || exported.has(name)) && type !== undefined) {
                 const key = declaratorIn(module, name);
                 const doc = key === undefined ? '' : docOf(module, statementOf(module, key));
-                found.push({ kind, name, type, public: publicOf(memberIn(module, literal, 'public')), doc, record: textOf(module, member), file, line: lineOf(module, member) });
+                found.push({ kind, name, type, public: publicOf(memberIn(module, literal, 'public')), exported: exported.has(name), doc, record: textOf(module, member), file, line: lineOf(module, member) });
             }
         }
     });

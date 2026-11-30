@@ -73,6 +73,7 @@ map-row .input, map-row .match { color: #666; }
 map-row .not { color: #b03030; }
 map-row .event { font-style: italic; font-weight: 600; color: #b06d12; }
 map-row .muted { color: #666; font-weight: normal; }
+map-row .private { font-weight: 600; font-style: italic; color: #777; }
 map-row .tag { font-weight: 600; color: #555; }
 map-row.text .tag { color: #444; }
 map-row span[place] { cursor: pointer; }

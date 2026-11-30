@@ -9,7 +9,7 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
  * `addTodo` with the event's label, and for `todo-delete`, running a system the document doesn't hold. Its
  * sub-features: completion, whose `toggleAll` reads and writes `done`, whose `<todo-toggle-all>` dispatches
  * `todo-toggle-all`, which runs it, and whose `bindCompletion` reads `done`, watches `byDone` and sets the element's
- * `checked`; filter, with a `filter` resource; and generate, whose ports, a layer todos hasn't, have `fetchTodos`,
+ * `checked` and its plugin's own `summary`, a resource its module doesn't export; filter, with a `filter` resource; and generate, whose ports, a layer todos hasn't, have `fetchTodos`,
  * reading `filter` and adding `label`. A test feature holds nothing the app's links reach.
  */
 export const todosDocument: ArchitectureDocument = {
@@ -28,19 +28,19 @@ export const todosDocument: ArchitectureDocument = {
         "folder:test/todos": { kind: "folder", name: "todos", parent: "folder:test", module: false, layer: false, order: 0 },
         "folder:test/todos/model": { kind: "folder", name: "model", parent: "folder:test/todos", module: true, layer: true, order: 0 },
         "component:features/todos/model/component.label.ts#label": {
-            kind: "component", name: "label", parent: "folder:features/todos/model", type: "string", public: true,
+            kind: "component", name: "label", parent: "folder:features/todos/model", type: "string", public: true, exported: true,
             doc: "A todo's text.", source: "[label]: { type: string };", file: "features/todos/model/component.label.ts", line: 4,
         },
         "component:features/todos/model/component.done.ts#done": {
-            kind: "component", name: "done", parent: "folder:features/todos/model", type: "boolean", public: "read",
+            kind: "component", name: "done", parent: "folder:features/todos/model", type: "boolean", public: "read", exported: true,
             doc: "Whether a todo is done.", source: "[done]: { type: boolean };", file: "features/todos/model/component.done.ts", line: 4,
         },
         "resource:features/todos/model/resource.shown.ts#shown": {
-            kind: "resource", name: "shown", parent: "folder:features/todos/model", type: "number", public: true,
+            kind: "resource", name: "shown", parent: "folder:features/todos/model", type: "number", public: true, exported: true,
             doc: "How many todos are shown.", source: "[shown]: { type: number };", file: "features/todos/model/resource.shown.ts", line: 4,
         },
         "index:features/todos/model/index.by-done.ts#byDone": {
-            kind: "index", name: "byDone", parent: "folder:features/todos/model", sorted: true, unique: false, public: true,
+            kind: "index", name: "byDone", parent: "folder:features/todos/model", sorted: true, unique: false, exported: true,
             key: ["component:features/todos/model/component.done.ts#done"], query: { with: ["component:features/todos/model/component.label.ts#label"], not: [] },
             doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, query: Query.create({ with: [label] }) });",
             file: "features/todos/model/index.by-done.ts", line: 6,
@@ -172,12 +172,20 @@ export const todosDocument: ArchitectureDocument = {
             kind: "plugin", name: "completionView", parent: "folder:features/todos/features/completion/view",
             file: "features/todos/features/completion/view/plugin.completion-view.ts", line: 8,
         },
+        "resource:features/todos/features/completion/view/plugin.completion-view/resource.summary.ts#summary": {
+            kind: "resource", name: "summary", parent: "folder:features/todos/features/completion/view", type: "string", public: true, exported: false,
+            doc: "What the toggle says.", source: "[summary]: { type: string; default: \"\" };",
+            file: "features/todos/features/completion/view/plugin.completion-view/resource.summary.ts", line: 4,
+        },
         "system:features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion": {
             kind: "system", name: "bindCompletion", parent: "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView", runs: "readonly",
             file: "features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts", line: 6,
             lookups: [{ index: "index:features/todos/model/index.by-done.ts#byDone", changed: true }],
             reads: ["component:features/todos/model/component.done.ts#done"],
-            writes: ["property:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.checked"], adds: [], removes: [],
+            writes: [
+                "property:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.checked",
+                "resource:features/todos/features/completion/view/plugin.completion-view/resource.summary.ts#summary",
+            ], adds: [], removes: [],
         },
         "connect:features/todos/features/completion/view/plugin.completion-view.ts#completionView": {
             kind: "connect", name: "connect", parent: "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView",
@@ -192,7 +200,7 @@ export const todosDocument: ArchitectureDocument = {
         "folder:features/todos/features/filter": { kind: "folder", name: "filter", parent: "folder:features/todos/features", module: false, layer: false, order: 1 },
         "folder:features/todos/features/filter/model": { kind: "folder", name: "model", parent: "folder:features/todos/features/filter", module: true, layer: true, order: 0 },
         "resource:features/todos/features/filter/model/resource.filter.ts#filter": {
-            kind: "resource", name: "filter", parent: "folder:features/todos/features/filter/model", type: "\"all\" | \"active\" | \"done\"", public: true,
+            kind: "resource", name: "filter", parent: "folder:features/todos/features/filter/model", type: "\"all\" | \"active\" | \"done\"", public: true, exported: true,
             file: "features/todos/features/filter/model/resource.filter.ts", line: 4,
         },
         "folder:features/todos/features/generate": { kind: "folder", name: "generate", parent: "folder:features/todos/features", module: false, layer: false, order: 2 },

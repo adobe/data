@@ -64,6 +64,10 @@ describe("linksView", () => {
         await frame();
         const toggleAll = at(`system:${completion}/model/system.toggle-all.ts#toggleAll`);
         expect((document.querySelector("map-links")?.links ?? []).filter(link => link.groups.includes(String(toggleAll))).map(link => link.kind).sort()).toEqual(["read", "runs", "write"]);
+        // bindCompletion and bindToggle write summary, their plugin's own resource, as they do any other.
+        const summary = at(`resource:${completion}/view/plugin.completion-view/resource.summary.ts#summary`);
+        const written = (document.querySelector("map-links")?.links ?? []).filter(link => link.groups.includes(String(summary)));
+        expect(written.map(link => [link.kind, link.violation])).toEqual([["write", false], ["write", false]]);
     });
 
     it("joins a link to its ports at 90 degrees, its ends at the ports' outer sides", async () => {

@@ -14,7 +14,7 @@ import { bindingOrigin } from '../check/systems.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf } from '../syntax.js';
 import { basename, dirname } from '../path.js';
 
-/** A component or resource a module declares in its public files: `label : string`. */
+/** A component or resource a module declares: `label : string`. */
 export type Declaration = {
     readonly kind: 'component' | 'resource';
     readonly name: string;
@@ -22,6 +22,8 @@ export type Declaration = {
     readonly type: string;
     /** What other modules may do with it, by its `public` trait: read and write it (`true`), only read or write it, or neither. */
     readonly public: boolean | 'read' | 'write';
+    /** Whether a module's public files export it, rather than it being one of its internals or a plugin's parts. */
+    readonly exported: boolean;
     /** The doc comment of its key. */
     readonly doc: string;
     /** Its record of traits as written: `[done]: { type: boolean }`. */
@@ -97,7 +99,7 @@ export type IndexSummary = {
     readonly sorted: boolean;
     readonly unique: boolean;
     /** Whether a module's public files export it, rather than it being one of its internals or a plugin's parts. */
-    readonly public: boolean;
+    readonly exported: boolean;
     /** Its doc comment, and its declaration's code as written. */
     readonly doc: string;
     readonly source: string;
@@ -153,7 +155,10 @@ export type Folder = {
     readonly module: boolean;
     /** Whether it's one of a feature's layers: `model`, `elements`, `view`, `ports`. */
     readonly layer: boolean;
-    /** What a module declares; empty for a group. */
+    /**
+     * The components and resources a module's public files export, then those its other files declare that a system,
+     * index or query uses; empty for a group.
+     */
     readonly declarations: readonly Declaration[];
     /** The indexes a module's public files export; empty for a group. */
     readonly indexes: readonly IndexSummary[];
@@ -307,5 +312,35 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
             folders: ordered(childrenOf.get(path) ?? []).map(folderOf),
         };
     };
-    return folderOf('.');
+    const root = folderOf('.');
+    /** The declarations, by `file#name`, a module's public files export. */
+    const exported = new Set<string>();
+    /** The keys, by `file#name`, systems, indexes and queries use. */
+    const used = new Set<string>();
+    const useIndex = (index: IndexSummary): void => { for (const key of [...index.key, ...index.query.with, ...index.query.not]) used.add(key); };
+    const useSystem = (system: SystemSummary): void => {
+        const access = system.access;
+        if (access !== undefined) for (const key of [...access.read, ...access.write, ...access.add, ...access.remove, ...access.delete]) used.add(key);
+        for (const lookup of system.lookups ?? []) useIndex(lookup.index);
+    };
+    const gather = (folder: Folder): void => {
+        for (const declaration of folder.declarations) exported.add(`${declaration.file}#${declaration.name}`);
+        folder.indexes.forEach(useIndex);
+        folder.systems.forEach(useSystem);
+        for (const plugin of folder.plugins) plugin.systems.forEach(useSystem);
+        folder.folders.forEach(gather);
+    };
+    gather(root);
+    /** The declarations no module exports that something uses, by the module holding their file. */
+    const unexported = new Map<string, Declaration[]>();
+    for (const file of new Set([...used].filter(key => !exported.has(key)).map(key => key.slice(0, key.indexOf('#'))))) {
+        const module = graph.componentOf(file);
+        if (module === undefined || !graph.tsPaths.includes(file)) continue;
+        const found = declarationsOf(graph.moduleOf(file), file, true).filter(declaration => used.has(`${file}#${declaration.name}`) && !exported.has(`${file}#${declaration.name}`));
+        unexported.set(module, [...unexported.get(module) ?? [], ...found.map(declaration => ({ ...declaration, exported: false }))]);
+    }
+    const withUnexported = (folder: Folder): Folder => ({
+        ...folder, declarations: [...folder.declarations, ...unexported.get(folder.path) ?? []], folders: folder.folders.map(withUnexported),
+    });
+    return withUnexported(root);
 };

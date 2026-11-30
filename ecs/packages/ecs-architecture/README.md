@@ -77,12 +77,19 @@ file), `index` (with the components it's keyed by, in order, those its query mat
 exports, `[todo, label, done, order] as const`: its `members`, the components in order, a spread or named list standing for
 its own; the systems spawning entities with it, `spawn(Todo)` or `spawn([...Todo, extra])`, its `spawnedBy`; and
 `exported`), `system` (with the
-indexes its `lookups` look up, each `changed` where it watches them), `element`, `property`, `event`, `field` (a system's input's
+indexes its `lookups` look up, each `changed` where it watches them, and, where the build compiles it, `compiled`:
+`{ runsOn, js?, wasm?, wgsl? }`, what runs it by default in the build's words, and its JS kernel, its WASM kernel as WAT
+and its WGSL compute shader, each `{ state: "compiled", code }`, `{ state: "eligible", code, reason }` for code it would
+compile to if declared so, or `{ state: "registration", reason }` for code the world generates only when it registers
+it), `element`, `property`, `event`, `field` (a system's input's
 or an event's detail's, written in place or named), `plugin`, `connect`, `definitions` (an elements constant) and
 `listener` (an event a connect handles, with each system it runs and which event field each input field is given).
 Types are as written, without `readonly`, a system's input's as its `inputType`; where one names an object type of the
 app's own files, an alias or interface, imported or not, its node's `expanded` gives that type's fields:
-`{ start: number; end: number }`. It reads no file and writes none. In node they parse
+`{ start: number; end: number }`. Its optional `accessOf` and `compiledOf` give what each system uses and what it
+compiles to; `ecs-architecture map` and the Vite plugin pass the build's own, describing each file with systems as
+`@adobe/ecs`'s compiler does, with the components and resources it imports from the app laid out beside it, as the world
+lays them out when it registers its systems. A file the build can't compile shows no compiled forms. It reads no file and writes none. In node they parse
 with the app's Vite; in a browser, built by Vite, with oxc's WebAssembly parser, `@oxc-parser/binding-wasm32-wasip1`,
 which the app installs to run them there. It loads its parser on the first call.
 

@@ -67,7 +67,7 @@ describe("map-links", () => {
         expect(links.front).toEqual([]);
     });
 
-    it("leaves the links in front as they are while locked: no link at the pointer or port brought forward, no tip", async () => {
+    it("leaves the links in front as they are while locked: no link at the pointer or port brought forward, a tip only for a hot one", async () => {
         const links = layer();
         links.hot = ["d"];
         const back = links.querySelector("svg.links");
@@ -80,6 +80,14 @@ describe("map-links", () => {
         back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
         await new Promise(resolve => setTimeout(resolve, 150));
         expect(links.front).toEqual([2]);
+        expect(tip?.hidden).toBe(true);
+        // A hot link still shows its tip.
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 103, clientY: box.top + 225 }));
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(links.front).toEqual([2]);
+        expect(tip?.hidden).toBe(false);
+        expect(tip?.textContent).toBe("todos view todo-add listener calls addTodo");
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
         expect(tip?.hidden).toBe(true);
         links.locked = false;
         back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));

@@ -2,21 +2,21 @@
 import { Query, System } from "@adobe/ecs";
 import { node, type MapNode } from "../../../../model/index.js";
 import { surface } from "../../../map/view/index.js";
-import { peeked, pinned } from "../../model/index.js";
+import { peeked } from "../../model/index.js";
 import { tip } from "./resource.tip.js";
 
 /**
  * Shows the peeked node's doc comment beside the place whose name the pointer rests on, and the object type its type names,
- * expanded, unless its note is pinned.
+ * expanded, pinned or not: a pinned note is docked in a corner, away from it.
  */
 export const showTip: System = System.create({
     readonly: true,
-    resources: { changed: [peeked, pinned, tip], is: [tip, surface] },
+    resources: { changed: [peeked, tip], is: [tip, surface] },
     lookup: { nodes: { query: Query.create({ with: [node] }) } },
 }, ({ resources, lookup }) => {
     const shown = resources[tip], over = resources[peeked];
     const place = resources[surface].peekedPlace;
-    const shownNode = over === null || over === resources[pinned] ? undefined : lookup.nodes(over)?.[node];
+    const shownNode = over === null ? undefined : lookup.nodes(over)?.[node];
     shown.text = shownNode?.doc ?? "";
     shown.code = shownNode === undefined ? "" : expansionOf(shownNode);
     shown.anchor = (shown.text === "" && shown.code === "") || place === null ? null : place.getBoundingClientRect();

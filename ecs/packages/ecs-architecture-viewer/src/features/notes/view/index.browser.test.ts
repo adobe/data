@@ -56,6 +56,18 @@ describe("notesView", () => {
         expect(tip()?.hidden).toBe(true);
     });
 
+    it("shows a pinned node's doc comment too as the pointer rests on its name, its note docked away from it", async () => {
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, RelatedModel.plugin, RelatedView.plugin, plugin]);
+        const done = row("done :");
+        done?.click();
+        await settle();
+        expect(note()?.hidden).toBe(false);
+        over(done?.partAt(0));
+        await rest();
+        expect(tip()?.hidden).toBe(false);
+        expect(tip()?.querySelector("div")?.textContent).toBe("Whether a todo is done.");
+    });
+
     it("shows the object type a named type stands for, expanded, under the doc comment", async () => {
         await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, RelatedModel.plugin, RelatedView.plugin, plugin]);
         over(row("moveTodo")?.partAt(0));

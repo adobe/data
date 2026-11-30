@@ -118,7 +118,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   why. The note docks in the window's bottom right corner, fixed as the page scrolls, translucent over a light blur and
   below the header. What's pinned stays in focus: its places and its related places stay tinted and its links hot, in
   front and flowing, wherever the pointer goes; hovering something else shows its own over them, while lines under the
-  pointer are left as they are, with no tip. Its close button (×),
+  pointer are left as they are, with no tip, but for its own, which show theirs; names still show their doc comments. Its close button (×),
   a click elsewhere or Escape unpins it; clicking another pinnable thing pins that instead.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
   folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown

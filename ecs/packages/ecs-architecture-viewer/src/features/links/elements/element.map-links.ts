@@ -69,7 +69,10 @@ export class MapLinks extends HTMLElement {
         }));
     }
 
-    /** While `locked`, as while a note is pinned, the pointer over a link or a port brings nothing forward and shows no tip. */
+    /**
+     * While `locked`, as while a note is pinned, the pointer over a link or a port brings nothing forward and shows no tip,
+     * but for a hot link, which shows its tip.
+     */
     get locked(): boolean {
         return this.#locked;
     }
@@ -164,7 +167,7 @@ export class MapLinks extends HTMLElement {
     /** Brings to the front the link nearest the pointer on a link, the topmost drawn of equally near ones, or none once it leaves them. */
     #point(event: MouseEvent | null): void {
         let nearest: readonly number[] = [];
-        if (event !== null && !this.#locked) {
+        if (event !== null) {
             const box = this.#built().back.getBoundingClientRect();
             const x = event.clientX - box.left, y = event.clientY - box.top;
             let best = Infinity;
@@ -176,6 +179,9 @@ export class MapLinks extends HTMLElement {
                 }
             });
         }
+        // While locked, only a hot link, already in front, answers the pointer: it shows its tip.
+        const hot = this.#hot;
+        if (this.#locked && !nearest.every(index => this.#links[index]?.groups.some(group => hot.includes(group)) === true)) nearest = [];
         this.#show(nearest);
         this.#tell(nearest, event);
     }

@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../check.js';
 import { architectureOf } from '../../map.js';
@@ -103,7 +103,7 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const document = { ...await architectureOf(filesOf(source), title, config, await loadBuildAccess()), source };
     if (viewer === undefined) {
         const next = options[jsonAt + 1];
-        const json = join(folder, next === undefined || next.startsWith('--') ? join('dist', 'architecture.json') : next);
+        const json = resolve(folder, next === undefined || next.startsWith('--') ? join('dist', 'architecture.json') : next);
         mkdirSync(dirname(json), { recursive: true });
         writeFileSync(json, `${JSON.stringify(document, null, 2)}\n`);
         return { output: `wrote ${relative(folder, json)}\n`, code: 0 };
@@ -111,7 +111,7 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const at = options.indexOf('--out');
     const named = at < 0 ? join('dist', 'architecture') : options[at + 1];
     if (named === undefined || named.startsWith('--')) return { output: '--out needs the folder to write the map in.\n', code: 2 };
-    const out = join(folder, named);
+    const out = resolve(folder, named);
     mkdirSync(out, { recursive: true });
     for (const entry of readdirSync(viewer, { withFileTypes: true })) if (entry.isFile()) copyFileSync(join(viewer, entry.name), join(out, entry.name));
     writeFileSync(join(out, 'map.js'), `globalThis.architectureMap = ${JSON.stringify(document)};\n`);

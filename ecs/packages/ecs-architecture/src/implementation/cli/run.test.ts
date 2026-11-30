@@ -103,7 +103,7 @@ describe('ecs-architecture map', () => {
         expect(existsSync(join(app, 'site', 'map.js'))).toBe(true);
     });
 
-    it('says to install the viewer when it isn\'t, and writes the document alone with --json', async () => {
+    it('says to install the viewer when it isn\'t, and writes the document alone with --json, to an absolute path as given', async () => {
         const root = repository(valid);
         const app = join(root, 'app');
         const missing = await run(['map'], app);
@@ -111,6 +111,9 @@ describe('ecs-architecture map', () => {
         expect(missing.output).toContain('install @adobe/ecs-architecture-viewer');
         expect(await run(['map', '--json'], app)).toEqual({ output: `wrote ${join('dist', 'architecture.json')}\n`, code: 0 });
         expect(JSON.parse(readFileSync(join(app, 'dist', 'architecture.json'), 'utf8'))).toMatchObject({ format: 1, name: 'app', root: 'folder:.' });
+        const elsewhere = join(root, 'elsewhere', 'map.json');
+        expect((await run(['map', '--json', elsewhere], app)).code).toBe(0);
+        expect(existsSync(elsewhere)).toBe(true);
     });
 });
 

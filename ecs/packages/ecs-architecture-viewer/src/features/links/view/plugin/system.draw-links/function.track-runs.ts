@@ -23,7 +23,9 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
     readonly positions: readonly number[];
     readonly corridors: readonly TrackedCorridor[];
 } => {
-    const spans = runs.map(run => spanOf(faces, run.vertical, run.at, run.low, run.high));
+    // Each run's span among the faces of its own axis only.
+    const down = faces.filter(face => face.vertical), across = faces.filter(face => !face.vertical);
+    const spans = runs.map(run => spanOf(run.vertical ? down : across, run.vertical, run.at, run.low, run.high));
     const movable = runs.map((run, index) => {
         const span = spans[index];
         return !run.pinned && span !== undefined && span.low - 0.5 <= run.at && run.at <= span.high + 0.5;

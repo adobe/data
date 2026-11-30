@@ -28,9 +28,17 @@ describe("loadDocument", () => {
         expect(of("folder:.")).toEqual({ id: "folder:.", kind: "folder", parent: null, neighbours: [] });
         expect(of("folder:features/todos/model")?.parent).toBe("folder:features/todos");
         expect(of("component:features/todos/model/component.label.ts#label")?.neighbours).toEqual([
+            "index:features/todos/model/index.by-done.ts#byDone",
             "system:features/todos/features/generate/ports/system.fetch-todos.ts#fetchTodos",
             "system:features/todos/model/system.add-todo.ts#addTodo",
             "system:features/todos/model/system.count-shown.ts#countShown",
+            "system:features/todos/view/plugin.todos-view/system.render-rows.ts#renderRows",
+        ]);
+        // An index's are what it's keyed by and matches, and the systems looking it up.
+        expect(of("index:features/todos/model/index.by-done.ts#byDone")?.neighbours).toEqual([
+            "component:features/todos/model/component.done.ts#done",
+            "component:features/todos/model/component.label.ts#label",
+            "system:features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion",
             "system:features/todos/view/plugin.todos-view/system.render-rows.ts#renderRows",
         ]);
         expect(of("listener:features/todos/view/plugin.todos-view.ts#todosView.todo-add")?.neighbours).toEqual([

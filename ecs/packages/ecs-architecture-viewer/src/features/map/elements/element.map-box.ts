@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
- * `<map-box>`: a bordered box of rows and boxes, its border by its `variant`: an interface's `components` or
- * `resources`, an `element`, a `system`, a `plugin`, a plugin's `connect`, or `outside`, the stubs of what a focused
+ * `<map-box>`: a bordered box of rows and boxes, its border by its `variant`: an interface's `components`,
+ * `resources` or `indexes`, an `element`, a `system`, a `plugin`, a plugin's `connect`, or `outside`, the stubs of what a focused
  * folder's links reach outside it.
  */
 export class MapBox extends HTMLElement {
@@ -23,7 +23,7 @@ export class MapBox extends HTMLElement {
 }
 
 /** What a box holds. */
-type MapBoxVariant = "components" | "resources" | "element" | "system" | "plugin" | "connect" | "outside";
+type MapBoxVariant = "components" | "resources" | "indexes" | "element" | "system" | "plugin" | "connect" | "outside";
 
 declare global {
     interface HTMLElementTagNameMap {

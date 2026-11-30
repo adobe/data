@@ -6,7 +6,7 @@
  */
 export type MapNode = {
     readonly id: string;
-    readonly kind: "folder" | "component" | "resource" | "system" | "element" | "property" | "event" | "field" | "plugin" | "connect" | "definitions" | "listener";
+    readonly kind: "folder" | "component" | "resource" | "index" | "system" | "element" | "property" | "event" | "field" | "plugin" | "connect" | "definitions" | "listener";
     readonly name: string;
     readonly parent?: string;
     readonly file?: string;
@@ -21,11 +21,19 @@ export type MapNode = {
     readonly type?: string;
     /** The object type a property's, field's or system's input type names, an event's detail names, expanded. */
     readonly expanded?: string;
-    /** What other modules may do with a component or resource. */
+    /** What other modules may do with a component or resource; whether an index is one a module's public files export. */
     readonly public?: boolean | "read" | "write";
-    /** A system's: how it runs, what its query matches, its group's members and input's fields, and what it uses. */
+    /** An index's: the components it's keyed by, in order, and whether it's sorted and unique. */
+    readonly key?: readonly string[];
+    readonly sorted?: boolean;
+    readonly unique?: boolean;
+    /**
+     * A system's: how it runs, what its query matches, each part as written, the indexes it looks up, each `changed`
+     * where it watches it, its group's members and input's fields, and what it uses. An index's query lists component ids.
+     */
     readonly runs?: string;
-    readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: boolean };
+    readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where?: boolean };
+    readonly lookups?: readonly { readonly index: string; readonly changed: boolean }[];
     readonly group?: readonly string[];
     readonly inputType?: string;
     readonly input?: readonly string[];

@@ -3,9 +3,10 @@ import { pathOf } from "./element.map-links/function.path-of.js";
 
 /**
  * `<map-links>`: lines drawn over a map, each through its `points`, styled by its `kind`: a read, a write, an add, a
- * remove, a delete, an event reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are
- * circles on boxes' borders that links pass through, an input on the `left` side, an output on the `right`, colored as
- * what they serve and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
+ * remove, a delete, what an index is built from reaching it, a system looking up an index, or watching it, an event
+ * reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are circles on boxes'
+ * borders that links pass through, an input on the `left` side, an output on the `right`, colored as what they serve
+ * and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
  * hold `hot` are drawn thick, in front; so are those within a few pixels of the pointer while it's on a link, every
  * link stacked there, and a port's links while it's on the port; and a moment after, beside the pointer, a small tip
  * lists what those links are, their `labels`, each once.
@@ -205,7 +206,7 @@ type Point = { readonly x: number; readonly y: number };
 /** A link: its path, how it's styled, the groups it's in, which `hot` names, and what it is, `source verb target`, each connection it draws. */
 type Link = {
     readonly points: readonly Point[];
-    readonly kind: "read" | "write" | "add" | "remove" | "delete" | "event" | "runs";
+    readonly kind: "read" | "write" | "add" | "remove" | "delete" | "index" | "lookup" | "watch" | "event" | "runs";
     readonly violation: boolean;
     readonly groups: readonly string[];
     readonly labels: readonly string[];
@@ -216,7 +217,7 @@ type Port = {
     readonly x: number;
     readonly y: number;
     readonly side: "left" | "right";
-    readonly variant: "components" | "resources" | "element" | "system" | "plugin" | "connect" | "outside" | "module";
+    readonly variant: "components" | "resources" | "indexes" | "element" | "system" | "plugin" | "connect" | "outside" | "module";
     readonly closed: boolean;
     readonly links: readonly number[];
 };

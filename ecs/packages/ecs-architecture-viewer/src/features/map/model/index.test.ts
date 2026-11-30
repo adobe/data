@@ -29,6 +29,14 @@ describe("columnsOf and systemColumn", () => {
         expect(systems.map(each => systemColumn(each, columns))).toEqual([1, 2, 2, 0]);
     });
 
+    it("put an index right of what it's keyed by and matches, and a system looking it up under it", () => {
+        const index: MapNode = { id: "byA", kind: "index", name: "byA", key: ["b"], query: { with: ["a"], not: [] } };
+        const lookingUp: MapNode = { id: "reader", kind: "system", name: "reader", lookups: [{ index: "byA", changed: true }] };
+        const columns = columnsOf([...["a", "b", "c"].map(declaration), index], [system("ab", { reads: ["a"], writes: ["b"] }), { ...lookingUp, id: "writer", writes: ["c"] }]);
+        expect(Object.fromEntries(columns)).toEqual({ a: 0, b: 1, c: 3, byA: 2 });
+        expect(systemColumn(lookingUp, columns)).toBe(2);
+    });
+
     it("put data in a cycle in one column", () => {
         const columns = columnsOf(["a", "b", "c"].map(declaration), [system("ab", { reads: ["a"], writes: ["b"] }), system("ba", { reads: ["b"], writes: ["a"] }), system("bc", { reads: ["b"], writes: ["c"] })]);
         expect(columns.get("a")).toBe(columns.get("b"));
@@ -42,10 +50,11 @@ describe("subtreeOf and outsideOf", () => {
         expect([...model].sort()).toEqual([
             `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `field:${app}/model/system.add-todo.ts#addTodo.label`,
             `field:${app}/model/system.move-todo.ts#moveTodo.by`, `field:${app}/model/system.move-todo.ts#moveTodo.index`,
-            `folder:${app}/model`, `resource:${app}/model/resource.shown.ts#shown`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
+            `folder:${app}/model`, `index:${app}/model/index.by-done.ts#byDone`, `resource:${app}/model/resource.shown.ts#shown`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
             `system:${app}/model/system.move-todo.ts#moveTodo`,
         ]);
-        // A listener outside runs addTodo, toggleAll writes done and fetchTodos adds label; renderRows and bindCompletion read them.
+        // A listener outside runs addTodo, toggleAll writes done and fetchTodos adds label; renderRows and bindCompletion read
+        // them and look up byDone.
         expect(outsideOf(nodes, model)).toEqual({
             before: [
                 `listener:${app}/view/plugin.todos-view.ts#todosView.todo-add`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
@@ -53,10 +62,10 @@ describe("subtreeOf and outsideOf", () => {
             ],
             after: [`system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`, `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`],
         });
-        // The view reads the model's data, writes a row's label, and hears an entry's and a row's events.
+        // The view reads the model's data, looks up its index, writes a row's label, and hears an entry's and a row's events.
         expect(outsideOf(nodes, subtreeOf(nodes, `folder:${app}/view`))).toEqual({
             before: [
-                `component:${app}/model/component.label.ts#label`, `component:${app}/model/component.done.ts#done`,
+                `component:${app}/model/component.label.ts#label`, `component:${app}/model/component.done.ts#done`, `index:${app}/model/index.by-done.ts#byDone`,
                 `event:${app}/elements/element.todo-entry.ts#TodoEntry.todo-add`, `event:${app}/elements/element.todo-row.ts#TodoRow.todo-delete`,
             ],
             after: [`system:${app}/model/system.add-todo.ts#addTodo`, `property:${app}/elements/element.todo-row.ts#TodoRow.label`],

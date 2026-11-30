@@ -33,6 +33,13 @@ describe("segmentsOf", () => {
         ]);
     });
 
+    it("keeps a port with no lane free inside its box, below the ports above it", () => {
+        // Three ends near a's top, each with only the lane at 15 to take: the last ones find a free height below it, not above the border.
+        const { ports } = segmentsOf(boxes, route, [15, 16, 17].map(y => ({ from: end("a", 80, y + 40, false, [15]), to: end("b", 220, 250 + y) })));
+        const heights = ports.filter(port => port.box === "a").map(port => port.y);
+        expect(heights.every(y => y >= 10 && y <= 90), JSON.stringify(heights)).toBe(true);
+    });
+
     it("keeps a link between two ends in one box inside it, without ports", () => {
         const { ports, chains } = segmentsOf(boxes, route, [{ from: end("a", 80, 40), to: end("a", 20, 60) }]);
         expect(ports).toEqual([]);

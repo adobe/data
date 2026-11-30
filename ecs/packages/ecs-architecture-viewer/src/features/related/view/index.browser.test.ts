@@ -29,7 +29,12 @@ describe("relatedView", () => {
         expect(outlined()).toEqual(["label", "label", "label"]);
         await point(row("done :"));
         // completion's toggleAll and bindCompletion, collapsed, are hidden in todos' model and view.
-        expect(outlined()).toEqual(["folder model", "done : boolean", "addTodo({ label: string })", "countShown [label, done]", "folder view", "renderRows", "addTodo"]);
+        expect(outlined()).toEqual([
+            "folder model", "done : boolean", "addTodo({ label: string })", "byDone : [done] sorted of label", "countShown [label, done]", "folder view", "renderRows", "addTodo",
+        ]);
+        // An index: what it's built from, and the systems looking it up, bindCompletion's watching hidden in todos' view.
+        await point(row("byDone"));
+        expect(outlined()).toEqual(["label : string", "done : boolean", "byDone : [done] sorted of label", "folder view", "renderRows"]);
         // An elements constant: the elements it names, wherever they're shown.
         await point(row("defines")?.partAt(1));
         expect(outlined()).toEqual(["<todo-entry>", "<todo-row>", "connect", "todosElements", "<todo-entry>", "<todo-row>"]);

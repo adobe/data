@@ -2,7 +2,7 @@
 import { type Entity, Query, System } from "@adobe/ecs";
 import { byNodeId, node } from "../../../../model/index.js";
 import { MapBox, MapFolder, MapRow } from "../../../map/elements/index.js";
-import { shownPlaces } from "../../../map/model/index.js";
+import { indexedBy, shownPlaces } from "../../../map/model/index.js";
 import { layout, places, surface } from "../../../map/view/index.js";
 import { linkLayer } from "./resource.link-layer.js";
 import { createRouter } from "./system.draw-links/function.create-router.js";
@@ -21,7 +21,8 @@ import { wallOf } from "./system.draw-links/function.wall-of.js";
 /**
  * Draws the links between the map's places, at 90 degrees around its boxes, as it's drawn and as its layout changes:
  * from the read port of what each system reads to its own, and from its write port to the write port of what it
- * writes, adds, removes and deletes; and from each element's event of a listener's name to the listener, and from the listener
+ * writes, adds, removes and deletes; from the read port of what each index is keyed by and matches to its own, and from
+ * its own to each system looking it up, or watching it, running as its entries change; and from each element's event of a listener's name to the listener, and from the listener
  * to each system it runs. Each leaves its source's right side and enters its target's left. A link crossing the border
  * of a layer holding an end passes through a port on it, `segmentsOf` placing them; walled in by the layers, it's
  * routed inside them and between them. An end folded away joins the heading of the folder hiding it, or its layer's
@@ -162,6 +163,18 @@ export const drawLinks: System = System.create({
                     else join(own, end, kind, outside && !allowed, [entity, target], label);
                 }
             }
+            for (const lookup of facts.lookups ?? []) {
+                const target = entityOf(lookup.index), end = targetOf(target);
+                if (end === null || target === undefined) continue;
+                const label = lookup.changed ? `${nameOf(entity)} watches ${nameOf(target)} — runs when its entries change` : `${nameOf(entity)} reads ${nameOf(target)}`;
+                join(end, own, lookup.changed ? "watch" : "lookup", false, [entity, target], label);
+            }
+        }
+        if (facts.kind === "index") {
+            for (const id of indexedBy(facts)) {
+                const target = entityOf(id), end = targetOf(target);
+                if (end !== null && target !== undefined) join(end, own, "index", false, [entity, target], `${nameOf(entity)} indexes ${nameOf(target)}`);
+            }
         }
         if (facts.kind === "listener") {
             for (const id of facts.events ?? []) {
@@ -218,7 +231,7 @@ export const drawLinks: System = System.create({
 const verbs = { read: "reads", write: "writes", add: "adds", remove: "removes", delete: "deletes" } as const;
 
 /** The boxes links go around: the rest, plugins and connects, they run inside. */
-const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "element", "system", "outside"]);
+const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "indexes", "element", "system", "outside"]);
 
 /** Whether a row is a stub of what's outside a folder shown alone. */
 const isStub = (row: MapRow | MapFolder): boolean => row instanceof MapRow && row.parentElement instanceof MapBox && row.parentElement.variant === "outside";

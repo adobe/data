@@ -36,8 +36,16 @@ describe("hover", () => {
         const done = `component:${app}/model/component.done.ts#done`;
         await world.run(hover, { entity: at(done) });
         expect((await world.run(read)).related).toEqual([
-            done, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
+            done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
             `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
+            `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
+        ]);
+        // An index, what it's built from and the systems looking it up or watching it.
+        const byDone = `index:${app}/model/index.by-done.ts#byDone`;
+        await world.run(hover, { entity: at(byDone) });
+        expect((await world.run(read)).related).toEqual([
+            done, `component:${app}/model/component.label.ts#label`, byDone,
+            `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`,
             `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
         ]);
     });

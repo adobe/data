@@ -75,15 +75,17 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   What's in a collapsed sub-feature shows as the same-named layer of the nearest feature shown, or that feature where it
   has no such layer: its links end on that layer's border, a link within the layer isn't drawn, and links that now share
   both ends are drawn as one. A layer's columns count only what it shows.
-- **A module's interface:** its data in columns as data flows, components over resources, its elements in the first
-  column, and its systems and plugins under what they compute. Rows are `name : type`, every other one striped across
-  its box, so a short row reads across to its port; a component's or resource's ports are faint where its `public` trait closes them to other modules. An element lists its properties, joined where
+- **A module's interface:** its data in columns as data flows, components over resources over indexes, its elements in
+  the first column, and its systems and plugins under what they compute. Rows are `name : type`, every other one striped across
+  its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
+  its key, `sorted` or `unique`, and what its query matches, right of what it's built from; a component's or resource's ports are faint where its `public` trait closes them to other modules. An element lists its properties, joined where
   they may be set and read, and its events. A plugin holds its systems and its `connect`: the elements constants it
   defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
-- **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, an event
+- **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, what an index is built from
+  reaching it dashed teal, a system looking up an index teal and one watching it, running as its entries change, thick teal, an event
   reaching a listener dotted orange, a listener running a system dashed orange, and a link a `public` trait doesn't
   allow red and dashed. Everything takes its links in on its left and sends them out on its right: data is written,
-  and deleted, on the left and read on the right; a system reads, and is run, on the left, and writes on the right; an event leaves on the right;
+  and deleted, on the left and read on the right; an index is built on the left and looked up on the right; a system reads, and is run, on the left, and writes on the right; an event leaves on the right;
   a listener hears its event on the left and runs its systems on the right. A link leaves going right and arrives going
   right. A link takes the fewest bends it can, then the shortest way. A link between two things in one layer stays
   inside it. One crossing a layer's border passes through a port on it: an input on its left border, an output on its
@@ -91,7 +93,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
   The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
-  done`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
+  done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
 - **Hovering** anything outlines, with glowing hot pink marching dashes, every place showing it or what it's related to: what it refers
   to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is

@@ -1,19 +1,22 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { MapNode } from "../../../model/index.js";
+import { indexedBy } from "./function.indexed-by.js";
+import { readsOf } from "./function.reads-of.js";
 
 /**
- * Each of a module's components' and resources' column, left to right as data flows: one a system computes from others
- * sits right of them, so those no system computes from the module's data come first. Those in a cycle share a column.
- * `systems` is every system of the app, as any may read one of the module's and write another.
+ * Each of a module's components', resources' and indexes' column, left to right as data flows: one a system computes
+ * from others, or an index keyed by or matching others, sits right of them, so those nothing computes from the module's
+ * data come first. Those in a cycle share a column. `systems` is every system of the app, as any may read one of the
+ * module's, or look up one of its indexes, and write another.
  */
 export const columnsOf = (declarations: readonly MapNode[], systems: readonly MapNode[]): ReadonlyMap<string, number> => {
     const ids = new Set(declarations.map(each => each.id));
     const next = new Map<string, Set<string>>();
+    const edge = (from: string, to: string): void => { if (to !== from && ids.has(from) && ids.has(to)) next.set(from, (next.get(from) ?? new Set()).add(to)); };
+    for (const index of declarations) for (const from of indexedBy(index)) edge(from, index.id);
     for (const system of systems) {
-        const into = [...system.writes ?? [], ...system.adds ?? []].filter(id => ids.has(id));
-        for (const from of (system.reads ?? []).filter(id => ids.has(id))) {
-            for (const to of into) if (to !== from) next.set(from, (next.get(from) ?? new Set()).add(to));
-        }
+        const into = [...system.writes ?? [], ...system.adds ?? []];
+        for (const from of readsOf(system)) for (const to of into) edge(from, to);
     }
     const reaches = (from: string, to: string, seen: Set<string>): boolean => {
         if (from === to) return true;

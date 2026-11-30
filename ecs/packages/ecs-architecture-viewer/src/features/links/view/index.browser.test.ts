@@ -28,9 +28,11 @@ describe("linksView", () => {
         // label; todo-add and todo-delete reach their listeners, the first running addTodo. Of the collapsed
         // sub-features, from their layers in todos': bindCompletion reads done and writes the toggle's checked;
         // todo-toggle-all reaches its listener, which runs toggleAll; fetchTodos, in todos itself, reads filter and adds
-        // label. toggleAll reading and writing done is the model's own.
+        // label. byDone is built from done and label; renderRows looks it up and bindCompletion watches it. toggleAll
+        // reading and writing done is the model's own.
         expect(kinds()).toEqual([
-            "add", "add", "add", "event", "event", "event", "read", "read", "read", "read", "read", "read", "runs", "runs", "write", "write", "write",
+            "add", "add", "add", "event", "event", "event", "index", "index", "lookup", "read", "read", "read", "read", "read", "read", "runs", "runs", "watch",
+            "write", "write", "write",
         ]);
     });
 
@@ -119,10 +121,10 @@ describe("linksView", () => {
             for (const index of port.links) expect(layer?.links[index]?.points.some(point => point.x === port.x && point.y === port.y), JSON.stringify([port, layer?.links[index]])).toBe(true);
         }
         // done is read outside the model: an output port on the model's right border, level with done's own where nothing
-        // is between them; here the line just below filter's resource box, which is.
+        // is between them; here the line just below byDone's index box, under shown's, which is.
         const model = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "model")?.firstElementChild?.getBoundingClientRect();
-        const resources = document.querySelector("map-box.resources")?.getBoundingClientRect();
-        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round((resources?.bottom ?? 0) - origin.top) + margin)).toBe(true);
+        const indexes = document.querySelector("map-box.indexes")?.getBoundingClientRect();
+        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round((indexes?.bottom ?? 0) - origin.top) + margin), JSON.stringify(ports)).toBe(true);
         expect(document.querySelectorAll("svg.ports circle")).toHaveLength(ports.length);
     });
 

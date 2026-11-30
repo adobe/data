@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { portSpacing as spacing } from "./constant.port-spacing.js";
 import type { BoundaryPort } from "./type.boundary-port.js";
+import type { Box } from "./type.box.js";
 import type { LayoutBox } from "./type.layout-box.js";
 import type { LayoutEnd } from "./type.layout-end.js";
 import type { LayoutLink } from "./type.layout-link.js";
@@ -20,7 +21,7 @@ import type { Segment } from "./type.segment.js";
  * bundled one moved down past the port above where too close to it. Each other port takes one of its end's lanes still
  * free, the nearest above or below it: where both are, the one on which `route`, a segment's path, takes its links to
  * their other ends' boxes with fewest bends, then shortest, the port losing most by the other choosing first; where
- * none is, the free height nearest its end's first lane.
+ * none is, the free height nearest its end's first lane, inside the box.
  */
 export const segmentsOf = <Style>(
     boxes: ReadonlyMap<string, LayoutBox>, route: (from: Point, to: Point) => readonly Point[], links: readonly LayoutLink<Style>[],
@@ -102,7 +103,7 @@ export const segmentsOf = <Style>(
                 return mostLoss !== null && (loss === null || compare(loss, mostLoss) > 0) ? option : most;
             });
             waiting.splice(waiting.indexOf(losing.port), 1);
-            losing.port.y = losing.choices[0]?.lane ?? freeNearest(losing.port.lanes[0] ?? losing.port.y, placed);
+            losing.port.y = losing.choices[0]?.lane ?? freeNearest(losing.port.lanes[0] ?? losing.port.y, placed, boxes.get(losing.port.box)?.rect);
             placed.push(losing.port.y);
         }
     }
@@ -121,13 +122,14 @@ export const segmentsOf = <Style>(
     return { ports: [...ports.values()].map(({ end: _end, lanes: _lanes, level: _level, ...port }) => port), chains };
 };
 
-/** The height nearest `y` at least `spacing` from each of `placed`. */
-const freeNearest = (y: number, placed: readonly number[]): number => {
+/** The height nearest `y` at least `spacing` from each of `placed`, and from the top and bottom of `border` where given. */
+const freeNearest = (y: number, placed: readonly number[], border?: Box): number => {
     let found = Infinity;
+    const inside = (height: number): boolean => border === undefined || (border.top + spacing <= height && height <= border.bottom - spacing);
     for (const candidate of [y, ...placed.flatMap(other => [other - spacing, other + spacing])]) {
-        if (Math.abs(candidate - y) < Math.abs(found - y) && placed.every(other => Math.abs(candidate - other) >= spacing)) found = candidate;
+        if (Math.abs(candidate - y) < Math.abs(found - y) && inside(candidate) && placed.every(other => Math.abs(candidate - other) >= spacing)) found = candidate;
     }
-    return found;
+    return found === Infinity ? y : found;
 };
 
 /** How many bends a path makes, and how long it is. */

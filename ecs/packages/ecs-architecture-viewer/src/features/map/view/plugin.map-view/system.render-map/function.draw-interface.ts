@@ -2,19 +2,20 @@
 import type { MapNode } from "../../../../../model/index.js";
 import { columnsOf, systemColumn } from "../../../model/index.js";
 import { drawDeclaration } from "./function.draw-declaration.js";
+import { drawIndex } from "./function.draw-index.js";
 import { drawElement } from "./function.draw-element.js";
 import { drawPlugin } from "./function.draw-plugin.js";
 import { drawSystem } from "./function.draw-system.js";
 import type { Drawing } from "./type.drawing.js";
 
 /**
- * A module's interface, left to right as data flows: each column its components over its resources, the first its
- * elements too, and under them the systems computing them, each in its own box, and the plugins of the leftmost
+ * A module's interface, left to right as data flows: each column its components over its resources over its indexes, the
+ * first its elements too, and under them the systems computing them, each in its own box, and the plugins of the leftmost
  * system they add; null for a module showing nothing of its own.
  */
 export const drawInterface = (drawing: Drawing, module: MapNode): HTMLElement | null => {
     const parts = drawing.childrenOf(module.id);
-    const declarations = parts.filter(each => each.kind === "component" || each.kind === "resource");
+    const declarations = parts.filter(each => each.kind === "component" || each.kind === "resource" || each.kind === "index");
     const systems = parts.filter(each => each.kind === "system");
     const elements = parts.filter(each => each.kind === "element");
     const plugins = parts.filter(each => each.kind === "plugin");
@@ -30,12 +31,12 @@ export const drawInterface = (drawing: Drawing, module: MapNode): HTMLElement | 
     for (let column = 0; column < count; column++) {
         const here = declarations.filter(each => columns.get(each.id) === column);
         const data = cell(column, 1);
-        for (const kind of ["component", "resource"] as const) {
+        for (const kind of ["component", "resource", "index"] as const) {
             const shown = here.filter(each => each.kind === kind);
             if (shown.length === 0) continue;
             const box = data.appendChild(document.createElement("map-box"));
-            box.variant = kind === "component" ? "components" : "resources";
-            for (const declaration of shown) box.append(drawDeclaration(drawing, declaration));
+            box.variant = variants[kind];
+            for (const each of shown) box.append(kind === "index" ? drawIndex(drawing, each) : drawDeclaration(drawing, each));
         }
         if (column === 0) for (const element of elements) data.append(drawElement(drawing, element));
         const work = cell(column, 2);
@@ -45,6 +46,9 @@ export const drawInterface = (drawing: Drawing, module: MapNode): HTMLElement | 
     }
     return grid;
 };
+
+/** The box of each kind of data. */
+const variants = { component: "components", resource: "resources", index: "indexes" } as const;
 
 /** A cell of the interface's grid. */
 const cell = (column: number, gridRow: number): HTMLElement => {

@@ -45,11 +45,15 @@ describe("mapView", () => {
         await using _map = await mapWith(todosDocument, [mapModel, mapView]);
         const model = folderNamed("model");
         const columns = [...model.querySelectorAll(".interface > .column")].map(column => [...column.querySelectorAll("map-row")].map(row => row.textContent));
-        // countShown reads label and done, so shown, which it writes, is right of them.
+        // countShown reads label and done, so shown, which it writes, is right of them; and so is byDone, keyed by done
+        // and matching label, in a box of its own.
         expect(columns).toEqual([
             ["label : string", "done : boolean"], ["addTodo({ label: string })", "moveTodo(Move)"],
-            ["shown : number"], ["countShown [label, done]"],
+            ["shown : number", "byDone : [done] sorted of label"], ["countShown [label, done]"],
         ]);
+        expect(model.querySelector("map-box.indexes")?.textContent).toBe("byDone : [done] sorted of label");
+        const byDone = [...model.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("byDone"));
+        expect([byDone?.left, byDone?.right]).toEqual(["open", "open"]);
         expect(model.querySelector("map-box.components")).not.toBe(null);
         expect(model.querySelector("map-box.resources")?.textContent).toBe("shown : number");
         const done = [...model.querySelectorAll("map-row")].find(row => row.textContent === "done : boolean");

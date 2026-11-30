@@ -2,14 +2,15 @@
 import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 
 /**
- * A small app's document, one of each kind of node: a todos feature whose model has `label` and `done` and `addTodo`,
- * which reads nothing and adds both, and `moveTodo`, its input a named type, `Move`; whose elements have
- * `<todo-entry>`, dispatching `todo-add` with a `label`, and `<todo-row>`, its `label` settable; and whose view's plugin
- * renders rows and listens for `todo-add`, running `addTodo` with the event's label, and for `todo-delete`, running a
- * system the document doesn't hold. Its sub-features: completion, whose `toggleAll` reads and writes `done`, whose
- * `<todo-toggle-all>` dispatches `todo-toggle-all`, which runs it, and whose `bindCompletion` reads `done` and sets the
- * element's `checked`; filter, with a `filter` resource; and generate, whose ports, a layer todos hasn't, have
- * `fetchTodos`, reading `filter` and adding `label`. A test feature holds nothing the app's links reach.
+ * A small app's document, one of each kind of node: a todos feature whose model has `label` and `done`, `byDone`, an
+ * index of the labelled todos by `done`, and `addTodo`, which reads nothing and adds both, and `moveTodo`, its input a
+ * named type, `Move`; whose elements have `<todo-entry>`, dispatching `todo-add` with a `label`, and `<todo-row>`, its
+ * `label` settable; and whose view's plugin renders rows, looking up `byDone`, and listens for `todo-add`, running
+ * `addTodo` with the event's label, and for `todo-delete`, running a system the document doesn't hold. Its
+ * sub-features: completion, whose `toggleAll` reads and writes `done`, whose `<todo-toggle-all>` dispatches
+ * `todo-toggle-all`, which runs it, and whose `bindCompletion` reads `done`, watches `byDone` and sets the element's
+ * `checked`; filter, with a `filter` resource; and generate, whose ports, a layer todos hasn't, have `fetchTodos`,
+ * reading `filter` and adding `label`. A test feature holds nothing the app's links reach.
  */
 export const todosDocument: ArchitectureDocument = {
     format: 1,
@@ -37,6 +38,12 @@ export const todosDocument: ArchitectureDocument = {
         "resource:features/todos/model/resource.shown.ts#shown": {
             kind: "resource", name: "shown", parent: "folder:features/todos/model", type: "number", public: true,
             doc: "How many todos are shown.", source: "[shown]: { type: number };", file: "features/todos/model/resource.shown.ts", line: 4,
+        },
+        "index:features/todos/model/index.by-done.ts#byDone": {
+            kind: "index", name: "byDone", parent: "folder:features/todos/model", sorted: true, unique: false, public: true,
+            key: ["component:features/todos/model/component.done.ts#done"], query: { with: ["component:features/todos/model/component.label.ts#label"], not: [] },
+            doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, query: Query.create({ with: [label] }) });",
+            file: "features/todos/model/index.by-done.ts", line: 6,
         },
         "system:features/todos/model/system.add-todo.ts#addTodo": {
             kind: "system", name: "addTodo", parent: "folder:features/todos/model", runs: "system",
@@ -113,6 +120,7 @@ export const todosDocument: ArchitectureDocument = {
             kind: "system", name: "renderRows", parent: "plugin:features/todos/view/plugin.todos-view.ts#todosView", runs: "readonly",
             doc: "Renders the rows.", source: "export const renderRows: System = System.create({ readonly: true }, () => {});",
             file: "features/todos/view/plugin.todos-view/system.render-rows.ts", line: 6,
+            lookups: [{ index: "index:features/todos/model/index.by-done.ts#byDone", changed: false }],
             reads: ["component:features/todos/model/component.label.ts#label", "component:features/todos/model/component.done.ts#done"],
             writes: ["property:features/todos/elements/element.todo-row.ts#TodoRow.label"], adds: [], removes: [],
         },
@@ -167,6 +175,7 @@ export const todosDocument: ArchitectureDocument = {
         "system:features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion": {
             kind: "system", name: "bindCompletion", parent: "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView", runs: "readonly",
             file: "features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts", line: 6,
+            lookups: [{ index: "index:features/todos/model/index.by-done.ts#byDone", changed: true }],
             reads: ["component:features/todos/model/component.done.ts#done"],
             writes: ["property:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.checked"], adds: [], removes: [],
         },

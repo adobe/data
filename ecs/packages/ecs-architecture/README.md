@@ -31,6 +31,12 @@ A node's file links to its line: in VS Code in dev, and on GitHub in a build, at
 repository. Without a GitHub `repository`, the build's map shows files unlinked. Without Vite, `ecs-architecture map`
 writes the same map.
 
+### Private repositories
+
+A private repository needs no published site for its maps: the dev server shows the map at `/architecture/`, and a
+build's `dist/architecture/index.html` opens from disk. Its links to the source open for whoever can read the
+repository on GitHub.
+
 ## Commands
 
 Run in the app's package folder:

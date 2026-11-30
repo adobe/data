@@ -28,7 +28,12 @@ A high-performance, multithreaded Entity Component System for web-based applicat
 - [API reference](ecs/)
 - [Sample browser](ecs/samples/): [GPU Views](ecs/samples/#ecs-gpu-views), [Guide](ecs/samples/#ecs-guide),
   [GPU Particles](ecs/samples/#ecs-particles-webgpu), [Todos](ecs/samples/#ecs-todo-vanillajs),
-  [Transferred Sprites](ecs/samples/#ecs-transfers-canvas)
+  [Transferred Sprites](ecs/samples/#ecs-transfers-canvas), [Voxel Editor](ecs/samples/#ecs-voxel-editor)
+- Architecture maps, each a sample's features, data, systems and elements, linked to its source:
+  [GPU Views](ecs/samples/ecs-gpu-views/architecture/), [GPU Particles](ecs/samples/ecs-particles-webgpu/architecture/),
+  [Todos](ecs/samples/ecs-todo-vanillajs/architecture/), [Transferred Sprites](ecs/samples/ecs-transfers-canvas/architecture/),
+  [Voxel Editor](ecs/samples/ecs-voxel-editor/architecture/), [Benchmark](ecs/samples/ecs-benchmark/architecture/),
+  [Architecture viewer](ecs/samples/ecs-architecture-viewer/architecture/)
 
 ## Development
 

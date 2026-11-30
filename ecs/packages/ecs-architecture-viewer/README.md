@@ -2,7 +2,9 @@
 
 A viewer for the documents `@adobe/ecs-architecture` writes of an `@adobe/ecs` app: its folders, its components and
 resources, its systems, its custom elements and its plugins, and the links between them. It's an app on `@adobe/ecs`
-itself, following the architecture standard, so `ecs-architecture map` draws it too.
+itself, following the architecture standard, so `ecs-architecture map` draws it too: its build writes its own map to
+`dist/architecture/`, which the site publishes, and which no app's map copies, as a map copies only the files at the top
+of `dist`.
 
 ## Using it
 

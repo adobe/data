@@ -213,8 +213,17 @@ export const drawLinks: System = System.create({
             return border === undefined ? end : { ...end, lanes: lanesOf(obstacles, end.point, side, border, clearances) };
         };
         const drawn = [...links.values()].map(link => ({ ...link, from: lanedOf(link.from, "right"), to: lanedOf(link.to, "left") }));
-        const leave = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "right", clearances), y: point.y });
-        const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left", clearances), y: point.y });
+        // Where a link turns out of each point, found once however many links and heights ask.
+        const walled = [...walls.values()], exits = new Map<string, number>();
+        const exit = (point: Point, side: "left" | "right"): number => {
+            const key = `${side} ${point.x},${point.y}`, known = exits.get(key);
+            if (known !== undefined) return known;
+            const x = exitOf(obstacles, walled, point, side, clearances);
+            exits.set(key, x);
+            return x;
+        };
+        const leave = (point: Point): Point => ({ x: exit(point, "right"), y: point.y });
+        const enter = (point: Point): Point => ({ x: exit(point, "left"), y: point.y });
         // Ports are placed on the ways a router through every height they may take finds; links are routed through them,
         // by another router where a port lies off its lines.
         const gridding = mark("links: lanes", laying);

@@ -43,8 +43,8 @@ summary:hover > .folder-focus { visibility: visible; }
 .folder-expand { margin-left: 6px; padding: 0 3px; border: 1px solid #bbb; border-radius: 3px; background: #fff; color: #555; font-size: 12px; line-height: 1; cursor: pointer; }
 .folder-expand:hover { border-color: #888; color: #222; }
 .folder-expand[aria-expanded="true"] { background: #eef2fa; }
-map-folder[related] { background-image: none; animation: none; }
-map-folder[related] > details.folder { outline: 2px dashed #ff2d95; outline-offset: 2px; box-shadow: 0 0 10px 2px rgba(255, 45, 149, 0.45); }
+map-folder[related] { outline-color: transparent; box-shadow: none; }
+map-folder[related] > details.folder { outline-color: #ff2d95; outline-offset: 2px; box-shadow: 0 0 10px 2px rgba(255, 45, 149, 0.45); }
 .folders { display: flex; align-items: flex-start; gap: 24px; }
 .folders > *, .layers > * { flex: none; }
 .layers { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
@@ -92,12 +92,9 @@ map-box.element .port { color: #8a4fc7; }
 map-box.systems .port, map-box.connect .port { color: #d08a2c; }
 map-box.outside .port { color: #888; }
 
-[related] { outline: none; background-image: linear-gradient(90deg, #ff2d95 50%, transparent 50%), linear-gradient(90deg, #ff2d95 50%, transparent 50%),
-    linear-gradient(0deg, #ff2d95 50%, transparent 50%), linear-gradient(0deg, #ff2d95 50%, transparent 50%);
-    background-repeat: repeat-x, repeat-x, repeat-y, repeat-y; background-size: 8px 2px, 8px 2px, 2px 8px, 2px 8px;
-    background-position: 0 0, 0 100%, 0 0, 100% 0; animation: march 0.6s linear infinite; border-radius: 2px;
-    box-shadow: 0 0 8px 1px rgba(255, 45, 149, 0.5); }
-@keyframes march { to { background-position: 8px 0, -8px 100%, 0 -8px, 100% 8px; } }
+/* A related place's outline: solid hot pink with a glow, fading in and out as it comes and goes. */
+map-row, map-box, map-folder > details.folder { outline: 2px solid transparent; outline-offset: 1px; transition: outline-color 150ms ease-out, box-shadow 150ms ease-out; }
+[related] { outline-color: #ff2d95; border-radius: 2px; box-shadow: 0 0 8px 1px rgba(255, 45, 149, 0.5); }
 
 map-links { display: block; }
 .link-tip { position: fixed; z-index: 4; padding: 2px 6px; border: 1px solid #bbb; border-radius: 3px; background: #fffef8; opacity: 0.88;
@@ -107,19 +104,21 @@ svg.links { position: absolute; top: 0; left: 0; pointer-events: none; overflow:
 svg.links path { fill: none; }
 svg.links .line { stroke-width: 1.25; opacity: 0.6; }
 svg.links .hit { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
-svg.links .hot .line { stroke-width: 3; opacity: 1; }
+/* Links in front, hovered or heated, march their dashes from source to target, showing which way data flows. */
+svg.links .hot .line { stroke-width: 3; opacity: 1; stroke-dasharray: 6 4; --dash: 10; animation: flow 0.6s linear infinite; }
+@keyframes flow { to { stroke-dashoffset: calc(-1 * var(--dash)); } }
 svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }
 svg.links .remove, svg.links .delete { stroke: #c62828; }
 svg.links .index, svg.links .lookup, svg.links .watch { stroke: #0f9ab0; }
-svg.links .index .line { stroke-dasharray: 4 2; }
+svg.links .index .line { stroke-dasharray: 4 2; --dash: 6; }
 svg.links .watch .line { stroke-width: 2.5; opacity: 0.85; }
 svg.links .hot.watch .line { stroke-width: 4; }
 svg.links .event, svg.links .runs { stroke: #d08a2c; }
-svg.links .event .line { stroke-dasharray: 2 3; }
-svg.links .runs .line { stroke-dasharray: 6 3; }
-svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; opacity: 1; }
+svg.links .event .line { stroke-dasharray: 2 3; --dash: 5; }
+svg.links .runs .line { stroke-dasharray: 6 3; --dash: 9; }
+svg.links .violation .line { stroke: #c62828; stroke-dasharray: 5 3; --dash: 8; opacity: 1; }
 svg.links.front .hit { display: none; }
 svg.links.ports circle { fill: #fff; stroke-width: 1.5; stroke: currentColor; pointer-events: all; cursor: pointer; }
 svg.links.ports circle.closed { stroke-dasharray: 1.5 1.5; opacity: 0.45; }

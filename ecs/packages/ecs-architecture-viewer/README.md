@@ -100,9 +100,9 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
   The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
   done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
-- **Hovering** anything outlines, with glowing hot pink marching dashes, every place showing it or what it's related to: what it refers
+- **Hovering** anything outlines, in glowing hot pink fading in and out, every place showing it or what it's related to: what it refers
   to, what refers to it, an archetype's components and the systems spawning it, and, for a field a listener gives a system's input, the event's field it's given. Its links
-  are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
+  are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a link brings forward every link stacked there. A layer hiding a related node is
   outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,

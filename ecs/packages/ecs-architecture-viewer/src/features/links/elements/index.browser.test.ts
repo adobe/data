@@ -32,14 +32,22 @@ describe("map-links", () => {
         expect(links.querySelector("svg")?.getAttribute("width")).toBe("400");
     });
 
-    it("draws the hot group's links in front", () => {
+    it("draws the hot groups' links in front, and the link at the pointer over them", () => {
         const links = layer();
-        links.hot = "a";
+        links.hot = ["a"];
         expect(links.front).toEqual([0, 1]);
         expect(links.querySelectorAll("svg.front > g.hot")).toHaveLength(2);
-        links.hot = "d";
+        links.hot = ["d"];
         expect(links.front).toEqual([2]);
-        links.hot = null;
+        links.hot = ["c", "d"];
+        expect(links.front).toEqual([1, 2]);
+        const back = links.querySelector("svg.links");
+        const box = back?.getBoundingClientRect() ?? new DOMRect();
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 11 }));
+        expect(links.front).toEqual([1, 2, 0]);
+        back?.dispatchEvent(new MouseEvent("mouseleave"));
+        expect(links.front).toEqual([1, 2]);
+        links.hot = [];
         expect(links.querySelectorAll("svg.front > g")).toHaveLength(0);
     });
 

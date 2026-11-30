@@ -115,7 +115,10 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
   `matches: todo, label, done`, above its code, then each form it compiles to under its heading, JavaScript (highlighted),
   WebAssembly (WAT) and WGSL, one it would compile to if declared so, or the world makes only when it registers it, saying
-  why, in the window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
+  why. The note docks in the window's bottom right corner, fixed as the page scrolls, translucent over a light blur and
+  below the header. What's pinned stays in focus: its places and its related places stay tinted and its links hot, in
+  front and flowing, wherever the pointer goes; hovering something else shows its own over them. Its close button (×),
+  a click elsewhere or Escape unpins it; clicking another pinnable thing pins that instead.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
   folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown
   alone has its sub-features collapsed until expanded.
@@ -131,7 +134,7 @@ features/
     map/          model: focus, expansion, folds, where each node shows, what a folder's links reach outside it; elements: <architecture-map>,
                   <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document, the address
     links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
-    related/      model: hover and what's related; view: outlining it
+    related/      model: hover, and what's related to what's pinned and hovered; view: tinting it
     notes/        model: pin; elements: <map-tip>, <map-note>; view: tips and notes
     main/view/    the page's entry and createApp
 test/             documents/model, a small document; maps/view, a world showing one
@@ -142,18 +145,19 @@ test/             documents/model, a small document; maps/view, a world showing 
   owner reference) and its `neighbours`, the entities it refers to or that refer to it, and the field a listener gives
   a system's input and the event field it's given. Indexes find a node by id (`byNodeId`) and list them in order
   (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `closedLayers`, `toggledFolds`,
-  `shownPlaces`, `folds`, `hovered`, `related` and `pinned`.
+  `shownPlaces`, `folds`, `hovered`, `pinned` and `related`.
 - **Systems do the work.** `hover`, `pin`, `focusFolder`, `toggleFeature`, `toggleLayer` and `toggleFold` are the
-  model's, run by the views' `connect`s from their elements' events; `placeNodes`, in `MapModel.plugin`, keeps `shownPlaces`
+  model's, run by the views' `connect`s from their elements' events; `relate`, in `RelatedModel.plugin`, keeps `related`,
+  the pinned and hovered nodes and their neighbours, as either changes; `placeNodes`, in `MapModel.plugin`, keeps `shownPlaces`
   as the document, focus or expansion changes: each node's place, itself or the layer it's hidden in, and the layer
   holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `MapPorts.plugin` runs
   `showView` with the view the address names, as the document loads and as the history moves, and its `writeLocation`
   writes the view back to the address.
   `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and
   listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
-  folding; `heatLinks`, `tintRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
+  folding; `heatLinks`, heating the pinned and hovered nodes' links, `tintRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
-  place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
+  place under the pointer, `note-close` from a note's close button, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and
   places their ports, a port of a thing with something in its way on the lane, of those `lanesOf` gives, its links take
   with fewest bends; `createRouter` routes each segment with A* on a grid of the lines just outside every box, on each

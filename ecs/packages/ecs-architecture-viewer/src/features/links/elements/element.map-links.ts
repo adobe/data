@@ -7,8 +7,8 @@ import { pathOf } from "./element.map-links/function.path-of.js";
  * reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are circles on boxes'
  * borders that links pass through, an input on the `left` side, an output on the `right`, colored as what they serve
  * and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
- * hold `hot` are drawn thick, in front; so is the one link nearest the pointer while it's on a link, and a port's links
- * while it's on the port; and a moment after, beside the pointer, a small tip lists what those links are, their
+ * hold any of `hot` are drawn thick, in front; so, over them, is the one link nearest the pointer while it's on a link, and a
+ * port's links while it's on the port; and a moment after, beside the pointer, a small tip lists what those links are, their
  * `labels`, each once.
  */
 export class MapLinks extends HTMLElement {
@@ -16,7 +16,7 @@ export class MapLinks extends HTMLElement {
     #links: readonly Link[] = [];
     #ports: readonly Port[] = [];
     #groups: SVGGElement[] = [];
-    #hot: string | null = null;
+    #hot: readonly string[] = [];
     #pointed: readonly number[] = [];
     #width = 0;
     #height = 0;
@@ -68,12 +68,12 @@ export class MapLinks extends HTMLElement {
         }));
     }
 
-    get hot(): string | null {
+    get hot(): readonly string[] {
         return this.#hot;
     }
 
-    set hot(value: string | null) {
-        if (value === this.#hot) return;
+    set hot(value: readonly string[]) {
+        if (value.length === this.#hot.length && value.every((each, at) => each === this.#hot[at])) return;
         this.#hot = value;
         this.#front();
     }
@@ -96,12 +96,11 @@ export class MapLinks extends HTMLElement {
         for (const layer of this.#layers()) layer.setAttribute("height", String(value));
     }
 
-    /** The links drawn in front: the one under the pointer or a port's, else the hot group's. */
+    /** The links drawn in front: the hot groups', then, over them, the one under the pointer or a port's. */
     get front(): readonly number[] {
-        if (this.#pointed.length > 0) return this.#pointed;
         const hot = this.#hot;
-        if (hot === null) return [];
-        return this.#links.flatMap((link, index) => link.groups.includes(hot) ? [index] : []);
+        const heated = this.#links.flatMap((link, index) => link.groups.some(group => hot.includes(group)) && !this.#pointed.includes(index) ? [index] : []);
+        return [...heated, ...this.#pointed];
     }
 
     #front(): void {
@@ -185,7 +184,7 @@ export class MapLinks extends HTMLElement {
         else place();
     }
 
-    /** Brings `pointed` to the front, or the hot group's where it's empty. */
+    /** Brings `pointed` to the front, over the hot groups'. */
     #show(pointed: readonly number[]): void {
         if (pointed.length === this.#pointed.length && pointed.every((each, at) => each === this.#pointed[at])) return;
         this.#pointed = pointed;

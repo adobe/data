@@ -2,17 +2,16 @@
 import { Query, System } from "@adobe/ecs";
 import type { CompiledForm } from "@adobe/ecs-architecture";
 import { loaded, type MapNode, node } from "../../../../model/index.js";
-import { surface } from "../../../map/view/index.js";
 import { pinned } from "../../model/index.js";
 import { note } from "./resource.note.js";
 
 /**
  * Shows the pinned node in full: its file, linked to its line by the document's template of links to the source, where it has one,
- * its doc comment, what a system's query matches and its code; a system's in the window's bottom right corner, anything else beside the place clicked.
+ * its doc comment, what a system's query matches and its code.
  */
 export const showNote: System = System.create({
     readonly: true,
-    resources: { changed: [pinned, note], is: [note, surface] },
+    resources: { changed: [pinned, note], is: [note] },
     lookup: { nodes: { query: Query.create({ with: [node] }) } },
 }, ({ resources, lookup }) => {
     const shown = resources[note], at = resources[pinned];
@@ -24,8 +23,6 @@ export const showNote: System = System.create({
     const template = resources[loaded]?.links?.source;
     const line = facts.line ?? 1;
     const href = template === undefined ? null : template.replaceAll("{file}", encodeURI(facts.file)).replaceAll("{line}", String(line));
-    shown.corner = facts.kind === "system";
-    shown.anchor = resources[surface].pickedPlace?.getBoundingClientRect() ?? null;
     shown.note = { file: facts.file, line, href, doc: facts.doc ?? "", matches: matchesOf(facts), code: codeOf(facts), compiled: formsOf(facts) };
 });
 

@@ -1,13 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
+import { pinned } from "../../../notes/model/index.js";
 import { hovered } from "../../../related/model/index.js";
 import { linkLayer } from "./resource.link-layer.js";
 
-/** Draws the hovered node's links thick, in front. */
+/** Draws the pinned node's links and the hovered node's thick, in front. */
 export const heatLinks: System = System.create({
     readonly: true,
-    resources: { changed: [hovered, linkLayer], is: [linkLayer] },
+    resources: { changed: [hovered, pinned, linkLayer], is: [linkLayer] },
 }, ({ resources }) => {
-    const node = resources[hovered];
-    resources[linkLayer].hot = node === null ? null : String(node);
+    const pinnedNode = resources[pinned], hoveredNode = resources[hovered];
+    resources[linkLayer].hot = [...new Set([pinnedNode, hoveredNode].flatMap(node => node === null ? [] : [String(node)]))];
 });

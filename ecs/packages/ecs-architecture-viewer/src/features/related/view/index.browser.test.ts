@@ -6,6 +6,7 @@ import { mapWith } from "../../../test/maps/view/index.js";
 import { MapFolder } from "../../map/elements/index.js";
 import * as MapModel from "../../map/model/index.js";
 import * as MapView from "../../map/view/index.js";
+import * as RelatedModel from "../model/index.js";
 import { plugin } from "./index.js";
 
 /** The text of each tinted place, a folder's its heading. */
@@ -21,7 +22,7 @@ const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...
 
 describe("relatedView", () => {
     it("tints every place of what's under the pointer and of what it refers to or what refers to it", async () => {
-        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, RelatedModel.plugin, plugin]);
         await point(row("todo-add →")?.querySelector(".event"));
         expect(tinted()).toEqual(["addTodo({ label: string })", "todo-add : CustomEvent<{ label: string }>", "todo-add → addTodo({ label })", "addTodo"]);
         // A field a listener gives a system: the system's input field, and the event's field it's given.
@@ -49,7 +50,7 @@ describe("relatedView", () => {
     });
 
     it("tints a related row's background hot pink, a folder hiding one fainter, with no outline", async () => {
-        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, RelatedModel.plugin, plugin]);
         await point(row("done :"));
         await new Promise(resolve => setTimeout(resolve, 200));
         const done = getComputedStyle(row("done :") ?? document.body);

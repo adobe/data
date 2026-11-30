@@ -5,19 +5,17 @@ import { tokensOf } from "./element.map-note/function.tokens-of.js";
  * `<map-note>`: what's pinned, in full: its `note`, the file and line it's declared at, linked to `href` where there is
  * one, opened in the whole window, its doc comment, what a system's query matches, and its code, highlighted as TypeScript;
  * then each form a system compiles to under its heading: its code, JavaScript highlighted, and, for a form it would
- * compile to if declared so or one the world makes when it registers it, why. It's shown beside `anchor`, to its right, or to its
- * left where the window ends, or, while `corner`, in the window's bottom right corner; hidden while `note` is null.
- * Clicks inside it stay inside.
+ * compile to if declared so or one the world makes when it registers it, why. Its stylesheet docks it in the window's
+ * bottom right corner; it's hidden while `note` is null. Its close button dispatches `note-close`; clicks inside it stay
+ * inside.
  */
 export class MapNote extends HTMLElement {
     #note: Note | null = null;
-    #anchor: DOMRect | null = null;
-    #corner = false;
     #listening = false;
 
     connectedCallback(): void {
         this.#listen();
-        this.#place();
+        this.hidden = this.#note === null;
     }
 
     get note(): Note | null {
@@ -28,26 +26,8 @@ export class MapNote extends HTMLElement {
         this.#note = value;
         this.#listen();
         if (value === null) this.replaceChildren();
-        else this.replaceChildren(...partsOf(value));
-        this.#place();
-    }
-
-    get anchor(): DOMRect | null {
-        return this.#anchor;
-    }
-
-    set anchor(value: DOMRect | null) {
-        this.#anchor = value;
-        this.#place();
-    }
-
-    get corner(): boolean {
-        return this.#corner;
-    }
-
-    set corner(value: boolean) {
-        this.#corner = value;
-        this.#place();
+        else this.replaceChildren(closeButton(), ...partsOf(value));
+        this.hidden = value === null;
     }
 
     #listen(): void {
@@ -55,23 +35,18 @@ export class MapNote extends HTMLElement {
         this.#listening = true;
         this.addEventListener("click", event => event.stopPropagation());
     }
-
-    #place(): void {
-        this.hidden = this.#note === null;
-        if (this.hidden) return;
-        const width = this.offsetWidth, height = this.offsetHeight;
-        const anchor = this.#anchor;
-        if (this.#corner || anchor === null) {
-            this.style.left = `${innerWidth - width - gap}px`;
-            this.style.top = `${innerHeight - height - gap}px`;
-            return;
-        }
-        this.style.left = `${anchor.right + gap + width <= innerWidth ? anchor.right + gap : Math.max(gap, anchor.left - gap - width)}px`;
-        this.style.top = `${Math.max(gap, Math.min(anchor.top, innerHeight - height - gap))}px`;
-    }
 }
 
-const gap = 12;
+/** The button closing a note, dispatching `note-close`. */
+const closeButton = (): HTMLButtonElement => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "close";
+    button.setAttribute("aria-label", "Close");
+    button.textContent = "×";
+    button.addEventListener("click", () => button.dispatchEvent(new CustomEvent("note-close", { bubbles: true })));
+    return button;
+};
 
 /** A note's file line, doc comment, query and highlighted code. */
 const partsOf = (note: Note): Element[] => {
@@ -135,5 +110,9 @@ type Note = {
 declare global {
     interface HTMLElementTagNameMap {
         "map-note": MapNote;
+    }
+
+    interface HTMLElementEventMap {
+        "note-close": CustomEvent<null>;
     }
 }

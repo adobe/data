@@ -146,8 +146,16 @@ svg.links.ports .outside { color: #888; }
 
 map-tip { position: fixed; z-index: 3; max-width: 420px; padding: 5px 8px; border: 1px solid #bbb; border-radius: 4px; background: #fffef8;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); opacity: 0.88; pointer-events: none; white-space: pre-wrap; font: 12px/1.4 system-ui, sans-serif; color: #333; }
-map-note { position: fixed; z-index: 3; max-width: min(720px, 60vw); max-height: 70vh; overflow: auto; padding: 8px 10px; border: 1px solid #bbb;
-    border-radius: 6px; background: #fffef8; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+/*
+ * The pinned note, docked in the window's bottom right corner as the page scrolls beneath it, translucent over a light
+ * blur so the links it covers still show, and never reaching up to the header.
+ */
+map-note { position: fixed; right: 12px; bottom: 12px; z-index: 3; box-sizing: border-box; max-width: min(720px, 60vw);
+    max-height: min(70vh, calc(100vh - 80px)); overflow: auto; padding: 8px 10px; border: 1px solid rgba(0, 0, 0, 0.2); border-radius: 6px;
+    background: rgba(255, 254, 248, 0.82); backdrop-filter: blur(3px); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15); }
+map-note .close { float: right; position: sticky; top: 0; margin: -4px -4px 0 8px; width: 22px; height: 22px; padding: 0; border: 0;
+    border-radius: 4px; background: none; color: #666; cursor: pointer; font: 18px/22px system-ui, sans-serif; }
+map-note .close:hover { background: rgba(0, 0, 0, 0.08); color: #222; }
 map-tip code { display: block; font: 11.5px/1.45 ui-monospace, monospace; color: #222; }
 map-tip div + code:not([hidden]) { margin-top: 4px; }
 map-tip [hidden] { display: none; }

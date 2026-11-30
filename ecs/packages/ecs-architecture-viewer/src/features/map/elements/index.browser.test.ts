@@ -61,7 +61,6 @@ describe("architecture-map", () => {
         const done = map.content.appendChild(row([{ text: "done" }]));
         const seen = recorded("map-pin", "map-crumb");
         done.click();
-        expect(map.pickedPlace).toBe(done);
         map.content.click();
         map.crumbAt(0)?.click();
         expect(seen).toEqual([{ type: "map-pin", target: done }, { type: "map-pin", target: map }, { type: "map-crumb", target: map.crumbAt(0) }]);

@@ -8,22 +8,21 @@ import { showNote } from "./plugin/system.show-note.js";
 import { showTip } from "./plugin/system.show-tip.js";
 
 /**
- * Notes: the doc comment of the node whose name the pointer rests on beside it, and, clicked, its note in full until a click elsewhere, Escape or
- * a scroll.
+ * Notes: the doc comment of the node whose name the pointer rests on beside it, and, clicked, its note in full, docked in the window's corner,
+ * until its close button, a click elsewhere or Escape.
  */
 export const plugin: Plugin<typeof root> = {
     systems: [findNotes, showTip, showNote],
     connect: (world, { [root]: page }) => {
         define(notesElements);
         const close = (): void => void world.run(pin, { entity: Entity.none });
-        addEventListener("scroll", close);
         return all(
             on(page, "map-peek", event => void world.run(peek, { entity: entityOf(event) })),
             on(page, "map-pin", event => void world.run(pin, { entity: entityOf(event) })),
+            on(page, "note-close", close),
             on(page, "keydown", event => {
-                if (event.key === "Escape") void world.run(pin, { entity: Entity.none });
+                if (event.key === "Escape") close();
             }),
-            () => removeEventListener("scroll", close),
         );
     },
 };

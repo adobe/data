@@ -84,15 +84,22 @@ describe("map-note", () => {
         expect(codes[2]?.querySelector("span")).toBe(null);
     });
 
-    it("sits in the window's bottom right corner while corner, else beside its anchor; a note without a link, doc or query shows none", () => {
-        const note = document.body.appendChild(style(document.createElement("map-note")));
-        note.anchor = new DOMRect(100, 50, 80, 20);
+    it("shows a close button dispatching note-close, and hides with no note; a note without a link, doc or query shows none", () => {
+        const note = document.body.appendChild(document.createElement("map-note"));
+        expect(note.hidden).toBe(true);
         note.note = { file: "a.ts", line: 1, href: null, doc: "", matches: "", code: "a", compiled: [] };
-        expect(note.style.left).toBe("192px");
+        expect(note.hidden).toBe(false);
         expect(note.querySelector(".file a")).toBe(null);
         expect(note.querySelector(".doc")).toBe(null);
         expect(note.querySelector(".matches")).toBe(null);
-        note.corner = true;
-        expect(parseFloat(note.style.left) + note.offsetWidth).toBe(innerWidth - 12);
+        const close = note.querySelector("button");
+        expect(close?.getAttribute("aria-label")).toBe("Close");
+        const seen: string[] = [];
+        document.body.addEventListener("note-close", event => seen.push(event.type));
+        document.body.addEventListener("click", event => seen.push(event.type));
+        close?.click();
+        expect(seen).toEqual(["note-close"]);
+        note.note = null;
+        expect(note.hidden).toBe(true);
     });
 });

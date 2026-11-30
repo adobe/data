@@ -25,7 +25,7 @@ Run in the app's package folder:
 
 - `ecs-architecture map [--out <folder>]` writes the app's architecture map to `dist/architecture/`, or the folder
   `--out` names: open `dist/architecture/index.html`, from disk, in a browser. It draws the app's folders and modules,
-  the components and resources they declare, their systems, custom elements and plugins, and the links between them,
+  the components, resources and indexes they declare, their systems, custom elements and plugins, and the links between them,
   with `@adobe/ecs-architecture-viewer`, which the app installs as a devDependency beside this package; the folder holds
   the viewer's built files and `map.js`, setting `globalThis.architectureMap` to the app's architecture document.
   An app adds `"architecture": "ecs-architecture map"` to its scripts.
@@ -40,7 +40,9 @@ An app's tests can run both, `agents` with `--check`, so CI fails once the sourc
 resolves to the violations the command reports. `architectureOf(files, name, config?)` takes the same files and resolves to
 the app's `ArchitectureDocument`: flat, `{ format: 1, name, root, nodes }`, every node by an id such as
 `system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
-Its kinds are `folder`, `component`, `resource`, `system`, `element`, `property`, `event`, `field` (a system's input's
+Its kinds are `folder`, `component`, `resource`, `index` (with the components it's keyed by, in order, those its
+query matches `with` and `not`, whether it's `sorted` and `unique`, and whether it's `public`), `system` (with the
+indexes its `lookups` look up, each `changed` where it watches them), `element`, `property`, `event`, `field` (a system's input's
 or an event's detail's, written in place or named), `plugin`, `connect`, `definitions` (an elements constant) and
 `listener` (an event a connect handles, with each system it runs and which event field each input field is given).
 Types are as written, without `readonly`, a system's input's as its `inputType`; where one names an object type of the

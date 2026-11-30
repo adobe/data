@@ -261,4 +261,46 @@ describe('architectureOf', () => {
             runs: [{ system: 'system:view/plugin.page-view.ts#hidden', name: 'hidden', fields: {} }],
         });
     });
+
+    it('lists indexes, their keys and queries, and the lookups of systems on them, each index once, watched or not', async () => {
+        const document = await architectureOf({
+            'model/index.ts': [
+                "export * from './component.done.js';", "export * from './component.order.js';", "export * from './component.todo.js';",
+                "export * from './component.hidden.js';", "export * from './query.shown.js';", "export * from './index.by-done.js';", "export * from './index.shown.js';",
+            ].join('\n'),
+            'model/component.done.ts': component('done', 'boolean'),
+            'model/component.order.ts': component('order', 'number'),
+            'model/component.todo.ts': component('todo', 'true'),
+            'model/component.hidden.ts': component('hidden', 'true'),
+            'model/query.shown.ts': "import { Query } from '@adobe/ecs';\nimport { todo } from './component.todo.js';\nimport { hidden } from './component.hidden.js';\nexport const shown = Query.create({ with: [todo], not: [hidden] });\n",
+            'model/index.by-done.ts': [
+                "import { Index, Query } from '@adobe/ecs';", "import { done } from './component.done.js';", "import { order } from './component.order.js';",
+                "import { todo } from './component.todo.js';", '/** By done, in order. */',
+                'export const byDone = Index.create({ key: [done, order], sorted: true, query: Query.create({ with: [todo] }) });',
+            ].join('\n'),
+            'model/index.shown.ts': "import { Index } from '@adobe/ecs';\nimport { order } from './component.order.js';\nimport { shown } from './query.shown.js';\nexport const byOrder = Index.create({ key: [order], unique: true, query: shown });\n",
+            'view/index.ts': "export * from './system.bind.js';\n",
+            'view/system.bind.ts': [
+                "import { Index, System } from '@adobe/ecs';", "import { byDone, byOrder, done } from '../model/index.js';",
+                'const flagged = Index.create({ key: [done] });',
+                'export const bind = System.create({ lookup: { watched: { index: byDone, changed: true }, read: { index: byOrder }, again: { index: byOrder }, own: { index: flagged } } }, () => {});',
+            ].join('\n'),
+        }, 'app');
+        const at = (file: string, name: string): string => `component:model/component.${file}.ts#${name}`;
+        expect(document.nodes['index:model/index.by-done.ts#byDone']).toMatchObject({
+            kind: 'index', name: 'byDone', parent: 'folder:model', key: [at('done', 'done'), at('order', 'order')], query: { with: [at('todo', 'todo')], not: [] },
+            sorted: true, unique: false, public: true, doc: 'By done, in order.', line: 6,
+        });
+        expect(factsOf(document, 'index:model/index.shown.ts#byOrder')).toMatchObject({
+            key: [at('order', 'order')], query: { with: [at('todo', 'todo')], not: [at('hidden', 'hidden')] }, sorted: false, unique: true, public: true,
+        });
+        expect(factsOf(document, 'index:view/system.bind.ts#flagged')).toMatchObject({ parent: 'folder:view', key: [at('done', 'done')], public: false });
+        expect(factsOf(document, 'system:view/system.bind.ts#bind')).toMatchObject({
+            lookups: [
+                { index: 'index:model/index.by-done.ts#byDone', changed: true },
+                { index: 'index:model/index.shown.ts#byOrder', changed: false },
+                { index: 'index:view/system.bind.ts#flagged', changed: false },
+            ],
+        });
+    });
 });

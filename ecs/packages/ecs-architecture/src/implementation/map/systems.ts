@@ -7,6 +7,7 @@ import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Modul
 import type { AccessOf } from './access.js';
 import { bindingOrigin } from '../check/systems.js';
 import { keysIn } from './keys.js';
+import { indexNamed } from './indexes.js';
 
 /** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
 export type KeysOf = (names: readonly string[]) => string[];
@@ -53,6 +54,20 @@ const runsOf = (factory: string, declaration: ObjectExpression | undefined): Sys
 const matchOf = (module: Module, declaration: ObjectExpression): Expression | undefined => {
     const components = propertyOf(declaration, 'components');
     return components?.type === 'ObjectExpression' ? propertyOf(components, 'query') : propertyOf(declaration, 'query');
+};
+
+/** The indexes a declaration's lookups name, each once, with whether it's `changed: true`, or once with each where both. */
+const lookupsOf = (graph: Graph, file: string, declaration: ObjectExpression | undefined): NonNullable<SystemSummary['lookups']> => {
+    const lookups = declaration === undefined ? undefined : propertyOf(declaration, 'lookup');
+    if (lookups?.type !== 'ObjectExpression') return [];
+    const found = lookups.properties.flatMap(property => {
+        const lookup = property.type === 'Property' ? property.value : undefined;
+        const named = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'index') : undefined;
+        const index = named?.type === 'Identifier' ? indexNamed(graph, file, named.name) : undefined;
+        const changed = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'changed') : undefined;
+        return index === undefined ? [] : [{ index, changed: changed?.type === 'Literal' && changed.value === true }];
+    });
+    return found.filter((lookup, at) => found.findIndex(each => each.index.file === lookup.index.file && each.index.name === lookup.index.name && each.changed === lookup.changed) === at);
 };
 
 /** The element properties, `file#Class.property`, a system's code gets or sets, from the property names it reads or assigns. */
@@ -154,6 +169,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
     const elementUse = systems === undefined && setsOf !== undefined ? propertiesUsedIn(module, call) : { get: [], set: [] };
     const sets = setsOf?.(elementUse.set, 'set') ?? [], gets = setsOf?.(elementUse.get, 'get') ?? [];
     const statement = statementOf(module, declarator);
+    const lookups = lookupsOf(graph, file, declaration);
     return {
         name: declarator.id.name,
         runs: runsOf(property.name, declaration),
@@ -162,6 +178,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
         source: textOf(module, statement),
         ...(match === undefined ? {} : { query: queryOf(module, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
+        ...(lookups.length === 0 ? {} : { lookups }),
         ...(input === undefined ? {} : { input: plain(textOf(module, input)) }),
         ...(named === undefined ? {} : { expanded: named.expanded }),
         ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(graph, file, input.members) } : named === undefined ? {} : { fields: named.fields }),

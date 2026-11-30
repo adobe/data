@@ -8,6 +8,7 @@ import { keysIn } from './keys.js';
 import { declaratorIn, systemAt, systemsOf, type ElementAccess } from './systems.js';
 import { elementsOf } from './elements.js';
 import { connectOf } from './connect.js';
+import { indexesOf } from './indexes.js';
 import type { ESTree } from 'vite';
 import { bindingOrigin } from '../check/systems.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf } from '../syntax.js';
@@ -86,6 +87,25 @@ export type PluginSummary = {
     readonly line: number;
 };
 
+/** An index a module declares by `Index.create`. */
+export type IndexSummary = {
+    readonly name: string;
+    /** The components it's keyed by, in order, each by `file#name`. */
+    readonly key: readonly string[];
+    /** The components its query matches with and without, by `file#name`. */
+    readonly query: { readonly with: readonly string[]; readonly not: readonly string[] };
+    readonly sorted: boolean;
+    readonly unique: boolean;
+    /** Whether a module's public files export it, rather than it being one of its internals or a plugin's parts. */
+    readonly public: boolean;
+    /** Its doc comment, and its declaration's code as written. */
+    readonly doc: string;
+    readonly source: string;
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
+    readonly file: string;
+    readonly line: number;
+};
+
 /** A system a module exports. */
 export type SystemSummary = {
     readonly name: string;
@@ -109,6 +129,8 @@ export type SystemSummary = {
         readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[];
         readonly delete: readonly string[];
     };
+    /** The indexes its lookups look up, each with whether it runs only when the index's entries change. */
+    readonly lookups?: readonly { readonly index: IndexSummary; readonly changed: boolean }[];
     /** The type of the input it's run with, as written, without `readonly`, and its expansion where it names an object type of the app. */
     readonly input?: string;
     readonly expanded?: string;
@@ -133,6 +155,8 @@ export type Folder = {
     readonly layer: boolean;
     /** What a module declares; empty for a group. */
     readonly declarations: readonly Declaration[];
+    /** The indexes a module's public files export; empty for a group. */
+    readonly indexes: readonly IndexSummary[];
     /** The systems a module exports, but those its plugins add; empty for a group. */
     readonly systems: readonly SystemSummary[];
     /** The custom elements a module exports; empty for a group. */
@@ -275,6 +299,7 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
             module,
             layer: isLayer(path),
             declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
+            indexes: module ? graph.rootFiles(path).flatMap(file => indexesOf(graph, file)) : [],
             systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph, file, accessOf, keysOf(file), setsOf))
                 .filter(system => !inPlugins.has(`${system.file}#${system.name}`)).map(withMembers) : [],
             elements: module ? graph.rootFiles(path).flatMap(file => elementsOf(graph, file)) : [],

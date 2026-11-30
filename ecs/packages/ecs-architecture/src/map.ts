@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Config } from './config.js';
 import type { AccessOf } from './implementation/map/access.js';
-import { foldersOf, type ElementSummary, type FieldSummary, type Folder, type PluginSummary, type SystemSummary } from './implementation/map/folders.js';
+import { foldersOf, type ElementSummary, type FieldSummary, type Folder, type IndexSummary, type PluginSummary, type SystemSummary } from './implementation/map/folders.js';
 import { dirname } from './implementation/path.js';
 
 /**
  * A node's id: `<kind>:<where>`, stable, readable and unique. `<where>` is a folder's path in the source folder, `.` for
- * the root; `<file>#<name>` for what a file declares (component, resource, system, element, plugin, definitions); a
+ * the root; `<file>#<name>` for what a file declares (component, resource, index, system, element, plugin, definitions); a
  * part of one after a dot: `property:<file>#<Class>.<property>`, `event:<file>#<Class>.<event>`,
  * `field:<file>#<system>.<field>`, `field:<file>#<Class>.<event>.<field>`, `connect:<file>#<plugin>`,
  * `listener:<file>#<plugin>.<event>` (then `.2`, `.3` for the same event again).
@@ -45,12 +45,28 @@ export type DeclarationNode = Common & {
     readonly public: boolean | 'read' | 'write';
 };
 
+/**
+ * An index a module declares by `Index.create`: the components it's keyed by, in order, and those its query matches
+ * with and without. A public one its public files export; the rest are its internals' or a plugin's, found by the
+ * systems looking them up.
+ */
+export type IndexNode = Common & {
+    readonly kind: 'index';
+    readonly key: readonly NodeId[];
+    readonly query: { readonly with: readonly NodeId[]; readonly not: readonly NodeId[] };
+    readonly sorted: boolean;
+    readonly unique: boolean;
+    readonly public: boolean;
+};
+
 /** A system a module exports or a plugin adds. */
 export type SystemNode = Common & {
     readonly kind: 'system';
     readonly runs: SystemSummary['runs'];
     /** What its query matches, each part as written. */
     readonly query?: SystemSummary['query'];
+    /** The indexes its lookups look up, each with whether it runs only when the index's entries change. */
+    readonly lookups?: readonly { readonly index: NodeId; readonly changed: boolean }[];
     /** A group's systems that resolve. */
     readonly group?: readonly NodeId[];
     /** Its input's type as written, without `readonly`, and its expansion where it names an object type of the app. */
@@ -117,7 +133,7 @@ export type ListenerNode = Common & {
 };
 
 export type ArchitectureNode =
-    | FolderNode | DeclarationNode | SystemNode | ElementNode | PropertyNode | EventNode | FieldNode
+    | FolderNode | DeclarationNode | IndexNode | SystemNode | ElementNode | PropertyNode | EventNode | FieldNode
     | PluginNode | ConnectNode | DefinitionsNode | ListenerNode;
 
 /** An application's architecture, flat: every node by its id, each referring to others by id. */
@@ -169,6 +185,15 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
     });
     /** Each system's input fields by name, by system id. */
     const inputs = new Map<NodeId, ReadonlyMap<string, NodeId>>();
+    const addIndex = (index: IndexSummary, parent: NodeId): NodeId => {
+        const id = `index:${index.file}#${index.name}`;
+        nodes[id] ??= {
+            kind: 'index', name: index.name, parent, key: index.key.flatMap(referenceOf),
+            query: { with: index.query.with.flatMap(referenceOf), not: index.query.not.flatMap(referenceOf) },
+            sorted: index.sorted, unique: index.unique, public: index.public, doc: index.doc, source: index.source, file: index.file, line: index.line,
+        };
+        return id;
+    };
     const addSystem = (system: SystemSummary, parent: NodeId): void => {
         const key = `${system.file}#${system.name}`, id = `system:${key}`;
         const input = system.fields === undefined ? undefined : fieldNodes(key, system.fields, id);
@@ -177,6 +202,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
         nodes[id] = {
             kind: 'system', name: system.name, parent, runs: system.runs, doc: system.doc, source: system.source, file: system.file, line: system.line,
             ...(system.query === undefined ? {} : { query: system.query }),
+            ...(system.lookups === undefined ? {} : { lookups: system.lookups.map(lookup => ({ index: addIndex(lookup.index, folderHolding(lookup.index.file)), changed: lookup.changed })) }),
             ...(system.members === undefined ? {} : { group: system.members.map(member => `system:${member}`) }),
             ...(system.input === undefined ? {} : { inputType: system.input }),
             ...(system.expanded === undefined ? {} : { expanded: system.expanded }),
@@ -262,6 +288,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
                 doc: declaration.doc, source: declaration.record, file: declaration.file, line: declaration.line,
             };
         }
+        for (const index of folder.indexes) addIndex(index, id);
         for (const element of folder.elements) addElement(element, id);
         folder.folders.forEach((child, index) => addFolder(child, id, index));
     };

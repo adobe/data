@@ -187,10 +187,12 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
             }
         }
         if (found === -1) return straight(from, to);
+        // Its corners only: its ends, and each node where the move into it isn't the move on out of it.
         const points: Point[] = [];
-        for (let at = found; at !== -1; at = came[at]) {
+        for (let at = found, after = -1; at !== -1; after = at & 3, at = came[at]) {
+            if (after !== -1 && came[at] !== -1 && (at & 3) === after) continue;
             const cell = at >> 2;
-            points.push({ x: xs[cell % nx], y: ys[(cell - cell % nx) / nx] });
+            points.push({ x: lineXs[columnOf[cell]], y: lineYs[rowOf[cell]] });
         }
         return points.reverse();
     }

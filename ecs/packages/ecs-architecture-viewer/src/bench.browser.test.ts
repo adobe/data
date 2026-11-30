@@ -52,12 +52,13 @@ const phasesOf = (): Map<string, { readonly ms: number; readonly count: number }
 };
 
 /** A path's corners: its ends and where it turns, as drawn, each once. */
-const cornersOf = (points: readonly Point[]): Point[] => points.filter((point, at) => {
-    const before = points[at - 1], after = points[at + 1];
-    if (before === undefined || after === undefined) return true;
-    if (before.x === point.x && before.y === point.y) return false;
-    return !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
-});
+const cornersOf = (points: readonly Point[]): Point[] => {
+    const distinct = points.filter((point, at) => at === 0 || point.x !== points[at - 1]?.x || point.y !== points[at - 1]?.y);
+    return distinct.filter((point, at) => {
+        const before = distinct[at - 1], after = distinct[at + 1];
+        return before === undefined || after === undefined || !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
+    });
+};
 
 /** A checksum of the links drawn, which changes where any route does. */
 const checksumOf = (text: string): string => {

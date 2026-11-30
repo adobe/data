@@ -43,17 +43,23 @@ describe("map-links", () => {
         expect(links.querySelectorAll("svg.front > g")).toHaveLength(0);
     });
 
-    it("draws in front every link stacked near the pointer while it's on a link", () => {
+    it("draws in front only the link nearest the pointer while it's on a link, the topmost of equally near ones", () => {
         const links = layer();
         const back = links.querySelector("svg.links");
         const box = back?.getBoundingClientRect() ?? new DOMRect();
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 11 }));
+        expect(links.front).toEqual([0]);
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
+        expect(links.front).toEqual([1]);
         back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 12 }));
-        expect(links.front).toEqual([0, 1]);
+        expect(links.front).toEqual([1]);
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 103, clientY: box.top + 225 }));
+        expect(links.front).toEqual([2]);
         back?.dispatchEvent(new MouseEvent("mouseleave"));
         expect(links.front).toEqual([]);
     });
 
-    it("lists what the links at the pointer are, each once, beside it a moment after, until it leaves them", async () => {
+    it("lists what the link at the pointer is, each once, beside it a moment after, until it leaves them", async () => {
         const links = layer();
         const back = links.querySelector("svg.links");
         const tip = links.querySelector<HTMLElement>(".link-tip");
@@ -68,9 +74,9 @@ describe("map-links", () => {
         const style = getComputedStyle(tip ?? document.body);
         expect(Number(style.opacity)).toBeCloseTo(0.88);
         expect(style.pointerEvents).toBe("none");
-        // Two links stacked: each connection once, one to a line, at once while the tip shows.
-        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 12 }));
-        expect(tip?.textContent).toBe("bindRows reads done\ntoggleTodo writes done");
+        // The nearest link alone, each of its connections once, one to a line, at once while the tip shows.
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
+        expect(tip?.textContent).toBe("toggleTodo writes done\nbindRows reads done");
         back?.dispatchEvent(new MouseEvent("mouseleave"));
         expect(tip?.hidden).toBe(true);
     });

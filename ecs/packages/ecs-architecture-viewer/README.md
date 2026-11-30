@@ -103,12 +103,12 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   right, one per thing inside, level with it where nothing inside is in the way, else on the line just past what is
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
-  The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
+  The pointer on a link shows, a moment after, a small tip beside it saying what the link nearest it is, `toggleTodo writes
   done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todos view todo-add listener`, `todos view todo-add listener calls addTodo`, each once.
-- **Hovering** anything outlines, in glowing hot pink fading in and out, every place showing it or what it's related to: what it refers
+- **Hovering** anything tints the background, hot pink fading in and out, of every place showing it or what it's related to: what it refers
   to, what refers to it, an archetype's components and the systems spawning it, and, for a field a listener gives a system's input, the event's field it's given. Its links
-  are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a link brings forward every link stacked there. A layer hiding a related node is
-  outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
+  are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a line brings forward that one link alone, the nearest to the pointer. A layer hiding a related node is
+  faintly tinted too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
   `matches: todo, label, done`, above its code, in the
@@ -148,7 +148,7 @@ test/             documents/model, a small document; maps/view, a world showing 
   writes the view back to the address.
   `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and
   listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
-  folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
+  folding; `heatLinks`, `tintRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
   place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and

@@ -7,9 +7,9 @@ import { pathOf } from "./element.map-links/function.path-of.js";
  * reaching a listener, or a listener running a system; a `violation` red and dashed. Its `ports` are circles on boxes'
  * borders that links pass through, an input on the `left` side, an output on the `right`, colored as what they serve
  * and faint where `closed`. Its `width` and `height` are the area drawn on. The links whose `groups`
- * hold `hot` are drawn thick, in front; so are those within a few pixels of the pointer while it's on a link, every
- * link stacked there, and a port's links while it's on the port; and a moment after, beside the pointer, a small tip
- * lists what those links are, their `labels`, each once.
+ * hold `hot` are drawn thick, in front; so is the one link nearest the pointer while it's on a link, and a port's links
+ * while it's on the port; and a moment after, beside the pointer, a small tip lists what those links are, their
+ * `labels`, each once.
  */
 export class MapLinks extends HTMLElement {
     #parts: Parts | null = null;
@@ -17,7 +17,7 @@ export class MapLinks extends HTMLElement {
     #ports: readonly Port[] = [];
     #groups: SVGGElement[] = [];
     #hot: string | null = null;
-    #stacked: readonly number[] = [];
+    #pointed: readonly number[] = [];
     #width = 0;
     #height = 0;
     #tipTimer: ReturnType<typeof setTimeout> | undefined = undefined;
@@ -46,7 +46,7 @@ export class MapLinks extends HTMLElement {
             return group;
         });
         back.replaceChildren(...this.#groups);
-        this.#stacked = [];
+        this.#pointed = [];
         this.#front();
     }
 
@@ -96,9 +96,9 @@ export class MapLinks extends HTMLElement {
         for (const layer of this.#layers()) layer.setAttribute("height", String(value));
     }
 
-    /** The links drawn in front: those stacked under the pointer, else the hot group's. */
+    /** The links drawn in front: the one under the pointer or a port's, else the hot group's. */
     get front(): readonly number[] {
-        if (this.#stacked.length > 0) return this.#stacked;
+        if (this.#pointed.length > 0) return this.#pointed;
         const hot = this.#hot;
         if (hot === null) return [];
         return this.#links.flatMap((link, index) => link.groups.includes(hot) ? [index] : []);
@@ -130,8 +130,8 @@ export class MapLinks extends HTMLElement {
         const tip = this.appendChild(document.createElement("div"));
         tip.className = "link-tip";
         tip.hidden = true;
-        back.addEventListener("mousemove", event => this.#stack(event));
-        back.addEventListener("mouseleave", () => this.#stack(null));
+        back.addEventListener("mousemove", event => this.#point(event));
+        back.addEventListener("mouseleave", () => this.#point(null));
         ports.addEventListener("mouseover", event => {
             const index = event.target instanceof SVGElement ? event.target.dataset["port"] : undefined;
             const links = index === undefined ? [] : this.#ports[Number(index)]?.links ?? [];
@@ -146,13 +146,23 @@ export class MapLinks extends HTMLElement {
         return this.#parts;
     }
 
-    /** Brings to the front every link within reach of the pointer on a link, or none once it leaves them. */
-    #stack(event: MouseEvent | null): void {
-        const box = this.#built().back.getBoundingClientRect();
-        const x = event === null ? NaN : event.clientX - box.left, y = event === null ? NaN : event.clientY - box.top;
-        const stacked = this.#links.flatMap((link, index) => passesNear(link.points, x, y) ? [index] : []);
-        this.#show(stacked);
-        this.#tell(stacked, event);
+    /** Brings to the front the link nearest the pointer on a link, the topmost drawn of equally near ones, or none once it leaves them. */
+    #point(event: MouseEvent | null): void {
+        let nearest: readonly number[] = [];
+        if (event !== null) {
+            const box = this.#built().back.getBoundingClientRect();
+            const x = event.clientX - box.left, y = event.clientY - box.top;
+            let best = Infinity;
+            this.#links.forEach((link, index) => {
+                const distance = distanceTo(link.points, x, y);
+                if (distance <= best) {
+                    best = distance;
+                    nearest = [index];
+                }
+            });
+        }
+        this.#show(nearest);
+        this.#tell(nearest, event);
     }
 
     /** Lists what the links `shown` are beside the pointer at `at`, at once while the tip shows, else after `tipDelay`; none hides it. */
@@ -175,10 +185,10 @@ export class MapLinks extends HTMLElement {
         else place();
     }
 
-    /** Brings `stacked` to the front, or the hot group's where it's empty. */
-    #show(stacked: readonly number[]): void {
-        if (stacked.length === this.#stacked.length && stacked.every((each, at) => each === this.#stacked[at])) return;
-        this.#stacked = stacked;
+    /** Brings `pointed` to the front, or the hot group's where it's empty. */
+    #show(pointed: readonly number[]): void {
+        if (pointed.length === this.#pointed.length && pointed.every((each, at) => each === this.#pointed[at])) return;
+        this.#pointed = pointed;
         this.#front();
     }
 }
@@ -191,15 +201,15 @@ const tipDelay = 100;
 /** How far from the pointer a link's tip shows. */
 const tipGap = 12;
 
-/** How near the pointer a link is stacked with the one under it. */
-const reach = 8;
-
-const passesNear = (points: readonly Point[], x: number, y: number): boolean => points.some((point, at) => {
+/** How far the nearest of a path's segments is from (`x`, `y`). */
+const distanceTo = (points: readonly Point[], x: number, y: number): number => points.reduce((best, point, at) => {
     const next = points[at + 1];
-    if (next === undefined) return false;
-    return Math.min(point.x, next.x) - reach <= x && x <= Math.max(point.x, next.x) + reach
-        && Math.min(point.y, next.y) - reach <= y && y <= Math.max(point.y, next.y) + reach;
-});
+    if (next === undefined) return best;
+    const dx = next.x - point.x, dy = next.y - point.y;
+    const length = dx * dx + dy * dy;
+    const along = length === 0 ? 0 : Math.max(0, Math.min(1, ((x - point.x) * dx + (y - point.y) * dy) / length));
+    return Math.min(best, Math.hypot(x - point.x - along * dx, y - point.y - along * dy));
+}, Infinity);
 
 type Point = { readonly x: number; readonly y: number };
 

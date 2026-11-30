@@ -116,7 +116,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
         // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
         generation++;
-        queue.clear();
+        queue.clear(bend);
         const first = (si + sj * nx) * 4;
         stamp[first] = generation;
         best[first] = 0;
@@ -248,9 +248,10 @@ const upper = (values: readonly number[], value: number): number => {
 
 /**
  * A queue of states by priority, the least first, and of equal priority the least `tie`, reusing its memory from one
- * search to the next: a binary heap, and the state pushed last held out of it while no other pushed since comes
- * before it, so a search going straight on, its next state its least, skips the heap. A class, so its fields keep one
- * shape in the search's hot loop.
+ * search to the next: a binary heap of those of the least of the levels `step` apart priorities come in, those of the
+ * levels above set aside unordered until the heap empties, and the state pushed last held out of it while no other
+ * pushed since comes before it, so a search going straight on, its next state its least, skips the heap. A class, so
+ * its fields keep one shape in the search's hot loop.
  */
 class Queue {
     priorities = new Float64Array(1024);
@@ -261,17 +262,31 @@ class Queue {
     heldPriority = 0;
     heldTie = 0;
     heldState = 0;
+    step = Infinity;
+    ceiling = Infinity;
+    abovePriorities = new Float64Array(1024);
+    aboveTies = new Float64Array(1024);
+    aboveStates = new Int32Array(1024);
+    aboveSize = 0;
 
     get empty(): boolean {
-        return this.size === 0 && !this.held;
+        return this.size === 0 && !this.held && this.aboveSize === 0;
     }
 
-    clear(): void {
+    /** Empties it, for priorities in levels `step` apart. */
+    clear(step: number): void {
         this.size = 0;
         this.held = false;
+        this.aboveSize = 0;
+        this.step = step;
+        this.ceiling = step;
     }
 
     push(priority: number, tie: number, state: number): void {
+        if (priority >= this.ceiling) {
+            this.setAside(priority, tie, state);
+            return;
+        }
         if (!this.held) {
             this.hold(priority, tie, state);
             return;
@@ -285,6 +300,7 @@ class Queue {
     }
 
     pop(): number {
+        if (this.size === 0 && !this.held) this.rise();
         if (this.held) {
             const top = this.priorities[0];
             if (this.size === 0 || this.heldPriority < top || (this.heldPriority === top && this.heldTie <= this.ties[0])) {
@@ -293,6 +309,41 @@ class Queue {
             }
         }
         return this.heapPop();
+    }
+
+    /** Moves those set aside in the least level of them into the heap, in the order they came. */
+    private rise(): void {
+        let least = Infinity;
+        for (let at = 0; at < this.aboveSize; at++) least = Math.min(least, this.abovePriorities[at]);
+        this.ceiling = (Math.floor(least / this.step) + 1) * this.step;
+        let kept = 0;
+        for (let at = 0; at < this.aboveSize; at++) {
+            const priority = this.abovePriorities[at], tie = this.aboveTies[at], state = this.aboveStates[at];
+            if (priority < this.ceiling) this.heapPush(priority, tie, state);
+            else {
+                this.abovePriorities[kept] = priority;
+                this.aboveTies[kept] = tie;
+                this.aboveStates[kept] = state;
+                kept++;
+            }
+        }
+        this.aboveSize = kept;
+    }
+
+    private setAside(priority: number, tie: number, state: number): void {
+        if (this.aboveSize === this.abovePriorities.length) {
+            const priorities = new Float64Array(this.aboveSize * 2), ties = new Float64Array(this.aboveSize * 2), states = new Int32Array(this.aboveSize * 2);
+            priorities.set(this.abovePriorities);
+            ties.set(this.aboveTies);
+            states.set(this.aboveStates);
+            this.abovePriorities = priorities;
+            this.aboveTies = ties;
+            this.aboveStates = states;
+        }
+        this.abovePriorities[this.aboveSize] = priority;
+        this.aboveTies[this.aboveSize] = tie;
+        this.aboveStates[this.aboveSize] = state;
+        this.aboveSize++;
     }
 
     private hold(priority: number, tie: number, state: number): void {

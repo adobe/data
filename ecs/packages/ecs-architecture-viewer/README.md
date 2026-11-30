@@ -203,8 +203,6 @@ The voxel editor's fold takes over two seconds: routing, about 350 ms a time, th
 tracks; putting the runs on tracks, about 100 ms a time; and lessening the crossings once, about 800 ms, counting
 the crossings of the links on each pair of tracks traded against every link near them.
 
-## Next
+## Follow-ups
 
-- A "private" toggle in the top bar, off by default, hiding data a module doesn't export.
-- A legend of the kinds of line in the top bar, shown on demand.
-- The systems box split by how its systems run.
+Open items are in [FOLLOWUPS.md](FOLLOWUPS.md).

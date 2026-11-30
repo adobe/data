@@ -8,6 +8,12 @@ The server's root is the folder of packages: this page is at `/ecs-sample-browse
 `/<package>/src/`, cross-origin isolated for shared memory. A hash names a sample's tab, and what follows a `/` in it
 is the sample's own: `#ecs-guide/1-resources` opens the guide at its chapter.
 
+A sample with an architecture map, which its build writes to its `dist/architecture/`, has an App / Architecture
+switch beside "Open alone". `#<package>/architecture` shows the map, and what follows is the map's own query:
+`#ecs-todo-vanillajs/architecture?focus=features/todos` opens it at that view, and as the map changes its view, the
+address follows. The site publishes each map beside its sample's page, at `ecs/samples/<package>/architecture/`, by the
+sample's `pages` field; the dev server shows the one each sample last built, and no switch for a sample with none.
+
 `pnpm build` writes the same layout to `dist`, with relative urls, so it works wherever it's served from; its `pages`
 field publishes it to the site's `ecs/samples`. The build's root page opens the sample browser with the hash it's given.
 Every page the build writes registers `isolation-worker.ts`, a service worker giving every response the headers that
@@ -22,4 +28,4 @@ ECS, or a change to its sources, reloads no page either (`package-updates.ts`): 
 
 `browser.test.ts` checks the tabs against the folders; `dev.page.test.ts` starts the dev server on an empty cache of
 dependencies and serves the guide without reloading; `site.page.test.ts` builds the samples and serves them without
-those headers, as such a host does, in full Chromium, where each sample works.
+those headers, as such a host does, in full Chromium, where each sample works, and the todo sample's map, which its build wrote.

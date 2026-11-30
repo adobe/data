@@ -1,11 +1,19 @@
 {
   "name": "@adobe/ecs-architecture-viewer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A viewer for @adobe/ecs-architecture's documents: an app's folders, data, systems, elements and plugins, and the links between them",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-architecture-viewer"
+  },
   "type": "module",
   "sideEffects": false,
   "private": false,
+  "pages": [
+    { "from": "dist/architecture", "to": "ecs/samples/ecs-architecture-viewer/architecture" }
+  ],
   "independentVersion": true,
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",
@@ -13,6 +21,7 @@
   },
   "files": [
     "dist",
+    "!dist/architecture",
     "LICENSE"
   ],
   "scripts": {

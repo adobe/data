@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Compiler } from "@adobe/ecs/compiler";
+import { Architecture } from "@adobe/ecs-architecture/vite";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Connect, type Plugin } from "vite";
@@ -50,10 +50,11 @@ const shell: Plugin = {
  * Serves the dev page, `index.html`, with the sibling packages' documents; builds the viewer into `dist` as
  * `viewer.js` and `viewer.css`, with fixed names, and its page, `index.html`, which loads them and `map.js`. The ECS's
  * worker script, which the viewer never starts, as it runs its world on the page's thread, is `viewer-worker.js`; a
- * classic script has no `import.meta`, which only starting a worker reads.
+ * classic script has no `import.meta`, which only starting a worker reads. The viewer's own map goes in
+ * `dist/architecture/`, which no map copies, as a map copies only the files at the top of `dist`.
  */
 export default defineConfig({
-    plugins: [Compiler.plugin(), { name: "architecture-maps", configureServer: maps }, shell],
+    plugins: [Architecture.plugin(), { name: "architecture-maps", configureServer: maps }, shell],
     worker: { rolldownOptions: { output: { entryFileNames: "viewer-worker.js" } } },
     build: {
         rolldownOptions: { transform: { define: { "import.meta": "{}" } } },

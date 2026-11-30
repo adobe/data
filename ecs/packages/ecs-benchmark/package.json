@@ -3,10 +3,18 @@
   "version": "0.0.0",
   "description": "The scenarios of the ecs_benchmark suite on the ECS, against the suite's C++ ECS libraries, on one thread and on many",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-benchmark"
+  },
   "type": "module",
   "private": true,
+  "pages": [
+    { "from": "dist/architecture", "to": "ecs/samples/ecs-benchmark/architecture" }
+  ],
   "scripts": {
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && ecs-architecture map --web",
     "typecheck": "tsc",
     "architecture": "ecs-architecture map",
     "test": "vitest --run",

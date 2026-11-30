@@ -13,7 +13,11 @@ afterAll(() => rmSync(outDir, { recursive: true, force: true }));
 
 it("builds a page, a style sheet and a classic script, by fixed names, that load from disk beside a map.js", async () => {
     await build({ configFile: join(packageRoot, "vite.config.ts"), logLevel: "silent", build: { outDir, emptyOutDir: true } });
-    expect(readdirSync(outDir).sort()).toEqual(["index.html", "viewer-worker.js", "viewer.css", "viewer.js"]);
+    expect(readdirSync(outDir).sort()).toEqual(["architecture", "index.html", "viewer-worker.js", "viewer.css", "viewer.js"]);
+    // Its own map, which no map copies, as a map copies only the files at the top of the build.
+    const map = readdirSync(join(outDir, "architecture"), { withFileTypes: true });
+    expect(map.every(entry => entry.isFile())).toBe(true);
+    expect(map.map(entry => entry.name)).toEqual(expect.arrayContaining(["index.html", "map.js", "viewer.css", "viewer.js"]));
     const page = readFileSync(join(outDir, "index.html"), "utf8");
     // Classic scripts, by relative paths: a module script doesn't load from a file: url.
     expect([...page.matchAll(/<script([^>]*)>/g)].map(match => match[1])).toEqual([` src="./map.js"`, ` src="./viewer.js"`]);

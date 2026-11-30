@@ -3,8 +3,16 @@
   "version": "0.0.0",
   "description": "Sprites drawn on an OffscreenCanvas on the world's worker, with textures from a loader worker",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-transfers-canvas"
+  },
   "type": "module",
   "private": true,
+  "pages": [
+    { "from": "dist/architecture", "to": "ecs/samples/ecs-transfers-canvas/architecture" }
+  ],
   "scripts": {
     "build": "tsc && vite build",
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",

@@ -3,8 +3,16 @@
   "version": "0.0.0",
   "description": "A voxel editor on the ECS: a WebGPU canvas and Spectrum and vanilla custom elements, driven by systems",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-voxel-editor"
+  },
   "type": "module",
   "private": true,
+  "pages": [
+    { "from": "dist/architecture", "to": "ecs/samples/ecs-voxel-editor/architecture" }
+  ],
   "scripts": {
     "build": "tsc && vite build",
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
@@ -15,9 +23,9 @@
   "dependencies": {
     "@adobe/ecs": "workspace:*",
     "@adobe/ecs-gpu": "workspace:*",
-    "@spectrum-web-components/action-button": "^1.12.5",
-    "@spectrum-web-components/action-group": "^1.12.5",
-    "@spectrum-web-components/theme": "^1.12.5"
+    "@spectrum-web-components/action-button": "^1.12.6",
+    "@spectrum-web-components/action-group": "^1.12.6",
+    "@spectrum-web-components/theme": "^1.12.6"
   },
   "devDependencies": {
     "@adobe/ecs-architecture": "workspace:*",

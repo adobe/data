@@ -11,3 +11,9 @@ it("the sample browser has a tab for each sample package beside it, titled as it
     expect(tabs).toEqual(found);
     expect(tabs[0]?.name).toBe(first);
 });
+
+it("builds after every sample, which its build reads the sources of, by naming each a devDependency", () => {
+    const manifest: unknown = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8"));
+    const dev: unknown = Reflect.get(Object(manifest), "devDependencies");
+    for (const { name } of samples()) expect(Reflect.get(Object(dev), name)).toBe("workspace:*");
+});

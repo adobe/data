@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { createReadStream, mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, mkdtempSync, realpathSync, rmSync, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize } from "node:path";
@@ -8,9 +8,11 @@ import { chromium, type Browser, type Frame, type Page } from "playwright";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "vite";
 import { chromiumArgs } from "./chromium.test-helper.js";
+import { packages, samples } from "./samples.ts";
 
 // The built samples, served as a static host such as GitHub Pages serves them: without the headers that isolate a
-// page across origins, which the samples' service worker gives them.
+// page across origins, which the samples' service worker gives them. Each sample's architecture map, which its own
+// build writes to its `dist/architecture/`, goes beside its page, as the site publishes it.
 
 const types: { readonly [extension: string]: string } = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png" };
 
@@ -21,6 +23,11 @@ let browser: Browser;
 beforeAll(async () => {
     outDir = realpathSync(mkdtempSync(join(tmpdir(), "ecs-samples-")));
     await build({ configFile: fileURLToPath(new URL("vite.config.ts", import.meta.url)), logLevel: "warn", build: { outDir, emptyOutDir: true } });
+    for (const { name } of samples()) {
+        const map = `${packages}${name}/dist/architecture`;
+        if (existsSync(map)) cpSync(map, join(outDir, name, "architecture"), { recursive: true });
+    }
+    if (!existsSync(join(outDir, "ecs-todo-vanillajs", "architecture"))) throw new Error("no todo sample's map: build ecs-todo-vanillajs first");
     server = createServer((request, response) => {
         let file = join(outDir, normalize(decodeURIComponent(new URL(request.url ?? "/", "http://localhost").pathname)));
         try {
@@ -226,6 +233,52 @@ it("isolates the sample browser again after a hard reload, which loads past its 
         await page.close();
     }
 }, 150000);
+
+it("switches the todo sample to its architecture map, its address following the map's view, its links on GitHub", async () => {
+    const { page, errors } = await sample("#ecs-todo-vanillajs");
+    try {
+        await page.click("#map");
+        await page.waitForFunction(() => location.hash === "#ecs-todo-vanillajs/architecture");
+        const map = page.frameLocator("iframe");
+        await map.locator("map-row").first().waitFor({ timeout: 20000 });
+        expect(new URL(page.frames()[1]?.url() ?? "").pathname).toBe("/ecs-todo-vanillajs/architecture/");
+        expect(await page.locator("#alone").getAttribute("href")).toBe("../ecs-todo-vanillajs/architecture/");
+        // A node's note links its file by the document's template.
+        const source = await map.locator("map-row").first().evaluate(() => Reflect.get(Object(Reflect.get(Object(Reflect.get(globalThis, "architectureMap")), "links")), "source"));
+        expect(source).toMatch(/^https:\/\/github\.com\/adobe\/data\/blob\/[0-9a-f]{40}\/ecs\/packages\/ecs-todo-vanillajs\/src\/\{file\}#L\{line\}$/);
+        await map.locator("map-row").first().evaluate(() => history.pushState(null, "", "?focus=features/todos"));
+        await page.waitForFunction(() => location.hash === "#ecs-todo-vanillajs/architecture?focus=features/todos");
+        expect(await page.locator("#alone").getAttribute("href")).toMatch(/\/ecs-todo-vanillajs\/architecture\/\?focus=features\/todos$/);
+        await page.click("#app");
+        await page.frameLocator("iframe").locator("todo-entry input").waitFor({ timeout: 20000 });
+        expect(errors).toEqual([]);
+    } finally {
+        await page.close();
+    }
+}, 90000);
+
+it("opens a sample's map at the view its address names", async () => {
+    const { page, frame, errors } = await sample("#ecs-todo-vanillajs/architecture?focus=features/todos");
+    try {
+        await page.waitForFunction(() => document.querySelector("iframe")?.contentWindow?.location.pathname.endsWith("/architecture/") === true);
+        expect(new URL(frame.url()).search).toBe("?focus=features/todos");
+        await frame.locator("map-row").first().waitFor({ timeout: 20000 });
+        expect(await frame.evaluate(() => location.search)).toMatch(/^\?focus=features\/todos/);
+        expect(await page.locator("#map").getAttribute("aria-current")).toBe("page");
+        expect(errors).toEqual([]);
+    } finally {
+        await page.close();
+    }
+}, 90000);
+
+it("has no App / Architecture switch for the guide, which has no map", async () => {
+    const { page } = await sample("#ecs-guide");
+    try {
+        expect(await page.evaluate(() => document.querySelector<HTMLElement>("#view")?.hidden)).toBe(true);
+    } finally {
+        await page.close();
+    }
+}, 90000);
 
 it("draws its bar with Spectrum's tokens, in the scheme the system prefers", async () => {
     for (const colorScheme of ["light", "dark"] as const) {

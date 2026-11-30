@@ -20,7 +20,9 @@
         nav a:hover { color: var(--spectrum-gray-900); }
         nav a:focus-visible { outline: 2px solid var(--spectrum-focus-indicator-color); outline-offset: -2px; border-radius: var(--spectrum-corner-radius-100); }
         nav a[aria-current="page"] { color: var(--spectrum-gray-900); border-bottom-color: var(--spectrum-accent-content-color-default); }
-        nav #alone { margin-left: auto; }
+        nav #end { display: flex; margin-left: auto; gap: var(--spectrum-spacing-75); }
+        nav #view { display: flex; gap: var(--spectrum-spacing-75); padding-right: var(--spectrum-spacing-200); border-right: 1px solid var(--spectrum-gray-200); }
+        nav #view[hidden] { display: none; }
         iframe { flex: 1; width: 100%; border: 0; }
     </style>
 </head>
@@ -36,7 +38,14 @@
         <a href="#ecs-todo-vanillajs">Todos</a>
         <a href="#ecs-transfers-canvas">Transferred Sprites</a>
         <a href="#ecs-voxel-editor">Voxel Editor</a>
-        <a id="alone" target="_blank" title="Open this sample in a tab of its own">Open alone ↗</a>
+        <span id="end">
+            <!-- The sample's app or its architecture map, for a sample that has one (browser.ts). -->
+            <span id="view" hidden>
+                <a id="app" title="This sample's app">App</a>
+                <a id="map" title="This sample's architecture map: its features, data, systems and elements">Architecture</a>
+            </span>
+            <a id="alone" target="_blank" title="Open this sample in a tab of its own">Open alone ↗</a>
+        </span>
     </nav>
     <iframe title="Sample"></iframe>
     </sp-theme>

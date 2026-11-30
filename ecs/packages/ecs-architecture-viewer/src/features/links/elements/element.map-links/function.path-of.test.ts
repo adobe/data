@@ -15,4 +15,8 @@ describe("pathOf", () => {
     it("draws nothing for no points", () => {
         expect(pathOf([])).toBe("");
     });
+
+    it("keeps a corner whose point is repeated", () => {
+        expect(pathOf([{ x: 0, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 0 }, { x: 20, y: 20 }])).toBe("M0 0 L16 0 Q20 0 20 4 L20 20");
+    });
 });

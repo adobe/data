@@ -29,7 +29,15 @@ architecture-map { display: block; }
 .map-overlay { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; }
 
 map-folder { display: block; }
-details.folder { border: 1px solid #bbb; border-radius: 6px; margin: 4px; padding: 2px 8px 6px; background: #fff; }
+/*
+ * Gaps the links widen where their tracks don't fit: a folder's padding inside its left or right border, and a folder's
+ * margin before or after it in its row. Each holds for its own element only.
+ */
+@property --widen-left { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --widen-right { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --widen-before { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --widen-after { syntax: "<length>"; inherits: false; initial-value: 0px; }
+details.folder { border: 1px solid #bbb; border-radius: 6px; margin: 4px; padding: 2px calc(8px + var(--widen-right)) 6px calc(8px + var(--widen-left)); background: #fff; }
 details.folder > summary { position: relative; z-index: 2; width: fit-content; cursor: pointer; font-weight: 600; padding: 2px 0; }
 details.folder > summary.unfoldable { list-style: none; cursor: default; }
 details.folder > summary.unfoldable::-webkit-details-marker { display: none; }
@@ -47,6 +55,7 @@ map-folder[related] { outline-color: transparent; box-shadow: none; }
 map-folder[related] > details.folder { outline-color: #ff2d95; outline-offset: 2px; box-shadow: 0 0 10px 2px rgba(255, 45, 149, 0.45); }
 .folders { display: flex; align-items: flex-start; gap: 24px; }
 .folders > *, .layers > * { flex: none; }
+.folders > * { margin-left: var(--widen-before); margin-right: var(--widen-after); }
 .layers { display: flex; flex-direction: column; align-items: stretch; gap: 20px; }
 
 .interface { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 8px 28px; font: 12px/1.5 ui-monospace, monospace; }

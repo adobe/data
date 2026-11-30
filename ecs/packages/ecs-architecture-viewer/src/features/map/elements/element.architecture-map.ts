@@ -38,11 +38,11 @@ export class ArchitectureMap extends HTMLElement {
         const { content } = this.#built();
         this.#geometry = this.#measured();
         this.#ratio = devicePixelRatio;
-        // What's drawn in it changes its geometry as it's drawn, and is drawn over again then: no `map-resize` for that.
+        // What's drawn in it, and the gaps widened for what's drawn over it, change its geometry as it's drawn: no `map-resize` for that.
         this.#edits = new MutationObserver(() => {
             this.#edited = true;
         });
-        this.#edits.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "hidden", "class"] });
+        this.#edits.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "hidden", "class", "style"] });
         this.#resizes = new ResizeObserver(() => this.#resized());
         // The device pixel box changes with the page's zoom as well as with the content's size.
         this.#resizes.observe(content, { box: "device-pixel-content-box" });

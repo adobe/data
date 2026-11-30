@@ -15,6 +15,7 @@ import { linksView } from "../index.js";
 import { borderClearance } from "./system.draw-links/constant.border-clearance.js";
 import { margin } from "./system.draw-links/constant.margin.js";
 import { portSpacing } from "./system.draw-links/constant.port-spacing.js";
+import { trackPitch } from "./system.draw-links/constant.track-pitch.js";
 import { wallClearance } from "./system.draw-links/constant.wall-clearance.js";
 import { wallOf } from "./system.draw-links/function.wall-of.js";
 import type { Box } from "./system.draw-links/type.box.js";
@@ -106,18 +107,20 @@ const keepsOff = (a: Point, b: Point, { walls, gutters, borders }: Pick<ReturnTy
 };
 
 /**
- * How far off the midline of a wall's gutter a straight stretch inside it runs along it, or null for one running in no
- * gutter: down or up between its border and what it holds on the left or right, or across above or below.
+ * How far off the midline of a wall's gutter a straight stretch inside it runs along it, past the tracks the gutter
+ * holds, `margin` off its border and what it holds, or null for one running in no gutter: down or up between its border
+ * and what it holds on the left or right, or across above or below.
  */
 const offGutter = (a: Point, b: Point, { border, content, midlines }: Wall): number | null => {
     if (content === null) return null;
+    const off = (at: number, midline: number, from: number, to: number): number => Math.max(0, Math.abs(at - midline) - ((to - from) / 2 - margin));
     if (a.x === b.x) {
-        if (border.left < a.x && a.x < content.left) return Math.abs(a.x - midlines.left);
-        if (content.right < a.x && a.x < border.right) return Math.abs(a.x - midlines.right);
+        if (border.left < a.x && a.x < content.left) return off(a.x, midlines.left, border.left, content.left);
+        if (content.right < a.x && a.x < border.right) return off(a.x, midlines.right, content.right, border.right);
         return null;
     }
-    if (border.top < a.y && a.y < content.top) return Math.abs(a.y - midlines.top);
-    if (content.bottom < a.y && a.y < border.bottom) return Math.abs(a.y - midlines.bottom);
+    if (border.top < a.y && a.y < content.top) return off(a.y, midlines.top, midlines.top * 2 - content.top, content.top);
+    if (content.bottom < a.y && a.y < border.bottom) return off(a.y, midlines.bottom, content.bottom, border.bottom);
     return null;
 };
 
@@ -242,6 +245,25 @@ const crampedOf = (): string[] => {
     return found;
 };
 
+/**
+ * Where runs down of links in different nets, of different kinds or from different ports, overlap nearer each other
+ * than `trackPitch`, less half a pixel: stacked, or too close to tell apart.
+ */
+const stackedOf = (): string[] => {
+    const runs = (document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)
+        .filter(run => run.direction === "up" || run.direction === "down")
+        .map(run => ({ run, label: link.labels[0] ?? "", net: `${link.kind} ${link.points[0]?.x},${link.points[0]?.y}` })));
+    const found: string[] = [];
+    runs.forEach(({ run, label, net }, at) => {
+        for (const other of runs.slice(at + 1)) {
+            if (other.net === net || Math.abs(other.run.from.x - run.from.x) >= trackPitch - 0.5) continue;
+            const overlap = Math.min(Math.max(run.from.y, run.to.y), Math.max(other.run.from.y, other.run.to.y)) - Math.max(Math.min(run.from.y, run.to.y), Math.min(other.run.from.y, other.run.to.y));
+            if (overlap > 1) found.push(`${label} at ${run.from.x} and ${other.label} at ${other.run.from.x}, overlapping ${overlap}`);
+        }
+    });
+    return found;
+};
+
 /** Where the map's docked header rests, before the page scrolls, `margin` out each way, over the map. */
 const headerOf = (): Box => {
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
@@ -345,14 +367,14 @@ describe("drawLinks", () => {
                 walls: layout.walls.map(wall => ({ left: wall.left + 1, right: wall.right - 1, top: wall.top, bottom: wall.bottom })), borders: layout.borders,
             }));
             expect(near).toEqual([]);
-            // Inside a module, a link runs down or up beside what it holds halfway across the gutter.
+            // Inside a module, a link runs down or up beside what it holds on the gutter's tracks, about its midline.
             const offMidline = links.flatMap(link => runsOf(link.points)).filter(run => (run.direction === "up" || run.direction === "down")
-                && layout.gutters.some(gutter => (offGutter(run.from, run.to, gutter) ?? 0) > 2 && [run.from, run.to].every(point =>
+                && layout.gutters.some(gutter => (offGutter(run.from, run.to, gutter) ?? 0) > 0.5 && [run.from, run.to].every(point =>
                     gutter.border.left < point.x && point.x < gutter.border.right && gutter.border.top < point.y && point.y < gutter.border.bottom)));
             expect(offMidline).toEqual([]);
         });
 
-        it(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, across borders only out of and into rows and through ports, clear of the header, and lets the page scroll to each`, async () => {
+        it(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, on tracks apart, across borders only out of and into rows and through ports, clear of the header, and lets the page scroll to each`, async () => {
             const text = inject("documents")[view.app];
             if (text === undefined) throw new Error(`No document of ${view.app}.`);
             // The document `ecs-architecture map --json` wrote.
@@ -365,6 +387,7 @@ describe("drawLinks", () => {
             }
             expect(crampedOf()).toEqual([]);
             expect(crossingsOf()).toEqual([]);
+            expect(stackedOf()).toEqual([]);
             const header = headerOf();
             expect((globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)).filter(run =>
                 Math.min(run.from.x, run.to.x) < header.right && header.left < Math.max(run.from.x, run.to.x)

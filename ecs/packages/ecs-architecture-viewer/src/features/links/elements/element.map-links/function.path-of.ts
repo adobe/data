@@ -5,10 +5,10 @@ const radius = 4;
 
 /** An SVG path through points at 90 degrees to each other, its corners rounded; points on a straight stretch are dropped. */
 export const pathOf = (points: readonly { readonly x: number; readonly y: number }[]): string => {
-    const corners = points.filter((point, at) => {
-        const before = points[at - 1], after = points[at + 1];
+    const distinct = points.filter((point, at) => at === 0 || point.x !== points[at - 1]?.x || point.y !== points[at - 1]?.y);
+    const corners = distinct.filter((point, at) => {
+        const before = distinct[at - 1], after = distinct[at + 1];
         if (before === undefined || after === undefined) return true;
-        if (before.x === point.x && point.y === before.y) return false;
         return !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
     });
     const first = corners[0];

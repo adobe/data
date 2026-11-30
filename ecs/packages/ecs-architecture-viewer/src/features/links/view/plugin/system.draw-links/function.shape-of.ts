@@ -21,6 +21,12 @@ export const shapeOf = (points: readonly Point[]): Shape => {
         list.push({ at: line, low, high });
         last = { list, index: list.length - 1 };
     }
-    const xs = points.map(point => point.x), ys = points.map(point => point.y);
-    return { across, down, left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+    for (const { x, y } of points) {
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+    }
+    return { across, down, left, right, top, bottom };
 };

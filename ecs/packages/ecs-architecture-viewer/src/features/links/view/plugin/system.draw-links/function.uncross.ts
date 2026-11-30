@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { trackPitch } from "./constant.track-pitch.js";
-import { crossingsAmong } from "./function.crossings-among.js";
+import { crossingTableOf } from "./function.crossing-table-of.js";
 import { shapeOf } from "./function.shape-of.js";
 import { moveRun } from "./function.move-run.js";
 import { runsOf } from "./function.runs-of.js";
@@ -20,14 +20,11 @@ import type { TrackedCorridor } from "./type.tracked-corridor.js";
 export const uncross = (
     points: Point[][], nets: readonly string[], axes: readonly { readonly runs: readonly Run[]; readonly corridors: readonly TrackedCorridor[] }[], rounds = 4,
 ): void => {
-    const shapes = points.map(shapeOf);
-    const reshape = (links: readonly number[]): void => {
-        for (const link of links) shapes[link] = shapeOf(points[link] ?? []);
-    };
+    const table = crossingTableOf(points.map(shapeOf), nets);
     /** Puts each track's runs at its place, where that leaves them crossing fewer; says whether it did. */
     const tryTracks = (runs: readonly Run[], tracks: readonly (readonly number[])[], places: readonly number[]): boolean => {
         const affected = [...new Set(tracks.flat().flatMap(index => runs[index]?.link ?? []))].sort((a, b) => a - b);
-        const before = crossingsAmong(shapes, nets, affected);
+        const before = table.among(affected);
         if (before === 0) return false;
         const saved = affected.map(link => [...points[link] ?? []]);
         tracks.forEach((track, rank) => {
@@ -37,13 +34,15 @@ export const uncross = (
                 if (run !== undefined && own !== undefined && place !== undefined) moveRun(own, run, place);
             }
         });
-        reshape(affected);
-        if (crossingsAmong(shapes, nets, affected) < before) return true;
-        affected.forEach((link, index) => {
-            const own = points[link], copy = saved[index];
-            if (own !== undefined && copy !== undefined) own.splice(0, own.length, ...copy);
-        });
-        reshape(affected);
+        const had = affected.map(link => table.reshape(link, shapeOf(points[link] ?? [])));
+        if (table.among(affected) < before) return true;
+        // Taken back last first, each link's crossings as they were with the others' shapes as they then were.
+        for (let at = affected.length - 1; at >= 0; at--) {
+            const link = affected[at], own = link === undefined ? undefined : points[link], copy = saved[at], before = had[at];
+            if (link === undefined || own === undefined || copy === undefined || before === undefined) continue;
+            own.splice(0, own.length, ...copy);
+            table.restore(link, before);
+        }
         return false;
     };
     /** A corridor's tracks ordered again by where the runs joining its runs now are. */

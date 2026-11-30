@@ -21,6 +21,7 @@ export class MapLinks extends HTMLElement {
     #width = 0;
     #height = 0;
     #tipTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+    #locked = false;
 
     disconnectedCallback(): void {
         clearTimeout(this.#tipTimer);
@@ -66,6 +67,20 @@ export class MapLinks extends HTMLElement {
             circle.dataset["port"] = String(index);
             return circle;
         }));
+    }
+
+    /** While `locked`, as while a note is pinned, the pointer over a link or a port brings nothing forward and shows no tip. */
+    get locked(): boolean {
+        return this.#locked;
+    }
+
+    set locked(value: boolean) {
+        if (value === this.#locked) return;
+        this.#locked = value;
+        if (value) {
+            this.#show([]);
+            this.#tell([], null);
+        }
     }
 
     get hot(): readonly string[] {
@@ -132,6 +147,7 @@ export class MapLinks extends HTMLElement {
         back.addEventListener("mousemove", event => this.#point(event));
         back.addEventListener("mouseleave", () => this.#point(null));
         ports.addEventListener("mouseover", event => {
+            if (this.#locked) return;
             const index = event.target instanceof SVGElement ? event.target.dataset["port"] : undefined;
             const links = index === undefined ? [] : this.#ports[Number(index)]?.links ?? [];
             this.#show(links);
@@ -148,7 +164,7 @@ export class MapLinks extends HTMLElement {
     /** Brings to the front the link nearest the pointer on a link, the topmost drawn of equally near ones, or none once it leaves them. */
     #point(event: MouseEvent | null): void {
         let nearest: readonly number[] = [];
-        if (event !== null) {
+        if (event !== null && !this.#locked) {
             const box = this.#built().back.getBoundingClientRect();
             const x = event.clientX - box.left, y = event.clientY - box.top;
             let best = Infinity;

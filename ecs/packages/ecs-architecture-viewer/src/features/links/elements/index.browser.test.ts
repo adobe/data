@@ -67,6 +67,25 @@ describe("map-links", () => {
         expect(links.front).toEqual([]);
     });
 
+    it("leaves the links in front as they are while locked: no link at the pointer or port brought forward, no tip", async () => {
+        const links = layer();
+        links.hot = ["d"];
+        const back = links.querySelector("svg.links");
+        const tip = links.querySelector<HTMLElement>(".link-tip");
+        const box = back?.getBoundingClientRect() ?? new DOMRect();
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 11 }));
+        expect(links.front).toEqual([2, 0]);
+        links.locked = true;
+        expect(links.front).toEqual([2]);
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(links.front).toEqual([2]);
+        expect(tip?.hidden).toBe(true);
+        links.locked = false;
+        back?.dispatchEvent(new MouseEvent("mousemove", { clientX: box.left + 100, clientY: box.top + 13 }));
+        expect(links.front).toEqual([2, 1]);
+    });
+
     it("lists what the link at the pointer is, each once, beside it a moment after, until it leaves them", async () => {
         const links = layer();
         const back = links.querySelector("svg.links");

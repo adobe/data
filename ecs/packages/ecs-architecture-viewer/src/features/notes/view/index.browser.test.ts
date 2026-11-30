@@ -135,7 +135,7 @@ describe("notesView", () => {
         expect(note()?.querySelector(".matches")?.nextElementSibling?.tagName).toBe("PRE");
     });
 
-    it("keeps the pinned node's places tinted and its links hot and flowing as the pointer moves on and leaves, the hovered one's over them", async () => {
+    it("keeps the pinned node's places tinted and its links hot and flowing as the pointer moves on and leaves, the hovered one's over them, lines under the pointer left alone", async () => {
         await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, LinksView.plugin, RelatedModel.plugin, RelatedView.plugin, plugin]);
         const hot = (): string[] => [...document.querySelectorAll("svg.front > g")].map(group => group.getAttribute("class") ?? "").sort();
         const tinted = (): string[] => [...document.querySelectorAll("map-row[related]")].map(each => each.textContent ?? "");
@@ -147,6 +147,8 @@ describe("notesView", () => {
         expect(hot()).toEqual(["add hot", "add hot", "runs hot"]);
         expect(tinted()).toContain("addTodo({ label: string })");
         expect(tinted()).toContain("done : boolean");
+        // Lines under the pointer are left as they are while a node is pinned.
+        expect(document.querySelector("map-links")?.locked).toBe(true);
         const line = getComputedStyle(document.querySelector("svg.front > g .line") ?? document.body);
         expect(line.animationName).toBe("flow");
         expect(line.strokeDasharray).not.toBe("none");
@@ -164,6 +166,7 @@ describe("notesView", () => {
         await settle();
         expect(hot()).toEqual([]);
         expect(tinted()).toEqual([]);
+        expect(document.querySelector("map-links")?.locked).toBe(false);
     });
 
     it("shows a compiled system's forms after its code, and a badge on its row for each, its tooltip saying what runs it", async () => {

@@ -51,6 +51,7 @@ describe("map-note", () => {
         note.note = { file: "model/system.add.ts", line: 7, href: "vscode://file/src/model/system.add.ts:7", doc: "Adds one.", matches: "matches: todo, not: done", code: "export const add = 1;" };
         expect(note.hidden).toBe(false);
         expect(note.querySelector(".file a")?.getAttribute("href")).toBe("vscode://file/src/model/system.add.ts:7");
+        expect(note.querySelector(".file a")?.getAttribute("target")).toBe("_top");
         expect(note.querySelector(".file")?.textContent).toBe("model/system.add.ts:7");
         expect(note.querySelector(".doc")?.textContent).toBe("Adds one.");
         expect(note.querySelector(".matches")?.textContent).toBe("matches: todo, not: done");

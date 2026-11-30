@@ -3,7 +3,7 @@ import { tokensOf } from "./element.map-note/function.tokens-of.js";
 
 /**
  * `<map-note>`: what's pinned, in full: its `note`, the file and line it's declared at, linked to `href` where there is
- * one, its doc comment, what a system's query matches, and its code, highlighted as TypeScript. It's shown beside `anchor`, to its right, or to its
+ * one, opened in the whole window, its doc comment, what a system's query matches, and its code, highlighted as TypeScript. It's shown beside `anchor`, to its right, or to its
  * left where the window ends, or, while `corner`, in the window's bottom right corner; hidden while `note` is null.
  * Clicks inside it stay inside.
  */
@@ -80,6 +80,8 @@ const partsOf = (note: Note): Element[] => {
     else {
         const link = file.appendChild(document.createElement("a"));
         link.href = note.href;
+        // The whole window follows it, as a framed map's page can't show another site, and Back returns to the map.
+        link.target = "_top";
         link.textContent = where;
     }
     const doc = document.createElement("div");

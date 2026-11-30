@@ -285,6 +285,20 @@ it("follows a link in a sample to another's map, its tab, switch and address fol
     }
 }, 90000);
 
+it("stays usable when a sample's frame leaves for another site, which it can't read", async () => {
+    const { page, frame, errors } = await sample("#ecs-todo-vanillajs");
+    try {
+        await frame.evaluate(() => { location.href = "https://example.com/"; });
+        await page.waitForTimeout(3000);
+        expect(errors).toEqual([]);
+        await page.locator('a[href="#ecs-guide"]').first().click();
+        await page.waitForFunction(() => document.querySelector("iframe")?.getAttribute("src")?.includes("/ecs-guide/src/") === true);
+        expect(errors).toEqual([]);
+    } finally {
+        await page.close();
+    }
+}, 90000);
+
 it("has no App / Architecture switch for the guide, which has no map", async () => {
     const { page } = await sample("#ecs-guide");
     try {

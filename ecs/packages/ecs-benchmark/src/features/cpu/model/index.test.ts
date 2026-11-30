@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { generator, mixedUpdateEntities, next, type Reference, update, updateEntities } from "../test/reference/model/index.js";
 import {
@@ -48,16 +48,16 @@ const stateOf = async (world: World, entities: readonly Entity[]): Promise<Refer
     const healths = new Map<Entity, Reference["health"]>();
     const damages = new Map<Entity, Reference["damage"]>();
     const sprites = new Map<Entity, Reference["sprite"]>();
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, row => { positions.set(row.entity, { ...row[position] }); }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [velocity] }) } }, row => { velocities.set(row.entity, { ...row[velocity] }); }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [data] }) } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [position] } }, row => { positions.set(row.entity, { ...row[position] }); }));
+    await world.run(System.create({ readonly: true, components: { with: [velocity] } }, row => { velocities.set(row.entity, { ...row[velocity] }); }));
+    await world.run(System.create({ readonly: true, components: { with: [data] } }, row => {
         const value = row[data];
         datas.set(row.entity, { ...value, rng: { state: [value.rng[0], value.rng[1], value.rng[2], value.rng[3]] } });
     }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [player] }) } }, row => { players.set(row.entity, { rng: { state: [row[player].rng[0], row[player].rng[1], row[player].rng[2], row[player].rng[3]] }, type: row[player].type }); }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [health] }) } }, row => { healths.set(row.entity, { ...row[health] }); }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [damage] }) } }, row => { damages.set(row.entity, { ...row[damage] }); }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [sprite] }) } }, row => { sprites.set(row.entity, { ...row[sprite] }); }));
+    await world.run(System.create({ readonly: true, components: { with: [player] } }, row => { players.set(row.entity, { rng: { state: [row[player].rng[0], row[player].rng[1], row[player].rng[2], row[player].rng[3]] }, type: row[player].type }); }));
+    await world.run(System.create({ readonly: true, components: { with: [health] } }, row => { healths.set(row.entity, { ...row[health] }); }));
+    await world.run(System.create({ readonly: true, components: { with: [damage] } }, row => { damages.set(row.entity, { ...row[damage] }); }));
+    await world.run(System.create({ readonly: true, components: { with: [sprite] } }, row => { sprites.set(row.entity, { ...row[sprite] }); }));
     return entities.map(entity => {
         const found: Reference = {
             position: read(positions, entity), velocity: read(velocities, entity), data: read(datas, entity), player: read(players, entity),
@@ -70,7 +70,7 @@ const stateOf = async (world: World, entities: readonly Entity[]): Promise<Refer
 const countOf = async (world: World): Promise<{ readonly both: number; readonly velocityOnly: number }> => {
     let both = 0;
     let velocityOnly = 0;
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [velocity] }), optional: [position] } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [velocity], optional: [position] } }, row => {
         if (row[position] === undefined) velocityOnly++;
         else if (row[position].x === 0 && row[position].y === 0) both++;
     }));

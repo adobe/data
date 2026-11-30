@@ -1,17 +1,17 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
-import type { Query } from '../query/query-type.js';
 import { indexDefinitionOf } from '../registry/indexes.js';
 import { kindOf } from '../registry/names.js';
 import type { Index } from './index-type.js';
 
 /**
- * An index's declaration as `Index.create` registered it: its key, the query its entities match, and whether it's
- * sorted or unique.
+ * An index's declaration as `Index.create` registered it: its key, the components its entities have and lack beside it,
+ * each given, and whether it's sorted or unique.
  */
 export type Declared = {
     readonly key: readonly Component.Key[];
-    readonly query?: Query;
+    readonly with?: readonly Component.Key[];
+    readonly not?: readonly Component.Key[];
     readonly sorted?: boolean;
     readonly unique?: boolean;
 };
@@ -23,10 +23,13 @@ const isComponent = (key: symbol): key is Component.Key => kindOf(key) === "comp
 export const declarationOf = <D extends object>(index: Index<D>): Declared | undefined => {
     const created = indexDefinitionOf(index);
     if (created === undefined) return undefined;
-    const { key, query, sorted, unique } = created.declaration;
+    const { key, components, sorted, unique } = created.declaration;
+    const has = components?.has?.filter(isComponent) ?? [];
+    const not = components?.not?.filter(isComponent) ?? [];
     return {
         key: key.filter(isComponent),
-        ...query === undefined ? {} : { query },
+        ...has.length === 0 ? {} : { with: has },
+        ...not.length === 0 ? {} : { not },
         ...sorted === undefined ? {} : { sorted },
         ...unique === undefined ? {} : { unique },
     };

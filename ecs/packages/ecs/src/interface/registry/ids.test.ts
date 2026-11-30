@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { System } from "../system/system.js";
-import { Query } from "../query/query-type.js";
 import { registerComponent, registerResource } from "./declarations.js";
 import { addTrait } from "./traits.js";
 import { giveAccess, identify } from "./ids.test-helper.js";
@@ -48,7 +47,6 @@ type Row = { [key: symbol]: number };
 
 
 /** A query of keys registered at runtime, which types don't know as components. */
-const holding = (keys: readonly symbol[]): unknown => Reflect.apply(Query.create, undefined, [{ with: keys }]);
 describe("keys with ids", () => {
     it("labels a key by its description, however many keys share it", () => {
         expect(labelOf(score)).toBe("score");
@@ -73,28 +71,28 @@ describe("keys with ids", () => {
     });
     it("keeps keys of different ids apart, though their descriptions match", () => {
         registerComponent(unnamed, { type: { type: "number" } });
-        system(giveAccess(identify({ components: { query: holding([score]) } }, "idsTest/systems.ts#unnamed"), { write: [score] }), (row: Row) => { row[score] = 1; });
-        expect(() => system(giveAccess(identify({ components: { query: holding([unnamed]) } }, "idsTest/systems.ts#unnamed"), { write: [unnamed] }), (row: Row) => { row[unnamed] = 1; })).toThrow("reload the page");
+        system(giveAccess(identify({ components: { with: [score] } }, "idsTest/systems.ts#unnamed"), { write: [score] }), (row: Row) => { row[score] = 1; });
+        expect(() => system(giveAccess(identify({ components: { with: [unnamed] } }, "idsTest/systems.ts#unnamed"), { write: [unnamed] }), (row: Row) => { row[unnamed] = 1; })).toThrow("reload the page");
     });
 });
 
 describe("declarations evaluated again", () => {
     it("accept a system whose keys match by id, as a new system", () => {
-        const first = system(giveAccess(identify({ components: { query: holding([score]) } }, "idsTest/systems.ts#system"), { write: [score], resources: { read: [level] } }), (row: Row, { resources }: { resources: Row }) => { row[score] = resources[level] ?? 0; });
-        const again = system(giveAccess(identify({ components: { query: holding([scoreAgain]) } }, "idsTest/systems.ts#system"), { write: [scoreAgain], resources: { read: [levelAgain] } }), (row: Row, { resources }: { resources: Row }) => { row[scoreAgain] = resources[levelAgain] ?? 0; });
+        const first = system(giveAccess(identify({ components: { with: [score] } }, "idsTest/systems.ts#system"), { write: [score], resources: { read: [level] } }), (row: Row, { resources }: { resources: Row }) => { row[score] = resources[level] ?? 0; });
+        const again = system(giveAccess(identify({ components: { with: [scoreAgain] } }, "idsTest/systems.ts#system"), { write: [scoreAgain], resources: { read: [levelAgain] } }), (row: Row, { resources }: { resources: Row }) => { row[scoreAgain] = resources[levelAgain] ?? 0; });
         expect(again).not.toBe(first);
         expect(sameItem(again, first)).toBe(true);
     });
     it("accept an exited system whose keys match by id, which keeps the new body", () => {
-        const first = syncSystem(giveAccess(identify({ query: Reflect.apply(Query.create, undefined, [{ with: [score] }]) }, "idsTest/systems.ts#sync system")), () => {});
+        const first = syncSystem(giveAccess(identify({ with: [score] }, "idsTest/systems.ts#sync system")), () => {});
         const body = (): void => {};
-        expect(syncSystem(giveAccess(identify({ query: Reflect.apply(Query.create, undefined, [{ with: [scoreAgain] }]) }, "idsTest/systems.ts#sync system")), body)).toBe(first);
+        expect(syncSystem(giveAccess(identify({ with: [scoreAgain] }, "idsTest/systems.ts#sync system")), body)).toBe(first);
         const found = syncSystemOf(first);
         expect(found?.kind === "exited" ? found.body : null).toBe(body);
     });
     it("schedule symbols of one id as one key", () => {
-        const write = system(giveAccess({ components: { query: holding([score]) } }, { write: [score] }), (row: Row) => { row[score] = 1; });
-        const read = system(giveAccess({ components: { query: holding([scoreAgain]) } }, { read: [scoreAgain] }), (row: Row) => { void row[scoreAgain]; });
+        const write = system(giveAccess({ components: { with: [score] } }, { write: [score] }), (row: Row) => { row[score] = 1; });
+        const read = system(giveAccess({ components: { with: [scoreAgain] } }, { read: [scoreAgain] }), (row: Row) => { void row[scoreAgain]; });
         expect(() => scheduleOf(requireDefinition(system({ systems: [write, read] })))).toThrow("both access");
     });
 });

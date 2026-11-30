@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, Query, System, workers, World } from "@adobe/ecs";
+import { Entity, System, workers, World } from "@adobe/ecs";
 import { byNodeId, loadDocument, mapDocumentOf, nodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { pin } from "../../notes/model/index.js";
@@ -11,7 +11,7 @@ const entities = System.create({ readonly: true, lookup: { byId: { index: byNode
     new Map(Object.keys(todosDocument.nodes).map(id => [id, lookup.byId(id)?.entity ?? Entity.none])));
 
 /** The hovered node's id and the related nodes' ids, sorted. */
-const read = System.create({ readonly: true, lookup: { nodes: { query: Query.create({ with: [nodeId] }) } } }, ({ lookup, resources }) => {
+const read = System.create({ readonly: true, lookup: { nodes: { with: [nodeId] } } }, ({ lookup, resources }) => {
     const idOf = (entity: Entity | null): string | null => entity === null ? null : lookup.nodes(entity)?.[nodeId] ?? null;
     return { hovered: idOf(resources[hovered]), related: resources[related].map(idOf).sort() };
 });

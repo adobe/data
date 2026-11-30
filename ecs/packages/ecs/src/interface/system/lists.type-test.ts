@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Component } from '../component/component.js';
-import { Entity, Index, Query, System } from "@adobe/ecs";
+import { Entity, Index, System } from "@adobe/ecs";
 
 const position = Symbol("listsTypeTest/position");
 const velocity = Symbol("listsTypeTest/velocity");
@@ -22,8 +22,8 @@ const expectType = <T extends true>(): T | undefined => undefined;
 export const Particle = [position, velocity] as const;
 expectType<Equal<typeof Particle, readonly [typeof position, typeof velocity]>>();
 export const one: readonly Component.Key[] = Particle;
-export const move = System.create({ components: { query: Query.create({ with: [...Particle] }) } }, row => { row[position] += row[velocity]; });
-export const read = System.create({ readonly: true, components: { query: Query.create({ with: [...Particle] }) } }, row => { void row[velocity]; });
+export const move = System.create({ components: { with: [...Particle] } }, row => { row[position] += row[velocity]; });
+export const read = System.create({ readonly: true, components: { with: [...Particle] } }, row => { void row[velocity]; });
 
 // Declared without `as const`, a list's keys widen to `symbol`, which no list of components takes.
 const loose = [position, velocity];
@@ -31,7 +31,7 @@ expectType<Equal<typeof loose, symbol[]>>();
 // @ts-expect-error so it's never a list of components
 export const looseList: readonly Component.Key[] = loose;
 // @ts-expect-error nor an index's
-export const byLoose = Index.create({ key: [position], query: Query.create({ with: loose }) });
+export const byLoose = Index.create({ key: [position], with: loose });
 
 /** A list whose components are known only at runtime says so by its type. */
 const runtime: readonly (typeof position | typeof velocity)[] = Particle;

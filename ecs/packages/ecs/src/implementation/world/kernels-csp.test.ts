@@ -20,7 +20,7 @@ const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < 10; i++) commands.spawn([value])({ [value]: i });
 });
 
-const double = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
+const double = System.create({ kernel: true, components: { with: [value] } }, row => {
     row[value] = row[value] * 2;
 });
 

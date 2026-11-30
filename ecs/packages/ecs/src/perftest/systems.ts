@@ -2,7 +2,6 @@
 import { always } from "../interface/resources/always.js";
 import { eachTick, ticksAfter } from "./observer.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { backToBack, createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { idle } from "./suite.js";
@@ -26,10 +25,10 @@ const seed = System.create({}, ({ commands }) => {
 let read = 0;
 
 /** A new system for each tick: a change filter, which counts as watching `level`, and rows to read. */
-const fresh = (): System => System.create({ components: { query: Query.create({ with: [level] }), changed: [level] } }, row => { read += row[level]; });
+const fresh = (): System => System.create({ components: { with: [level], changed: [level] } }, row => { read += row[level]; });
 
 /** One module's system, added and removed again and again. */
-const again = System.create({ components: { query: Query.create({ with: [level] }), changed: [level] } }, row => { read += row[level]; });
+const again = System.create({ components: { with: [level], changed: [level] } }, row => { read += row[level]; });
 
 /** Ticks in each timed stretch. */
 export const churnTicks = 10_000;

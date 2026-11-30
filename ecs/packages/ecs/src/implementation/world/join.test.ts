@@ -66,7 +66,7 @@ const mix = System.create({}, ({ resources }, input: { readonly level: number })
 /** Runs on the thread claiming joinTestAudio, as `mix` does, and despawns by a query, which only the world's thread does. */
 const mixAndClear = System.create({}, ({ resources, commands }) => {
     resources[levels] = [...resources[levels], 0];
-    commands.despawnWhere(Query.create({ with: [marked] }));
+    commands.despawnWhere({ with: [marked] });
 });
 /** An observer system recording each total it reads into `into`. */
 const totalsInto = (into: number[]) => System.create({ readonly: true }, ({ resources }) => { into.push(resources[total]); });

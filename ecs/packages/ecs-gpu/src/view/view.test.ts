@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { gpuDevice, Query, System, workers, World } from "@adobe/ecs";
+import { gpuDevice, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { perDevice } from "../cache/cache.js";
 import * as Frame from "../frame/public.js";
@@ -28,7 +28,7 @@ const pipelines = perDevice((device: GPUDevice, format: GPUTextureFormat) => {
 }, format => format);
 
 /** Draws every view. */
-const draw = System.render({ shader: { accessors: {} }, query: Query.create({ with: [View.target] }), after: [Frame.update], before: [Frame.present] }, ({ device, encoder }, { resources }) => {
+const draw = System.render({ shader: { accessors: {} }, with: [View.target], after: [Frame.update], before: [Frame.present] }, ({ device, encoder }, { resources }) => {
     for (const view of resources[View.states]?.values() ?? []) {
         const pass = View.begin(encoder, view);
         pass.setPipeline(pipelines(device, view.target.format));

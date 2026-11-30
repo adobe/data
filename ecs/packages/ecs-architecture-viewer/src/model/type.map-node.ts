@@ -34,8 +34,9 @@ export type MapNode = {
     readonly members?: readonly string[];
     readonly spawnedBy?: readonly string[];
     /**
-     * A system's: how it runs, what its query matches, each part as written, the indexes it looks up, each `changed`
-     * where it watches it, its group's members and input's fields, and what it uses. An index's query lists component ids.
+     * A system's: how it runs, what it matches, each part as written, a query it spreads by its name, the indexes it
+     * looks up, each `changed` where it watches it, its group's members and input's fields, and what it uses. An index's
+     * query lists the component ids of its `with` and `not`.
      */
     readonly runs?: string;
     readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where?: boolean };

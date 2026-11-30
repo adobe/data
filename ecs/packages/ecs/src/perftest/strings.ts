@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 import { createWorld, join } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
@@ -31,10 +30,10 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
 let total = 0;
 let round = 0;
 
-const readText = System.create({ components: { query: Query.create({ with: [text] }) } }, row => { total += row[text].length; });
-const readBoxed = System.create({ components: { query: Query.create({ with: [boxed] }) } }, row => { total += row[boxed].text.length; });
-const writeText = System.create({ components: { query: Query.create({ with: [text] }) } }, row => { row[text] = labelOf(row.entity, round); });
-const writeBoxed = System.create({ components: { query: Query.create({ with: [boxed] }) } }, row => { row[boxed] = { text: labelOf(row.entity, round) }; });
+const readText = System.create({ components: { with: [text] } }, row => { total += row[text].length; });
+const readBoxed = System.create({ components: { with: [boxed] } }, row => { total += row[boxed].text.length; });
+const writeText = System.create({ components: { with: [text] } }, row => { row[text] = labelOf(row.entity, round); });
+const writeBoxed = System.create({ components: { with: [boxed] } }, row => { row[boxed] = { text: labelOf(row.entity, round) }; });
 
 /** A seeded world, with a joined thread on this one when `shared`, which keeps records of its strings. */
 const seeded = async (shared = false): Promise<{ readonly world: World; readonly dispose: () => Promise<void> }> => {
@@ -81,7 +80,7 @@ const read = (system: System, name: string) => measure(system, async world => {
 /** Each row's text, as the last write left it. */
 const written = (name: string) => async (world: World): Promise<void> => {
     let wrong = 0;
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [text, boxed] }) } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [text, boxed] } }, row => {
         if (row[text] !== row[boxed].text && row[text] !== labelOf(row.entity, round) && row[boxed].text !== labelOf(row.entity, round)) wrong++;
     }));
     check(wrong === 0, `${name}: wrong text`);

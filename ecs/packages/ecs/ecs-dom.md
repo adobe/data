@@ -11,8 +11,7 @@ hasn't settled is under Open.
 - **A binding system writes the model to the element** when the components that drive it change:
 
   ```ts
-  const Bound = Query.create({ with: [label, done, row] });
-  System.create({ readonly: true, components: { query: Bound, changed: [label, done, row] } }, entry => {
+  System.create({ readonly: true, components: { with: [label, done, row], changed: [label, done, row] } }, entry => {
       entry[row].label = entry[label];
       entry[row].done = entry[done];
   });

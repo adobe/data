@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
@@ -29,21 +28,21 @@ const seed = System.create({}, ({ commands }, input: { readonly lacking: boolean
 });
 
 /** Raises each row by its lift, which every row has. */
-const raiseRequired = System.create({ kernel: false, components: { query: Query.create({ with: [height, lift] }) } }, row => {
+const raiseRequired = System.create({ kernel: false, components: { with: [height, lift] } }, row => {
     row[height] += row[lift];
 });
 
 /** Raises each row by its lift where it has one. */
-const raiseOptional = System.create({ kernel: false, components: { query: Query.create({ with: [height] }), optional: [lift] } }, row => {
+const raiseOptional = System.create({ kernel: false, components: { with: [height], optional: [lift] } }, row => {
     const by = row[lift];
     if (by !== undefined) row[height] += by;
 });
 
 /** As `raiseRequired` and `raiseOptional`, compiled to kernels. */
-const raiseRequiredKernel = System.create({ kernel: true, components: { query: Query.create({ with: [height, lift] }) } }, row => {
+const raiseRequiredKernel = System.create({ kernel: true, components: { with: [height, lift] } }, row => {
     row[height] += row[lift];
 });
-const raiseOptionalKernel = System.create({ kernel: true, components: { query: Query.create({ with: [height] }), optional: [lift] } }, row => {
+const raiseOptionalKernel = System.create({ kernel: true, components: { with: [height], optional: [lift] } }, row => {
     const by = row[lift];
     if (by !== undefined) row[height] += by;
 });

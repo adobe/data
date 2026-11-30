@@ -77,7 +77,7 @@ describe('architectureOf', () => {
                 "import { Query, System } from '@adobe/ecs';",
                 "import { position } from './component.position.js';",
                 "/** Moves. */",
-                "export const move: System = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [position], not: [hidden] }) } }, row => {});",
+                "export const move: System = System.create({ kernel: 'gpu', components: { with: [position], not: [hidden] } }, row => {});",
                 "export const spawn: System<{ readonly count: number }> = System.create({}, () => {});",
                 "export const frame = System.create({ systems: [move, spawn] });",
             ].join('\n'),
@@ -99,18 +99,18 @@ describe('architectureOf', () => {
             'model/index.ts': [
                 "export * from './component.todo.js';", "export * from './component.done.js';", "export * from './index.by-done.js';",
                 "export * from './system.delete-todo.js';", "export * from './system.clear-done.js';", "export * from './system.bury.js';",
-                "export * from './system.sweep.js';",
+                "export * from './system.sweep.js';", "export * from './system.drop.js';",
             ].join('\n'),
             'model/component.todo.ts': component('todo', 'true'),
             'model/component.done.ts': component('done', 'boolean'),
             'model/index.by-done.ts': [
                 "import { Index, Query } from '@adobe/ecs';", "import { done } from './component.done.js';", "import { todo } from './component.todo.js';",
-                "export const byDone = Index.create({ key: [done], query: Query.create({ with: [todo] }) });",
+                "export const byDone = Index.create({ key: [done], with: [todo] });",
             ].join('\n'),
             // Its own query's: despawning the row it runs on.
             'model/system.delete-todo.ts': [
                 "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';",
-                "export const deleteTodo = System.create({ target: 'entity', components: { query: Query.create({ with: [todo] }) } }, (row, { commands }) => {",
+                "export const deleteTodo = System.create({ target: 'entity', components: { with: [todo] } }, (row, { commands }) => {",
                 "    commands.despawn(row.entity);", "});",
             ].join('\n'),
             // A lookup's index's: despawning the rows a constant holds.
@@ -122,11 +122,16 @@ describe('architectureOf', () => {
             // despawnWhere's, written in place and named.
             'model/system.bury.ts': [
                 "import { Query, System } from '@adobe/ecs';", "import { done } from './component.done.js';",
-                "export const bury = System.create({}, ({ commands }) => { commands.despawnWhere(Query.create({ with: [done] })); });",
+                "export const bury = System.create({}, ({ commands }) => { commands.despawnWhere({ with: [done] }); });",
             ].join('\n'),
             'model/system.sweep.ts': [
                 "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';", "const all = Query.create({ with: [todo] });",
                 "export const sweep = System.create({}, ({ commands }) => { commands.despawnWhere(all); });",
+            ].join('\n'),
+            // A query its own declaration spreads.
+            'model/system.drop.ts': [
+                "import { Query, System } from '@adobe/ecs';", "import { done } from './component.done.js';", "const finished = Query.create({ with: [done] });",
+                "export const drop = System.create({ components: { ...finished } }, (row, { commands }) => { commands.despawn(row.entity); });",
             ].join('\n'),
         }, 'app', undefined, accessOf);
         const todo = 'component:model/component.todo.ts#todo', done = 'component:model/component.done.ts#done';
@@ -134,6 +139,7 @@ describe('architectureOf', () => {
         expect(document.nodes['system:model/system.clear-done.ts#clearDone']).toMatchObject({ deletes: [todo] });
         expect(document.nodes['system:model/system.bury.ts#bury']).toMatchObject({ deletes: [done] });
         expect(document.nodes['system:model/system.sweep.ts#sweep']).toMatchObject({ deletes: [todo] });
+        expect(document.nodes['system:model/system.drop.ts#drop']).toMatchObject({ query: { with: ['finished'], not: [], where: false }, deletes: [done] });
     });
 
     it('lists no deletes for a system that despawns nothing', async () => {
@@ -143,7 +149,7 @@ describe('architectureOf', () => {
             'model/component.todo.ts': component('todo', 'true'),
             'model/system.keep.ts': [
                 "import { Query, System } from '@adobe/ecs';", "import { todo } from './component.todo.js';",
-                "export const keep = System.create({ components: { query: Query.create({ with: [todo] }) } }, row => {});",
+                "export const keep = System.create({ components: { with: [todo] } }, row => {});",
             ].join('\n'),
         }, 'app', undefined, accessOf);
         expect(document.nodes['system:model/system.keep.ts#keep']).toMatchObject({ deletes: [] });
@@ -317,9 +323,9 @@ describe('architectureOf', () => {
             'model/index.by-done.ts': [
                 "import { Index, Query } from '@adobe/ecs';", "import { done } from './component.done.js';", "import { order } from './component.order.js';",
                 "import { todo } from './component.todo.js';", '/** By done, in order. */',
-                'export const byDone = Index.create({ key: [done, order], sorted: true, query: Query.create({ with: [todo] }) });',
+                'export const byDone = Index.create({ key: [done, order], sorted: true, with: [todo] });',
             ].join('\n'),
-            'model/index.shown.ts': "import { Index } from '@adobe/ecs';\nimport { order } from './component.order.js';\nimport { shown } from './query.shown.js';\nexport const byOrder = Index.create({ key: [order], unique: true, query: shown });\n",
+            'model/index.shown.ts': "import { Index } from '@adobe/ecs';\nimport { order } from './component.order.js';\nimport { shown } from './query.shown.js';\nexport const byOrder = Index.create({ key: [order], unique: true, ...shown });\n",
             'view/index.ts': "export * from './system.bind.js';\n",
             'view/system.bind.ts': [
                 "import { Index, System } from '@adobe/ecs';", "import { byDone, byOrder, done } from '../model/index.js';",

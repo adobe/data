@@ -28,8 +28,8 @@ const inZone = Query.create({ with: [size], where: { [zone]: 1 } });
 /** What each probe found of its target: its size, or null; whether a lookup reading nothing found it; whether one with changed did. */
 let seen: (readonly [number | null, boolean, boolean])[] = [];
 const probe = System.create({
-    components: { query: Query.create({ with: [target] }) },
-    lookup: { sized: { query: inZone }, present: { query: inZone }, watched: { query: inZone, changed: [size] } },
+    components: { with: [target] },
+    lookup: { sized: { ...inZone }, present: { ...inZone }, watched: { ...inZone, changed: [size] } },
 }, (row, { lookup }) => {
     const found = lookup.sized(row[target]);
     const watched = lookup.watched(row[target]);
@@ -38,8 +38,8 @@ const probe = System.create({
 
 /** On the thread "lookupWhereTest", which a joined thread fills, as it reads the probe's note there. */
 const threadProbe = System.create({
-    components: { query: Query.create({ with: [target, note] }) },
-    lookup: { sized: { query: inZone }, present: { query: inZone }, watched: { query: inZone, changed: [size] } },
+    components: { with: [target, note] },
+    lookup: { sized: { ...inZone }, present: { ...inZone }, watched: { ...inZone, changed: [size] } },
 }, (row, { lookup }) => {
     void row[note];
     const found = lookup.sized(row[target]);
@@ -102,7 +102,7 @@ describe("lookups by entity whose query has a where", () => {
     it("find the same in exited systems", async () => {
         const world = createWorld({ [workers]: 0 });
         const found: (number | null)[] = [];
-        world.add(System.exited({ query: Query.create({ with: [target] }), lookup: { sized: { query: inZone } } }, (row, { lookup }) => {
+        world.add(System.exited({ with: [target], lookup: { sized: { ...inZone } } }, (row, { lookup }) => {
             found.push(lookup.sized(row[target])?.[size] ?? null);
         }));
         let near = Entity.none;

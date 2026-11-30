@@ -7,7 +7,8 @@ import { listShapeOf, presetSpawnerOf, spawnerOf, type ListShape } from './lists
 import { commandIdOf, idOf, queryIdOf, storedShared, type Key, type State } from './state.js';
 import { spawnTables } from './tables.js';
 import { despawnMatchOf, holdsCollection, type DespawnMatch } from './matching.js';
-import { queryDefinitionOf, requiredBy } from '../../interface/query/declaration.js';
+import { requiredBy, type Declaration as QueryDeclaration } from '../../interface/query/declaration.js';
+import { queryIn } from '../../interface/query/create.js';
 import { holdsValuesOf } from './where.js';
 import { declarationOf, isWorldWritten, kindOf, labelOf, threadOfDeclaration, whyUnregistered } from '../../interface/registry/index.js';
 import { matchesSchema } from '../../interface/registry/schemas.js';
@@ -91,26 +92,29 @@ const empty = {};
 /** What a `despawnWhere` takes of its query: what it requires and excludes, and its `where` and the keys it names. */
 type Despawned = { readonly including: readonly symbol[]; readonly excluding: readonly symbol[]; readonly where: { readonly [key: symbol]: unknown }; readonly keys: readonly symbol[] };
 
-/** By query, what `despawnWhere` takes of it, read once: a query is a constant, despawned by again and again. */
+/**
+ * By declaration, what `despawnWhere` takes of it, read once: a query or a declaration the build hoists is a constant,
+ * despawned by again and again.
+ */
 const despawned = new WeakMap<object, Despawned>();
 
-const despawnedOf = (given: unknown): Despawned => {
-    const known = typeof given === "object" && given !== null ? despawned.get(given) : undefined;
+const despawnedOf = (given: QueryDeclaration): Despawned => {
+    const known = despawned.get(given);
     if (known !== undefined) return known;
-    const query = queryDefinitionOf(given);
-    if (query === undefined) throw new Error("commands.despawnWhere takes a query, a value Query.create or Query.and returned.");
+    if (typeof given !== "object" || given === null) throw new Error("commands.despawnWhere takes a declaration of with, not and where.");
+    const query = queryIn("commands.despawnWhere", given);
     const including = requiredBy(query);
-    if (including.length === 0) throw new Error("commands.despawnWhere's query requires at least one component, in with or where.");
+    if (including.length === 0) throw new Error("commands.despawnWhere requires at least one component, in with or where.");
     const found: Despawned = { including, excluding: query.not, where: query.where, keys: Object.getOwnPropertySymbols(query.where) };
-    despawned.set(query, found);
+    despawned.set(given, found);
     return found;
 };
 
 /**
  * Queues a `despawnWhere`, its ids resolved and its `where` checked first, so a key that isn't a component, or a match
- * of a Set or Map, queues nothing. `Query.create` checked the rest.
+ * of a Set or Map, queues nothing; `queryIn` checks the rest.
  */
-const pushDespawnWhere = (state: State, buffer: CommandBuffer, given: unknown): void => {
+const pushDespawnWhere = (state: State, buffer: CommandBuffer, given: QueryDeclaration): void => {
     const { including, excluding, where, keys } = despawnedOf(given);
     for (let k = 0; k < including.length; k++) queryIdOf(state, including[k]);
     for (let k = 0; k < excluding.length; k++) queryIdOf(state, excluding[k]);

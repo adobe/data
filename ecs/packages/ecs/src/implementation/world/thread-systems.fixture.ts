@@ -4,7 +4,6 @@ import { Observe } from "../../observe/index.js";
 import { always } from "../../interface/resources/always.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld, recorderOf, type CreatedWorld } from "./create.js";
 import { backToBack } from "./loop.js";
 import type { FromThreadSystemsWorker, ToThreadSystemsWorker } from "./thread-systems-worker.fixture.js";
@@ -17,7 +16,7 @@ import { catchOutOfBand, reportOf, runReported } from "./outcomes.test-helper.js
  */
 
 /** A system on the worker's thread, which only this module declares, so the worker never imported it. */
-const onlyHere = System.create({ components: { query: Query.create({ with: [caption] }) } }, row => { void row[caption]; });
+const onlyHere = System.create({ components: { with: [caption] } }, row => { void row[caption]; });
 
 type Worker = {
     readonly ask: (message: ToThreadSystemsWorker, transfer?: readonly unknown[]) => Promise<FromThreadSystemsWorker>;

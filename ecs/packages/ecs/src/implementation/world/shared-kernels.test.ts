@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, Query, System, workers } from "../../index.js";
+import { Entity, System, workers } from "../../index.js";
 import type { F32, I32, Vec2 } from "../../interface/math/index.js";
 import { kernelOf } from "./attach-kernel.js";
 import { bindKernel } from "./kernels.js";
@@ -38,37 +38,37 @@ const spawn = System.create(({ commands }) => {
 });
 
 // The same body, tried as a kernel and run as written: a kernel's result is the body's.
-const compute = System.create({ components: { query: Query.create({ with: [scale, cell, flag, value, out, steps] }) } }, row => {
+const compute = System.create({ components: { with: [scale, cell, flag, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = row[value] * row[scale] + x / 3 + (row[flag] ? 1 : 0);
     row[steps] = x * 1000 + y;
 });
-const written = System.create({ kernel: false, components: { query: Query.create({ with: [scale, cell, flag, value, out, steps] }) } }, row => {
+const written = System.create({ kernel: false, components: { with: [scale, cell, flag, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = row[value] * row[scale] + x / 3 + (row[flag] ? 1 : 0);
     row[steps] = x * 1000 + y;
 });
 /** The body rounding each step of its f32 arithmetic to f32, as WASM computes it. */
-const stepped = System.create({ kernel: false, components: { query: Query.create({ with: [scale, cell, flag, value, out, steps] }) } }, row => {
+const stepped = System.create({ kernel: false, components: { with: [scale, cell, flag, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = Math.fround(Math.fround(row[value] * row[scale]) + Math.fround(x / 3)) + (row[flag] ? 1 : 0);
     row[steps] = x * 1000 + y;
 });
 
 /** Moving rows to another scale, which only a system run as written does: tried as a kernel, it runs as written. */
-const moving = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => {
+const moving = System.create({ components: { with: [value] } }, (row, { commands }) => {
     commands.add(row.entity, scale, 2);
 });
 
 /** A GPU kernel reading an f64 shared value, which it can't run in any world. */
-const wideOnGpu = System.create({ kernel: "gpu", components: { query: Query.create({ with: [wide, out] }) } }, row => {
+const wideOnGpu = System.create({ kernel: "gpu", components: { with: [wide, out] } }, row => {
     row[out] = row[wide];
 });
 
 /** Every row's results, by its value. */
 const results = async (world: ReturnType<typeof createWorld>): Promise<readonly string[]> => {
     const read: [number, string][] = [];
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [value, out, steps] }) } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); }));
+    await world.run(System.create({ readonly: true, components: { with: [value, out, steps] } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); }));
     return read.sort((a, b) => a[0] - b[0]).map(([, text]) => text);
 };
 
@@ -95,7 +95,7 @@ describe("a kernel reading a shared component", () => {
         });
     }
     it("can't write it, nor issue commands of it", async () => {
-        expect(() => System.create({ kernel: false, components: { query: Query.create({ with: [scale, value] }) } }, row => {
+        expect(() => System.create({ kernel: false, components: { with: [scale, value] } }, row => {
             // @ts-expect-error a shared component's value is its archetype's
             row[scale] = 2;
         })).toThrow(`writes "sharedKernelsTest/scale", a shared component`);
@@ -104,7 +104,7 @@ describe("a kernel reading a shared component", () => {
         await world.run(spawn);
         expect((await runReported(world, moving)).failures).toEqual([]);
         const scales: number[] = [];
-        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [scale] }) } }, row => { scales.push(row[scale]); }));
+        await world.run(System.create({ readonly: true, components: { with: [scale] } }, row => { scales.push(row[scale]); }));
         expect(new Set(scales)).toEqual(new Set([2]));
         // A kernel built without knowing a component is shared, naming it in a command, fails where it registers.
         const description = kernelOf(compute);

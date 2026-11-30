@@ -15,13 +15,13 @@ correctness, then optimization. Remove an item once it's decided or done.
   moves, so its rows are as the sync point left them; it would issue no commands, write no resources and look up
   nothing, as an exited system there does, and run for every match when placed or its thread claimed. Ordering with
   exited systems on that thread, and with the world's own, needs deciding.
-- **An index's query with `where`:** `Index.create` takes an archetype query, but rejects one with `where`, in types
+- **An index with `where`:** `Index.create` takes `with` and `not`, and rejects a `where` naming a component, in types
   and at creation. An index's membership is decided once per archetype id, on the world's thread, on each joined
   thread and in kernels' index readers, and an archetype of shared values is reclaimed and reused for other values
   (`reclaim.ts`), so with `where` every copy would follow the membership log to drop and add archetypes whose values
-  changed, and their entries with them. Until then, filter the index's lookups' rows, or look up by entity through a
-  query with `where`.
-- **A kernel's lookup with `where`:** the build rejects a kernel whose lookup's query has `where`, and a tried kernel's
+  changed, and their entries with them. Until then, filter the index's lookups' rows, or look up by entity with a
+  `where`.
+- **A kernel's lookup with `where`:** the build rejects a kernel whose lookup has a `where`, and a tried kernel's
   body runs as written. Supporting it means filtering WASM directories (`directories.ts`) and workers' lookups
   (`worker.ts`) by each archetype's shared values, again as reclaimed archetypes are reused.
 - **Instrumentation:** a later `World.create` options parameter may take instrumentation: timing, failure logs,
@@ -70,16 +70,16 @@ correctness, then optimization. Remove an item once it's decided or done.
   archetype's values of several, `(values, context) => …`, would express conditions across them, as a cell and a level
   of detail together.
 - **`filter` on render systems:** a render system's tables could be culled by predicates of its shared values, as a
-  frustum culls chunks; a render system's query takes `where` values, and its declaration has no `filter`.
+  frustum culls chunks; a render system takes `where` values, and its declaration has no `filter`.
 - **Shared components as index key parts:** an index could key by an archetype's value per row; filtering by shared
-  values is a query's `where` and a system's `filter`.
+  values is a system's `where` and its `filter`.
 - **A lint for an index its system's own query covers** (adobe/data#235): report an `Index.create({ key: [] })`, not
-  unique, that one system alone looks up, whose query that system's own query already matches, and whose
+  unique, that one system alone looks up, whose `with` and `not` that system's own already match, and whose
   rows the body only iterates. The repository has no ESLint plugin or configuration yet, so it needs deciding where
   such rules live, and whether it's a rule or a build warning, since the plugin sees every system and index.
 - **`despawnWhere` from the build:** a row system whose whole body is `commands.despawn(row.entity)` could be lowered to
-  `commands.despawnWhere` of its query, which keeps its meaning while no command issued before it at its sync point
-  changes what the query matches, as a sync point between them ensures for a system ordered before it; and
+  `commands.despawnWhere` of its `with`, `not` and `where`, which keeps its meaning while no command issued before it at its sync point
+  changes what they match, as a sync point between them ensures for a system ordered before it; and
   `despawnWhere` on joined threads, through their command rings.
 - **A trait key a library declares** (adobe/data#239): the compiler reads a trait's key where an application's module
   makes it with `Symbol()`. A library whose types declare one, `declare const key: unique symbol` in a `.d.ts`, would

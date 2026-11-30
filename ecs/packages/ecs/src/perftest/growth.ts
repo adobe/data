@@ -1,6 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import type { F32 } from "../interface/math/index.js";
 
 // A hundred archetypes, each grown at once: what a sync point costs where every archetype it touches grows.
@@ -27,7 +26,6 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 const tags = [g0, g1, g2, g3, g4, g5, g6] as const;
 /** `value` with each of the first 100 sets of the seven tags, by their bits. */
 const hundred = Array.from({ length: 100 }, (_, bits) => [value, ...tags.filter((_, bit) => (bits & (1 << bit)) !== 0)] as const);
@@ -43,6 +41,6 @@ export const spawnEach = System.create({}, ({ commands }) => {
 });
 
 /** A kernel over every row of the hundred archetypes. */
-export const bumpEach = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
+export const bumpEach = System.create({ kernel: true, components: { with: [value] } }, row => {
     row[value] = row[value] + 1;
 });

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { node, type MapNode } from "../../../../model/index.js";
 import { surface } from "../../../map/view/index.js";
 import { peeked } from "../../model/index.js";
@@ -12,7 +12,7 @@ import { tip } from "./resource.tip.js";
 export const showTip: System = System.create({
     readonly: true,
     resources: { changed: [peeked, tip], is: [tip, surface] },
-    lookup: { nodes: { query: Query.create({ with: [node] }) } },
+    lookup: { nodes: { with: [node] } },
 }, ({ resources, lookup }) => {
     const shown = resources[tip], over = resources[peeked];
     const place = resources[surface].peekedPlace;

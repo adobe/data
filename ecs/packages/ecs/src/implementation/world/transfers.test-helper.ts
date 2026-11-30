@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import type { Schema } from "../../interface/schema/schema.js";
 
 // Keys and systems every thread of the transfer tests imports: systems on thread "transfersTest", which a joined thread
@@ -90,7 +89,7 @@ export const spawnHere = System.create({}, ({ commands }, input: { readonly valu
  * "transfersTest", it fails to register, so a run of it never runs.
  */
 export const unregistered = System.create({
-    components: { query: Query.create({ with: [port, depth] }) }, up: { through: parent },
+    components: { with: [port, depth] }, up: { through: parent },
 }, (row, { up }, input: { readonly value: unknown }) => {
     row[depth] = (up === null ? 0 : up[depth]) + (row[port] === input.value ? 1 : 0);
 });

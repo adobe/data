@@ -1,13 +1,13 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, Query, System, workers, World } from "@adobe/ecs";
+import { Entity, System, workers, World } from "@adobe/ecs";
 import { byNodeId, loadDocument, mapDocumentOf, neighbours, node, nodeId, parent, pluginLabel, type MapNode } from "./index.js";
 import { todosDocument } from "../test/documents/model/index.js";
 
 /** Each node's id, its parent's id and its neighbours' ids, sorted. */
 const read = System.create({
     readonly: true,
-    lookup: { byId: { index: byNodeId }, nodes: { query: Query.create({ with: [nodeId, node] }), optional: [parent, neighbours] } },
+    lookup: { byId: { index: byNodeId }, nodes: { with: [nodeId, node], optional: [parent, neighbours] } },
 }, ({ lookup }) => {
     const idOf = (entity: Entity): string => lookup.nodes(entity)?.[nodeId] ?? "none";
     return Object.keys(todosDocument.nodes).sort().flatMap(id => {

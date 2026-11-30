@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type F32, Gpu, Query, System, Vec2, World } from "../index.js";
+import { type F32, Gpu, System, Vec2, World } from "../index.js";
 
 const position = Symbol();
 const velocity = Symbol();
@@ -13,7 +13,7 @@ declare module "@adobe/ecs" {
     }
 }
 
-const move = System.create({ kernel: "gpu", components: { query: Query.create({ with: [velocity, position] }) } }, row => {
+const move = System.create({ kernel: "gpu", components: { with: [velocity, position] } }, row => {
     row[position] = Vec2.add(row[position], row[velocity]);
 });
 
@@ -32,7 +32,7 @@ const draw = System.render({ shader: { accessors: { dotPosition: position, dotSi
 });
 const shaderCode = Gpu.wgsl(draw);
 
-const read = System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, row => {
+const read = System.create({ readonly: true, components: { with: [position] } }, row => {
     console.log("at", row[position]);
 });
 

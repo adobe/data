@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import type { F32, Vec3 } from "../../interface/math/index.js";
 import { kernelOf } from "./attach-kernel.js";
@@ -31,14 +30,14 @@ declare module "@adobe/ecs" {
 const seed = System.create(({ commands }) => {
     for (let i = 0; i < 64; i++) commands.spawn([a, c, difference])({ [a]: 1 + 2 ** -23, [c]: 1 + 2 ** -22, [difference]: 0 });
 });
-const tried = System.create({ components: { query: Query.create({ with: [a, c, difference] }) } }, row => {
+const tried = System.create({ components: { with: [a, c, difference] } }, row => {
     row[difference] = row[a] * row[a] - row[c];
 });
-const written = System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, row => {
+const written = System.create({ kernel: false, components: { with: [a, c, difference] } }, row => {
     row[difference] = row[a] * row[a] - row[c];
 });
 const seen: number[] = [];
-const read = System.create({ kernel: false, components: { query: Query.create({ with: [difference] }) } }, row => {
+const read = System.create({ kernel: false, components: { with: [difference] } }, row => {
     seen.push(row[difference]);
 });
 
@@ -70,36 +69,36 @@ const rows = 1027;
 const seedMany = System.create(({ commands }) => {
     for (let i = 0; i < rows; i++) commands.spawn([a, c, difference, position, velocity])({ [a]: hard(i), [c]: hard(i + 1), [difference]: 0, [position]: [hard(i + 2), hard(i + 3), hard(i + 4)], [velocity]: [hard(i + 5), hard(i + 6), hard(i)] });
 });
-const touch = System.create({ kernel: false, components: { query: Query.create({ with: [c] }) } }, row => {
+const touch = System.create({ kernel: false, components: { with: [c] } }, row => {
     if (row.entity % 3 === 0) row[c] = row[c] * 3;
 });
 /** Each kernel, the body as written, and the body rounding each step of f32 arithmetic to f32, as its WASM does in lanes and a row at a time. */
 const pairs = [
     [
-        System.create({ components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = Math.sqrt(Math.abs(row[a])) / row[c] + Math.min(row[a], 0.75) * Math.fround(row[c]) - Math.floor(row[a]); }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = Math.sqrt(Math.abs(row[a])) / row[c] + Math.min(row[a], 0.75) * Math.fround(row[c]) - Math.floor(row[a]); }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = Math.fround(Math.fround(Math.fround(Math.sqrt(Math.abs(row[a]))) / row[c]) + Math.fround(Math.min(row[a], 0.75) * row[c])) - Math.floor(row[a]); }),
+        System.create({ components: { with: [a, c, difference] } }, row => { row[difference] = Math.sqrt(Math.abs(row[a])) / row[c] + Math.min(row[a], 0.75) * Math.fround(row[c]) - Math.floor(row[a]); }),
+        System.create({ kernel: false, components: { with: [a, c, difference] } }, row => { row[difference] = Math.sqrt(Math.abs(row[a])) / row[c] + Math.min(row[a], 0.75) * Math.fround(row[c]) - Math.floor(row[a]); }),
+        System.create({ kernel: false, components: { with: [a, c, difference] } }, row => { row[difference] = Math.fround(Math.fround(Math.fround(Math.sqrt(Math.abs(row[a]))) / row[c]) + Math.fround(Math.min(row[a], 0.75) * row[c])) - Math.floor(row[a]); }),
     ],
     [
-        System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, row => { row[position] = [row[position][0] * row[velocity][0] - row[velocity][0] * 0.75, row[position][1] * row[velocity][1] - row[velocity][1] * 0.75, row[position][2] * row[velocity][2] - row[velocity][2] * 0.75]; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [velocity, position] }) } }, row => { row[position] = [row[position][0] * row[velocity][0] - row[velocity][0] * 0.75, row[position][1] * row[velocity][1] - row[velocity][1] * 0.75, row[position][2] * row[velocity][2] - row[velocity][2] * 0.75]; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [velocity, position] }) } }, row => { row[position] = [Math.fround(row[position][0] * row[velocity][0]) - Math.fround(row[velocity][0] * 0.75), Math.fround(row[position][1] * row[velocity][1]) - Math.fround(row[velocity][1] * 0.75), Math.fround(row[position][2] * row[velocity][2]) - Math.fround(row[velocity][2] * 0.75)]; }),
+        System.create({ components: { with: [velocity, position] } }, row => { row[position] = [row[position][0] * row[velocity][0] - row[velocity][0] * 0.75, row[position][1] * row[velocity][1] - row[velocity][1] * 0.75, row[position][2] * row[velocity][2] - row[velocity][2] * 0.75]; }),
+        System.create({ kernel: false, components: { with: [velocity, position] } }, row => { row[position] = [row[position][0] * row[velocity][0] - row[velocity][0] * 0.75, row[position][1] * row[velocity][1] - row[velocity][1] * 0.75, row[position][2] * row[velocity][2] - row[velocity][2] * 0.75]; }),
+        System.create({ kernel: false, components: { with: [velocity, position] } }, row => { row[position] = [Math.fround(row[position][0] * row[velocity][0]) - Math.fround(row[velocity][0] * 0.75), Math.fround(row[position][1] * row[velocity][1]) - Math.fround(row[velocity][1] * 0.75), Math.fround(row[position][2] * row[velocity][2]) - Math.fround(row[velocity][2] * 0.75)]; }),
     ],
     // Remainders by integer literals: of integers and of everything else, NaN, infinities and -0 among them.
     // Remainders run a row at a time; a product of f32s rounds to f32 there too.
     [
-        System.create({ components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = row[a] < 0 ? Math.trunc(row[a] * -1e6) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(row[c] * 4096) % 7; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = row[a] < 0 ? Math.trunc(row[a] * -1e6) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(row[c] * 4096) % 7; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, row => { row[difference] = row[a] < 0 ? Math.trunc(Math.fround(row[a] * -1e6)) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(Math.fround(row[c] * 4096)) % 7; }),
+        System.create({ components: { with: [a, c, difference] } }, row => { row[difference] = row[a] < 0 ? Math.trunc(row[a] * -1e6) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(row[c] * 4096) % 7; }),
+        System.create({ kernel: false, components: { with: [a, c, difference] } }, row => { row[difference] = row[a] < 0 ? Math.trunc(row[a] * -1e6) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(row[c] * 4096) % 7; }),
+        System.create({ kernel: false, components: { with: [a, c, difference] } }, row => { row[difference] = row[a] < 0 ? Math.trunc(Math.fround(row[a] * -1e6)) % 5 + row[c] % 2 : row[a] === 0 ? Math.trunc(row[a]) % 4 : row[a] % 3 + Math.floor(Math.fround(row[c] * 4096)) % 7; }),
     ],
     [
-        System.create({ components: { query: Query.create({ with: [a, c, difference] }), changed: [c] } }, row => { row[difference] = row[a] * row[a] - row[c]; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }), changed: [c] } }, row => { row[difference] = row[a] * row[a] - row[c]; }),
-        System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }), changed: [c] } }, row => { row[difference] = Math.fround(row[a] * row[a]) - row[c]; }),
+        System.create({ components: { with: [a, c, difference], changed: [c] } }, row => { row[difference] = row[a] * row[a] - row[c]; }),
+        System.create({ kernel: false, components: { with: [a, c, difference], changed: [c] } }, row => { row[difference] = row[a] * row[a] - row[c]; }),
+        System.create({ kernel: false, components: { with: [a, c, difference], changed: [c] } }, row => { row[difference] = Math.fround(row[a] * row[a]) - row[c]; }),
     ],
 ] as const;
 const values: number[] = [];
-const readAll = System.create({ kernel: false, components: { query: Query.create({ with: [difference, position] }) } }, row => {
+const readAll = System.create({ kernel: false, components: { with: [difference, position] } }, row => {
     values.push(row[difference], ...row[position]);
 });
 
@@ -141,11 +140,11 @@ it("gives a kernel's results bit for bit rounding each step to f32 in WASM and a
 });
 
 // Values the same for every row, of resources through `%`, `**` and `Math.sin`, which WASM imports: once a call there.
-const phased = System.create({ components: { query: Query.create({ with: [a, c, difference] }) } }, (row, { resources }) => {
+const phased = System.create({ components: { with: [a, c, difference] } }, (row, { resources }) => {
     if (resources[phase] % 2 > 1) row[difference] = row[a] * (resources[phase] % 0.7) + Math.sin(resources[phase] * 3) - row[c] ** (resources[phase] % 3);
     else row[difference] = row[c] - resources[phase] ** 0.5;
 });
-const phasedWritten = System.create({ kernel: false, components: { query: Query.create({ with: [a, c, difference] }) } }, (row, { resources }) => {
+const phasedWritten = System.create({ kernel: false, components: { with: [a, c, difference] } }, (row, { resources }) => {
     if (resources[phase] % 2 > 1) row[difference] = row[a] * (resources[phase] % 0.7) + Math.sin(resources[phase] * 3) - row[c] ** (resources[phase] % 3);
     else row[difference] = row[c] - resources[phase] ** 0.5;
 });

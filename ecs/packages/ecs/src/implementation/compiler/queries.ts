@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { CallExpression, Expression, Node } from 'estree';
+import type { CallExpression, Expression, Node, ObjectExpression } from 'estree';
 import { resolveBinding, resolveExport, type Link, type Resolved } from './link.js';
 import type { Module, ModuleBinding } from './module-scope.js';
 
@@ -9,13 +9,13 @@ export type QueryPart =
     | { readonly kind: "where"; readonly node: Expression; readonly module: Module };
 
 /**
- * What a query declares, each part where it's written: those `Query.create` declares, and both queries' for
- * `Query.and`. `unlinked` when it's imported and the build doesn't link imports, so it can't be read; or why the
+ * What a query or a site's declaration declares, each part where it's written: those `Query.create` or the
+ * declaration declares, both queries' for `Query.and`, and those of the queries a declaration spreads. `unlinked` when it's imported and the build doesn't link imports, so it can't be read; or why the
  * compiler can't read it.
  */
 export type FollowedQuery = { readonly parts: readonly QueryPart[] } | { readonly unlinked: true } | { readonly error: string };
 
-const advice = "declare it as Query.create({ ... }) or Query.and(a, b), written in place or in a module-scope const";
+const advice = "declare it as Query.create({ ... }) or Query.and(a, b) in a module-scope const, or write its with, not and where in place";
 
 /** The names of a member chain of identifiers, `A.B.C`, outermost first; null for any other node. */
 const chain = (node: Node): readonly string[] | null => {
@@ -102,34 +102,52 @@ const queryCall = (node: CallExpression, module: Module, link: Link | null): "cr
 const propertyName = (key: Node): string | null =>
     key.type === "Identifier" ? key.name : key.type === "Literal" && typeof key.value === "string" ? key.value : null;
 
-/** A `Query.create` declaration's parts, or why the compiler can't read them. */
-const declared = (node: CallExpression, module: Module): FollowedQuery => {
-    const [declaration] = node.arguments;
-    if (node.arguments.length !== 1 || declaration?.type !== "ObjectExpression") return { error: "Query.create takes its declaration as an object literal, which the compiler reads" };
-    const parts: QueryPart[] = [];
+/** A declaration's parts by field: each field's own, for a field given; a later one replaces an earlier, as in JavaScript. */
+type Fields = { with?: readonly QueryPart[]; not?: readonly QueryPart[]; where?: readonly QueryPart[] };
+
+const isExpression = (node: Node): node is Expression => node.type !== "ObjectPattern" && node.type !== "ArrayPattern" && node.type !== "RestElement" && node.type !== "AssignmentPattern";
+
+/**
+ * The parts an object literal declares of the entities it matches: its `with`, `not` and `where`, and those of each
+ * query or declaration it spreads, a later field replacing an earlier one; its other fields aren't read. Or why the
+ * compiler can't read them.
+ */
+const declared = (declaration: ObjectExpression, module: Module, home: Module, link: Link | null, reference: string, seen: Set<string>): FollowedQuery => {
+    const fields: Fields = {};
     for (const property of declaration.properties) {
-        if (property.type === "SpreadElement") return { error: "Query.create's declaration can't use spread, which the compiler can't read" };
-        const name = property.computed ? null : propertyName(property.key);
-        if (name === "with" || name === "not") {
-            if (property.value.type === "ObjectPattern" || property.value.type === "ArrayPattern" || property.value.type === "RestElement" || property.value.type === "AssignmentPattern") return { error: `Query.create's ${name} is a list of components` };
-            parts.push({ kind: name, node: property.value, module });
+        if (property.type === "SpreadElement") {
+            const spread = followed(property.argument, module, home, link, reference, seen);
+            if (!("parts" in spread)) return spread;
+            for (const kind of ["with", "not", "where"] as const) fields[kind] = spread.parts.filter(part => part.kind === kind);
             continue;
         }
-        if (name !== "where") return { error: `Query.create takes with, not and where, not ${name ?? "a computed field"}` };
+        const name = property.computed ? null : propertyName(property.key);
+        if (name === "with" || name === "not") {
+            if (!isExpression(property.value)) return { error: `${name} is a list of components` };
+            fields[name] = [{ kind: name, node: property.value, module }];
+            continue;
+        }
+        if (name !== "where") continue;
         const where = property.value;
-        if (where.type !== "ObjectExpression") return { error: "Query.create's where is an object literal, which the compiler reads" };
+        if (where.type !== "ObjectExpression") return { error: "where is an object literal, which the compiler reads" };
+        const parts: QueryPart[] = [];
         for (const entry of where.properties) {
-            if (entry.type === "SpreadElement" || !entry.computed) return { error: "Query.create's where names each component as a computed key, [component]" };
+            if (entry.type === "SpreadElement" || !entry.computed) return { error: "where names each component as a computed key, [component]" };
             parts.push({ kind: "where", node: entry.key, module });
         }
+        fields.where = parts;
     }
-    return { parts };
+    return { parts: [...fields.with ?? [], ...fields.not ?? [], ...fields.where ?? []] };
 };
 
 const followed = (node: Node, module: Module, home: Module, link: Link | null, reference: string, seen: Set<string>): FollowedQuery => {
     if (node.type === "CallExpression") {
         const call = queryCall(node, module, link);
-        if (call === "create") return declared(node, module);
+        if (call === "create") {
+            const [declaration] = node.arguments;
+            if (node.arguments.length !== 1 || declaration?.type !== "ObjectExpression") return { error: "Query.create takes its declaration as an object literal, which the compiler reads" };
+            return declared(declaration, module, home, link, reference, seen);
+        }
         if (call === "and") {
             const [a, b] = node.arguments;
             if (node.arguments.length !== 2 || a === undefined || b === undefined || a.type === "SpreadElement" || b.type === "SpreadElement") return { error: "Query.and takes two queries" };
@@ -139,6 +157,7 @@ const followed = (node: Node, module: Module, home: Module, link: Link | null, r
             return "parts" in right ? { parts: [...left.parts, ...right.parts] } : right;
         }
     }
+    if (node.type === "ObjectExpression") return declared(node, module, home, link, reference, seen);
     const names = chain(node);
     if (names === null) return { error: reference === "" ? `the query is computed where it's used, so the compiler can't read it; ${advice}` : `${reference} is computed when ${module === home ? "this module" : module.file} runs, so the compiler can't read its query; ${advice}` };
     const [first, ...members] = names;
@@ -187,8 +206,10 @@ const followBinding = (name: string, binding: ModuleBinding, module: Module, hom
 };
 
 /**
- * What the query `node` of `module` declares: a `Query.create({ ... })` or `Query.and(a, b)` written in place, or a
- * module-scope constant holding one, of `module` or imported through any re-exports and namespaces, or naming another.
+ * What `node` of `module` declares of the entities it matches: a site's declaration written in place, by its `with`,
+ * `not` and `where` and the queries it spreads, or a query: a `Query.create({ ... })` or `Query.and(a, b)`, or a
+ * module-scope constant holding one or a declaration, of `module` or imported through any re-exports and namespaces,
+ * or naming another.
  * Throws a `Pending` while `link` loads a module it needs.
  */
 export const followQuery = (node: Node, module: Module, link: Link | null): FollowedQuery => followed(node, module, module, link, "", new Set());

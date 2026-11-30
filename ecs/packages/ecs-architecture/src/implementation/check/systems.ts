@@ -2,7 +2,7 @@
 import { basename, dirname, relative } from '../path.js';
 import type { ESTree } from 'vite';
 import { isEntry, isTest, isTestFeature, isWithin, type Graph } from '../graph.js';
-import { declarationOf, declaredBy, exportedVariables, isLocal, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
+import { declarationOf, declaredBy, exportedVariables, isLocal, lineOf, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
 import { camel, relativeSpec, type Context } from './context.js';
 import { keepUnused } from './exports.js';
 import type { Imports } from './imports.js';
@@ -400,6 +400,30 @@ export const checkLoadOrder = ({ graph, violate }: Context): void => {
             atLoad(module, statement, node => {
                 if ((node.type === 'CallExpression' || node.type === 'NewExpression') && node.callee.type === 'Identifier' && !isLocal(module, node.callee, node.callee.name)) call(node.callee.name, node.callee.name);
             });
+        });
+    }
+};
+
+/** The constructors whose declarations say what they match, and `despawnWhere`, which takes one. */
+const sitePattern = /(^|\.)(System\.(create|render|entered|exited)|Index\.create|despawnWhere)$/;
+
+/**
+ * A query is declared once and spread where it's used: a `Query.create` or `Query.and` written in place inside a
+ * system's, an index's or `despawnWhere`'s declaration is a violation.
+ */
+export const checkQueriesInPlace = ({ graph, violate }: Context): void => {
+    for (const file of graph.tsPaths) {
+        const module = graph.moduleOf(file);
+        walk(module, node => {
+            if (node.type !== 'CallExpression') return;
+            const callee = textOf(module, node.callee);
+            if (!/(^|\.)Query\.(create|and)$/.test(callee)) return;
+            for (let at = module.parents.get(node); at !== undefined && at.type !== 'Program'; at = module.parents.get(at)) {
+                if (at.type !== 'CallExpression' || !sitePattern.test(textOf(module, at.callee))) continue;
+                violate(file, 'query-in-place', `${callee} is written in place in ${textOf(module, at.callee)}'s declaration (line ${lineOf(module, node)}).`,
+                    'Write its with, not and where in the declaration itself, or, to reuse it, export it from a query.<name>.ts and spread it there: { ...name, changed: [...] }.');
+                return;
+            }
         });
     }
 };

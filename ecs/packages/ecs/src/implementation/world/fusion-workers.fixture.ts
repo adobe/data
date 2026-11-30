@@ -27,13 +27,13 @@ const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < 1000; i++) commands.spawn([hp])({ [hp]: i % 7 });
     for (let i = 0; i < rows; i++) commands.spawn([hp, armor, shown])({ [hp]: i % 17, [armor]: i % 5, [shown]: 0 });
 });
-const regenerate = System.create({ kernel: true, components: { query: Query.create({ with: [hp] }) } }, row => {
+const regenerate = System.create({ kernel: true, components: { with: [hp] } }, row => {
     row[hp] = row[hp] < 10 ? row[hp] + 2 : row[hp] - 1;
 });
-const hurt = System.create({ kernel: true, components: { query: Query.create({ with: [hp, armor] }) }, after: [regenerate] }, row => {
+const hurt = System.create({ kernel: true, components: { with: [hp, armor] }, after: [regenerate] }, row => {
     if (row[hp] > row[armor]) row[hp] = row[hp] - row[armor];
 });
-const show = System.create({ kernel: true, components: { query: Query.create({ with: [hp, shown] }) }, after: [hurt] }, row => {
+const show = System.create({ kernel: true, components: { with: [hp, shown] }, after: [hurt] }, row => {
     row[shown] = row[hp] * 3;
 });
 const chain = System.create([regenerate, hurt, show]);

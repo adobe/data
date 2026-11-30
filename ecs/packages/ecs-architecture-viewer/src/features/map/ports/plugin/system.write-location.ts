@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { node } from "../../../../model/index.js";
 import { closedLayers, expanded, focus, toggledFolds } from "../../model/index.js";
 import { searchOf } from "./function.search-of.js";
@@ -12,7 +12,7 @@ import { viewOf } from "./function.view-of.js";
 export const writeLocation: System = System.create({
     readonly: true,
     resources: { changed: [focus, expanded, closedLayers, toggledFolds] },
-    lookup: { nodes: { query: Query.create({ with: [node] }) } },
+    lookup: { nodes: { with: [node] } },
 }, ({ lookup, resources }) => {
     const shown = resources[focus];
     const view = {

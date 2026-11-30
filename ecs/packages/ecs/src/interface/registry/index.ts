@@ -25,4 +25,4 @@ export { archetypeIndexKey, internArchetype, type Interned } from './archetypes.
 export { indexDefinitionOf, indexOfLookup, lookupKeysOf, orderKeysOf, watchedBy, watchesEntries } from './indexes.js';
 export type { Created as IndexDefinition } from '../indexes/created.js';
 export type { Declaration as IndexDeclaration } from '../indexes/declaration.js';
-export { queryDefinitionOf, requireArchetypeQuery, type Created as QueryDefinition } from '../query/declaration.js';
+export { queryDefinitionOf, type Created as QueryDefinition } from '../query/declaration.js';

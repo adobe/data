@@ -40,7 +40,7 @@ const spawn = System.create({}, ({ commands }, input: { readonly pattern: number
 });
 
 /** Two draws in each arm, more than the interleaved loop runs for every group, taken by rows whose step is a tenth. */
-const steer = System.create({ kernel: true, components: { query: Query.create({ with: [state, direction] }) } }, row => {
+const steer = System.create({ kernel: true, components: { with: [state, direction] } }, row => {
     const value = row[state];
     if (value.step % 10 === 0) {
         if (value.rng[0] > value.rng[1]) {

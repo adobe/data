@@ -84,7 +84,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   indexes, its elements, a box of its systems, and its plugins. Each group box has a small muted
   heading naming it, shows only when it holds something, and lists its items by name. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches; an archetype's, `Todo : todo, label, done, order`, its
+  its key, `sorted` or `unique`, and what it matches; an archetype's, `Todo : todo, label, done, order`, its
   components in order, without ports, as no link reaches it; a system's, `name(input)`, a named input type by its
   name, `addRange(Range)`, else its fields, `addTodo({ label: string })`, then a small badge for each form the build compiles it to, `JS`, `WASM`
   and `GPU` (a JS kernel, a WASM kernel, a WGSL compute shader), its tooltip saying what runs it; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
@@ -112,7 +112,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a line brings forward that one link alone, the nearest to the pointer. A layer hiding a related node is
   faintly tinted too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
-- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
+- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what it matches,
   `matches: todo, label, done`, above its code, then each form it compiles to under its heading, JavaScript (highlighted),
   WebAssembly (WAT) and WGSL, one it would compile to if declared so, or the world makes only when it registers it, saying
   why. The note docks in the window's bottom right corner, fixed as the page scrolls, translucent over a light blur and

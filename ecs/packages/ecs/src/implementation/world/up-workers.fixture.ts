@@ -24,7 +24,7 @@ declare module "@adobe/ecs" {
 
 const propagate = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }), changed: [local] },
+    components: { with: [local, world], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local] * 2;
@@ -39,7 +39,7 @@ const grow = System.create({}, ({ commands }) => {
         }
     }
 });
-const nudge = System.create({ components: { query: Query.create({ with: [local] }) } }, row => {
+const nudge = System.create({ components: { with: [local] } }, row => {
     if (row[local] === 7) row[local] = 70;
 });
 

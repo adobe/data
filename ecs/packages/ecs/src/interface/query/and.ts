@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { declarationOf, firstKeyOf, labelOf } from '../registry/names.js';
 import { matchesSchema } from '../registry/schemas.js';
-import { checkQuery } from './create.js';
+import { checkQuery, createdOf, queryIn } from './create.js';
 import { queryDefinitionOf, type Created, type Declaration } from './declaration.js';
 import type { Query, RowQuery } from './query-type.js';
 import { comparisonOperators } from './where.js';
@@ -72,11 +72,8 @@ const mergeOf = (key: symbol, a: unknown, b: unknown): unknown => {
     return merge(a, b);
 };
 
-const requireQuery = (value: unknown, which: string): Created => {
-    const query = queryDefinitionOf(value);
-    if (query === undefined) throw new Error(`Query.and: its ${which} argument isn't a value Query.create or Query.and returned.`);
-    return query;
-};
+/** The query `value` is: one `Query.create` or `Query.and` made, or a declaration of one, checked as `Query.create` checks it. */
+const queryOf = (value: RowQuery): Created => queryDefinitionOf(value) ?? queryIn("Query.and", value);
 
 /**
  * The entities both `a` and `b` match: their `with` and `not` concatenated and their `where`s merged. An archetype query
@@ -88,8 +85,8 @@ const requireQuery = (value: unknown, which: string): Created => {
  */
 export function and<const A extends RowQuery, const B extends RowQuery>(a: A, b: B): And<A, B>;
 export function and(a: RowQuery, b: RowQuery): unknown {
-    const left = requireQuery(a, "first");
-    const right = requireQuery(b, "second");
+    const left = queryOf(a);
+    const right = queryOf(b);
     const where: { [key: symbol]: unknown } = { ...left.where };
     for (const key of Object.getOwnPropertySymbols(right.where)) {
         const value: unknown = Reflect.get(right.where, key);
@@ -101,6 +98,5 @@ export function and(a: RowQuery, b: RowQuery): unknown {
     }
     const query = { with: [...left.with, ...right.with], not: [...left.not, ...right.not], where };
     checkQuery("Query.and", query);
-    const created: Created = { kind: left.kind === "archetype" && right.kind === "archetype" ? "archetype" : "row", ...query };
-    return created;
+    return createdOf(left.kind === "archetype" && right.kind === "archetype" ? "archetype" : "row", query);
 }

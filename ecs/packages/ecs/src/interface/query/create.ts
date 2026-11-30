@@ -121,9 +121,35 @@ export const checkQuery = (subject: string, query: Omit<Created, "kind">): void 
  */
 export function create<const D extends Declaration>(declaration: D & Validate<D>): Of<D>;
 export function create(declaration: Declaration): unknown {
+    return queryIn("Query", declaration);
+}
+
+/**
+ * The query a declaration gives by its `with`, `not` and `where`, its other fields left out, checked as `Query.create`
+ * checks one, naming `subject` in what it throws. Its kind isn't enumerable, so spreading it gives its declaration.
+ */
+export const queryIn = (subject: string, declaration: Declaration): Created => {
     // Copies, so what the caller changes later neither escapes the checks nor changes what's cached by the query.
     const query = { with: declaration.with === undefined ? noKeys : [...declaration.with], not: declaration.not === undefined ? noKeys : [...declaration.not], where: whereCopy(declaration.where) };
-    checkQuery("Query", query);
-    const created: Created = { kind: isArchetypal(query.where) ? "archetype" : "row", ...query };
-    return created;
-}
+    checkQuery(subject, query);
+    return createdOf(isArchetypal(query.where) ? "archetype" : "row", query);
+};
+
+/** A query of `kind` holding `query`, its kind not enumerable. */
+export const createdOf = (kind: Created["kind"], query: Omit<Created, "kind">): Created => {
+    const created = { ...query };
+    Object.defineProperty(created, "kind", { value: kind, enumerable: false });
+    // `kind` was just defined on it.
+    return created as Created;
+};
+
+/**
+ * The archetype query a site's declaration gives by its `with`, `not` and `where`, or undefined when it gives none of
+ * them; throws, naming `subject`, as `Query.create` does, or for a `where` matching rows.
+ */
+export const archetypeQueryIn = (subject: string, declaration: Declaration): Created | undefined => {
+    if (declaration.with === undefined && declaration.not === undefined && declaration.where === undefined) return undefined;
+    const query = queryIn(subject, declaration);
+    if (query.kind !== "archetype") throw new Error(`${subject} takes an archetype query, whose where gives only shared components whole values; this one matches rows.`);
+    return query;
+};

@@ -1,12 +1,19 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
-import type { RowWhere } from './where.js';
+import type { ArchetypeWhere, RowWhere } from './where.js';
 
 /** What `Query.create` takes, its fields documented there; not exported from the package. */
 export type Declaration = {
     readonly with?: readonly Component.Key[];
     readonly not?: readonly Component.Key[];
     readonly where?: RowWhere;
+};
+
+/** What a site matching whole archetypes declares of the entities it matches, as `Query.create` takes it. */
+export type ArchetypeDeclaration = {
+    readonly with?: readonly Component.Key[];
+    readonly not?: readonly Component.Key[];
+    readonly where?: ArchetypeWhere;
 };
 
 /** What a query holds at runtime: its kind and its declaration, every field given. */
@@ -29,14 +36,6 @@ const isQuery = (value: object): value is Created => {
 
 /** The query `value` is, when `Query.create` or `Query.and` made it, or undefined. */
 export const queryDefinitionOf = (value: unknown): Created | undefined => typeof value === "object" && value !== null && isQuery(value) ? value : undefined;
-
-/** The archetype query `value` is; throws, naming `subject`, for a row query or a value no Query function made. */
-export const requireArchetypeQuery = (subject: string, value: unknown): Created => {
-    const query = queryDefinitionOf(value);
-    if (query === undefined) throw new Error(`${subject}: query is a value Query.create or Query.and returned.`);
-    if (query.kind !== "archetype") throw new Error(`${subject} takes an archetype query, whose where gives only shared components whole values; this one matches rows.`);
-    return query;
-};
 
 /** The components every entity a query matches has: its `with` and those its `where` names; none without a query. */
 export const requiredBy = (query: Created | undefined): readonly symbol[] => {

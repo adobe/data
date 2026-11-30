@@ -72,7 +72,7 @@ of links to the source, `{file}` and `{line}` standing for a node's, every node 
 `system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
 Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
 files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its
-file), `index` (with the components it's keyed by, in order, those its query matches `with` and `not`, whether it's
+file), `index` (with the components it's keyed by, in order, its `with` and `not`, whether it's
 `sorted` and `unique`, and whether it's `exported`), `archetype` (a list of components an `archetype.<name>.ts` file
 exports, `[todo, label, done, order] as const`: its `members`, the components in order, a spread or named list standing for
 its own; the systems spawning entities with it, `spawn(Todo)` or `spawn([...Todo, extra])`, its `spawnedBy`; and

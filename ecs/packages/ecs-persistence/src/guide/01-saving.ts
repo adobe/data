@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Query, System, type Vec3, World } from "@adobe/ecs";
+import { Entity, System, type Vec3, World } from "@adobe/ecs";
 import { decode, encode, snapshot, spawn } from "../index.js";
 
 /** Saved in a file, under its name there. */
@@ -31,7 +31,7 @@ const build = System.create(({ commands, resources }) => {
     resources[level] = 3;
 });
 
-const report = System.create({ readonly: true, components: { query: Query.create({ with: [name, position] }), optional: [target, selected] } }, row => {
+const report = System.create({ readonly: true, components: { with: [name, position], optional: [target, selected] } }, row => {
     const notes = [...row[target] === undefined ? [] : ["targets an entity"], ...row[selected] === undefined ? [] : ["selected"]];
     console.log(row[name], "at", row[position], ...notes);
 });

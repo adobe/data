@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System } from "@adobe/ecs";
+import { type Entity, System } from "@adobe/ecs";
 import { allNodes, byNodeId, loaded, type MapNode, node, parent } from "../../../model/index.js";
 import { expandableOf } from "./function.expandable-of.js";
 import { layersOf } from "./function.layers-of.js";
@@ -14,7 +14,7 @@ import { toggledFolds } from "./resource.toggled-folds.js";
  * so, is left out.
  */
 export const showView: System<{ readonly focus: string | null; readonly expanded: readonly string[]; readonly closed: readonly string[]; readonly toggled: readonly string[] }> = System.create({
-    lookup: { all: { index: allNodes }, byId: { index: byNodeId }, nodes: { query: Query.create({ with: [node] }), optional: [parent] } },
+    lookup: { all: { index: allNodes }, byId: { index: byNodeId }, nodes: { with: [node], optional: [parent] } },
 }, ({ lookup, resources }, input: { readonly focus: string | null; readonly expanded: readonly string[]; readonly closed: readonly string[]; readonly toggled: readonly string[] }) => {
     const held = resources[loaded];
     if (held === null) return;

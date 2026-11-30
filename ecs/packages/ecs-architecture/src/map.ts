@@ -51,8 +51,8 @@ export type DeclarationNode = Common & {
 };
 
 /**
- * An index a module declares by `Index.create`: the components it's keyed by, in order, and those its query matches
- * with and without: one its public files export, or one its internals or a plugin's parts declare, found by the
+ * An index a module declares by `Index.create`: the components it's keyed by, in order, and those of its `with` and
+ * `not`: one its public files export, or one its internals or a plugin's parts declare, found by the
  * systems looking it up.
  */
 export type IndexNode = Common & {
@@ -82,7 +82,7 @@ export type ArchetypeNode = Common & {
 export type SystemNode = Common & {
     readonly kind: 'system';
     readonly runs: SystemSummary['runs'];
-    /** What its query matches, each part as written. */
+    /** What it matches, each part as written, a query it spreads by its name. */
     readonly query?: SystemSummary['query'];
     /** The indexes its lookups look up, each with whether it runs only when the index's entries change. */
     readonly lookups?: readonly { readonly index: NodeId; readonly changed: boolean }[];

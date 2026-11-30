@@ -35,10 +35,10 @@ const pause = System.create({}, ({ resources }) => { resources[paused] = true; }
 const tick = System.create({ resources: { not: [paused] } }, ({ resources }) => { resources[ticks] += 1; });
 const afterTick = System.create({ after: [tick] }, ({ resources }) => { resources[after] += 1; });
 const frame = System.create({ systems: [tick, afterTick] });
-const grow = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) }, resources: { not: [paused] } }, row => {
+const grow = System.create({ kernel: true, components: { with: [value] }, resources: { not: [paused] } }, row => {
     row[value] = row[value] + 1;
 });
-const growWhilePaused = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) }, resources: { is: [paused] } }, row => {
+const growWhilePaused = System.create({ kernel: true, components: { with: [value] }, resources: { is: [paused] } }, row => {
     row[value] = row[value] + 1;
 });
 
@@ -66,7 +66,7 @@ describe("resource conditions", () => {
     it("keep a skipped system's lastRun, so it sees every change once it runs again", async () => {
         await using world = createWorld({ [workers]: 0 });
         const seen: number[] = [];
-        const watch = System.create({ components: { query: Query.create({ with: [value] }), changed: [value] }, resources: { is: [level] } }, row => { seen.push(row[value]); });
+        const watch = System.create({ components: { with: [value], changed: [value] }, resources: { is: [level] } }, row => { seen.push(row[value]); });
         const spawn = System.create({}, ({ commands }) => { commands.spawn([value])({ [value]: 7 }); });
         await world.run(spawn);
         await world.run(watch);

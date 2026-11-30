@@ -32,7 +32,7 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
     spawned = [];
     for (let i = 0; i < input.count; i++) spawned.push(commands.spawn([amount])({ [amount]: i }));
 });
-const grow = System.create({ components: { query: Query.create({ with: [amount] }) } }, row => { row[amount] += 1; });
+const grow = System.create({ components: { with: [amount] } }, row => { row[amount] += 1; });
 const raise = System.create({}, ({ resources }) => { resources[level] += 1; });
 const nothing = System.create({}, () => {});
 
@@ -116,7 +116,7 @@ describe("observer factories", () => {
         const stop = Observe.entity(world, spawned[0], Query.create({ with: [amount] }))(value => entities.push(value?.[amount]));
         await settle(world);
         await world.run(grow);
-        await world.run(System.create({ components: { query: Query.create({ with: [amount] }) } }, row => {
+        await world.run(System.create({ components: { with: [amount] } }, row => {
             if (row.entity !== spawned[0]) row[amount] += 1;
         }));
         expect(entities).toEqual([4, 5]);
@@ -171,7 +171,7 @@ describe("observer factories", () => {
 
     it("read only what they list, so a write elsewhere notifies nothing", async () => {
         await using world = await seeded(3);
-        const writeOther = System.create({ components: { query: Query.create({ with: [other] }) } }, row => { row[other] = 1; });
+        const writeOther = System.create({ components: { with: [other] } }, row => { row[other] = 1; });
         let notified = 0;
         Observe.entity(world, spawned[0], Query.create({ with: [amount] }))(() => notified++);
         Observe.select(world, Query.create({ with: [amount] }), { order: { [amount]: false }, page: { offset: 0, limit: 2 } })(() => notified++);

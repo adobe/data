@@ -68,7 +68,7 @@ describe('ecs-architecture agents', () => {
         expect(readFileSync(join(root, 'CLAUDE.md'), 'utf8')).toBe('# Repository\n\n@AGENTS.md\n');
         const system = readFileSync(join(root, '.claude', 'rules', 'ecs', 'system._.ts.md'), 'utf8');
         expect(system).toContain('typed as its interface');
-        expect(system).toContain('Read entities with a query');
+        expect(system).toContain('Say which entities it reads');
         expect(readFileSync(join(root, '.github', 'instructions', 'ecs', 'model', '_.instructions.md'), 'utf8')).toContain('applyTo: "**/model/**"');
         expect(await run(['agents', '--check'], app)).toEqual({ output: 'agent rules ok\n', code: 0 });
     });

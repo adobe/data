@@ -42,10 +42,10 @@ const byCell = Index.create({ key: [cell] });
 
 const spawn = System.create(({ commands }) => { for (let k = 0; k < 3; k++) commands.spawn([position])({ [position]: k }); });
 const counted: number[] = [];
-const count = System.create({ components: { query: Query.create({ with: [position] }) }, after: [spawn] }, row => { counted.push(row[position]); });
+const count = System.create({ components: { with: [position] }, after: [spawn] }, row => { counted.push(row[position]); });
 const changes: number[] = [];
-const watchChanges = System.create({ components: { query: Query.create({ with: [position] }), changed: [position] }, after: [count] }, row => { changes.push(row[position]); });
-const deriveCells = System.create({ components: { query: Query.create({ with: [position], not: [cell] }) }, after: [watchChanges] }, (row, { commands }) => { commands.add(row.entity, cell, row[position] % 2); });
+const watchChanges = System.create({ components: { with: [position], changed: [position] }, after: [count] }, row => { changes.push(row[position]); });
+const deriveCells = System.create({ components: { with: [position], not: [cell] }, after: [watchChanges] }, (row, { commands }) => { commands.add(row.entity, cell, row[position] % 2); });
 const pick = System.create({ lookup: { cells: { index: byCell } }, after: [deriveCells] }, ({ lookup, resources }) => { resources[found] = lookup.cells(0).length; });
 const readFound = System.create({ readonly: true }, ({ resources }) => resources[found]);
 const frame = System.create([spawn, count, watchChanges, deriveCells, pick]);
@@ -56,7 +56,7 @@ const spawnTeams = System.create(({ commands }) => {
         for (let m = 0; m < 2; m++) commands.spawn([member])({ [member]: owner });
     }
 });
-const disband = System.create({ components: { query: Query.create({ with: [team] }) }, after: [spawnTeams] }, (row, { commands }) => { commands.despawn(row.entity); });
+const disband = System.create({ components: { with: [team] }, after: [spawnTeams] }, (row, { commands }) => { commands.despawn(row.entity); });
 const round = System.create([spawnTeams, disband]);
 
 /** Spawns a root, `count` children of it and a child of each. */
@@ -67,21 +67,21 @@ const spawnTree = System.create({}, ({ commands }, input: { readonly count: numb
         commands.spawn([local, total, parent])({ [local]: 1, [total]: 0, [parent]: child });
     }
 });
-const propagate = System.create({ components: { query: Query.create({ with: [local, total] }), changed: [local] }, up: { through: parent }, after: [spawnTree] }, (row, { up }) => {
+const propagate = System.create({ components: { with: [local, total], changed: [local] }, up: { through: parent }, after: [spawnTree] }, (row, { up }) => {
     row[total] = (up === null ? 0 : up[total]) + row[local];
 });
 const grow = System.create([spawnTree, propagate]);
 
 const plant = System.create(({ commands }) => { for (let k = 0; k < 64; k++) commands.spawn([seed])({ [seed]: k }); });
-const sprout = System.create({ kernel: true, components: { query: Query.create({ with: [seed] }) }, after: [plant] }, (row, { commands }) => {
+const sprout = System.create({ kernel: true, components: { with: [seed] }, after: [plant] }, (row, { commands }) => {
     commands.spawn([grown])({ [grown]: row[seed] * 2 });
 });
-const tally = System.create({ components: { query: Query.create({ with: [grown] }) }, after: [sprout] }, (row, { resources }) => { resources[children] += row[grown]; });
+const tally = System.create({ components: { with: [grown] }, after: [sprout] }, (row, { resources }) => { resources[children] += row[grown]; });
 const garden = System.create([plant, sprout, tally]);
 const readChildren = System.create({ readonly: true }, ({ resources }) => resources[children]);
 
 const spawnSeedlings = System.create(({ commands }) => { commands.spawn(Seedling)({ [seed]: 1, [grown]: 2 }); });
-const countSeedlings = System.create({ components: { query: Query.create({ with: [seed, grown] }) }, after: [spawnSeedlings] }, (row, { resources }) => { resources[children] += row[grown]; });
+const countSeedlings = System.create({ components: { with: [seed, grown] }, after: [spawnSeedlings] }, (row, { resources }) => { resources[children] += row[grown]; });
 /** Declared below the systems whose commands name it. */
 const Seedling = [seed, grown] as const;
 

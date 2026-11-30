@@ -62,18 +62,18 @@ export const seed = System.create({}, ({ resources, commands }, input: { readonl
 });
 
 /** On the world's thread: positions move by their velocity. */
-export const move = System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, row => {
+export const move = System.create({ components: { with: [velocity, position] } }, row => {
     const [x, y] = row[position];
     row[position] = [x + row[velocity], y - row[velocity]];
 });
 
 /** On the thread: captions written in place, from the structs it reads. */
-export const describe = System.create({ components: { query: Query.create({ with: [position, velocity, caption] }) }, after: [move] }, row => {
+export const describe = System.create({ components: { with: [position, velocity, caption] }, after: [move] }, row => {
     if (row[velocity] !== 0) row[caption] = { text: `at ${row[position][0]}` };
 });
 
 /** On the thread: commands giving its objects values it stages, struct values and tags, and despawns. */
-export const relabel = System.create({ components: { query: Query.create({ with: [uid, caption, position, velocity] }) }, after: [describe] }, (row, { commands }) => {
+export const relabel = System.create({ components: { with: [uid, caption, position, velocity] }, after: [describe] }, (row, { commands }) => {
     const id = row[uid];
     if (row[position][0] > 40) {
         commands.despawn(row.entity);
@@ -92,7 +92,7 @@ export const breed = System.create({ after: [relabel] }, ({ resources, commands 
 });
 
 /** On the thread: a reduction over its objects and structs. */
-export const tally = System.create({ components: { query: Query.create({ with: [caption, position] }) }, after: [breed] }, (row, { reduce }) => {
+export const tally = System.create({ components: { with: [caption, position] }, after: [breed] }, (row, { reduce }) => {
     reduce[total]((row[caption]?.text.length ?? 0) + row[position][1]);
 });
 
@@ -108,22 +108,22 @@ export const repaint = System.create({ resources: { is: [enabled] }, after: [wat
 });
 
 /** On the thread: a lookup reading an entity's structs and this thread's objects. */
-export const peek = System.create({ components: { query: Query.create({ with: [uid, note] }) }, lookup: { self: { query: Query.create({ with: [position, caption] }) } }, after: [repaint] }, (row, { lookup, commands }) => {
+export const peek = System.create({ components: { with: [uid, note] }, lookup: { self: { with: [position, caption] } }, after: [repaint] }, (row, { lookup, commands }) => {
     const self = lookup.self(row.entity);
     if (self !== null && ((self[caption]?.text.length ?? 0) + self[position][1]) % 2 === 1) commands.add(row.entity, flagged);
 });
 
 /** On the world's thread, beside `tally`: a world object from the structs. */
-export const keep = System.create({ components: { query: Query.create({ with: [uid, kept] }), added: [kept] }, after: [breed], before: [watchCaptions] }, row => {
+export const keep = System.create({ components: { with: [uid, kept], added: [kept] }, after: [breed], before: [watchCaptions] }, row => {
     row[kept] = `${row[kept]}.${row[uid] % 10}`;
 });
 
 /** On the thread, failing after its commands: later tiers are skipped, and its commands still apply. */
-export const fail = System.create({ components: { query: Query.create({ with: [uid, caption] }) } }, (row, { commands }) => {
+export const fail = System.create({ components: { with: [uid, caption] } }, (row, { commands }) => {
     commands.add(row.entity, flagged);
     if (row[uid] === 3 && row[caption] !== undefined) throw new Error("threadSystemsTest failure");
 });
-export const afterFail = System.create({ components: { query: Query.create({ with: [caption] }) }, after: [fail] }, (row, { commands }) => {
+export const afterFail = System.create({ components: { with: [caption] }, after: [fail] }, (row, { commands }) => {
     if (row[caption] !== undefined) commands.despawn(row.entity);
 });
 export const failing = System.create({ systems: [fail, afterFail] });
@@ -132,7 +132,7 @@ export const failing = System.create({ systems: [fail, afterFail] });
 export const tick = System.create({ systems: [move, describe, relabel, breed, tally, keep, watchCaptions, repaint, peek] });
 
 /** On the thread, with input, which comes to it by message. */
-export const stamp = System.create({ components: { query: Query.create({ with: [uid, caption] }) } }, (row, _context, input: { readonly text: string }) => {
+export const stamp = System.create({ components: { with: [uid, caption] } }, (row, _context, input: { readonly text: string }) => {
     if (row[uid] === 1) row[caption] = { text: input.text };
 });
 
@@ -174,7 +174,7 @@ const reading: { entities: readonly Entity[]; objects: readonly { readonly [name
 /** Each entity's objects of the thread, as data, a note by its text: none for an entity that's dead or has no uid. */
 const readObjects = System.create({
     readonly: true,
-    lookup: { ids: { query: Query.create({ with: [uid] }) }, captions: { query: Query.create({ with: [caption] }) }, notes: { query: Query.create({ with: [note] }) } },
+    lookup: { ids: { with: [uid] }, captions: { with: [caption] }, notes: { with: [note] } },
 }, ({ lookup }) => {
     reading.objects = reading.entities.map(entity => {
         const objects: { [name: string]: unknown } = {};
@@ -246,23 +246,23 @@ export const crowd = System.create({}, ({ commands }, input: { readonly count: n
     for (let k = 0; k < input.count; k++) commands.spawn([uid, caption])({ [uid]: 1000 + k });
 });
 /** On the world's thread: every crowd entity but uid 1000 moves archetype, flagged on one run and not on the next. */
-export const flagCrowd = System.create({ components: { query: Query.create({ with: [uid, caption], not: [flagged] }) } }, (row, { commands }) => {
+export const flagCrowd = System.create({ components: { with: [uid, caption], not: [flagged] } }, (row, { commands }) => {
     if (row[uid] !== 1000) commands.add(row.entity, flagged);
 });
-export const unflagCrowd = System.create({ components: { query: Query.create({ with: [caption, flagged] }) } }, (row, { commands }) => {
+export const unflagCrowd = System.create({ components: { with: [caption, flagged] } }, (row, { commands }) => {
     commands.remove(row.entity, flagged);
 });
 /** On the thread: writes uid 1000's caption in place. */
-export const write = System.create({ components: { query: Query.create({ with: [uid, caption] }) } }, row => {
+export const write = System.create({ components: { with: [uid, caption] } }, row => {
     if (row[uid] === 1000) row[caption] = { text: "written" };
 });
 /** On the thread: counts captions it holds that the thread wrote, into a struct resource. */
-export const countWritten = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { resources }) => {
+export const countWritten = System.create({ components: { with: [caption] } }, (row, { resources }) => {
     if (row[caption]?.text === "written") resources[changes] += 1;
 });
 
 /** On the thread: gives an object of the world's thread a value, which can't cross, so its command drops and it fails. */
-export const giveKept = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => {
+export const giveKept = System.create({ components: { with: [caption] } }, (row, { commands }) => {
     if (row[caption] !== undefined) commands.add(row.entity, kept, "given there");
 });
 /** On the thread: spawns giving an object of the world's thread a value, which throws when it's issued. */

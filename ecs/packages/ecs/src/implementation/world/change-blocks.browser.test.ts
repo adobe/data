@@ -4,7 +4,6 @@ import { Entity } from "../../interface/entity/entity.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld, join } from "./create.js";
 import type { F32, U32 } from "../../interface/math/index.js";
 import { gpu } from "./gpu.test-helper.js";
@@ -34,14 +33,14 @@ const seed = System.create({}, ({ commands }) => {
     entities = [];
     for (let i = 0; i < rows; i++) entities.push(commands.spawn([value, at, note])({ [value]: 0, [at]: i }));
 });
-const raise = System.create({ kernel: "gpu", components: { query: Query.create({ with: [value] }) } }, row => {
+const raise = System.create({ kernel: "gpu", components: { with: [value] } }, row => {
     row[value] = row[value] + 1;
 });
-const setValue = System.create({ target: "entity", components: { query: Query.create({ with: [value] }) } }, (row, _context, input: { readonly entity: Entity }) => {
+const setValue = System.create({ target: "entity", components: { with: [value] } }, (row, _context, input: { readonly entity: Entity }) => {
     row[value] += 1;
 });
 let found: number[] = [];
-const there = System.create({ components: { query: Query.create({ with: [at, note] }), changed: [value] } }, row => { if (row[note] !== undefined) found.push(row[at]); });
+const there = System.create({ components: { with: [at, note], changed: [value] } }, row => { if (row[note] !== undefined) found.push(row[at]); });
 
 const device = async (): Promise<GPUDevice> => {
     const adapter = await navigator.gpu.requestAdapter();

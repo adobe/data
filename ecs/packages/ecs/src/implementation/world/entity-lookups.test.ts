@@ -5,7 +5,6 @@ import { always } from "../../interface/resources/always.js";
 import { clock } from "../../interface/resources/clock.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { backToBack } from "./loop.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 import { bumpKernel, edit, expected, lateProbe, probe, scenario, scene, target, threadProbe, value } from "./entity-lookups.test-helper.js";
@@ -13,10 +12,10 @@ import { runReported } from "./outcomes.test-helper.js";
 
 /** What an exited system's lookup gave as probes were despawned. */
 const looked: (boolean | null)[] = [];
-const lookUp = System.exited({ query: Query.create({ with: [target] }), lookup: { found: { query: Query.create({ with: [value] }), changed: [value] } } }, (row, { lookup }) => {
+const lookUp = System.exited({ with: [target], lookup: { found: { with: [value], changed: [value] } } }, (row, { lookup }) => {
     looked.push(lookup.found(row[target])?.changed ?? null);
 });
-const despawnProbes = System.create({ components: { query: Query.create({ with: [target] }) } }, (row, { commands }) => {
+const despawnProbes = System.create({ components: { with: [target] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 

@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { type Entity, Quat, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, Quat, System, workers, World } from "@adobe/ecs";
 import { frameWorld, viewCamera } from "../../camera/model/index.js";
 import { extrudeSelection } from "../../edit/model/index.js";
 import { seedMaterials, selectedMaterial } from "../../materials/model/index.js";
@@ -22,7 +22,7 @@ const place = System.create({}, ({ commands, resources }) => {
 
 const read = System.create({
     readonly: true,
-    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, placed: { index: instancesIn }, voxels: { index: voxels }, faces: { index: faces }, names: { query: Query.create({ with: [modelName] }) } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, placed: { index: instancesIn }, voxels: { index: voxels }, faces: { index: faces }, names: { with: [modelName] } },
 }, ({ lookup, resources }) => {
     const current = resources[editing];
     const edited = current === null ? "none" : lookup.names(current.model)?.[modelName] ?? "?";

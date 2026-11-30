@@ -41,7 +41,7 @@ const visible = Query.create({ with: [meshSource], not: [hidden] });
 
 // 1. Each entity that starts being visible gets a slot with a fresh token, and its load is requested; the application
 // starts requested loads.
-const request = System.entered({ query: visible }, (row, { resources, commands }) => {
+const request = System.entered({ ...visible }, (row, { resources, commands }) => {
     const token = resources[nextToken];
     resources[nextToken] = token + 1;
     commands.add(row.entity, meshSlot, token);
@@ -49,21 +49,22 @@ const request = System.entered({ query: visible }, (row, { resources, commands }
 });
 
 // 2. Each entity that stops being visible loses its slot, at the next sync point.
-const drop = System.exited({ query: visible }, (row, { commands }) => {
+const drop = System.exited({ ...visible }, (row, { commands }) => {
     commands.remove(row.entity, meshSlot);
 });
 
 // 3. A completed load arrives as a run of its own. A visible slot whose token still matches gets the mesh; a stale
 // one, or one whose entity is hidden while its removal is pending, releases it.
+const visibleSlots = Query.and(visible, Query.create({ with: [meshSlot] }));
 const apply = System.create({
-    lookup: { slots: { query: Query.and(visible, Query.create({ with: [meshSlot] })) } },
+    lookup: { slots: { ...visibleSlots } },
 }, ({ lookup, commands }, input: { readonly entity: Entity; readonly token: number; readonly handle: number }) => {
     if (lookup.slots(input.entity)?.[meshSlot] === input.token) commands.add(input.entity, meshReady, input.handle);
     else loaded.delete(input.handle);
 });
 
 // 4. When the slot goes, its mesh goes with it, and an exited system releases what was loaded.
-const release = System.exited({ query: Query.create({ with: [meshReady] }) }, row => { loaded.delete(row[meshReady]); });
+const release = System.exited({ with: [meshReady] }, row => { loaded.delete(row[meshReady]); });
 
 const spawn = System.create({}, ({ commands }) => {
     commands.spawn([meshSource])({ [meshSource]: "ship.glb" });

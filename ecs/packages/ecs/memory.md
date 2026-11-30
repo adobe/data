@@ -24,6 +24,10 @@ decisions about ecs here rather than in a personal memory, so every machine and 
 - **Narrow the type, not the value.** Hiding an implementation detail narrows only the public type; the runtime value
   keeps its fields. Internal code recovers them with a runtime type guard, not casts or side tables. Never
   `Object.freeze` or `Object.seal`.
+- **Each site declares what it matches in place; `Query` is for reuse.** Systems' `components`, lookups, indexes, render,
+  entered and exited systems, readonly systems' `tables` and `commands.despawnWhere` take `with`, `not` and `where`
+  in their own declarations, typed from them. A query, `Query.create` or `Query.and`, is declared once and spread into
+  a site, `{ ...visible, changed: [done] }`; `despawnWhere` takes one as it is. Its kind never spreads.
 - **Interface first:** type changes with type tests shown red then green, then the runtime with runtime tests shown red
   then green, then docs.
 

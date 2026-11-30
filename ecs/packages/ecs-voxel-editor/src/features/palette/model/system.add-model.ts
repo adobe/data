@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { editing, editingOf, mainModel, Model, model, modelName, modelNamed, scale, size } from "../../voxels/model/index.js";
 
 /**
@@ -7,7 +7,7 @@ import { editing, editingOf, mainModel, Model, model, modelName, modelNamed, sca
  * returns why it couldn't, null when it did: a blank name or one the document has.
  */
 export const addModel: System<{ readonly name: string; readonly size: number }, string | null> = System.create({
-    lookup: { named: { index: modelNamed }, models: { query: Query.create({ with: [model, scale] }) } },
+    lookup: { named: { index: modelNamed }, models: { with: [model, scale] } },
 }, ({ lookup, resources, commands }, input: { readonly name: string; readonly size: number }) => {
     const wanted = input.name.trim();
     if (wanted === "") return "A model needs a name.";

@@ -185,7 +185,7 @@ describe("exited systems on a joined thread", () => {
     });
     it("leave entered systems to the world's thread, which a joined one's add says", async () => {
         const { world, remote } = await joined();
-        const arrive = System.entered({ query: Query.create({ with: [serial] }) }, () => {});
+        const arrive = System.entered({ with: [serial] }, () => {});
         expect(() => remote.add(arrive)).toThrow(`"arrive" is an entered system, which runs only on the world's thread: add it there; joined threads don't run entered systems yet.`);
         await remote.dispose();
         await world.dispose();
@@ -257,9 +257,9 @@ describe("exited systems on a joined thread", () => {
         const { world, remote } = await joined();
         await world.run(spawn, { from: 0, count: 2 });
         const late: string[] = [];
-        world.add(System.exited(identify({ query: Query.create({ with: [widget, serial] }) }, "remoteExitedSystemsTest#late"), row => { late.push(`${row[serial]}:${String(row[widget])}`); }));
+        world.add(System.exited(identify({ with: [widget, serial] }, "remoteExitedSystemsTest#late"), row => { late.push(`${row[serial]}:${String(row[widget])}`); }));
         // Declared in a function, so the build gives it no id.
-        world.add(System.exited({ query: Query.create({ with: [widget] }) }, row => { void row[widget]; }));
+        world.add(System.exited({ with: [widget] }, row => { void row[widget]; }));
         const first = await runReported(world, despawn, { serials: [0] });
         expect(first.failures.map(failure => [failure.kind, failure.name, failure.message])).toEqual([["sync system", expect.stringMatching(/^system #\d+$/), expect.stringMatching(/^Exited system "system #\d+" runs on thread "remoteExitedSystemsTest", which a joined thread fills, and has no id, so that thread can't name it; the build gives top-level systems one\.$/)]]);
         expect(await eventually(() => late.length === 1)).toBe(true);
@@ -269,7 +269,7 @@ describe("exited systems on a joined thread", () => {
         // Placed there by the thread's object resource alone: stops of rows holding none of its objects, which its log
         // has no entries for, run there too.
         const heard: string[] = [];
-        world.add(System.exited(identify({ query: Query.create({ with: [serial], not: [widget] }) }, "remoteExitedSystemsTest#heard"), (row, { resources }) => { heard.push(`${row[serial]}:${resources[tone].text}`); }));
+        world.add(System.exited(identify({ with: [serial], not: [widget] }, "remoteExitedSystemsTest#heard"), (row, { resources }) => { heard.push(`${row[serial]}:${resources[tone].text}`); }));
         const plain = System.create({}, ({ commands }) => {
             for (let k = 0; k < 3; k++) commands.spawn([serial, place])({ [serial]: 50 + k, [place]: [0, 0] });
         });

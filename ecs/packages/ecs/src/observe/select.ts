@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, Query, System, type Component, type Entity, type RowQuery, type World } from '../interface/index.js';
+import { Index, System, type Component, type Entity, type RowQuery, type World } from '../interface/index.js';
 import { byNumber, identityOf, isKey, requiredOf } from './query.js';
 import { compare, predicateOf } from './compare.js';
 import type { Observe } from './observe.js';
@@ -67,16 +67,15 @@ const shapes = new WeakMap<WorldState, Map<string, QueryShape>>();
 type Rows = { readonly length: number; readonly changed: boolean; at(index: number): { readonly entity: Entity } & Values };
 
 /** Indexes the trackers look up through, by declaration: one each in the program. */
-const keyless = new Map<string, Index<{ readonly key: readonly []; readonly query: Query }>>();
-const sortedIndexes = new Map<string, Index<{ readonly key: readonly Component.Key[]; readonly sorted: true; readonly query: Query }> | null>();
+const keyless = new Map<string, Index<{ readonly key: readonly []; readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] }>>();
+const sortedIndexes = new Map<string, Index<{ readonly key: readonly Component.Key[]; readonly sorted: true; readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] }> | null>();
 
 /** The query of entities with every component of `has` and none of `not`, which exclude none of them. */
-const holding = (has: readonly Component.Key[], not: readonly Component.Key[]): Query => Query.and(Query.create({ with: has }), Query.create({ not }));
 
 const keylessOf = (has: readonly Component.Key[], not: readonly Component.Key[]) => {
     const id = `${keysId(has)}|${keysId(not)}`;
     let index = keyless.get(id);
-    if (index === undefined) keyless.set(id, index = Index.create(labelled({ key: [], query: holding(has, not) }, `Observe.query(${labelOf(has)})`)));
+    if (index === undefined) keyless.set(id, index = Index.create(labelled({ key: [], with: has, not }, `Observe.query(${labelOf(has)})`)));
     return index;
 };
 
@@ -86,7 +85,7 @@ const sortedOf = (key: readonly Component.Key[], has: readonly Component.Key[], 
     let index = sortedIndexes.get(id);
     if (index === undefined) {
         try {
-            index = Index.create(labelled({ key: [...key], sorted: true, query: holding(has, not) }, `Observe.query(${labelOf(has)}) by ${labelOf(key)}`));
+            index = Index.create(labelled({ key: [...key], sorted: true, with: has, not }, `Observe.query(${labelOf(has)}) by ${labelOf(key)}`));
         }
         catch {
             index = null;
@@ -150,7 +149,7 @@ const rangedOf = (key: Component.Key, has: readonly Component.Key[], not: readon
     let index = rangedIndexes.get(id);
     if (index === undefined) {
         try {
-            index = Index.create(labelled({ key: [key], sorted: true, query: holding(has, not) }, `Observe.query(${labelOf(has)}) by ${labelOf([key])}`));
+            index = Index.create(labelled({ key: [key], sorted: true, with: has, not }, `Observe.query(${labelOf(has)}) by ${labelOf([key])}`));
         }
         catch {
             index = null;
@@ -159,7 +158,7 @@ const rangedOf = (key: Component.Key, has: readonly Component.Key[], not: readon
     }
     return index;
 };
-const rangedIndexes = new Map<string, Index<{ readonly key: readonly [Component.Key]; readonly sorted: true; readonly query: Query }> | null>();
+const rangedIndexes = new Map<string, Index<{ readonly key: readonly [Component.Key]; readonly sorted: true; readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] }> | null>();
 
 const createShape = (state: WorldState, byShape: Map<string, QueryShape>, id: string, counting: boolean, paged: boolean, required: readonly Component.Key[], not: readonly Component.Key[], where: readonly Component.Key[], terms: readonly Term[]): QueryShape => {
     const reads = unique([...where, ...terms.map(term => term.key)]);
@@ -435,7 +434,7 @@ const createShape = (state: WorldState, byShape: Map<string, QueryShape>, id: st
         for (const entry of scan.entries) entry.gather.start();
         accept = acceptOf(scan.entries);
     };
-    const scanner = System.create(labelled({ readonly: true, components: { query: Query.and(Query.create({ with: [...reads, ...required.filter(key => !reads.includes(key))] }), Query.create({ not })) } }, name, { components: reads }), row => {
+    const scanner = System.create(labelled({ readonly: true, components: { with: [...reads, ...required.filter(key => !reads.includes(key))], not } }, name, { components: reads }), row => {
         if (accept === null) start();
         if (direct === 0) {
             accept?.(row);

@@ -6,7 +6,7 @@ import { reducedBy, scheduleOf } from '../registry/schedule.js';
 import { conditional, matchesSchema } from '../registry/schemas.js';
 import { requireRegistered, threadOf } from '../registry/threads.js';
 import { checkWorldWritten } from '../registry/written.js';
-import { requireArchetypeQuery } from '../query/declaration.js';
+import { archetypeQueryIn } from '../query/create.js';
 import { checkLookup, indexDefinitionOf, lookupKeysOf, orderKeysOf } from '../registry/indexes.js';
 import type { Schema } from '../schema/schema.js';
 import type { Composite } from './composite.js';
@@ -131,15 +131,15 @@ const checkPlacement = (leaf: Leaf): void => {
 };
 
 /**
- * Throws for its query's `where` or its `filter` naming what isn't a shared component, giving one a value not of its
+ * Throws for its `where` or its `filter` naming what isn't a shared component, giving one a value not of its
  * type, or with `up`, `order` or a target, which run rows across archetypes.
  */
 const checkWhere = (leaf: Leaf): void => {
     const { name, declaration } = leaf;
     const where = declaration.components?.where;
     if (where === undefined) return;
-    if (declaration.up !== undefined || declaration.order !== undefined || declaration.target !== undefined) throw new Error(`System "${name}" uses a query's where or a filter with up, order or a target, which run rows across archetypes.`);
-    checkWhereValues(`System "${name}"`, "its query's where or filter", "a system", where, true);
+    if (declaration.up !== undefined || declaration.order !== undefined || declaration.target !== undefined) throw new Error(`System "${name}" uses a where or a filter with up, order or a target, which run rows across archetypes.`);
+    checkWhereValues(`System "${name}"`, "its where or filter", "a system", where, true);
 };
 
 /**
@@ -187,7 +187,7 @@ const checkTables = (leaf: Leaf): void => {
     if (declaration.components !== undefined) throw new Error(`System "${name}" reads tables, so it has no components.`);
     requireRegistered("System", name, "component", tables.components);
     requireRegistered("System", name, "resource", tables.resources);
-    if (tables.query !== undefined) requireArchetypeQuery(`System "${name}"'s tables`, tables.query);
+    archetypeQueryIn(`System "${name}"'s tables`, tables);
 };
 
 /** Throws for `changed` on a system that isn't readonly or has components, or naming what isn't a registered trait. */

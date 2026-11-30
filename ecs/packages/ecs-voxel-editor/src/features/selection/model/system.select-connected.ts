@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System, type Vec3 } from "@adobe/ecs";
+import { System, type Vec3 } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
 import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, voxelAt } from "../../voxels/model/index.js";
 import { SelectedFace } from "./archetype.selected-face.js";
@@ -18,7 +18,7 @@ import type { Face } from "./internal/type.face.js";
  * plane, facing its way, reached across their edges through faces filled behind and open in front as it is.
  */
 export const selectConnected: System<Pointer> = System.create({
-    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
 }, ({ lookup, resources, commands }, input: Pointer) => {
     if (resources[drag] !== null) resources[drag] = null;
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));

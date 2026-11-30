@@ -169,3 +169,51 @@ export const listSites = (body: Node, module: ModuleScope, context: number, shad
     visit(body.body);
     return sites;
 };
+
+/** Whether `node` is a constant the body can't change: a literal, or an array or plain object literal of them. */
+const constant = (node: Node): boolean => {
+    if (node.type === "Literal") return true;
+    if (node.type === "UnaryExpression") return (node.operator === "-" || node.operator === "+") && node.argument.type === "Literal" && typeof node.argument.value === "number";
+    if (node.type === "ArrayExpression") return node.elements.every(element => element !== null && element.type !== "SpreadElement" && constant(element));
+    if (node.type === "ObjectExpression") return node.properties.every(property => property.type === "Property" && property.kind === "init" && !property.method && !property.computed && constant(property.value));
+    return false;
+};
+
+/**
+ * The declarations a main-thread system body passes its own commands' `despawnWhere` as an object literal naming only
+ * module-scope keys and constants: `with` and `not` as array literals of keys, `where` of keys given literal values.
+ * The transform makes each once, so `despawnWhere` reads it once rather than on every call.
+ */
+export const despawnSites = (body: Node, module: ModuleScope, context: number, shadowed: ReadonlySet<string> = new Set()): readonly Range[] => {
+    if (body.type !== "ArrowFunctionExpression" && body.type !== "FunctionExpression") return [];
+    const reached = commandsOf(body.params[context]);
+    if (reached === null) return [];
+    const declared = new Set<string>();
+    declaredIn(body.body, name => declared.add(name));
+    if (declared.has(reached.name)) return [];
+    for (const name of shadowed) declared.add(name);
+    for (const name of body.params.flatMap(parameter => parameter === body.params[context] ? [] : patternNames(parameter))) declared.add(name);
+    const isCommands = (node: Node): boolean => reached.viaContext
+        ? node.type === "MemberExpression" && !node.computed && !node.optional && node.object.type === "Identifier" && node.object.name === reached.name
+            && node.property.type === "Identifier" && node.property.name === "commands"
+        : node.type === "Identifier" && node.name === reached.name;
+    const isKey = (node: Node): boolean => node.type === "Identifier" && isKeyName(node.name, module, declared);
+    const keys = (node: Node): boolean => node.type === "ArrayExpression" && node.elements.every(element => element !== null && isKey(element));
+    const fixed = (node: Node): boolean => node.type === "ObjectExpression" && node.properties.every(property => {
+        if (property.type !== "Property" || property.kind !== "init" || property.method || property.computed || property.key.type !== "Identifier") return false;
+        if (property.key.name === "with" || property.key.name === "not") return keys(property.value);
+        return property.key.name === "where" && property.value.type === "ObjectExpression" && property.value.properties.every(entry =>
+            entry.type === "Property" && entry.kind === "init" && entry.computed && isKey(entry.key) && constant(entry.value));
+    });
+    const sites: Range[] = [];
+    const visit = (node: Node): void => {
+        if (node.type === "CallExpression" && !node.optional && node.callee.type === "MemberExpression" && !node.callee.computed && !node.callee.optional
+            && isCommands(node.callee.object) && node.callee.property.type === "Identifier" && node.callee.property.name === "despawnWhere") {
+            const [declaration] = node.arguments;
+            if (node.arguments.length === 1 && declaration !== undefined && fixed(declaration)) sites.push({ start: declaration.start, end: declaration.end });
+        }
+        for (const child of children(node)) visit(child);
+    };
+    visit(body.body);
+    return sites;
+};

@@ -1,8 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import {
-    Query, System, always, cadence, clock, gpuDevice, wake, workers,
-    type Component, type Resource, type World,
-} from '../index.js';
+import { System, always, cadence, clock, gpuDevice, wake, workers, type Component, type Resource, type World } from '../index.js';
 import type { Create } from './create.js';
 import type * as Ecs from '../index.js';
 import { main, move } from '../system/system.type-test.js';
@@ -58,7 +55,7 @@ System.create({}, ({ resources }) => {
     // @ts-expect-error wake is reduced, never written
     resources[wake] = 0;
 });
-System.exited({ query: Query.create({}) }, (_row, { resources }) => {
+System.exited({  }, (_row, { resources }) => {
     // @ts-expect-error a sync system doesn't write clock either
     resources[clock] = resources[clock];
 });

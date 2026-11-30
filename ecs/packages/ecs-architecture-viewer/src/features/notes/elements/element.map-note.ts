@@ -3,7 +3,7 @@ import { tokensOf } from "./element.map-note/function.tokens-of.js";
 
 /**
  * `<map-note>`: what's pinned, in full: its `note`, the file and line it's declared at, linked to `href` where there is
- * one, opened in the whole window, its doc comment, what a system's query matches, and its code, highlighted as TypeScript;
+ * one, opened in the whole window, its doc comment, what a system matches, and its code, highlighted as TypeScript;
  * then each form a system compiles to under its heading: its code, JavaScript highlighted, and, for a form it would
  * compile to if declared so or one the world makes when it registers it, why. Its stylesheet docks it in the window's
  * bottom right corner; it's hidden while `note` is null. Its close button dispatches `note-close`; clicks inside it stay

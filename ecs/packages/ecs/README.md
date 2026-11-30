@@ -30,7 +30,7 @@ A high-performance, multithreaded Entity Component System for web-based applicat
   - Structural changes batched at sync points, so memory never moves while systems run
   - Changes, entered and exited systems, and traits for acquiring, cleanup and references
 - **Queries**
-  - Queries as values, declared once and combined with `Query.and`, matched once per archetype or tested per row
+  - What each system, lookup and index matches, `with`, `not` and `where`, written in its declaration, matched once per archetype or tested per row; queries declared once, combined with `Query.and` and spread where they're used
   - Hash, unique, sorted and keyless indexes, all updated incrementally
   - Hierarchy traversal that reruns only below what changed
 - **Threads**

@@ -602,6 +602,17 @@ describe('what the first version of the check let through', () => {
         expect(await rules(query(' = [Query.create({})][0]'))).toContain('query-inferred');
     });
 
+    it('reports a Query.create or Query.and written in place in a declaration, which a query spread replaces', async () => {
+        const site = (declared: string): Files => ({
+            ...valid(),
+            'features/thing/model/system.all/system.scan.ts': `import { Query, System } from '@adobe/ecs';\n\nconst shown = Symbol();\nconst known = Query.create({ with: [shown] });\n\n/** Scans. */\nexport const scan: System = System.create(${declared}, () => {});\n`,
+        });
+        expect(await rules(site('{ readonly: true, components: { with: [shown] } }'))).not.toContain('query-in-place');
+        expect(await rules(site('{ readonly: true, components: { ...known } }'))).not.toContain('query-in-place');
+        expect(await rules(site('{ readonly: true, components: { ...Query.create({ with: [shown] }) } }'))).toContain('query-in-place');
+        expect(await rules(site('{ readonly: true, lookup: { all: { ...Query.and(known, known) } } }'))).toContain('query-in-place');
+    });
+
     it('finds a system nobody runs in a parts folder', async () => {
         const dead = {
             ...valid(),

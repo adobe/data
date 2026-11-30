@@ -30,47 +30,48 @@ declare module '@adobe/ecs' {
 declare const someone: Entity;
 const alive = Query.create({ with: [health], not: [hidden] });
 const red = Query.create({ where: { [team]: "red" } });
+const aliveRed = Query.and(alive, red);
 
 // A row holds the query's `with` and what its `where` names, beside `read`, `write`, `optional`, `added` and `changed`.
-export const heal = System.create({ components: { query: alive, optional: [label] } }, row => {
+export const heal = System.create({ components: { ...alive, optional: [label] } }, row => {
     check<Equal<typeof row[typeof health], number>>();
     check<Equal<typeof row[typeof label], string | undefined>>();
     check<Equal<typeof row.entity, Entity>>();
     row[health] += 1;
 });
-export const redOnes = System.create({ components: { query: Query.and(alive, red), changed: [position] } }, row => {
+export const redOnes = System.create({ components: { ...aliveRed, changed: [position] } }, row => {
     check<Equal<typeof row[typeof team], "red" | "blue">>();
     check<Equal<typeof row[typeof health], number>>();
     check<Equal<typeof row[typeof position], Vec2>>();
 });
 // Inline.
-export const inline = System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] = [0, 0]; });
+export const inline = System.create({ components: { with: [position] } }, row => { row[position] = [0, 0]; });
 // A query typed as `Query` keeps no declaration's type: its rows' type holds every component, writable, as an untyped
 // caller's would. Leave a query's type inferred to keep its row typing.
 const widened: Query = alive;
-System.create({ components: { query: widened } }, row => {
+System.create({ components: { ...widened } }, row => {
     check<Equal<typeof row[typeof position], Vec2>>();
     row[label] = "";
 });
 // @ts-expect-error a row holds only what its query requires
-System.create({ components: { query: alive } }, row => { void row[position]; });
+System.create({ components: { ...alive } }, row => { void row[position]; });
 // @ts-expect-error a system takes an archetype query, not a row query
-System.create({ components: { query: Query.create({ where: { [health]: { ">": 0 } } }) } }, () => { });
+System.create({ components: { where: { [health]: { ">": 0 } } } }, () => { });
 
 // A filter keeps a system to the archetypes whose shared values pass, reading resources.
-export const filtered = System.create({ components: { query: alive, filter: { [team]: (value, { resources }) => value === "red" && resources[limit] > 0 } } }, row => {
+export const filtered = System.create({ components: { ...alive, filter: { [team]: (value, { resources }) => value === "red" && resources[limit] > 0 } } }, row => {
     check<Equal<typeof row[typeof health], number>>();
 });
 // @ts-expect-error a filter names only shared components
-System.create({ components: { query: alive, filter: { [health]: (value: number) => value > 0 } } }, () => { });
+System.create({ components: { ...alive, filter: { [health]: (value: number) => value > 0 } } }, () => { });
 // @ts-expect-error a filter keeps rows unordered across archetypes, so not with up, order or a target
 System.create({ components: { filter: { [team]: () => true } }, up: { through: health } }, () => { });
 
-// @ts-expect-error a field components doesn't declare
-System.create({ components: { query: alive, not: [hidden] } }, () => { });
+// @ts-expect-error a field components doesn't declare: a query is spread, not named
+System.create({ components: { query: alive } }, () => { });
 
 // A lookup by entity matches a query; its rows hold what the query requires and its `optional` components.
-export const looking = System.create({ lookup: { target: { query: alive, optional: [label], changed: [health] } } }, ({ lookup }) => {
+export const looking = System.create({ lookup: { target: { ...alive, optional: [label], changed: [health] } } }, ({ lookup }) => {
     const found = lookup.target(someone);
     if (found === null) return;
     check<Equal<typeof found[typeof health], number>>();
@@ -78,18 +79,18 @@ export const looking = System.create({ lookup: { target: { query: alive, optiona
     check<Equal<typeof found.changed, boolean>>();
 });
 // A lookup's query may have a where, whose values its rows hold.
-export const lookingRed = System.create({ lookup: { target: { query: Query.and(alive, red), changed: [team] } } }, ({ lookup }) => {
+export const lookingRed = System.create({ lookup: { target: { ...aliveRed, changed: [team] } } }, ({ lookup }) => {
     const found = lookup.target(someone);
     if (found === null) return;
     check<Equal<typeof found[typeof team], "red" | "blue">>();
 });
 // @ts-expect-error a lookup's changed names what its query requires
 
-System.create({ lookup: { target: { query: alive, changed: [position] } } }, () => { });
-// @ts-expect-error a field a lookup doesn't declare
-System.create({ lookup: { target: { with: [health] } } }, () => { });
+System.create({ lookup: { target: { ...alive, changed: [position] } } }, () => { });
+// @ts-expect-error a field a lookup doesn't declare: a query is spread, not named
+System.create({ lookup: { target: { query: alive } } }, () => { });
 
 // A render system matches a query beside its accessors' components.
-export const draw = System.render({ query: alive, shader: { accessors: {} } }, () => { });
+export const draw = System.render({ ...alive, shader: { accessors: {} } }, () => { });
 // @ts-expect-error a field a render system doesn't declare
 System.render({ components: { with: [health] }, shader: { accessors: {} } }, () => { });

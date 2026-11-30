@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, gpuDevice, Query, System, type Vec4 } from "@adobe/ecs";
+import { type Entity, gpuDevice, System, type Vec4 } from "@adobe/ecs";
 import * as Frame from "./frame/public.js";
 import * as Surface from "./surface/public.js";
 import * as Target from "./target/public.js";
@@ -16,7 +16,7 @@ export const spawnView = System.create({}, ({ commands }, input: { readonly targ
 
 export const despawn = System.create({}, ({ commands }, input: { readonly entity: Entity }) => { commands.despawn(input.entity); });
 
-export const setClear = System.create({ components: { query: Query.create({ with: [Target.options] }) }, target: "target" }, (row, _context, input: { readonly target: Entity; readonly clear: Vec4 }) => {
+export const setClear = System.create({ components: { with: [Target.options] }, target: "target" }, (row, _context, input: { readonly target: Entity; readonly clear: Vec4 }) => {
     row[Target.options] = { ...row[Target.options], clear: input.clear };
 });
 
@@ -26,7 +26,7 @@ export const viewStates = System.create({}, ({ resources }) => resources[View.st
 export const currentDevice = System.create({}, ({ resources }) => resources[gpuDevice]);
 
 /** A target's size, or null for an entity that isn't one. */
-export const sizeOf = System.create({ lookup: { targets: { query: Query.create({ with: [Target.size] }) } } }, ({ lookup }, input: { readonly target: Entity }) =>
+export const sizeOf = System.create({ lookup: { targets: { with: [Target.size] } } }, ({ lookup }, input: { readonly target: Entity }) =>
     lookup.targets(input.target)?.[Target.size] ?? null);
 
 /** Whether a surface's canvas is configured for the world's device. */

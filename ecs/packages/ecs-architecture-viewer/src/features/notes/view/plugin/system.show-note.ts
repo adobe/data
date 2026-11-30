@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import type { CompiledForm } from "@adobe/ecs-architecture";
 import { loaded, type MapNode, node } from "../../../../model/index.js";
 import { pinned } from "../../model/index.js";
@@ -12,7 +12,7 @@ import { note } from "./resource.note.js";
 export const showNote: System = System.create({
     readonly: true,
     resources: { changed: [pinned, note], is: [note] },
-    lookup: { nodes: { query: Query.create({ with: [node] }) } },
+    lookup: { nodes: { with: [node] } },
 }, ({ resources, lookup }) => {
     const shown = resources[note], at = resources[pinned];
     const facts = at === null ? undefined : lookup.nodes(at)?.[node];
@@ -26,7 +26,7 @@ export const showNote: System = System.create({
     shown.note = { file: facts.file, line, href, doc: facts.doc ?? "", matches: matchesOf(facts), code: codeOf(facts), compiled: formsOf(facts) };
 });
 
-/** What a system's query matches, `matches: todo, label, not: done, where …`; empty for none. */
+/** What a system matches, `matches: todo, label, not: done, where …`, a query it spreads by its name; empty for none. */
 const matchesOf = (facts: MapNode): string => {
     const query = facts.query;
     if (query === undefined) return "";

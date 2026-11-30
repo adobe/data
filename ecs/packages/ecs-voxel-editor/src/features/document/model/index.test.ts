@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { type Entity, Quat, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, Quat, System, workers, World } from "@adobe/ecs";
 import { name } from "../../materials/model/index.js";
 import { materials, seedMaterials, selectedMaterial } from "../../materials/model/index.js";
 import { faceCell, faceSide, namedSelections, SelectedFace, saveSelection } from "../../selection/model/index.js";
@@ -26,7 +26,7 @@ const build = System.create({}, ({ commands, resources }) => {
 /** The document as text: each model, its source, voxels and instances, and the saved selections' names. */
 const read = System.create({
     readonly: true,
-    lookup: { models: { index: models }, sources: { query: Query.create({ with: [source] }) }, voxels: { index: voxels }, placed: { index: instancesIn }, names: { query: Query.create({ with: [modelName] }) }, materials: { query: Query.create({ with: [name] }) } },
+    lookup: { models: { index: models }, sources: { with: [source] }, voxels: { index: voxels }, placed: { index: instancesIn }, names: { with: [modelName] }, materials: { with: [name] } },
 }, ({ lookup, resources }) => {
     const all = lookup.models();
     const described: string[] = [];

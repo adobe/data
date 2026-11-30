@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { type I32, type U32, Vec3 } from "../../interface/math/index.js";
 import { registerResource } from "../../interface/registry/declarations.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { readResource } from "./reads.test-helper.js";
 import { definitionOf } from "../../interface/registry/index.js";
@@ -57,7 +56,7 @@ const spawn = System.create({}, ({ commands }) => {
     }
 });
 
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position, mass] }) } }, (row, { reduce }) => {
+const kernel = System.create({ kernel: true, components: { with: [position, mass] } }, (row, { reduce }) => {
     const [x, y, z] = row[position];
     reduce[total](row[mass]);
     reduce[total](0.5);
@@ -67,7 +66,7 @@ const kernel = System.create({ kernel: true, components: { query: Query.create({
 });
 
 /** The same reductions, run as written on the main thread. */
-const body = System.create({ components: { query: Query.create({ with: [position, mass] }) } }, (row, { reduce }) => {
+const body = System.create({ components: { with: [position, mass] } }, (row, { reduce }) => {
     const [x, y, z] = row[position];
     reduce[total](row[mass]);
     reduce[total](0.5);
@@ -76,20 +75,20 @@ const body = System.create({ components: { query: Query.create({ with: [position
     reduce[least](row[mass]);
 });
 
-const filtered = System.create({ kernel: true, components: { query: Query.create({ with: [mass, heavy] }) }, resources: { changed: [level] } }, (row, { reduce }) => {
+const filtered = System.create({ kernel: true, components: { with: [mass, heavy] }, resources: { changed: [level] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
     reduce[least](row[mass]);
 });
 
-const flags = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }) } }, (row, { reduce }) => {
+const flags = System.create({ kernel: true, components: { with: [mass] } }, (row, { reduce }) => {
     reduce[any](row[mass] > 4000);
 });
 
 /** Two contributors to `total`, the heavy rows and the light ones, and a reader of the finished fold. */
-const heavyMass = System.create({ kernel: true, components: { query: Query.create({ with: [mass, heavy] }) } }, (row, { reduce }) => {
+const heavyMass = System.create({ kernel: true, components: { with: [mass, heavy] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
 });
-const lightMass = System.create({ components: { query: Query.create({ with: [mass], not: [heavy] }) } }, (row, { reduce }) => {
+const lightMass = System.create({ components: { with: [mass], not: [heavy] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
 });
 const reader = System.create({}, ({ resources }) => {
@@ -97,8 +96,8 @@ const reader = System.create({}, ({ resources }) => {
 });
 const frame = System.create({ systems: [reader, heavyMass, lightMass] });
 
-const weigh = System.create({ components: { query: Query.create({ with: [mass, heavy] }) } }, row => { row[mass] = 1; });
-const kernelChanged = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }), changed: [mass] } }, (row, { reduce }) => {
+const weigh = System.create({ components: { with: [mass, heavy] } }, row => { row[mass] = 1; });
+const kernelChanged = System.create({ kernel: true, components: { with: [mass], changed: [mass] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
 });
 
@@ -159,7 +158,7 @@ describe("reductions", () => {
 
     it("keep the previous value when a contributor fails, or when every contributor skips the run", async () => {
         let fail = false;
-        const fails = System.create({ components: { query: Query.create({ with: [mass, heavy] }) } }, (row, { reduce }) => {
+        const fails = System.create({ components: { with: [mass, heavy] } }, (row, { reduce }) => {
             reduce[total](row[mass]);
             if (fail) throw new Error("contributor failed");
         });
@@ -202,7 +201,7 @@ describe("reductions", () => {
 
     it("stamp their resources changed only when the fold differs", async () => {
         let ran = 0;
-        const watcher = System.create({ components: { query: Query.create({ with: [mass] }) }, resources: { changed: [total] } }, () => { ran++; });
+        const watcher = System.create({ components: { with: [mass] }, resources: { changed: [total] } }, () => { ran++; });
         const world = createWorld({ [workers]: 0 });
         await world.run(spawn);
         await world.run(kernel);
@@ -216,7 +215,7 @@ describe("reductions", () => {
     });
 
     it("store an infinite sum as any write of it, and only an empty min or max as the integer type's extreme", async () => {
-        const infinite = System.create({ components: { query: Query.create({ with: [mass] }) } }, (_, { reduce }) => {
+        const infinite = System.create({ components: { with: [mass] } }, (_, { reduce }) => {
             reduce[wrapped](Infinity);
         });
         const world = createWorld({ [workers]: 0 });
@@ -238,13 +237,13 @@ describe("reductions", () => {
         // Booleans reduce bitwise.
         expect(() => registerResource(summed, { type: { type: "boolean" }, default: false, reduce: "+" })).toThrow(`booleans reduce with "&", "|" or "^"`);
         // @ts-expect-error only a resource with a reduce trait is reduced
-        expect(() => System.create({ components: { query: Query.create({ with: [mass] }) } }, (_, { reduce }) => { reduce[level](1); })).toThrow(`reduces "reductionsTest/level", which has no reduce trait`);
+        expect(() => System.create({ components: { with: [mass] } }, (_, { reduce }) => { reduce[level](1); })).toThrow(`reduces "reductionsTest/level", which has no reduce trait`);
         // @ts-expect-error a reduced resource is never written
         expect(() => System.create({}, ({ resources }) => { resources[total] = 1; })).toThrow(`writes "reductionsTest/total", which is reduced`);
         // A contributor doesn't read what it reduces into.
-        expect(() => System.create({ components: { query: Query.create({ with: [mass] }) } }, (_, { resources, reduce }) => { reduce[total](resources[total]); })).toThrow(`reduces "reductionsTest/total", so it can't also read, write or filter on it`);
+        expect(() => System.create({ components: { with: [mass] } }, (_, { resources, reduce }) => { reduce[total](resources[total]); })).toThrow(`reduces "reductionsTest/total", so it can't also read, write or filter on it`);
         // Nor filters on it.
-        expect(() => System.create({ components: { query: Query.create({ with: [mass] }) }, resources: { changed: [total] } }, (_, { reduce }) => { reduce[total](1); })).toThrow(`reduces "reductionsTest/total", so it can't also read, write or filter on it`);
+        expect(() => System.create({ components: { with: [mass] }, resources: { changed: [total] } }, (_, { reduce }) => { reduce[total](1); })).toThrow(`reduces "reductionsTest/total", so it can't also read, write or filter on it`);
     });
 
     it("leave nothing subscribed to sync points from a registration that failed", () => {
@@ -252,7 +251,7 @@ describe("reductions", () => {
         const registrar = createRegistrar(state);
         // A call the build doesn't see is a kernel it didn't compile, which only a world's registration finds.
         const unseen = System.create;
-        const uncompiled = giveAccess({ kernel: true, components: { query: Query.create({ with: [mass] }) } } as const, { read: [mass] });
+        const uncompiled = giveAccess({ kernel: true, components: { with: [mass] } } as const, { read: [mass] });
         const both = System.create({ systems: [kernel, unseen(uncompiled, row => { void row[mass]; })] });
         const definition = (system: System<unknown>) => {
             const found = definitionOf(system);

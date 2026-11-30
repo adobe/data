@@ -146,7 +146,7 @@ What the current API does and doesn't offer the DOM path, each with the change i
   can't tell rows apart. The sample attaches the entity to the element where the row is given its todo, under a symbol
   only `attach` holds, which costs one property write per row bound and nothing per run. *No change needed.*
 - **A binding helper can't be typed** from the public types. A generic `bindProperties(element, { label, done })`
-  builds `components: { query: Query.create({ with: [element, ...keys] }) }` with keys widened to `keyof Components`, and `System.create`
+  builds `components: { with: [element, ...keys] }` with keys widened to `keyof Components`, and `System.create`
   rejects it: `Property '"error: its object components and resources live on different threads"' is missing`, since
   any component might be on another thread; its body then reads by `Reflect`. *Proposal:* none unless bindings get
   their own constructor; a binding is four to six lines.

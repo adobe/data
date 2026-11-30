@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { shown } from "../chapters/data.js";
 import { fileShown, originals, revealed, sources, unedited } from "./data.js";
 import type { GuideEditor } from "./elements/guide-editor.js";
@@ -25,7 +25,7 @@ declare module "@adobe/ecs" {
 /** Puts the shown chapter's shown file in the editor, and its files in the tabs; a chapter without examples hides them. */
 export const bindEditor = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, sources, fileShown] }), changed: [shown, sources, fileShown] },
+    components: { with: [shown, sources, fileShown], changed: [shown, sources, fileShown] },
     resources: { is: [editor, filesElement, exampleArea] },
 }, (row, { resources }) => {
     const file = row[sources][row[fileShown]];
@@ -38,7 +38,7 @@ export const bindEditor = System.create({
 /** Shows the lines asked for in the editor. */
 export const bindRevealed = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, revealed] }), changed: [shown, revealed] },
+    components: { with: [shown, revealed], changed: [shown, revealed] },
     resources: { is: [editor] },
 }, (row, { resources }) => {
     resources[editor].revealed = row[revealed];
@@ -47,7 +47,7 @@ export const bindRevealed = System.create({
 /** Lets the reset button reset only a chapter edited. */
 export const bindReset = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, sources, originals] }), changed: [shown, sources] },
+    components: { with: [shown, sources, originals], changed: [shown, sources] },
     resources: { is: [resetElement] },
 }, (row, { resources }) => {
     resources[resetElement].disabled = unedited(row[sources], row[originals]);

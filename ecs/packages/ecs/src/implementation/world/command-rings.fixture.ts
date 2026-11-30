@@ -51,7 +51,7 @@ const seed = System.create({}, ({ commands }, input: { readonly count: number })
  */
 const burst = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [index] }) },
+    components: { with: [index] },
 }, (row, { commands }, input: { readonly shift: number }) => {
     const i = row[index];
     commands.add(row.entity, weight, -1);
@@ -104,8 +104,8 @@ const targets = System.create({}, ({ commands }, input: { readonly count: number
 /** A spawn and an add for each row, then a read through its target, which throws at the last row, whose target is none. */
 const failing = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [index, target] }) },
-    lookup: { targets: { query: Query.create({ with: [index] }) } },
+    components: { with: [index, target] },
+    lookup: { targets: { with: [index] } },
 }, (row, { lookup, commands }) => {
     commands.spawn([made])({ [made]: row[index] });
     commands.add(row.entity, weight, row[index]);
@@ -137,7 +137,7 @@ export const failed = (count: number): Promise<Failed> => using(createWorld({ [w
 /** A spawn for every 64th row: each chunk uses one position of its block of eight and returns the rest. */
 const sparse = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [index], not: [made] }) },
+    components: { with: [index], not: [made] },
 }, (row, { commands }) => {
     if (row[index] % 64 === 0) commands.spawn([made])({ [made]: row[index] });
 });
@@ -161,7 +161,7 @@ export const returned = (count: number): Promise<{ readonly spawned: number; rea
 /** Object components from a kernel: left out, null, and a number, by add and by spawn. */
 const objects = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [index] }) },
+    components: { with: [index] },
 }, (row, { commands }) => {
     const i = row[index];
     commands.add(row.entity, [name, maybe, tally], { [maybe]: null, [tally]: i });

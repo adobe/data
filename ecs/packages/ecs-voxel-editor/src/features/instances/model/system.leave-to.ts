@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { faces } from "../../selection/model/index.js";
 import { chainOf, editing, editingOf, instanceOf, Instance, mainModel } from "../../voxels/model/index.js";
 
@@ -8,7 +8,7 @@ import { chainOf, editing, editingOf, instanceOf, Instance, mainModel } from "..
  * model's selection is kept: leaving any other model deselects its faces.
  */
 export const leaveTo: System<{ readonly depth: number }> = System.create({
-    lookup: { instances: { query: Query.create({ with: [...Instance] }) }, faces: { index: faces } },
+    lookup: { instances: { with: [...Instance] }, faces: { index: faces } },
 }, ({ lookup, resources, commands }, input: { readonly depth: number }) => {
     const current = resources[editing];
     if (current === null) return;

@@ -43,17 +43,17 @@ const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < 3000; i++) commands.spawn([value, watched])({ [value]: i, [watched]: 0 });
 });
 /** Writes every value: until something observes `value`, its stamps are muted. */
-const bump = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
+const bump = System.create({ kernel: true, components: { with: [value] } }, row => {
     row[value] = row[value] + 1;
 });
-const watchChanged = System.create({ kernel: true, components: { query: Query.create({ with: [watched] }), changed: [value] }, after: [bump] }, row => {
+const watchChanged = System.create({ kernel: true, components: { with: [watched], changed: [value] }, after: [bump] }, row => {
     row[watched] = row[watched] + 1;
 });
 /** Counts rows whose `value` was added since it last ran. */
-const fresh = System.create({ components: { query: Query.create({ with: [watched] }), added: [value] } }, row => {
+const fresh = System.create({ components: { with: [watched], added: [value] } }, row => {
     row[watched] = row[watched] + 1;
 });
-const flagAll = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => {
+const flagAll = System.create({ components: { with: [value] } }, (row, { commands }) => {
     commands.add(row.entity, flag, true);
 });
 const spawnOne = System.create({}, ({ commands }) => {

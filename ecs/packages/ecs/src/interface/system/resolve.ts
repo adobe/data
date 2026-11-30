@@ -2,7 +2,8 @@
 import { takeAccessOf } from '../registry/ids.js';
 import { indexDefinitionOf } from '../registry/indexes.js';
 import { declarationOf, firstKeyOf, labelOf } from '../registry/names.js';
-import { requireArchetypeQuery, requiredBy, type Created } from '../query/declaration.js';
+import { requiredBy, type Created } from '../query/declaration.js';
+import { archetypeQueryIn } from '../query/create.js';
 import { isString, isStruct, isTypedArray } from '../registry/schemas.js';
 import type { CommandLists, ComponentAccess, ComponentLists, Lookup, SystemLookup, SystemLookupLists } from './access.js';
 
@@ -103,10 +104,7 @@ export const compact = <T extends object>(lists: T): T => {
     return result as T;
 };
 
-/** The archetype query a declaration gives, or undefined without one; throws for anything else. */
-const queryOf = (what: string, query: unknown): Created | undefined => query === undefined ? undefined : requireArchetypeQuery(what, query);
-
-/** A query's `where` and a declaration's `filter`, by shared component, or undefined without either. */
+/** A declaration's `where` and its `filter`, by shared component, or undefined without either. */
 const whereOf = (what: string, query: Created | undefined, filter: { readonly [key: symbol]: unknown } | undefined): { readonly [key: symbol]: unknown } | undefined => {
     const values = query === undefined ? [] : Object.getOwnPropertySymbols(query.where);
     const predicates = filter === undefined ? [] : Object.getOwnPropertySymbols(filter);
@@ -114,7 +112,7 @@ const whereOf = (what: string, query: Created | undefined, filter: { readonly [k
     if (values.length === 0) return filter;
     const where: { [key: symbol]: unknown } = { ...query?.where };
     for (const key of predicates) {
-        if (values.some(other => firstKeyOf(other) === firstKeyOf(key))) throw new Error(`${what} names "${labelOf(key)}" in both its query's where and its filter; give one of them.`);
+        if (values.some(other => firstKeyOf(other) === firstKeyOf(key))) throw new Error(`${what} names "${labelOf(key)}" in both its where and its filter; give one of them.`);
         where[key] = filter[key];
     }
     return where;
@@ -126,7 +124,7 @@ const whereOf = (what: string, query: Created | undefined, filter: { readonly [k
  * or read where it only reads.
  */
 export const componentLists = (what: string, components: ComponentAccess, used: Used | null, reading: boolean, whereReads: readonly Key[] = []): ComponentLists => {
-    const query = queryOf(what, components.query);
+    const query = archetypeQueryIn(what, components);
     // A row holds what its query requires, its added and changed filters name, and its optional components where an
     // entity has them.
     const members = [...new Set([...requiredBy(query), ...components.added ?? [], ...components.changed ?? []])];
@@ -156,7 +154,7 @@ export const lookupLists = (what: string, lookup: SystemLookup | Lookup, reads: 
         const { changed } = lookup;
         return changed === true ? { index: lookup.index, read, changed } : compact({ index: lookup.index, read, changed });
     }
-    const query = queryOf(what, lookup.query);
+    const query = archetypeQueryIn(what, lookup);
     const required = requiredBy(query);
     // Its optional components are read where an entity has them and never required.
     const optional = without(lookup.optional ?? [], required);

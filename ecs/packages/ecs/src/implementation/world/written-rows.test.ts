@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
-import { Query, System } from "../../index.js";
+import { System } from "../../index.js";
 import { workers } from "../../interface/resources/workers.js";
 import { createWorld } from "../index.js";
 
@@ -21,11 +21,11 @@ declare module "@adobe/ecs" {
 }
 
 const spawn = System.create({}, ({ commands }) => { commands.spawn([look, spin, loose])({ [look]: 0, [spin]: 0, [loose]: 0 }); });
-const turn = System.create({ components: { query: Query.create({ with: [look] }) } }, row => { row[look] += 1; });
-const twirl = System.create({ components: { query: Query.create({ with: [spin] }) } }, row => { row[spin] += 1; });
-const drift = System.create({ components: { query: Query.create({ with: [loose] }) } }, row => { row[loose] += 1; });
-const idle = System.create({ components: { query: Query.create({ with: [look] }) } }, row => { if (row[look] < 0) row[look] = 0; });
-const turnKernel = System.create({ kernel: true, components: { query: Query.create({ with: [look] }) } }, row => { row[look] += 1; });
+const turn = System.create({ components: { with: [look] } }, row => { row[look] += 1; });
+const twirl = System.create({ components: { with: [spin] } }, row => { row[spin] += 1; });
+const drift = System.create({ components: { with: [loose] } }, row => { row[loose] += 1; });
+const idle = System.create({ components: { with: [look] } }, row => { if (row[look] < 0) row[look] = 0; });
+const turnKernel = System.create({ kernel: true, components: { with: [look] } }, row => { row[look] += 1; });
 
 /** A changes system watching `look` and the trait `inTab`, and what each of its runs saw written. */
 const watcher = () => {

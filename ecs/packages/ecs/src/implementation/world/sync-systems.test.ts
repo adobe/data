@@ -65,7 +65,7 @@ const step = (world: ReturnType<typeof createWorld>) => (run: (commands: System.
 describe("exited systems", () => {
     it("run for each entity that stops matching, by any cause, reading its values before the sync point applies", async () => {
         const seen: [Entity, number][] = [];
-        const release = System.exited({ query: Query.create({ with: [handle], not: [hidden] }) }, row => { seen.push([row.entity, row[handle]]); });
+        const release = System.exited({ with: [handle], not: [hidden] }, row => { seen.push([row.entity, row[handle]]); });
         const world = createWorld({ [workers]: 0 });
         world.add(release);
         const run = step(world);
@@ -90,7 +90,7 @@ describe("exited systems", () => {
 
     it("run for within's and references' removals too, and at disposal for every live match", async () => {
         const seen: number[] = [];
-        const release = System.exited({ query: Query.create({ with: [slot] }) }, row => { seen.push(row[slot]); });
+        const release = System.exited({ with: [slot] }, row => { seen.push(row[slot]); });
         const world = createWorld({ [workers]: 0 });
         world.add(release);
         const run = step(world);
@@ -114,7 +114,7 @@ describe("exited systems", () => {
 
     it("write resources at the sync point, queue commands for the next one, and see lookups as they were", async () => {
         const found: (number | null)[] = [];
-        const release = System.exited({ query: Query.create({ with: [counted] }), lookup: { handles: { query: Query.create({ with: [counted] }) } } }, (row, { resources, lookup, commands }) => {
+        const release = System.exited({ with: [counted], lookup: { handles: { with: [counted] } } }, (row, { resources, lookup, commands }) => {
             resources[released] += 1;
             found.push(lookup.handles(row.entity)?.[counted] ?? null);
             commands.spawn([label])({ [label]: `after ${row[counted]}` });
@@ -135,11 +135,11 @@ describe("exited systems", () => {
 
     it("leave their commands for the next run's sync point, even when that run first adds resources", async () => {
         let other = Entity.none;
-        const release = System.exited({ query: Query.create({ with: [pendingHandle] }) }, (_, { commands }) => { commands.despawn(other); });
+        const release = System.exited({ with: [pendingHandle] }, (_, { commands }) => { commands.despawn(other); });
         const reads = System.create({}, ({ resources }) => { void resources[level]; });
         // Read after every run, as a read through a run of its own would apply the commands left for it.
         let seen: string | null = null;
-        const watch = System.create({ readonly: true, lookup: { labels: { query: Query.create({ with: [label] }) } } }, ({ lookup }) => {
+        const watch = System.create({ readonly: true, lookup: { labels: { with: [label] } } }, ({ lookup }) => {
             seen = lookup.labels(other)?.[label] ?? null;
         });
         const world = createWorld({ [workers]: 0 });
@@ -156,7 +156,7 @@ describe("exited systems", () => {
     });
 
     it("keep reservations they make apart from the indexes their sync point frees", async () => {
-        const respawn = System.exited({ query: Query.create({ with: [respawned] }) }, (row, { commands }) => {
+        const respawn = System.exited({ with: [respawned] }, (row, { commands }) => {
             commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });
         });
         const world = createWorld({ [workers]: 0 });
@@ -175,9 +175,9 @@ describe("exited systems", () => {
 
     it("run in their order, and a throw still applies the sync point and is reported", async () => {
         const order: string[] = [];
-        const second = System.exited({ query: Query.create({ with: [ordered] }) }, () => { order.push("second"); });
-        const first = System.exited({ query: Query.create({ with: [ordered] }), before: [second] }, () => { order.push("first"); });
-        const throwing = System.exited({ query: Query.create({ with: [ordered] }) }, () => { throw new Error("sync system failed"); });
+        const second = System.exited({ with: [ordered] }, () => { order.push("second"); });
+        const first = System.exited({ with: [ordered], before: [second] }, () => { order.push("first"); });
+        const throwing = System.exited({ with: [ordered] }, () => { throw new Error("sync system failed"); });
         const world = createWorld({ [workers]: 0 });
         world.add(System.create([second, first, throwing]));
         recorderOf(world);
@@ -191,7 +191,7 @@ describe("exited systems", () => {
         expect(order).toEqual(["first", "second"]);
         expect(await read(world, a, handle)).toBeNull();
         const writer = (name: "writerA" | "writerB") =>
-            System.exited({ query: Query.create({ with: [writing] }) }, (_, { resources }) => { resources[written] = 1; });
+            System.exited({ with: [writing] }, (_, { resources }) => { resources[written] = 1; });
         world.add(writer("writerA"));
         expect(() => world.add(writer("writerB"))).toThrow("order them with before or after");
         await world.dispose();
@@ -201,16 +201,16 @@ describe("exited systems", () => {
 describe("an exited system declared again the same, as a module evaluated again declares it", () => {
     it("keeps its place in each world, and runs its new body once", async () => {
         const seen: string[] = [];
-        const first = System.exited(identify({ query: Query.create({ with: [reloaded] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("first"); });
+        const first = System.exited(identify({ with: [reloaded] }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("first"); });
         const world = createWorld({ [workers]: 0 });
         world.add(first);
         let entity = Entity.none;
         await step(world)(commands => { entity = commands.spawn([reloaded])({ [reloaded]: 1 }); });
-        const again = System.exited(identify({ query: Query.create({ with: [reloaded] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("again"); });
+        const again = System.exited(identify({ with: [reloaded] }, "syncSystemsTest/sync-systems.ts#reloaded"), () => { seen.push("again"); });
         expect(again).toBe(first);
         await step(world)(commands => { commands.despawn(entity); });
         expect(seen).toEqual(["again"]);
-        expect(() => System.exited(identify({ query: Query.create({ with: [handle] }) }, "syncSystemsTest/sync-systems.ts#reloaded"), () => {})).toThrow("reload the page");
+        expect(() => System.exited(identify({ with: [handle] }, "syncSystemsTest/sync-systems.ts#reloaded"), () => {})).toThrow("reload the page");
         await world.dispose();
     });
 });
@@ -220,7 +220,7 @@ describe("an exited system added after a world has entities it matches", () => {
         const world = createWorld({ [workers]: 0 });
         await step(world)(commands => { commands.spawn([disposing])({ [disposing]: 4 }); });
         const seen: number[] = [];
-        world.add(System.exited({ query: Query.create({ with: [disposing] }) }, row => { seen.push(row[disposing]); }));
+        world.add(System.exited({ with: [disposing] }, row => { seen.push(row[disposing]); }));
         await world.dispose();
         expect(seen).toEqual([4]);
     });

@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { createWorld, type Tables } from "./create.js";
 import { collector, freshKernel, tablesAfterCollecting } from "./lifetime.test-helper.js";
@@ -27,7 +26,6 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 export const rows = 4_096;
 
 const seed = System.create({}, ({ commands }) => {
@@ -38,8 +36,8 @@ const seed = System.create({}, ({ commands }) => {
 /** A kernel that holds what kernels can: a lookup's directory, reduction partials and its load on each worker. */
 const measure = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [value, target, out] }) },
-    lookup: { targets: { query: Query.create({ with: [value] }) } },
+    components: { with: [value, target, out] },
+    lookup: { targets: { with: [value] } },
 }, (row, { lookup: { targets }, reduce }) => {
     const other = targets(row[target]);
     row[out] = other === null ? -1 : row[value] - other[value];

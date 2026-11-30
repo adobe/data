@@ -55,7 +55,7 @@ describe("despawnWhere emptying whole archetypes", () => {
             for (let i = 0; i < 10; i++) whole.push(commands.spawn([doomed, amount, other])({ [amount]: i }));
             for (let i = 0; i < 10; i++) kept.push(commands.spawn([amount])({ [amount]: i }));
         });
-        await run(commands => commands.despawnWhere(Query.create({ with: [doomed] })));
+        await run(commands => commands.despawnWhere({ with: [doomed] }));
         expect(await aliveEach(world, whole)).toEqual(whole.map(() => false));
         expect(await aliveEach(world, kept)).toEqual(kept.map(() => true));
         expect(await count(world, Query.create({ with: [doomed] }))).toBe(0);
@@ -76,7 +76,7 @@ describe("despawnWhere emptying whole archetypes", () => {
             arriving = commands.spawn([amount])({ [amount]: 3 });
         });
         await run(commands => {
-            commands.despawnWhere(Query.create({ with: [doomed] }));
+            commands.despawnWhere({ with: [doomed] });
             commands.add(first, other);
             commands.add(arriving, doomed);
             spawned = commands.spawn([doomed, amount])({ [amount]: 4 });
@@ -93,12 +93,12 @@ describe("despawnWhere emptying whole archetypes", () => {
         await run(commands => { for (let i = 0; i < 6; i++) entities.push(commands.spawn([doomed, amount])({ [amount]: i })); });
         await run(commands => {
             commands.add(entities[0], amount, 10);
-            commands.despawnWhere(Query.create({ with: [doomed], where: { [amount]: { "<": 3 } } }));
+            commands.despawnWhere({ with: [doomed], where: { [amount]: { "<": 3 } } });
         });
         expect(await aliveEach(world, entities)).toEqual([true, false, false, true, true, true]);
         await run(commands => {
             commands.add(entities[3], amount, 30);
-            commands.despawnWhere(Query.create({ with: [doomed] }));
+            commands.despawnWhere({ with: [doomed] });
         });
         expect(await aliveEach(world, entities)).toEqual(entities.map(() => false));
         await world.dispose();
@@ -112,7 +112,7 @@ describe("despawnWhere emptying whole archetypes", () => {
             for (let i = 0; i < 4; i++) inZone.push(commands.spawn([doomed, item, zone], { [zone]: 1 })({ [item]: { label: `in${i}` } }));
             for (let i = 0; i < 4; i++) outside.push(commands.spawn([doomed, item, zone], { [zone]: 2 })({ [item]: { label: `out${i}` } }));
         });
-        await run(commands => commands.despawnWhere(Query.create({ with: [doomed], where: { [zone]: { "<": 2 } } })));
+        await run(commands => commands.despawnWhere({ with: [doomed], where: { [zone]: { "<": 2 } } }));
         expect([await aliveEach(world, inZone), await aliveEach(world, outside)]).toEqual([inZone.map(() => false), outside.map(() => true)]);
         expect(await read(world, outside[3], item)).toEqual({ label: "out3" });
         await world.dispose();

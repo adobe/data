@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Query, type Schema, System, type Vec3, workers, World } from "@adobe/ecs";
+import { Entity, type Schema, System, type Vec3, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { decode } from "./decode.js";
 import { encode } from "./encode.js";
@@ -86,7 +86,7 @@ type Seen = {
 };
 
 const rows: Seen[] = [];
-const readAll = System.create({ readonly: true, components: { query: Query.create({ with: [name] }), optional: [position, health, level, alive, color, tags, inventory, seen, team, parent, target, link, friends, scratch] } }, row => {
+const readAll = System.create({ readonly: true, components: { with: [name], optional: [position, health, level, alive, color, tags, inventory, seen, team, parent, target, link, friends, scratch] } }, row => {
     rows.push({
         name: row[name], entity: row.entity,
         values: {
@@ -272,7 +272,7 @@ describe("persistence", () => {
     it("takes the entities a query matches, each loaded without a weak reference to an entity outside them", async () => {
         await using world = inline();
         await world.run(scene);
-        const pointers = await taken({ world, by: document, query: Query.create({ with: [target] }) });
+        const pointers = await taken({ world, by: document, entities: { with: [target] } });
         await using other = inline();
         const spawned = await spawn({ world: other, snapshot: decoded(encode(pointers)) });
         expect("failure" in spawned).toBe(false);

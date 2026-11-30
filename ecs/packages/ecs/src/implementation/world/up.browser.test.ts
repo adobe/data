@@ -34,7 +34,7 @@ import { gpu } from "./gpu.test-helper.js";
 
 const place = System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [offset, placed] }) },
+    components: { with: [offset, placed] },
     up: { through: parent },
 }, (row, { up }) => {
     row[placed] = up === null ? row[offset] : up[placed] + row[offset];
@@ -42,7 +42,7 @@ const place = System.create({
 /** Marks each depth that has a row, at its offset, which is its depth for the rows `plant` leaves unmarked. */
 const markDepths = System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [offset, placed], not: [marked] }) },
+    components: { with: [offset, placed], not: [marked] },
     up: { through: parent },
 }, (row, { up, resources }) => {
     resources[depths][row[offset] % 12] = up === null ? 1 : 2;
@@ -50,7 +50,7 @@ const markDepths = System.create({
 /** Writes the depths from rows no entity has. */
 const markNone = System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [offset, unplaced] }) },
+    components: { with: [offset, unplaced] },
     up: { through: parent },
 }, (row, { up, resources }) => {
     resources[depths][0] = up === null ? row[unplaced] : 3;

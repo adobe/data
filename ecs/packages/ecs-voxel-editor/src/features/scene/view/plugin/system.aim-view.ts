@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Mat4x4, Query, System, Vec3 } from "@adobe/ecs";
+import { Mat4x4, System, Vec3 } from "@adobe/ecs";
 import { Frame, Target, View } from "@adobe/ecs-gpu";
 import { basisOf, camera, fieldOfView, followEditing } from "../../../camera/model/index.js";
 import { mainModel, model, scale, size } from "../../../voxels/model/index.js";
@@ -11,8 +11,8 @@ import { scene } from "./resource.scene.js";
  * and gives the sky the inverse of that projection and the eye, each only as it changes.
  */
 export const aimView: System = System.create({
-    components: { query: Query.create({ with: [sceneCamera, View.target, View.viewport, View.projection] }) },
-    lookup: { targets: { query: Query.create({ with: [Target.size] }) }, models: { query: Query.create({ with: [model, size, scale] }) } },
+    components: { with: [sceneCamera, View.target, View.viewport, View.projection] },
+    lookup: { targets: { with: [Target.size] }, models: { with: [model, size, scale] } },
     after: [followEditing],
     before: [Frame.update],
 }, (row, { resources, lookup }) => {

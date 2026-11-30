@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System } from "@adobe/ecs";
+import { type Entity, System } from "@adobe/ecs";
 import { byNodeId, node, pluginLabel } from "../../../../model/index.js";
 import { MapBox, MapFolder, MapRow } from "../../../map/elements/index.js";
 import { indexedBy, shownPlaces } from "../../../map/model/index.js";
@@ -39,7 +39,7 @@ import type { Outline } from "./system.draw-links/type.outline.js";
 export const drawLinks: System = System.create({
     readonly: true,
     resources: { changed: [places, layout, linkLayer], is: [surface, linkLayer, places] },
-    lookup: { byId: { index: byNodeId }, nodes: { query: Query.create({ with: [node] }) } },
+    lookup: { byId: { index: byNodeId }, nodes: { with: [node] } },
 }, ({ resources, lookup }) => {
     const map = resources[surface], layer = resources[linkLayer], placed = resources[places], shown = resources[shownPlaces];
     /** Routes every link on the map as it's now laid out. */

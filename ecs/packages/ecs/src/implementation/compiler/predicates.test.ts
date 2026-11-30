@@ -44,7 +44,7 @@ const transform = (source: string) => transformKernels(`${header}${source}`, "/t
 
 /** What the build gives a system's declaration, or why it fails. */
 const built = async (where: string, wrap = (system: string): string => `export const visible = ${system};`): Promise<string> => {
-    const result = await transform(wrap(`System.create({ kernel: false, components: { query: Query.create({ with: [value] }), filter: { [cell]: ${where} } } }, row => { void row[value]; })`));
+    const result = await transform(wrap(`System.create({ kernel: false, components: { with: [value], filter: { [cell]: ${where} } } }, row => { void row[value]; })`));
     if (result === null) return "untransformed";
     return "failure" in result ? result.failure.message : result.code;
 };

@@ -37,8 +37,8 @@ const blank = { text: "" } as const;
 type Label = { readonly text: string };
 const Label = { default: blank };
 
-const byCell = Index.create({ key: [cell], query: Query.create({ with: [amount] }) });
-const allTagged = Index.create({ key: [], query: Query.create({ with: [tagged] }) });
+const byCell = Index.create({ key: [cell], with: [amount] });
+const allTagged = Index.create({ key: [], with: [tagged] });
 
 const raise = System.create({}, ({ resources }) => { resources[level] += 1; });
 const nothing = System.create({}, () => {});
@@ -46,8 +46,8 @@ const spawn = System.create({}, ({ commands }, input: { readonly at: number }) =
     commands.spawn([amount, cell, tagged])({ [amount]: input.at, [cell]: input.at });
 });
 const spawnLabelled = System.create({}, ({ commands }) => { commands.spawn([amount, label])({ [amount]: 4, [label]: blank }); });
-const grow = System.create({ components: { query: Query.create({ with: [amount] }) } }, row => { row[amount] += 1; });
-const move = System.create({ components: { query: Query.create({ with: [cell] }) } }, row => { row[cell] += 10; });
+const grow = System.create({ components: { with: [amount] } }, row => { row[amount] += 1; });
+const move = System.create({ components: { with: [cell] } }, row => { row[cell] += 10; });
 
 /** What the joined thread's observer bodies saw, reset by each test. */
 const seen: { levels: number[]; amounts: number[][]; looked: (number | boolean)[][]; tagged: number[]; labels: string[]; calls: number } = { levels: [], amounts: [], looked: [], tagged: [], labels: [], calls: 0 };
@@ -63,12 +63,12 @@ const watchLevel = System.create({ readonly: true, resources: { changed: [level]
     seen.calls++;
     seen.levels.push(resources[level]);
 });
-const watchAmounts = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }), changed: [amount] } }, row => {
+const watchAmounts = System.create({ readonly: true, components: { with: [amount], changed: [amount] } }, row => {
     (seen.amounts[seen.amounts.length - 1] ??= []).push(row[amount]);
 });
 const startAmounts = System.create({ readonly: true }, () => { seen.amounts.push([]); });
 const amountsPass = System.create([startAmounts, watchAmounts]);
-const lookChanged = System.create({ readonly: true, lookup: { found: { query: Query.create({ with: [amount] }), changed: [amount] } } }, ({ lookup }) => {
+const lookChanged = System.create({ readonly: true, lookup: { found: { with: [amount], changed: [amount] } } }, ({ lookup }) => {
     seen.looked.push(watched.flatMap(entity => {
         const row = lookup.found(entity);
         return row === null ? [] : [row[amount], row.changed];
@@ -84,18 +84,18 @@ const inCell = System.create({ readonly: true, lookup: { found: { index: byCell 
 const failing = System.create({ readonly: true }, ({ resources }) => {
     if (resources[level] > 1) throw new Error("observer joined failure");
 });
-const readLabels = System.create({ readonly: true, components: { query: Query.create({ with: [label, amount] }) } }, row => {
+const readLabels = System.create({ readonly: true, components: { with: [label, amount] } }, row => {
     seen.labels.push(`${row[label].text}${row[amount]}`);
 });
 
 /** On the joined thread, as it reads labels: each watched entity's label and amount, which the world's run resolves to. */
-const labelsThere = System.create({ readonly: true, lookup: { labelled: { query: Query.create({ with: [label, amount] }) } } }, ({ lookup }) =>
+const labelsThere = System.create({ readonly: true, lookup: { labelled: { with: [label, amount] } } }, ({ lookup }) =>
     watched.map(entity => {
         const row = lookup.labelled(entity);
         return row === null ? "none" : `${row[label].text}${row[amount]}`;
     }));
 /** On the joined thread, as it reads labels: throws there. */
-const failsThere = System.create({ readonly: true, lookup: { labelled: { query: Query.create({ with: [label] }) } } }, ({ lookup }) => {
+const failsThere = System.create({ readonly: true, lookup: { labelled: { with: [label] } } }, ({ lookup }) => {
     if (lookup.labelled(Entity.none) === null) throw new Error("observerJoinedTest failure there");
     return 0;
 });
@@ -213,9 +213,9 @@ describe("observer systems on a joined thread", () => {
         await world.run(spawn, { at: 1 });
         await world.run(spawn, { at: 11 });
         // Made in a function, so the build gives them no id.
-        const made = (): readonly [Index<{ readonly key: readonly []; readonly query: Query<{ readonly with: readonly [typeof tagged, typeof cell] }> }>, Index<{ readonly key: readonly [typeof cell]; readonly sorted: true; readonly query: Query<{ readonly with: readonly [typeof amount] }> }>] => [
-            Index.create({ key: [], query: Query.create({ with: [tagged, cell] }) }),
-            Index.create({ key: [cell], sorted: true, query: Query.create({ with: [amount] }) }),
+        const made = (): readonly [Index<{ readonly key: readonly []; readonly with: readonly [typeof tagged, typeof cell] }>, Index<{ readonly key: readonly [typeof cell]; readonly sorted: true; readonly with: readonly [typeof amount] }>] => [
+            Index.create({ key: [], with: [tagged, cell] }),
+            Index.create({ key: [cell], sorted: true, with: [amount] }),
         ];
         const [madeTagged, madeByCell] = made();
         const sizes = System.create({ readonly: true, lookup: { all: { index: madeTagged, changed: [cell] }, cells: { index: madeByCell } } }, ({ lookup }) => {
@@ -317,7 +317,7 @@ describe("observer systems on a joined thread", () => {
         const { world, close } = await joined(["observerJoinedTest"]);
         await world.run(spawnLabelled);
         // Made in a function, so the build gives it no id.
-        const made = () => System.create({ readonly: true, components: { query: Query.create({ with: [label, amount] }) } }, row => {
+        const made = () => System.create({ readonly: true, components: { with: [label, amount] } }, row => {
             seen.labels.push(`${row[label].text}${row[amount]}`);
         });
         const madeLabels = made();

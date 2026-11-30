@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, Query, System, type Component, type Schema, type World } from "@adobe/ecs";
+import { Index, System, type Component, type Schema, type World } from "@adobe/ecs";
 import type { Failure } from "../failure.js";
 import type { Contents } from "../program/contents.js";
 import { toJson } from "../values/values.js";
@@ -10,16 +10,16 @@ export type Matching = Index<{ readonly unique: true }>;
 
 const noKeys: readonly Component.Key[] = [];
 
-/** The `with` and `not` of an index's query: an index's query has no `where`. */
+/** The `with` and `not` of an index, which has no `where`. */
 const listsOf = (declaration: Index.Declared): { readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] } =>
-    ({ with: declaration.query?.with ?? noKeys, not: declaration.query?.not ?? noKeys });
+    ({ with: declaration.with ?? noKeys, not: declaration.not ?? noKeys });
 
 /** What a match reads of a world: the tables of the entities an index holds, with its key's columns. */
 const keysSystemOf = (declaration: Index.Declared) => {
-    const keyed = Query.create({ with: declaration.key });
+    const lists = listsOf(declaration);
     return System.create({
         readonly: true,
-        tables: { components: declaration.key, query: declaration.query === undefined ? keyed : Query.and(keyed, declaration.query) },
+        tables: { components: declaration.key, with: [...declaration.key, ...lists.with], not: lists.not },
     }, ({ tables }) => tables.archetypes);
 };
 

@@ -4,7 +4,6 @@ import { System, workers } from "../../index.js";
 import { createWorld, join } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 
-import { Query } from "../../interface/query/query-type.js";
 const held = Symbol("unidentifiedExitedSystems/held");
 declare module "@adobe/ecs" {
     interface Threads { unidentifiedExitedSystems: true }
@@ -15,7 +14,7 @@ const nothing = System.create(() => {});
 const spawn = System.create(({ commands }) => { commands.spawn([held])({ [held]: null }); });
 const seen: unknown[] = [];
 /** An exited system reading the thread's objects, made where the build gives it no id. */
-const unidentified = (): System<never> => System.exited({ query: Query.create({ with: [held] }) }, row => { seen.push(row[held]); });
+const unidentified = (): System<never> => System.exited({ with: [held] }, row => { seen.push(row[held]); });
 
 /** `"joined"` once a share or join resolved, or the message it rejected with. */
 const outcomeOf = (promise: Promise<unknown>): Promise<string> => promise.then(() => "joined", (error: unknown) => error instanceof Error ? error.message : String(error));

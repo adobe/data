@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Entity, Query, System, workers } from "../../index.js";
+import { Entity, System, workers } from "../../index.js";
 import type { F32, Vec2 } from "../../interface/math/index.js";
 import { createWorld, join, startTicksAt } from "./create.js";
 import { whereOf } from "./where.js";
@@ -39,48 +39,48 @@ const spawn = System.create(({ commands }) => {
 });
 
 // By value: only the red archetypes.
-export const reds = System.create({ components: { query: Query.create({ with: [position, seen], where: { [team]: "red" } }) } }, row => { row[seen] += 1; });
+export const reds = System.create({ components: { with: [position, seen], where: { [team]: "red" } } }, row => { row[seen] += 1; });
 
 // By a predicate of the value and a resource.
-export const inView = System.create({ kernel: false, components: { query: Query.create({ with: [position, seen] }), filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { row[seen] += 100; });
+export const inView = System.create({ kernel: false, components: { with: [position, seen], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { row[seen] += 100; });
 // The same, as a kernel.
-export const inViewKernel = System.create({ kernel: true, components: { query: Query.create({ with: [position, seen] }), filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { row[seen] += 100; });
+export const inViewKernel = System.create({ kernel: true, components: { with: [position, seen], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { row[seen] += 100; });
 
 // With a change filter: each archetype counts as changed since this system last saw it.
 const caught: number[] = [];
-export const catchUp = System.create({ kernel: false, components: { query: Query.create({ with: [position] }), changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { caught.push(row[position]); });
+export const catchUp = System.create({ kernel: false, components: { with: [position], changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { caught.push(row[position]); });
 
 export const look = System.create({}, ({ resources }, input: { readonly x: number; readonly radius: number }) => { resources[camera] = { x: input.x, radius: input.radius }; });
 export const touch = System.create(({ resources }) => { resources[other] += 1; });
-export const nudge = System.create({ components: { query: Query.create({ with: [position, cell] }) } }, row => { row[position] += 0.5; });
+export const nudge = System.create({ components: { with: [position, cell] } }, row => { row[position] += 0.5; });
 
 // On a joined thread: a system placed there by writing its objects, and an observer system added there.
 export const spawnNoted = System.create(({ commands }) => {
     for (let x = -3; x <= 3; x++) commands.spawn([cell, position, note], { [cell]: [x, 0] })({ [position]: x });
 });
-export const noteInView = System.create({ components: { query: Query.create({ with: [position, note] }), filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => {
+export const noteInView = System.create({ components: { with: [position, note], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => {
     row[note] = { text: `${row[position]}` };
 });
 const heard: number[] = [];
-export const hearInView = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { heard.push(row[position]); });
+export const hearInView = System.create({ readonly: true, components: { with: [position], changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => { heard.push(row[position]); });
 // Filtered by a resource the predicate doesn't read: a culled archetype coming into view catches up on its change.
 const signalled: number[] = [];
-export const signalInView = System.create({ readonly: true, components: { query: Query.create({ with: [position] }), filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } }, resources: { changed: [other] } }, row => { signalled.push(row[position]); });
+export const signalInView = System.create({ readonly: true, components: { with: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } }, resources: { changed: [other] } }, row => { signalled.push(row[position]); });
 // A system moving the camera its own predicate reads: its next run sees the new view.
 const followed: number[] = [];
-export const follow = System.create({ components: { query: Query.create({ with: [position] }), filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, (row, { resources }) => {
+export const follow = System.create({ components: { with: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, (row, { resources }) => {
     followed.push(row[position]);
     resources[camera] = { x: 3, radius: 0 };
 });
 // Placed on the joined thread by writing its objects, with a change filter: what it saw changed, by position.
 const notedChanged: number[] = [];
-export const noteChanged = System.create({ components: { query: Query.create({ with: [position, note] }), changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => {
+export const noteChanged = System.create({ components: { with: [position, note], changed: [position], filter: { [cell]: (at, { resources }) => visible(at, resources[camera].x, resources[camera].radius) } } }, row => {
     notedChanged.push(row[position]);
     row[note] = { text: `${row[position]}` };
 });
 const notes: string[] = [];
-export const readNotes = System.create({ readonly: true, components: { query: Query.create({ with: [note] }) } }, row => { if (row[note] !== null) notes.push(row[note].text); });
-export const nudgeNoted = System.create({ components: { query: Query.create({ with: [position, note] }) } }, row => { row[position] += 0.5; });
+export const readNotes = System.create({ readonly: true, components: { with: [note] } }, row => { if (row[note] !== null) notes.push(row[note].text); });
+export const nudgeNoted = System.create({ components: { with: [position, note] } }, row => { row[position] += 0.5; });
 
 /** Waits a turn at a time until `done`, for two seconds at most. */
 const until = async (done: () => boolean): Promise<void> => {
@@ -91,7 +91,7 @@ const until = async (done: () => boolean): Promise<void> => {
 /** Every row's position and how often it was seen, by position. */
 const seenOf = async (world: ReturnType<typeof createWorld>): Promise<readonly string[]> => {
     const read: [number, string][] = [];
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [position, seen] }) } }, row => { read.push([row[position], `${row[position]}:${row[seen]}`]); }));
+    await world.run(System.create({ readonly: true, components: { with: [position, seen] } }, row => { read.push([row[position], `${row[position]}:${row[seen]}`]); }));
     return read.sort((a, b) => a[0] - b[0]).map(([, text]) => text).filter(text => !text.endsWith(":0"));
 };
 

@@ -4,7 +4,6 @@ import type { F32, I32, Vec2 } from "../../interface/math/index.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { kernelOf } from "./attach-kernel.js";
 import { createWorld } from "./create.js";
 import { gpu } from "./gpu.test-helper.js";
@@ -40,7 +39,7 @@ const spawn = System.create(({ commands }) => {
     }
 });
 // Each dispatch's record holds its archetype's values: an integer's leaves as integers, past f32's exact range.
-const compute = System.create({ kernel: "gpu", components: { query: Query.create({ with: [scale, cell, flag, value, out, steps] }) } }, row => {
+const compute = System.create({ kernel: "gpu", components: { with: [scale, cell, flag, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = row[value] * row[scale] + (row[flag] ? x : -x);
     row[steps] = y ^ x;
@@ -52,7 +51,7 @@ const spawnFractions = System.create(({ commands }) => {
         commands.spawn([scale, value, copied, product, sum, compound], { [scale]: [0.1, 1.7, -3.3][k % 3] ?? 0 })({ [value]: k * 0.37, [copied]: 0, [product]: 0, [sum]: 0, [compound]: 0 });
     }
 });
-const fractions = System.create({ kernel: "gpu", components: { query: Query.create({ with: [scale, value, copied, product, sum, compound] }) } }, row => {
+const fractions = System.create({ kernel: "gpu", components: { with: [scale, value, copied, product, sum, compound] } }, row => {
     row[copied] = row[scale];
     row[product] = row[value] * row[scale];
     row[sum] = row[value] + row[scale];
@@ -60,7 +59,7 @@ const fractions = System.create({ kernel: "gpu", components: { query: Query.crea
 });
 const fractionsOf = async (world: ReturnType<typeof createWorld>): Promise<readonly (readonly number[])[]> => {
     const read: [number, number[]][] = [];
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [value, copied, product, sum, compound] }) } }, row => { read.push([row[value], [row[copied], row[product], row[sum], row[compound], row[value]]]); }));
+    await world.run(System.create({ readonly: true, components: { with: [value, copied, product, sum, compound] } }, row => { read.push([row[value], [row[copied], row[product], row[sum], row[compound], row[value]]]); }));
     return read.sort((a, b) => a[0] - b[0]).map(([, values]) => values);
 };
 
@@ -72,7 +71,7 @@ const device = async (): Promise<GPUDevice> => {
 
 const results = async (world: ReturnType<typeof createWorld>): Promise<readonly string[]> => {
     const read: [number, string][] = [];
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [value, out, steps] }) } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); }));
+    await world.run(System.create({ readonly: true, components: { with: [value, out, steps] } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); }));
     return read.sort((a, b) => a[0] - b[0]).map(([, text]) => text);
 };
 

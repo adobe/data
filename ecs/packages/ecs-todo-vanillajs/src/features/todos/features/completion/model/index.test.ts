@@ -1,13 +1,13 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { done, toggleTodo } from "../../../model/index.js";
 import { todoLabelled, todosOf, withTodos } from "../../../../../test/todos/model/index.js";
 import { clearCompleted, toggleAll } from "./index.js";
 
 let writes = 0;
 /** Counts the todos written since it last ran. */
-const countWrites = System.create({ readonly: true, components: { query: Query.create({ with: [done] }), changed: [done] } }, () => {
+const countWrites = System.create({ readonly: true, components: { with: [done], changed: [done] } }, () => {
     writes += 1;
 });
 

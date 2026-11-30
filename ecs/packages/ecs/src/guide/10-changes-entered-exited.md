@@ -10,7 +10,7 @@ An *exited system* runs for each entity that stops matching it, whatever the cau
 changed shared value, an owner's despawn or the world's disposal. It runs inside the sync point, before it applies, and
 reads the entity's values from before, so it can release what they name outside the world, such as GPU buffers and DOM
 nodes. [This one](10-changes-entered-exited.ts#L21-L23), made by `System.exited`, closes handles: the despawned entity's and
-the one whose `handle` was removed. Both take a `query` whose `where` may give shared components' values, and
+the one whose `handle` was removed. Both take `with`, `not` and a `where` that may give shared components' values, and
 `optional` components their rows read where the entity has them. Entered systems run only on the world's thread.
 
 A *changes system*, made by `System.changes`, sees each sync point's structural changes to the components it watches,

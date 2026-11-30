@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Index, Query, System, workers, World } from "@adobe/ecs";
+import { Entity, Index, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { decode } from "../decode.js";
 import { encode } from "../encode.js";
@@ -33,11 +33,11 @@ declare module "@adobe/ecs" {
     }
 }
 
-const materialByName = Index.create({ key: [material], unique: true, query: Query.create({ with: [friction] }) });
+const materialByName = Index.create({ key: [material], unique: true, with: [friction] });
 const materialByTag = Index.create({ key: [tag], unique: true });
 const labelsByMaterial = Index.create({ key: [material] });
-const taggedMaterials = Index.create({ key: [material], unique: true, query: Query.create({ with: [tag] }) });
-const untaggedMaterials = Index.create({ key: [material], unique: true, query: Query.create({ not: [tag] }) });
+const taggedMaterials = Index.create({ key: [material], unique: true, with: [tag] });
+const untaggedMaterials = Index.create({ key: [material], unique: true, not: [tag] });
 
 const bySerial = Index.create({ key: [serial], unique: true });
 const bySerialAndNote = Index.create({ key: [serial, note], unique: true });
@@ -51,7 +51,7 @@ const buildParts = System.create({}, ({ commands }, input: { readonly parts: rea
 /** Each part's serial and note, by serial. */
 const partsOf = async (world: World): Promise<readonly { readonly entity: Entity; readonly serial: number; readonly note: string }[]> => {
     const found: { entity: Entity; serial: number; note: string }[] = [];
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [serial, note] }) } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [serial, note] } }, row => {
         found.push({ entity: row.entity, serial: row[serial], note: row[note] });
     }));
     return found.sort((a, b) => a.serial - b.serial || a.note.localeCompare(b.note));
@@ -128,7 +128,7 @@ describe("spawn with match", () => {
         if (spawned.failure !== undefined) throw new Error(spawned.failure);
         expect(await described(into)).toEqual({ materials: { steel: 0.5, wood: 0.3 }, bodies: { box: "steel 0.5" } });
         const tags: string[] = [];
-        await into.run(System.create({ readonly: true, components: { query: Query.create({ with: [tag] }) } }, row => { tags.push(row[tag]); }));
+        await into.run(System.create({ readonly: true, components: { with: [tag] } }, row => { tags.push(row[tag]); }));
         expect([tags, (await read(into)).filter(item => item.material === "steel").map(item => item.entity)]).toEqual([["kept"], [existingSteel]]);
     });
 

@@ -35,7 +35,7 @@ const parse = (code: string) => estreeOf(parseAst(code));
 test("show", async () => {
     const source = `import { Query, System, Vec3 } from "@adobe/ecs";
 const position = "position"; const velocity = "velocity";
-const move = System.create({ kernel: "gpu", components: { query: Query.create({ with: [velocity, position] }) } },
+const move = System.create({ kernel: "gpu", components: { with: [velocity, position] } },
     row => { row[position] = Vec3.add(row[position], row[velocity]); });`;
     // Resolves the package to its source and relative imports to files, stripping types as the plugin does.
     const linker = createLinker({

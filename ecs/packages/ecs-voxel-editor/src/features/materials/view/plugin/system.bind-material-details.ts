@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { layer, Material, materials, materialsRevision, selectedMaterial, selectedPaint } from "../../model/index.js";
 import { baseColor, metallic, name, roughness } from "../../model/index.js";
 import { materialDetails } from "./resource.material-details.js";
@@ -8,7 +8,7 @@ import { materialDetails } from "./resource.material-details.js";
 export const bindMaterialDetails: System = System.create({
     readonly: true,
     resources: { is: [materialDetails], changed: [materialDetails, selectedMaterial, selectedPaint, layer, materialsRevision] },
-    lookup: { material: { query: Query.create({ with: [...Material] }) }, all: { index: materials, changed: true } },
+    lookup: { material: { with: [...Material] }, all: { index: materials, changed: true } },
 }, ({ resources, lookup }) => {
     const selected = resources[layer] === "paint" ? resources[selectedPaint] : resources[selectedMaterial];
     const row = lookup.material(selected);

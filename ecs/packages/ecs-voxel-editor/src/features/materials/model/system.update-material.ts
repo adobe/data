@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System, type Vec4 } from "@adobe/ecs";
+import { type Entity, System, type Vec4 } from "@adobe/ecs";
 import { baseColor } from "./component.base-color.js";
 import { metallic } from "./component.metallic.js";
 import { name } from "./component.name.js";
@@ -9,7 +9,7 @@ import { materialsRevision } from "./resource.materials-revision.js";
 /** Changes how a material looks: its color, metallic and roughness; its name is `renameMaterial`'s. */
 export const updateMaterial: System<MaterialProperties> = System.create({
     target: "entity",
-    components: { query: Query.create({ with: [name, baseColor, metallic, roughness] }) },
+    components: { with: [name, baseColor, metallic, roughness] },
 }, (row, { resources }, input: MaterialProperties) => {
     row[baseColor] = input.baseColor;
     row[metallic] = input.metallic;

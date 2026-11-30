@@ -102,6 +102,10 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **A query, `query.<name>.ts`, exports a module-scope `Query.create({ ... })` or `Query.and(a, b)`, its type left
   inferred:** annotated `Query`, it loses the declaration rows are typed by. The build reads its components from it.
   (check)
+- **What a system, lookup, index or `despawnWhere` matches is written in its declaration,** `components: { with: [todo],
+  not: [done] }`, **or a query spread into it,** `components: { ...visibleTodos, changed: [done] }`,
+  `Index.create({ key: [order], ...todos })`; a query made where it's used, `Query.create` or `Query.and` written in
+  place in a declaration, is declared once instead, in a `query.<name>.ts` or written out. (check)
 - **A system is typed `System`**, with type arguments only for its input and result: `System<{ readonly amount: number }, Entity>`,
   `void` for no input. (check)
 - **Anything else is private, and lives with what uses it.** What only one declaration uses is its part: by default an
@@ -202,7 +206,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **A release is listed beside what creates it:** an exited system (`System.exited`) runs only while added, so it goes
   in the same plugin as the system making what it releases, or as the entered system (`System.entered`) acquiring it.
 - **Persist only independent data;** what systems compute from it is computed again on load.
-- **Read with a query,** not an `Index`, unless the system looks up by key or reads a set from inside another system.
+- **Read by a system's `with`, `not` and `where`,** not an `Index`, unless the system looks up by key or reads a set from inside another system.
 - **Commands,** not row assignment, for anything a changes system must see.
 - **Prefer pure functions and immutable values.** Keep a component's or resource's value `readonly` throughout and
   change it by assignment or `commands`, which is what change filters, changes systems, persistence and other threads

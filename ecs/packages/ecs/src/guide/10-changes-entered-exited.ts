@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System, World } from "../index.js";
+import { System, World } from "../index.js";
 
 const handle = Symbol();
 const size = Symbol();
@@ -14,23 +14,23 @@ declare module "@adobe/ecs" {
 /** What handles name outside the world, as GPU buffers and DOM nodes are. */
 const open = new Set<number>();
 
-const acquire = System.entered({ query: Query.create({ with: [handle] }) }, row => {
+const acquire = System.entered({ with: [handle] }, row => {
     open.add(row[handle]);
 });
 
-const release = System.exited({ query: Query.create({ with: [handle] }) }, row => {
+const release = System.exited({ with: [handle] }, row => {
     open.delete(row[handle]);
 });
 
 const spawn = System.create(({ commands }) => {
     for (const id of [7, 8, 9]) commands.spawn([handle, size])({ [handle]: id, [size]: 1 });
 });
-const destroy = System.create({ components: { query: Query.create({ with: [handle] }) } }, (row, { commands }) => {
+const destroy = System.create({ components: { with: [handle] } }, (row, { commands }) => {
     if (row[handle] === 7) commands.despawn(row.entity);
     else if (row[handle] === 8) commands.remove(row.entity, handle);
 });
 
-const grow = System.create({ components: { query: Query.create({ with: [size] }) } }, row => {
+const grow = System.create({ components: { with: [size] } }, row => {
     row[size] += 1;
 });
 

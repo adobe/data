@@ -30,7 +30,7 @@ const failure = async (source: string): Promise<string> => {
 
 describe("kernels reading shared components", () => {
     test("read each call's archetype's value as a parameter", async () => {
-        const result = await transform(`export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [cell, value] }) } }, row => { row[value] = row[cell][0] * 2 + row[cell][1]; });`);
+        const result = await transform(`export const kernel = System.create({ kernel: true, components: { with: [cell, value] } }, row => { row[value] = row[cell][0] * 2 + row[cell][1]; });`);
         if (result === null || "failure" in result) throw new Error(result === null ? "no kernel" : result.failure.message);
         expect(result.code).toContain("shared: [cell],");
         const [kernel = ""] = result.kernels;
@@ -41,17 +41,17 @@ describe("kernels reading shared components", () => {
         expect(result.code).toContain(`{ "kind": "shared", "index": 0, "path": [0] }`);
     });
     test("never write one, read one optional, or read one through a lookup or up", async () => {
-        expect(await failure(`export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [team, value] }) } }, row => { row[team] = 1; });`))
+        expect(await failure(`export const kernel = System.create({ kernel: true, components: { with: [team, value] } }, row => { row[team] = 1; });`))
             .toContain("team is shared: its value is its archetype's, so a kernel reads it and never writes it");
-        expect(await failure(`export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [value] }), optional: [cell] } }, row => { row[value] = row[cell]?.[0] ?? 0; });`))
+        expect(await failure(`export const kernel = System.create({ kernel: true, components: { with: [value], optional: [cell] } }, row => { row[value] = row[cell]?.[0] ?? 0; });`))
             .toContain("cell is shared and optional, which kernels don't read yet");
-        expect(await failure(`export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [other, value] }) }, lookup: { at: { query: Query.create({ with: [team] }) } } }, (row, { lookup }) => { row[value] = lookup.at(row[other])?.[team] ?? 0; });`))
+        expect(await failure(`export const kernel = System.create({ kernel: true, components: { with: [other, value] }, lookup: { at: { with: [team] } } }, (row, { lookup }) => { row[value] = lookup.at(row[other])?.[team] ?? 0; });`))
             .toContain("team is shared, which a kernel reads only of its own rows");
-        expect(await failure(`export const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => { commands.add(row.entity, team, 1); });`))
+        expect(await failure(`export const kernel = System.create({ kernel: true, components: { with: [value] } }, (row, { commands }) => { commands.add(row.entity, team, 1); });`))
             .toContain("team is shared: its value chooses an archetype, so only a system run as written on the world's thread spawns, adds or removes it");
     });
     test("tried, a body leaving the subset for one runs as written", async () => {
-        const result = await transform(`export const tried = System.create({ components: { query: Query.create({ with: [team, value] }) } }, row => { row[team] = 1; });\nexport const moving = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => { commands.add(row.entity, team, 1); });`);
+        const result = await transform(`export const tried = System.create({ components: { with: [team, value] } }, row => { row[team] = 1; });\nexport const moving = System.create({ components: { with: [value] } }, (row, { commands }) => { commands.add(row.entity, team, 1); });`);
         expect(result !== null && "failure" in result ? result.failure.message : result?.kernels ?? []).toEqual([]);
     });
 });

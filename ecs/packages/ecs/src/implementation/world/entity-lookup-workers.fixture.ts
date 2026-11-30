@@ -33,8 +33,8 @@ declare module "@adobe/ecs" {
  */
 const watchKernel = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [follows, kernelSeen] }) },
-    lookup: { found: { query: Query.create({ with: [weight] }), changed: [weight] }, marked: { query: Query.create({ with: [mark] }), changed: [mark] }, eligible: { query: Query.create({ with: [mark], not: [banned] }) } },
+    components: { with: [follows, kernelSeen] },
+    lookup: { found: { with: [weight], changed: [weight] }, marked: { with: [mark], changed: [mark] }, eligible: { with: [mark], not: [banned] } },
 }, (row, { lookup }) => {
     const found = lookup.found(row[follows]);
     const marked = lookup.marked(row[follows]);
@@ -45,8 +45,8 @@ const watchKernel = System.create({
 });
 
 const watchPlain = System.create({
-    components: { query: Query.create({ with: [follows, plainSeen] }) },
-    lookup: { found: { query: Query.create({ with: [weight] }), changed: [weight] }, marked: { query: Query.create({ with: [mark] }), changed: [mark] }, eligible: { query: Query.create({ with: [mark], not: [banned] }) } },
+    components: { with: [follows, plainSeen] },
+    lookup: { found: { with: [weight], changed: [weight] }, marked: { with: [mark], changed: [mark] }, eligible: { with: [mark], not: [banned] } },
 }, (row, { lookup }) => {
     const found = lookup.found(row[follows]);
     const marked = lookup.marked(row[follows]);
@@ -66,7 +66,7 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Writes some weights, marks and unmarks some targets, despawns some and spawns others: a different change each round. */
-const stir = System.create({ components: { query: Query.create({ with: [weight] }) } }, (row, { commands }, input: { readonly round: number }) => {
+const stir = System.create({ components: { with: [weight] } }, (row, { commands }, input: { readonly round: number }) => {
     const w = row[weight];
     if ((w + input.round) % 5 === 0) row[weight] = w + 1000;
     if ((w + input.round) % 11 === 0) commands.add(row.entity, mark, 2);

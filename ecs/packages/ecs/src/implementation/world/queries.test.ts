@@ -13,8 +13,9 @@ const spawn = System.create(({ commands }) => {
     commands.spawn([mass, speed, side, parked], { [side]: "left" })({ [mass]: 1, [speed]: 4 });
 });
 
-const accelerate = System.create({ kernel: true, components: { query: Alias } }, row => { row[mass] = row[mass] + row[speed]; });
-const slow = System.create({ kernel: true, components: { query: Query.and(Queries.Moving, Query.create({ where: { [side]: "right" } })) } }, row => { row[mass] = row[mass] * 10; });
+const accelerate = System.create({ kernel: true, components: { ...Alias } }, row => { row[mass] = row[mass] + row[speed]; });
+const MovingRight = Query.and(Queries.Moving, Query.create({ where: { [side]: "right" } }));
+const slow = System.create({ kernel: true, components: { ...MovingRight } }, row => { row[mass] = row[mass] * 10; });
 
 describe("queries the build follows into another module", () => {
     it("run a kernel over what an imported query matches, through an alias and a namespace", async () => {
@@ -23,7 +24,7 @@ describe("queries the build follows into another module", () => {
         await world.run(accelerate);
         await world.run(slow);
         const masses: number[] = [];
-        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [mass] }) } }, row => { masses.push(row[mass]); }));
+        await world.run(System.create({ readonly: true, components: { with: [mass] } }, row => { masses.push(row[mass]); }));
         expect(masses.sort((a, b) => a - b)).toEqual([1, 3, 10]);
     });
 
@@ -33,8 +34,8 @@ describe("queries the build follows into another module", () => {
         const found: (number | null)[] = [];
         await world.run(System.create({
             readonly: true,
-            components: { query: Query.create({ with: [mass] }), filter: { [side]: value => value === "left" } },
-            lookup: { moving: { query: Queries.Moving } },
+            components: { with: [mass], filter: { [side]: value => value === "left" } },
+            lookup: { moving: { ...Queries.Moving } },
         }, (row, { lookup }) => { found.push(lookup.moving(row.entity)?.[speed] ?? null); }));
         expect(found.sort()).toEqual([2, null]);
     });

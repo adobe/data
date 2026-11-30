@@ -2,7 +2,6 @@
 import type * as Ecs from '../index.js';
 import { gpuDevice } from '../resources/gpu-device.js';
 import { System } from '../system/system.js';
-import { Query } from '../query/query-type.js';
 import { integrate, main, move, position, time, watchTime } from '../system/system.type-test.js';
 import type { World } from './world.js';
 
@@ -43,7 +42,7 @@ const rows: Promise<void> = world.run(integrate);
 const composite: Promise<void> = world.run(main);
 const input: Promise<void> = world.run(move, { distance: 1 });
 const nothing: Promise<void> = world.run(watchTime);
-const valuedRows = System.create({ components: { query: Query.create({ with: [position] }) } }, row => row[position]);
+const valuedRows = System.create({ components: { with: [position] } }, row => row[position]);
 check<Equal<typeof valuedRows, System>>();
 check<Equal<typeof main, System>>();
 check<Equal<typeof watchTime, System>>();
@@ -81,7 +80,7 @@ System.create(() => Promise.resolve(1));
 // @ts-expect-error a body returns no promise
 System.create({ readonly: true }, () => Promise.resolve(1));
 // @ts-expect-error a body returns no promise, a row system's neither
-System.create({ components: { query: Query.create({ with: [position] }) } }, () => Promise.resolve());
+System.create({ components: { with: [position] } }, () => Promise.resolve());
 // @ts-expect-error a body returns no promise, a render system's neither
 System.render({ shader: { accessors: { place: position } } }, () => Promise.resolve());
 const thenable: PromiseLike<number> = Promise.resolve(1);
@@ -92,7 +91,7 @@ System.create((): unknown => Promise.resolve(1));
 // @ts-expect-error or object
 System.create((): object => Promise.resolve(1));
 // @ts-expect-error a row body's neither
-System.create({ components: { query: Query.create({ with: [position] }) } }, (): unknown => Promise.resolve());
+System.create({ components: { with: [position] } }, (): unknown => Promise.resolve());
 // Values of other types are a body's to return.
 System.create(() => ({}));
 System.create((): { readonly then?: never } => ({}));

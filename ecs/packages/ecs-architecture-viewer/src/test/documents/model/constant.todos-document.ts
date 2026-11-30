@@ -42,7 +42,7 @@ export const todosDocument: ArchitectureDocument = {
         "index:features/todos/model/index.by-done.ts#byDone": {
             kind: "index", name: "byDone", parent: "folder:features/todos/model", sorted: true, unique: false, exported: true,
             key: ["component:features/todos/model/component.done.ts#done"], query: { with: ["component:features/todos/model/component.label.ts#label"], not: [] },
-            doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, query: Query.create({ with: [label] }) });",
+            doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, with: [label] });",
             file: "features/todos/model/index.by-done.ts", line: 6,
         },
         "archetype:features/todos/model/archetype.todo.ts#Todo": {

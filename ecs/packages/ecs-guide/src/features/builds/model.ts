@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System } from "@adobe/ecs";
+import { type Entity, System } from "@adobe/ecs";
 import type { Diagnostic } from "../../compile/diagnostic.js";
 import type { RunMessage } from "../../run/protocol.js";
 import { chapter, shown } from "../chapters/data.js";
@@ -10,7 +10,7 @@ import { appended, Build, buildProblems, consoleSeen, described, linesOf, logged
 
 /** Gives each chapter with examples what its builds leave: nothing checked, compiled or run yet. */
 export const addBuilds = System.create({
-    components: { query: Query.create({ with: [chapter, revision], not: [run] }) },
+    components: { with: [chapter, revision], not: [run] },
 }, (row, { commands }) => {
     commands.add(row.entity, Build, { [typeProblems]: [], [buildProblems]: [], [run]: 0, [page]: null, [runState]: "waiting", [logged]: nothingLogged, [tab]: "console", [tabPicked]: false, [consoleSeen]: 0, [described]: nothingDescribed, [systemOpened]: null });
 });
@@ -20,7 +20,7 @@ export const addBuilds = System.create({
  * and its program's effects happen once per revision.
  */
 export const forgetHiddenRun = System.create({
-    components: { query: Query.create({ with: [run, page, logged, consoleSeen], not: [shown] }) },
+    components: { with: [run, page, logged, consoleSeen], not: [shown] },
 }, row => {
     if (row[page] === null && row[run] === 0) return;
     row[run] = 0;
@@ -31,7 +31,7 @@ export const forgetHiddenRun = System.create({
 
 /** A chapter whose files were revised compiles again. */
 export const compileRevised = System.create({
-    components: { query: Query.create({ with: [revision, sources, runState] }), changed: [revision] },
+    components: { with: [revision, sources, runState], changed: [revision] },
     after: [reviseShown],
 }, row => {
     if (row[revision] > 0 && row[sources].length > 0) row[runState] = "compiling";
@@ -43,7 +43,7 @@ type Result = { readonly chapter: Entity; readonly revision: number; readonly di
 /** The compiler's worker failed as the chapter's latest revision compiled, and starts again. */
 export const receiveRetrying = System.create({
     target: "chapter",
-    components: { query: Query.create({ with: [revision, runState] }) },
+    components: { with: [revision, runState] },
 }, (row, _context, input: { readonly chapter: Entity; readonly revision: number }) => {
     if (input.revision === row[revision] && (row[runState] === "waiting" || row[runState] === "compiling")) row[runState] = "retrying";
 });
@@ -51,7 +51,7 @@ export const receiveRetrying = System.create({
 /** Takes TypeScript's diagnostics of the chapter's latest revision. */
 export const receiveChecked = System.create({
     target: "chapter",
-    components: { query: Query.create({ with: [revision, typeProblems] }) },
+    components: { with: [revision, typeProblems] },
 }, (row, _context, input: Result) => {
     if (input.revision === row[revision]) row[typeProblems] = input.diagnostics;
 });
@@ -63,7 +63,7 @@ export const receiveChecked = System.create({
  */
 export const receiveCompiled = System.create({
     target: "chapter",
-    components: { query: Query.create({ with: [revision, buildProblems, run, page, runState, logged, consoleSeen, described] }) },
+    components: { with: [revision, buildProblems, run, page, runState, logged, consoleSeen, described] },
 }, (row, _context, input: Result & { readonly run: number; readonly page: string | null; readonly systems: readonly FileSystems[]; readonly compiled: boolean; readonly failed: boolean }) => {
     if (input.revision !== row[revision]) return;
     const last = row[described];
@@ -82,7 +82,7 @@ export const receiveCompiled = System.create({
  * as an animation does.
  */
 export const receiveRun = System.create({
-    components: { query: Query.create({ with: [run, runState, logged, tab, tabPicked, consoleSeen] }) },
+    components: { with: [run, runState, logged, tab, tabPicked, consoleSeen] },
 }, (row, _context, input: { readonly message: RunMessage }) => {
     const { message } = input;
     if (message.run !== row[run]) return;
@@ -107,7 +107,7 @@ export const receiveRun = System.create({
 
 /** Opens a system of the shown chapter in the Compiled tab, from its mark in the editor. */
 export const openSystem = System.create({
-    components: { query: Query.create({ with: [shown, tab, tabPicked, systemOpened] }) },
+    components: { with: [shown, tab, tabPicked, systemOpened] },
 }, (row, _context, input: { readonly file: string; readonly start: number }) => {
     row[tab] = "compiled";
     row[tabPicked] = true;
@@ -116,7 +116,7 @@ export const openSystem = System.create({
 
 /** Shows the tab of the shown chapter's run window the reader picked; the Console shown, its lines are seen. */
 export const selectTab = System.create({
-    components: { query: Query.create({ with: [shown, tab, tabPicked, logged, consoleSeen] }) },
+    components: { with: [shown, tab, tabPicked, logged, consoleSeen] },
 }, (row, _context, input: { readonly tab: Tab }) => {
     row[tab] = input.tab;
     row[tabPicked] = true;

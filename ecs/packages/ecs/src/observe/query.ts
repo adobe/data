@@ -6,7 +6,7 @@ import { numberOf } from './world-state.js';
 export type { Page };
 
 /** The components every entity query `Q` matches has: its `with` and those its `where` names. */
-export type RequiredBy<Q> = Q extends RowQuery<infer _D> ? Q["with"][number] | keyof Q["where"] : never;
+export type RequiredBy<Q> = Q extends RowQuery ? Q["with"][number] | (keyof Q["where"] & Component.Key) : never;
 
 /**
  * How `select` gives the entities query `Q` matches: sorted by `order`, `true` for ascending, naming only components

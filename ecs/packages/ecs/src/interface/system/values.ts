@@ -21,8 +21,8 @@ export type Values<Read, Write, Keys extends PropertyKey, Types> =
 /** An index declaration's key. */
 export type KeyOf<D> = D extends { readonly key: infer K extends readonly Component.Key[] } ? K : readonly Component.Key[];
 
-/** The components every entity an index holds has: its key parts and what its query requires. */
-export type HeldBy<D> = KeyOf<D>[number] | (D extends { readonly query: infer Q } ? RequiredBy<Q> : never);
+/** The components every entity an index holds has: its key parts and what its `with` requires. */
+export type HeldBy<D> = KeyOf<D>[number] | RequiredBy<D>;
 
 /** The key's values, in key order. */
 type KeyValues<K extends readonly Component.Key[]> = { readonly [I in keyof K]: Component<K[I] & Component.Key> };
@@ -61,11 +61,11 @@ type IndexLookup<D> =
             ? (...key: Prefix<KeyValues<KeyOf<D>>>) => Rows<IndexRow<D>>
             : (...key: KeyValues<KeyOf<D>>) => Rows<IndexRow<D>>;
 
-/** The components a lookup by entity requires: those its query does. */
-type LookupRequired<L> = RequiredBy<Property<L, "query">>;
+/** The components a lookup by entity requires: those in its `with` and those its `where` names. */
+type LookupRequired<L> = RequiredBy<L>;
 
 /**
- * The row a lookup by entity gives: the values of what its query requires, read-only, and with `changed` declared, whether a
+ * The row a lookup by entity gives: the values of what it requires, read-only, and with `changed` declared, whether a
  * component it names may have changed in the entity since its system last ran: conservative, as `changed` filters are,
  * and true on a system's first run and in sync systems. With `changed`, valid until the lookup is called again.
  */

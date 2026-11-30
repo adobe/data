@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { clock, Mat4x4, Query, System, type Vec3 } from '@adobe/ecs';
+import { clock, Mat4x4, System, type Vec3 } from '@adobe/ecs';
 import { Frame, Target, View } from '@adobe/ecs-gpu';
 import { camera } from '../internal/component.camera.js';
 
 /** Aims each view's camera, its projection fitting the view's shape on its surface. */
 export const aim: System = System.create({
-    components: { query: Query.create({ with: [camera, View.target, View.viewport, View.projection] }) },
-    lookup: { targets: { query: Query.create({ with: [Target.size] }) } },
+    components: { with: [camera, View.target, View.viewport, View.projection] },
+    lookup: { targets: { with: [Target.size] } },
     before: [Frame.update],
 }, (row, { resources, lookup }) => {
     const [width, height] = lookup.targets(row[View.target])?.[Target.size] ?? [1, 1];

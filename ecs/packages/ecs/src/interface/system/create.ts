@@ -22,17 +22,20 @@ import type { SharedOnly } from './shared-only.js';
 import type { Known } from './known.js';
 import type { ComponentAccess, SystemLookup } from './access.js';
 import type { TablesDeclaration } from './tables.js';
-import type { RequiredBy, WhereKeysOf } from '../query/required.js';
+import type { QueryChecks, RequiredBy, WhereKeysOf } from '../query/required.js';
 import { accessOf, commandListsOf, compact, componentLists, lookupsLists, resourceUses, upReads, whereReadsOf } from './resolve.js';
 
 type Lookups<D> = Property<D, "lookup">;
 
-/** A lookup's `changed` names what it requires: what a lookup by entity's query requires, an index lookup's what its index holds. */
+/**
+ * A lookup's `changed` names what it requires: what a lookup by entity requires, an index lookup's what its index
+ * holds. A lookup by entity's `where` gives only shared components whole values.
+ */
 type LookupChanges<D> = {
     readonly lookup?: {
         readonly [N in keyof Lookups<D>]?: Lookups<D>[N] extends { readonly index: Index<infer I> }
             ? { readonly changed?: readonly HeldBy<I>[] | true }
-            : { readonly changed?: readonly RequiredBy<Property<Lookups<D>[N], "query">>[] } & Known<Lookups<D>[N], SystemLookup>
+            : { readonly changed?: readonly RequiredBy<Lookups<D>[N]>[] } & Known<Lookups<D>[N], SystemLookup> & QueryChecks<Lookups<D>[N], "archetype">
     };
 };
 
@@ -76,16 +79,16 @@ type Targeted = {
 
 
 /**
- * `filter` names only shared components; it and the query's `where` keep rows unordered across archetypes, so they're
- * without `up`, `order` and a target.
+ * `where` gives only shared components whole values and `filter` names only shared components; they keep rows unordered
+ * across archetypes, so they're without `up`, `order` and a target.
  */
-type Filter<D> = { readonly components?: Known<Property<D, "components">, ComponentAccess> }
+type Filter<D> = { readonly components?: Known<Property<D, "components">, ComponentAccess> & QueryChecks<Property<D, "components">, "archetype"> }
     & (D extends { readonly components: { readonly filter: infer W } } ? { readonly components?: { readonly filter?: SharedOnly<W> } } : {})
     & (D extends { readonly up: object } | { readonly order: object } | { readonly target: string }
         ? (D extends { readonly components: { readonly filter: object } }
             ? { readonly components?: { readonly filter?: { readonly "error: filter can't be used with up, order or a target, which run rows across archetypes": true } } } : {})
-        & ([WhereKeysOf<Property<Property<D, "components">, "query">>] extends [never] ? {}
-            : { readonly components?: { readonly query?: { readonly "error: a query's where can't be used with up, order or a target, which run rows across archetypes": true } } })
+        & ([WhereKeysOf<Property<D, "components">>] extends [never] ? {}
+            : { readonly components?: { readonly where?: { readonly "error: where can't be used with up, order or a target, which run rows across archetypes": true } } })
         : {});
 
 /**
@@ -112,7 +115,7 @@ type Validate<D extends Declaration> =
         ? { readonly kernel?: boolean | { readonly "error: a GPU kernel can't have optional components yet": true } } : {})
     & (D extends { readonly readonly: true } ? Readonly : {})
     // Tables are copies a readonly system without components reads.
-    & (D extends { readonly tables: object } ? { readonly tables?: Known<Property<D, "tables">, TablesDeclaration> } : {})
+    & (D extends { readonly tables: object } ? { readonly tables?: Known<Property<D, "tables">, TablesDeclaration> & QueryChecks<Property<D, "tables">, "archetype"> } : {})
     & (D extends { readonly tables: object }
         ? (D extends { readonly readonly: true } ? {} : { readonly tables?: { readonly "error: tables are read by a readonly system": true } })
         & (Property<D, "components"> extends undefined ? {} : { readonly tables?: { readonly "error: a system reading tables has no components": true } })

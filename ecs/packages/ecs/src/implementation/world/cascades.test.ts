@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { Component } from "../../interface/component/component.js";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { read } from "./reads.test-helper.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -77,7 +76,7 @@ describe("within", () => {
 
     it("is rejected in a cycle, and a reference is written only through commands", () => {
         // @ts-expect-error a reference changes only through commands
-        expect(() => System.create({ components: { query: Query.create({ with: [owned] }) } }, row => { row[owned] = Entity.none; })).toThrow("a reference, which changes only through commands");
+        expect(() => System.create({ components: { with: [owned] } }, row => { row[owned] = Entity.none; })).toThrow("a reference, which changes only through commands");
         // The component closing a cycle of within declarations is rejected when it's registered.
         registerComponent(left, { type: { const: true }, within: right });
         expect(() => registerComponent(right, { type: { const: true }, within: left })).toThrow(`Cannot register component "cascadesTest/right": components are within each other in a cycle: cascadesTest/left, cascadesTest/right.`);

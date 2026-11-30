@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { chapterNumber, inOrder, part, prose, shown, slug, title } from "./data.js";
 import type { GuideNav, NavChapter } from "./elements/guide-nav.js";
 import type { GuideProse } from "./elements/guide-prose.js";
@@ -33,7 +33,7 @@ export const bindChapters = System.create({
 /** Shows the shown chapter: selected in the navigation, its prose, and its title in the page's. */
 export const bindShown = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, slug, chapterNumber, title, prose] }), changed: [shown] },
+    components: { with: [shown, slug, chapterNumber, title, prose], changed: [shown] },
     resources: { is: [nav, proseElement] },
 }, (row, { resources }) => {
     resources[nav].selected = row[slug];

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "../../index.js";
+import { System } from "../../index.js";
 
 // A module the identity example evaluates twice, as a dev server does after an edit.
 export const score = Symbol("reevaluation/score");
@@ -11,6 +11,6 @@ declare module "@adobe/ecs" {
 }
 
 
-export const bump = System.create({ components: { query: Query.create({ with: [score] }) } }, row => {
+export const bump = System.create({ components: { with: [score] } }, row => {
     row[score] += 1;
 });

@@ -345,46 +345,46 @@ describe("kernels by default", () => {
         return "failure" in result ? result.failure.message : result.code.includes("attachKernel$(");
     };
     test("compiles a system with components whose body is in the subset, unflagged", async () => {
-        expect(await attached(`const kernel = System.create({ components: { query: Query.create({ with: [mass, score] }) } }, row => { row[score] = row[mass] * 2; });`)).toBe(true);
+        expect(await attached(`const kernel = System.create({ components: { with: [mass, score] } }, row => { row[score] = row[mass] * 2; });`)).toBe(true);
     });
     test("runs as written, without failing, a body that leaves the subset or a declaration a kernel can't have", async () => {
-        expect(await attached(`const log = []; const kernel = System.create({ components: { query: Query.create({ with: [mass] }) } }, row => { log.push(row[mass]); });`)).toBe(false);
-        expect(await attached(`const kernel = System.create({ components: { query: Query.create({ with: [mass] }) } }, (row, { resources }) => { resources[delta] = row[mass]; });`)).toBe(false);
-        expect(await attached(`const kernel = System.create({ readonly: true, components: { query: Query.create({ with: [mass] }) } }, row => { void row[mass]; });`)).toBe(false);
-        expect(await attached(`const kernel = System.create({ target: "entity", components: { query: Query.create({ with: [score] }) } }, row => { row[score] = 1; });`)).toBe(false);
-        expect(await attached(`const make = () => System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = 1; });`)).toBe(false);
+        expect(await attached(`const log = []; const kernel = System.create({ components: { with: [mass] } }, row => { log.push(row[mass]); });`)).toBe(false);
+        expect(await attached(`const kernel = System.create({ components: { with: [mass] } }, (row, { resources }) => { resources[delta] = row[mass]; });`)).toBe(false);
+        expect(await attached(`const kernel = System.create({ readonly: true, components: { with: [mass] } }, row => { void row[mass]; });`)).toBe(false);
+        expect(await attached(`const kernel = System.create({ target: "entity", components: { with: [score] } }, row => { row[score] = 1; });`)).toBe(false);
+        expect(await attached(`const make = () => System.create({ components: { with: [score] } }, row => { row[score] = 1; });`)).toBe(false);
     });
     test("runs as written a body reading data of a module object or array, which may change, and compiles one reading constants and functions", async () => {
-        expect(await attached(`export const scene = { subject: 0 }; const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = scene.subject; });`)).toBe(false);
-        expect(await attached(`const values = [1, 2]; const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = values[0]; });`)).toBe(false);
-        expect(await attached(`const make = () => ({ speed: 2 }); export const settings = make(); const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = settings.speed; });`)).toBe(false);
-        expect(await attached(`const pair = (a, b) => [a, b]; export const range = pair(1, 2); const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = range[1]; });`)).toBe(false);
-        expect(await attached(`const wide = true; export const shape = wide ? { size: 2 } : { size: 1 }; const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = shape.size; });`)).toBe(false);
-        expect(await attached(`const make = () => 3; const three = make(); const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = three; });`)).toBe(true);
-        expect(await attached(`const half = 0.5; const twice = x => x * 2; const kernel = System.create({ components: { query: Query.create({ with: [mass, score] }) } }, row => { row[score] = twice(row[mass]) * half; });`)).toBe(true);
-        expect(await failure(`export const scene = { subject: 0 }; const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => { row[score] = scene.subject; });`)).toBe("compiled");
+        expect(await attached(`export const scene = { subject: 0 }; const kernel = System.create({ components: { with: [score] } }, row => { row[score] = scene.subject; });`)).toBe(false);
+        expect(await attached(`const values = [1, 2]; const kernel = System.create({ components: { with: [score] } }, row => { row[score] = values[0]; });`)).toBe(false);
+        expect(await attached(`const make = () => ({ speed: 2 }); export const settings = make(); const kernel = System.create({ components: { with: [score] } }, row => { row[score] = settings.speed; });`)).toBe(false);
+        expect(await attached(`const pair = (a, b) => [a, b]; export const range = pair(1, 2); const kernel = System.create({ components: { with: [score] } }, row => { row[score] = range[1]; });`)).toBe(false);
+        expect(await attached(`const wide = true; export const shape = wide ? { size: 2 } : { size: 1 }; const kernel = System.create({ components: { with: [score] } }, row => { row[score] = shape.size; });`)).toBe(false);
+        expect(await attached(`const make = () => 3; const three = make(); const kernel = System.create({ components: { with: [score] } }, row => { row[score] = three; });`)).toBe(true);
+        expect(await attached(`const half = 0.5; const twice = x => x * 2; const kernel = System.create({ components: { with: [mass, score] } }, row => { row[score] = twice(row[mass]) * half; });`)).toBe(true);
+        expect(await failure(`export const scene = { subject: 0 }; const kernel = System.create({ kernel: true, components: { with: [score] } }, row => { row[score] = scene.subject; });`)).toBe("compiled");
     });
     test("tries none unflagged when automatic compilation is off, as the suites of bodies as written turn it", async () => {
-        expect(await attached(`const kernel = System.create({ components: { query: Query.create({ with: [mass, score] }) } }, row => { row[score] = row[mass] * 2; });`, false)).toBe(false);
-        expect(await attached(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, row => { row[score] = row[mass] * 2; });`, false)).toBe(true);
+        expect(await attached(`const kernel = System.create({ components: { with: [mass, score] } }, row => { row[score] = row[mass] * 2; });`, false)).toBe(false);
+        expect(await attached(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, row => { row[score] = row[mass] * 2; });`, false)).toBe(true);
     });
     test("never compiles a system without components or with kernel: false", async () => {
         expect(await attached(`const kernel = System.create({ resources: {} }, ({ resources }) => { void resources[delta]; });`)).toBe(false);
-        expect(await attached(`const kernel = System.create({ kernel: false, components: { query: Query.create({ with: [mass, score] }) } }, row => { row[score] = row[mass]; });`)).toBe(false);
+        expect(await attached(`const kernel = System.create({ kernel: false, components: { with: [mass, score] } }, row => { row[score] = row[mass]; });`)).toBe(false);
     });
     test("compiles a system with optional components, testing their presence once per call, and fails a GPU kernel with them", async () => {
-        expect(await attached(`const kernel = System.create({ components: { query: Query.create({ with: [score] }), optional: [mass] } }, row => { const found = row[mass]; if (found !== undefined) row[score] = found; });`)).toBe(true);
-        expect(await attached(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }), optional: [mass] } }, row => { if (row[mass] !== undefined) row[mass] = row[score]; });`)).toBe(true);
-        expect(await failure(`const kernel = System.create({ kernel: "gpu", components: { query: Query.create({ with: [score] }), optional: [mass] } }, row => { row[score] = 1; });`))
+        expect(await attached(`const kernel = System.create({ components: { with: [score], optional: [mass] } }, row => { const found = row[mass]; if (found !== undefined) row[score] = found; });`)).toBe(true);
+        expect(await attached(`const kernel = System.create({ kernel: true, components: { with: [score], optional: [mass] } }, row => { if (row[mass] !== undefined) row[mass] = row[score]; });`)).toBe(true);
+        expect(await failure(`const kernel = System.create({ kernel: "gpu", components: { with: [score], optional: [mass] } }, row => { row[score] = 1; });`))
             .toBe("a GPU kernel can't have optional components: WGSL has no undefined to read where an archetype lacks one, and a GPU kernel can't fail its system for one row; list them in with, or use kernel: true to run it on the CPU");
-        expect(await failure(`const kernel = System.create({ components: { query: Query.create({ with: [score] }) } }, row => { row[score] = row[mass]; });`))
-            .toBe("mass isn't in components query or optional, so the system doesn't require it: add it there to use it");
+        expect(await failure(`const kernel = System.create({ components: { with: [score] } }, row => { row[score] = row[mass]; });`))
+            .toBe("mass isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
     });
     test("fails, saying why, a system with kernel: true that can't compile", async () => {
         expect(await attached(`const kernel = System.create({ kernel: true }, ({ resources }) => { void resources[delta]; });`))
             .toBe("a system without components runs once, so there's nothing to compile");
-        expect(await attached(`const log = []; const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }) } }, row => { log.push(row[mass]); });`)).not.toBe(true);
-        expect(await attached(`const make = () => System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => { row[score] = 1; });`))
+        expect(await attached(`const log = []; const kernel = System.create({ kernel: true, components: { with: [mass] } }, row => { log.push(row[mass]); });`)).not.toBe(true);
+        expect(await attached(`const make = () => System.create({ kernel: true, components: { with: [score] } }, row => { row[score] = 1; });`))
             .toBe("kernel systems must be declared at module scope");
     });
 });
@@ -393,7 +393,7 @@ describe("particles", () => {
     test("gravity and integrate", async () => {
         const gravity = await compile(`const kernel = System.create({
             kernel: true,
-            components: { query: Query.create({ with: [velocity] }) },
+            components: { with: [velocity] },
         }, (row, { resources }) => {
             const [x, y, z] = row[velocity];
             row[velocity] = [x, y - 9.8 * resources[delta], z];
@@ -406,7 +406,7 @@ describe("particles", () => {
 
         const integrate = await compile(`const kernel = System.create({
             kernel: true,
-            components: { query: Query.create({ with: [velocity, position] }) }, after: [{}],
+            components: { with: [velocity, position] }, after: [{}],
         }, (row, { resources }) => {
             const [px, py, pz] = row[position];
             const [vx, vy, vz] = row[velocity];
@@ -424,7 +424,7 @@ describe("particles", () => {
 
 describe("layout", () => {
     test("interleaved components are read and written at row * stride + offset, leaving padding untouched", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [alive, velocity] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [alive, velocity] } }, (row) => {
             const [x, y, z] = row[velocity];
             row[velocity] = [z, row[alive] === true ? y * 10 : y, x];
         });`);
@@ -437,7 +437,7 @@ describe("layout", () => {
     });
 
     test("stamps set the changed row and its chunk; each changed column is followed by its chunk column", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => {
             if (row[mass] > 0) row[score] = 1;
         });`);
         const rows = 2 * 2 ** chunkShift + 5;
@@ -451,12 +451,12 @@ describe("layout", () => {
     });
 
     test("an unconditional stamp stamps the call's chunks once; a stamp after return stays per row", async () => {
-        const always = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => {
+        const always = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => {
             row[score] = row[mass];
         });`);
         expect(String(always.create)).not.toContain(">> 10] = tick");
         expect(run(always, 3200, {}, { range: [1000, 2100] }).chunks("score")).toEqual([tick, tick, tick, 0]);
-        const after = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => {
+        const after = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => {
             if (row[mass] > 0) return;
             row[score] = 1;
         });`);
@@ -466,7 +466,7 @@ describe("layout", () => {
     });
 
     test("indices stay in step when return skips the rest of a row", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [velocity] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [velocity] } }, (row) => {
             const [x, y, z] = row[velocity];
             if (x > 1 && x < 5) return;
             row[velocity] = [z, y, x];
@@ -481,7 +481,7 @@ describe("reductions", () => {
     const reducing = (body: string, read = "[position, mass]") => `const total = "total";
 const low = "low";
 const bits = "bits";
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: ${read} }) } }, (row, { reduce, resources }) => { ${body} });`;
+const kernel = System.create({ kernel: true, components: { with: ${read} } }, (row, { reduce, resources }) => { ${body} });`;
     const fields = { position: vec3([1, -4, 2], [5, 0, -1], [3, 9, 6]), mass: { "[]": [2, 3, 12] } };
 
     test("fold each contribution into its resource, leaf by leaf, from the partial", async () => {
@@ -515,7 +515,7 @@ const kernel = System.create({ kernel: true, components: { query: Query.create({
 
 describe("let locals of component values", () => {
     test("written back whole after a tuple assignment have the tuple's shape", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [alive, position] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [alive, position] } }, (row) => {
             let v = row[position];
             if (row[alive]) v = [7, 8, 9];
             row[position] = v;
@@ -528,7 +528,7 @@ describe("let locals of component values", () => {
 
 describe("binding identity", () => {
     test("a local shadowing a component key is not that component", async () => {
-        expect(await failure(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, (row) => {
+        expect(await failure(`const kernel = System.create({ kernel: true, components: { with: [velocity, position] } }, (row) => {
             const velocity = 1;
             row[position] = row[velocity];
         });`)).toBe("a kernel's body indexes its row and context by key directly, or destructures them by key, so the build sees what it reads and writes; it can't pass them on, alias or spread them");
@@ -536,14 +536,14 @@ describe("binding identity", () => {
 
     test("another binding with the same key string is not the declared component", async () => {
         expect(await failure(`const speed = "velocity";
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, (row) => {
+        const kernel = System.create({ kernel: true, components: { with: [velocity, position] } }, (row) => {
             row[position] = row[speed];
-        });`)).toBe("speed isn't in components query or optional, so the system doesn't require it: add it there to use it");
+        });`)).toBe("speed isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
     });
 
     test("a helper parameter shadows a module binding only inside the helper", async () => {
         const kernel = await compile(`const twice = (velocity) => velocity * 2;
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, (row) => {
+        const kernel = System.create({ kernel: true, components: { with: [velocity, position] } }, (row) => {
             row[position] = twice(row[velocity]) + row[velocity];
         });`);
         expect(run(kernel, 1, { velocity: { "[]": [3] } }).field("position")).toEqual([9]);
@@ -552,7 +552,7 @@ describe("binding identity", () => {
 
 describe("value semantics", () => {
     test("tuple locals are copies, and snapshots read before later writes", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position, score] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [position, score] } }, (row) => {
             const before = row[position];
             let v = [before[0], before[1]];
             const w = v;
@@ -566,7 +566,7 @@ describe("value semantics", () => {
     });
 
     test("whole-value writes evaluate every leaf before storing", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position, score] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [position, score] } }, (row) => {
             row[position] = [row[position][1], row[position][0]];
             let a = 1;
             let b = 2;
@@ -579,7 +579,7 @@ describe("value semantics", () => {
     });
 
     test("struct values and conditional tuples", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, position] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, position] } }, (row) => {
             const p = row[mass] > 1 ? { x: 1, y: [2, 3] } : { x: 4, y: [5, 6] };
             row[position] = p;
         });`);
@@ -597,7 +597,7 @@ describe("helpers", () => {
             return [x * k, y * k];
         };
         const length = ([x, y]) => Math.sqrt(x * x + y * y);
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position, score] }) } }, (row) => {
+        const kernel = System.create({ kernel: true, components: { with: [position, score] } }, (row) => {
             const k = 100;
             const x = 1;
             row[position] = scale(row[position], 0.5);
@@ -610,14 +610,14 @@ describe("helpers", () => {
 
     test("recursive helpers are rejected", async () => {
         expect(await failure(`const f = (x) => f(x);
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = f(1); });`))
+        const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = f(1); });`))
             .toBe("f is recursive");
     });
 });
 
 describe("control flow", () => {
     test("return ends the row, also from inside a loop", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => {
             if (row[mass] < 0) return;
             let total = 0;
             for (let i = 0; i < 10; i++) {
@@ -632,7 +632,7 @@ describe("control flow", () => {
 
     test("a loop test that inlines a helper is re-evaluated each iteration", async () => {
         const kernel = await compile(`const below = (a, b) => { const limit = b * 2; return a < limit; };
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => {
+        const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => {
             let n = 0;
             while (below(n, row[mass])) { n++; }
             let m = 0;
@@ -646,7 +646,7 @@ describe("control flow", () => {
 describe("context", () => {
     test("lookups map components to their read index, with null guards", async () => {
         const kernel = await compile(`const half = (value) => { const h = value / 2; return h; };
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [target, position, score] }) }, lookup: { targets: { query: Query.create({ with: [mass, position] }) } } }, (row, { lookup: { targets } }) => {
+        const kernel = System.create({ kernel: true, components: { with: [target, position, score] }, lookup: { targets: { with: [mass, position] } } }, (row, { lookup: { targets } }) => {
             const other = targets(row[target]);
             if (other !== null) { row[position] = other[position] - other[mass]; }
             row[score] = (other !== null && half(other[position])) || -1;
@@ -659,7 +659,7 @@ describe("context", () => {
     });
 
     test("optional lookup access, destructured context groups and input", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [target, score] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } } }, (row, { resources: { [delta]: d }, lookup: { targets } }, input) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [target, score] }, lookup: { targets: { with: [mass] } } }, (row, { resources: { [delta]: d }, lookup: { targets } }, input) => {
             row[score] = (targets(row[target])?.[mass] ?? 0) + d + input;
         });`);
         const found = (entity: number) => entity === 1 ? [3] : null;
@@ -667,7 +667,7 @@ describe("context", () => {
     });
 
     test("context groups reached through the context parameter", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [target, score] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } } }, (row, context, input) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [target, score] }, lookup: { targets: { with: [mass] } } }, (row, context, input) => {
             const { resources } = context;
             row[score] = (context.lookup.targets(row[target])?.[mass] ?? 0) + resources[delta] + input;
         });`);
@@ -676,7 +676,7 @@ describe("context", () => {
     });
 
     test("boolean columns read as booleans", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [alive, score] }) } }, (row) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [alive, score] } }, (row) => {
             row[score] = row[alive] === true ? 1 : 2;
         });`);
         expect(run(kernel, 2, { alive: { "[]": [1, 0] } }, { booleans: ["alive"] }).field("score")).toEqual([1, 2]);
@@ -684,7 +684,7 @@ describe("context", () => {
     });
 
     test("boolean reads convert only where observable, including through locals", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [alive, mass, score] }) } }, (row, { commands }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [alive, mass, score] } }, (row, { commands }) => {
             const flag = row[alive];
             const copy = flag;
             row[score] = (copy === true ? 10 : 20) + row[mass] * 2 + (flag ? 1 : 0);
@@ -703,7 +703,7 @@ describe("context", () => {
     });
 
     test("a spawn nested in an add's value is issued before the add begins", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }) } }, (row, { commands }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass] } }, (row, { commands }) => {
             commands.add(row.entity, [target, score], { [target]: commands.spawn([mass])({ [mass]: row[mass] }), [score]: 1 });
             commands.despawn(row.entity);
         });`);
@@ -717,7 +717,7 @@ describe("context", () => {
     });
 
     test("commands name components through keys", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row, context) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [position] } }, (row, context) => {
             const { commands } = context;
             const spawned = commands.spawn([position, alive])({ [position]: [row[position][0], 1] });
             commands.add(spawned, score, row.entity);
@@ -742,7 +742,7 @@ describe("context", () => {
         const kernel = await compile(`function archetype$(list) { return list; }
         const unit = archetype$([position, alive, score]);
         const pair = [mass, score];
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row, { commands }) => {
+        const kernel = System.create({ kernel: true, components: { with: [position] } }, (row, { commands }) => {
             const spawned = commands.spawn(unit)({ [score]: 2, [position]: [row[position][0], 1] });
             commands.add(spawned, pair, { [mass]: 3 });
             commands.remove(row.entity, unit);
@@ -759,7 +759,7 @@ describe("context", () => {
     test("kernel declarations list components through module constants", async () => {
         const kernel = await compile(`
         const moving = [position, velocity];
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score, ...moving] }) } }, row => {
+        const kernel = System.create({ kernel: true, components: { with: [score, ...moving] } }, row => {
             row[score] = row[position] + row[velocity];
         });`);
         expect(run(kernel, 2, { position: { "[]": [1, 2] }, velocity: { "[]": [10, 20] } }).field("score")).toEqual([11, 22]);
@@ -774,7 +774,7 @@ describe("context", () => {
         ["an add with too many arguments", "commands.add(row.entity, mass, 1, 2);", "an add is commands.add(entity, component, value) or commands.add(entity, components, values)"],
         ["a remove with rest components", "commands.remove(row.entity, mass, score);", "a remove is commands.remove(entity, component) or commands.remove(entity, components)"],
     ])("fail the build for %s", async (_, body, message) => {
-        expect(await failure(`const pair = [mass, score];\nconst kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }) } }, (row, { commands }) => { const m = row[mass]; ${body} });`)).toBe(message);
+        expect(await failure(`const pair = [mass, score];\nconst kernel = System.create({ kernel: true, components: { with: [mass] } }, (row, { commands }) => { const m = row[mass]; ${body} });`)).toBe(message);
     });
 });
 
@@ -794,7 +794,7 @@ declare module '@adobe/ecs' {
     /** The issue's kernel, which calls `dress` of a module of its own. */
     const kernelSource = `import { color, size } from "./keys.js";
 import { dress } from "./dress.js";
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [size, color] }) } }, (row, { commands }) => {
+const kernel = System.create({ kernel: true, components: { with: [size, color] } }, (row, { commands }) => {
     dress(commands, row.entity, row[color]);
 });`;
     /**
@@ -866,13 +866,13 @@ export const dress = (commands, entity: number, c: number) => { commands.add(ent
         ["a keyed value for a component the list doesn't name", "const values = { [score]: 1 }; commands.add(row.entity, [mass], values);", "score isn't one of the command's components"],
         ["a keyed struct used as a number", "row[mass] = { [mass]: 1 };", "expected a number or boolean, not a struct keyed by components"],
     ])("fail the build for %s", async (_, body, message) => {
-        expect(await failure(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }), write: [mass] } }, (row, { commands }) => { ${body} });`)).toBe(message);
+        expect(await failure(`const kernel = System.create({ kernel: true, components: { with: [mass], write: [mass] } }, (row, { commands }) => { ${body} });`)).toBe(message);
     });
 });
 
 describe("program", () => {
     test("input and resource paths are scalars in the program", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { resources: { [delta]: d } }, input) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { resources: { [delta]: d } }, input) => {
             const [, y] = d;
             row[score] = y * input.scale + Math.max(input.scale, Math.PI) + (input.flag ? 1 : 0);
         });`);
@@ -883,14 +883,14 @@ describe("program", () => {
     });
 
     test("runtime indexing into a resource reads its element, which WASM addresses in a typed array", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row, { resources: { [delta]: d } }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row, { resources: { [delta]: d } }) => {
             row[score] = d[row[mass]];
         });`);
         expect(run(kernel, 3, { mass: { "[]": [1, 0, 7] } }, { resources: [[5, 6]] }).field("score")).toEqual([6, 5, NaN]);
     });
 
     test("an element assigned at a runtime index is written in place, the resource listed as written", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row, { resources }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row, { resources }) => {
             resources[delta][row[mass]] = row[score] * 2;
         });`);
         const cells = new Float64Array(3);
@@ -902,7 +902,7 @@ describe("program", () => {
 
 describe("elements held across writes", () => {
     test("a const holds an element read at a literal index of a resource the body writes, in JS and the program", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { resources }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { resources }) => {
             const before = resources[delta][0];
             resources[delta][0] = before + 1;
             row[score] = before;
@@ -927,7 +927,7 @@ describe("elements held across writes", () => {
     });
 
     test("an element read at a literal index of a resource the body only reads is aliased, as before", async () => {
-        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row, { resources }) => {
+        const kernel = await compile(`const kernel = System.create({ kernel: true, components: { with: [score] } }, (row, { resources }) => {
             const first = resources[delta][0];
             row[score] = first;
         });`);
@@ -940,15 +940,15 @@ describe("composites", () => {
     test("one argument to System.create that isn't a body is a composite, never a kernel", async () => {
         const result = await transform(`const a = System.create({}, () => {});
 const listed = System.create([a]);
-const declared = System.create({ kernel: true, systems: [a], components: { query: Query.create({ with: [score] }) } });`);
+const declared = System.create({ kernel: true, systems: [a], components: { with: [score] } });`);
         expect(result !== null && "failure" in result ? result.failure.message : result?.kernels ?? []).toEqual([]);
     });
 });
 
 describe("lookups in the program", () => {
     const targets = (entity: number) => entity === 1 ? [3, [10, 20, 30]] : entity === 2 ? [4, [40, 50, 60]] : null;
-    const declaration = (body: string, read = "[target]", lookup = "targets: { query: Query.create({ with: [mass, position] }) }") => `const kernel = System.create({ kernel: true,
-        components: { query: Query.create({ with: ${read.replace("]", ", score]")} }) }, lookup: { ${lookup} } },
+    const declaration = (body: string, read = "[target]", lookup = "targets: { with: [mass, position] }") => `const kernel = System.create({ kernel: true,
+        components: { with: ${read.replace("]", ", score]")} }, lookup: { ${lookup} } },
         (row, { lookup: { ${lookup.includes("others") ? "targets, others" : "targets"} } }) => { ${body} });`;
 
     test("guarded leaf access, early return and a second lookup in its own handle", async () => {
@@ -959,7 +959,7 @@ describe("lookups in the program", () => {
             const second = others(row[mass]);
             const extra = second !== null ? second[position][2] : 0;
             row[score] = tx - other[mass] + ty * 0 + extra;
-        `, "[target, mass]", "targets: { query: Query.create({ with: [mass, position] }) }, others: { query: Query.create({ with: [position] }) }"));
+        `, "[target, mass]", "targets: { with: [mass, position] }, others: { with: [position] }"));
         expect(kernel.program?.handles).toBe(2);
         const others = (entity: number) => entity === 2 ? [[0, 0, 7]] : null;
         expect(run(kernel, 3, { target: { "[]": [1, 2, 3] }, mass: { "[]": [2, 0, 0] }, score: { "[]": [-1, -1, -1] } }, { lookups: [targets, others] }).field("score"))
@@ -967,7 +967,7 @@ describe("lookups in the program", () => {
     });
 
     test("optional chains read NaN when nothing was found, anywhere", async () => {
-        const kernel = await compile(declaration(`row[score] = targets(row[target])?.[position]?.[1] * 2;`, "[target]", "targets: { query: Query.create({ with: [position] }) }"));
+        const kernel = await compile(declaration(`row[score] = targets(row[target])?.[position]?.[1] * 2;`, "[target]", "targets: { with: [position] }"));
         expect(kernel.program).not.toBeNull();
         expect(run(kernel, 2, { target: { "[]": [1, 5] } }, { lookups: [entity => targets(entity)?.slice(1) ?? null] }).field("score")).toEqual([40, NaN]);
     });
@@ -982,9 +982,9 @@ describe("lookups in the program", () => {
     });
 
     test.each([
-        ["an unguarded leaf access", `const other = targets(row[target]); row[score] = other[mass];`, "targets: { query: Query.create({ with: [mass] }) }"],
-        ["a lookup result used whole", `const other = targets(row[target]); row[score] = other;`, "targets: { query: Query.create({ with: [mass] }) }"],
-        ["a leaf access after the guard's scope", `const other = targets(row[target]); if (other !== null) { row[score] = 1; } row[score] = other[mass];`, "targets: { query: Query.create({ with: [mass] }) }"],
+        ["an unguarded leaf access", `const other = targets(row[target]); row[score] = other[mass];`, "targets: { with: [mass] }"],
+        ["a lookup result used whole", `const other = targets(row[target]); row[score] = other;`, "targets: { with: [mass] }"],
+        ["a leaf access after the guard's scope", `const other = targets(row[target]); if (other !== null) { row[score] = 1; } row[score] = other[mass];`, "targets: { with: [mass] }"],
     ])("no program for %s", async (_, body, lookup) => {
         const kernel = await compile(declaration(body, "[target]", lookup));
         expect(kernel.program).toBeNull();
@@ -992,7 +992,7 @@ describe("lookups in the program", () => {
 });
 
 describe("subset", () => {
-    const kernel = (body: string, components = "{ query: Query.create({ with: [mass, score] }) }") =>
+    const kernel = (body: string, components = "{ with: [mass, score] }") =>
         `const kernel = System.create({ kernel: true, components: ${components} }, (row, { commands }) => { ${body} });`;
 
     test.each([
@@ -1012,34 +1012,34 @@ describe("subset", () => {
     });
 
     test("component values are written whole", async () => {
-        expect(await failure(kernel("row[position][0] = 1;", "{ query: Query.create({ with: [position] }) }"))).toBe("component values are immutable; write the whole value");
+        expect(await failure(kernel("row[position][0] = 1;", "{ with: [position] }"))).toBe("component values are immutable; write the whole value");
     });
 
     test("GPU kernels", async () => {
         const gpu = (declaration: string, body: string) =>
             `const kernel = System.create({ kernel: "gpu", ${declaration} }, (row, context) => { ${body} });`;
-        expect(await failure(gpu("components: { query: Query.create({ with: [mass, score] }) }", "row[score] = row[mass] * 2;"))).toBe("compiled");
-        expect(await failure(gpu("components: { query: Query.create({ with: [target, score] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } }", "row[score] = 1;")))
+        expect(await failure(gpu("components: { with: [mass, score] }", "row[score] = row[mass] * 2;"))).toBe("compiled");
+        expect(await failure(gpu("components: { with: [target, score] }, lookup: { targets: { with: [mass] } }", "row[score] = 1;")))
             .toBe("a GPU kernel can't use lookups yet");
-        expect(await failure(gpu("components: { query: Query.create({ with: [score] }), changed: [mass] }", "row[score] = 1;"))).toBe("a GPU kernel can't use change filters yet");
-        expect(await failure(gpu("components: { query: Query.create({ with: [mass, score] }) }", "context.commands.despawn(row.entity);")))
+        expect(await failure(gpu("components: { with: [score], changed: [mass] }", "row[score] = 1;"))).toBe("a GPU kernel can't use change filters yet");
+        expect(await failure(gpu("components: { with: [mass, score] }", "context.commands.despawn(row.entity);")))
             .toBe("a GPU kernel can't issue commands or use values that aren't numbers or booleans");
-        expect(await failure(gpu("components: { query: Query.create({ with: [mass, score] }) }", "let s = 0; for (let i = 0; i < 3; i++) s += i; row[score] = s;")))
+        expect(await failure(gpu("components: { with: [mass, score] }", "let s = 0; for (let i = 0; i < 3; i++) s += i; row[score] = s;")))
             .toBe("a GPU kernel can't use loops or labeled blocks yet");
-        expect(await failure(`const kernel = System.create({ kernel: "cpu", components: { query: Query.create({ with: [score] }) } }, (row) => {});`))
+        expect(await failure(`const kernel = System.create({ kernel: "cpu", components: { with: [score] } }, (row) => {});`))
             .toBe(`kernel must be the literal true, false or "gpu"`);
     });
 
     test("GPU programs carry their locals' names", async () => {
         const body = "(row) => { const doubled = row[mass] * 2; row[score] = doubled; }";
-        const gpu = await compile(`const kernel = System.create({ kernel: "gpu", components: { query: Query.create({ with: [mass, score] }) } }, ${body});`);
-        const cpu = await compile(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, ${body});`);
+        const gpu = await compile(`const kernel = System.create({ kernel: "gpu", components: { with: [mass, score] } }, ${body});`);
+        const cpu = await compile(`const kernel = System.create({ kernel: true, components: { with: [mass, score] } }, ${body});`);
         expect(gpu.program?.names).toEqual([expect.stringMatching(/^doubled_\d+$/)]);
         expect(cpu.program?.names).toBeUndefined();
     });
 
     test("kernels inside functions", async () => {
-        expect(await failure(`const make = () => System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => {});`))
+        expect(await failure(`const make = () => System.create({ kernel: true, components: { with: [score] } }, (row) => {});`))
             .toBe("kernel systems must be declared at module scope");
     });
 
@@ -1051,7 +1051,7 @@ describe("subset", () => {
     });
 
     test("non-kernel systems that may reach their commands and other modules are left untouched", async () => {
-        const reaching = await transform(`const s = System.create({ components: { query: Query.create({ with: [mass] }) } }, (row, context) => { const f = () => [row, context]; });`);
+        const reaching = await transform(`const s = System.create({ components: { with: [mass] } }, (row, context) => { const f = () => [row, context]; });`);
         expect(reaching !== null && "code" in reaching ? reaching.code : "").not.toContain("terminal$(");
         expect(await transformKernels(`import { System } from "other";\nSystem.create({ kernel: true }, () => {});`, "/x.js", parse, async () => null, () => "")).toBeNull();
     });
@@ -1060,7 +1060,7 @@ describe("subset", () => {
 describe("without a linker", () => {
     test("a kernel tried in the package's interface inlines that module's data, which the interface keeps fixed", async () => {
         const file = ownCopy.index.replace(/\/index\.[jt]s$/, "/interface/fixed.js");
-        const source = `import { Query, System } from "ecs";\nconst position = "position";\nconst weights = [1, 2];\nexport const scaled = System.create({ components: { query: Query.create({ with: [position] }) } }, (row) => { row[position] = weights[0]; });\n`;
+        const source = `import { Query, System } from "ecs";\nconst position = "position";\nconst weights = [1, 2];\nexport const scaled = System.create({ components: { with: [position] } }, (row) => { row[position] = weights[0]; });\n`;
         const result = await transformKernels(source, file, parse, async () => ownCopy, index => JSON.stringify(`kernel:${index}`), undefined, true, undefined, nodeCopies);
         expect(result !== null && "kernels" in result ? result.kernels.length : 0).toBe(1);
         const elsewhere = await transformKernels(source, "/app/fixed.js", parse, async () => ownCopy, index => JSON.stringify(`kernel:${index}`), undefined, true, undefined, nodeCopies);
@@ -1077,10 +1077,10 @@ describe("terminal bodies", () => {
         return code.includes("terminal$((") && code.includes("function terminal$(body)");
     };
     test.each([
-        ["no context", "(row)", "console.log(row);", `{ components: { query: Query.create({ with: [mass] }), whole: true } }`],
+        ["no context", "(row)", "console.log(row);", `{ components: { with: [mass], whole: true } }`],
         ["a context destructured without commands", "({ resources })", "console.log(resources);", `{}`],
         ["a context used only through its other properties", "(context)", "console.log(context.resources);", `{ resources: {} }`],
-        ["a context reaching resources and lookups", "(row, context)", "console.log(context.resources, context.lookup, row);", `{ components: { query: Query.create({ with: [mass] }), whole: true } }`],
+        ["a context reaching resources and lookups", "(row, context)", "console.log(context.resources, context.lookup, row);", `{ components: { with: [mass], whole: true } }`],
         ["nested destructuring", "({ resources: { [delta]: d } })", "console.log(d);", `{ resources: {} }`],
     ])("mark a body with %s", async (_, parameters, body, declaration) => {
         expect(await marked(parameters, body, declaration)).toBe(true);
@@ -1107,9 +1107,9 @@ describe("terminal bodies", () => {
     test("mark a system made from its body alone, and no kernel or exited system", async () => {
         const alone = await transform("const system = System.create(() => { console.log(1); });");
         expect(alone !== null && "code" in alone ? alone.code : "").toContain("System.create(access$(terminal$(() =>");
-        const kernel = await transform(`const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, (row) => { row[score] = 1; });`);
+        const kernel = await transform(`const kernel = System.create({ kernel: true, components: { with: [score] } }, (row) => { row[score] = 1; });`);
         expect(kernel !== null && "code" in kernel ? kernel.code : "").not.toContain("terminal$");
-        const syncSystem = await transformKernels(`import { Query, System } from "ecs";\nconst f = System.exited({ query: Query.create({ with: [] }) }, () => {});`, "/x.js", parse, async () => ownCopy, () => "");
+        const syncSystem = await transformKernels(`import { Query, System } from "ecs";\nconst f = System.exited({ with: [] }, () => {});`, "/x.js", parse, async () => ownCopy, () => "");
         expect(syncSystem !== null && "code" in syncSystem ? syncSystem.code : "").not.toContain("terminal$(");
     });
 });
@@ -1202,8 +1202,8 @@ describe("commands in main-thread systems", () => {
     test.each([
         ["the context's commands", "context.commands.spawn([score])({ [score]: 1 });", "(context)", `{}`],
         ["renamed commands", "issue.spawn([score])({ [score]: 1 });", "({ commands: issue })", `{}`],
-        ["a system with components", "commands.spawn([score])({ [score]: 1 });", "(row, { commands })", `{ kernel: false, components: { query: Query.create({ with: [mass] }) } }`],
-        ["the context of a system with components", "context.commands.spawn([score])({ [score]: 1 });", "(row, context)", `{ kernel: false, components: { query: Query.create({ with: [mass] }) } }`],
+        ["a system with components", "commands.spawn([score])({ [score]: 1 });", "(row, { commands })", `{ kernel: false, components: { with: [mass] } }`],
+        ["the context of a system with components", "context.commands.spawn([score])({ [score]: 1 });", "(row, context)", `{ kernel: false, components: { with: [mass] } }`],
     ])("pass values positionally through %s", async (_, body, parameters, declaration) => {
         const { calls } = await spawned(body, parameters, declaration);
         expect(calls).toEqual([["prepared", ["score"], ["score"], [1]]]);
@@ -1253,6 +1253,19 @@ const remove = System.create(({ commands }, b) => { commands.remove(1, [a, b]); 
         test("fail the build for a list naming a key twice", async () => {
             const result = await transform(`${keys}const system = System.create(({ commands }) => { commands.remove(1, [a, b, a]); });`);
             expect(result !== null && "failure" in result ? result.failure.message : null).toBe("this list names a twice; a list of components names each once");
+        });    });
+    describe("despawnWhere's declarations", () => {
+        const keys = "const a = Symbol(); const b = Symbol();\n";
+        test("are made once when they name only module keys and literal values", async () => {
+            const result = await transform(`${keys}const system = System.create(({ commands }) => { commands.despawnWhere({ with: [a], not: [b], where: { [a]: { "<=": -1 } } }); });`);
+            const transformed = result !== null && "code" in result ? result.code : "";
+            expect(transformed).toContain(`commands.despawnWhere((list$0 ??= { with: [a], not: [b], where: { [a]: { "<=": -1 } } }));`);
+            expect(transformed).toContain("var list$0;");
+        });
+        test("are left as written when they name a local or a query", async () => {
+            const result = await transform(`${keys}const system = System.create(({ commands }, input) => { commands.despawnWhere({ with: [a], where: { [a]: input } }); commands.despawnWhere({ ...input }); });`);
+            const transformed = result !== null && "code" in result ? result.code : "";
+            expect(transformed).toContain("commands.despawnWhere({ with: [a], where: { [a]: input } }); commands.despawnWhere({ ...input });");
         });
     });
     describe("adds", () => {
@@ -1288,7 +1301,7 @@ describe("helpers that return early", () => {
             }
             return [c, 2];
         };
-        const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, position] }) } }, (row) => {
+        const kernel = System.create({ kernel: true, components: { with: [mass, position] } }, (row) => {
             const [value, path] = pick(row[mass], 4);
             row[position] = [value, path, 0];
         });`);
@@ -1304,7 +1317,7 @@ describe("math builtins", () => {
     const results = (result: ReturnType<typeof run>) => [0, 1, 2].map(row => [0, 1, 2].map(k => result.field("position", [k])[row]));
 
     test("inline as scalar code, nested namespaces and helpers they call included", async () => {
-        const kernel = await compile(`${math}const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position, score] }) } }, (row) => {
+        const kernel = await compile(`${math}const kernel = System.create({ kernel: true, components: { with: [velocity, position, score] } }, (row) => {
             const p = row[position];
             const v = row[velocity];
             row[position] = Vec3.add(Vec3.normalize(Vec3.cross(p, v)), Vec3.F32.scale(Vec3.clamp(v, Vec3.zero, [1, 1, 1]), Vec3.dot(p, v)));
@@ -1323,7 +1336,7 @@ describe("math builtins", () => {
     });
 
     test("across namespaces: quaternions rotating vectors, and matrices", async () => {
-        const kernel = await compile(`${math}const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row) => {
+        const kernel = await compile(`${math}const kernel = System.create({ kernel: true, components: { with: [position] } }, (row) => {
             const q = Quat.fromAxisAngle([0, 0, 1], Math.PI / 2);
             const m = Mat4x4.multiply(Mat4x4.translation(1, 2, 3), Mat4x4.scaling(2, 2, 2));
             row[position] = Mat4x4.multiplyVec3(m, Quat.rotateVec3(q, row[position]));
@@ -1336,7 +1349,7 @@ describe("math builtins", () => {
 
     test("in GPU kernels, become regions WGSL emits as builtins, and other backends run as the inlined body", async () => {
         const body = `(row) => { row[position] = Vec3.scale(Vec3.normalize(Vec3.cross(row[position], row[velocity])), Vec3.dot(row[position], row[velocity])); }`;
-        const declaration = `components: { query: Query.create({ with: [velocity, position] }) }`;
+        const declaration = `components: { with: [velocity, position] }`;
         const gpu = await compile(`${math}const kernel = System.create({ kernel: "gpu", ${declaration} }, ${body});`);
         const cpu = await compile(`${math}const kernel = System.create({ kernel: true, ${declaration} }, ${body});`);
         const regions = (gpu.program?.body ?? []).flatMap(statement => statement.kind === "intrinsic" ? [statement.intrinsic.operation] : []);
@@ -1352,17 +1365,17 @@ describe("math builtins", () => {
     });
 
     test("that leave the kernel subset fail with the function's reason", async () => {
-        expect(await failure(`${math}const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row) => {
+        expect(await failure(`${math}const kernel = System.create({ kernel: true, components: { with: [position] } }, (row) => {
             row[position] = Vec3.random();
         });`)).toBe("Math.random is not in the kernel subset");
-        expect(await failure(`${math}const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, (row) => {
+        expect(await failure(`${math}const kernel = System.create({ kernel: true, components: { with: [position] } }, (row) => {
             row[position] = Vec3.missing([1, 2, 3]);
         });`)).toMatch(/^missing isn't exported by .*\/math\/vec3\/public\.ts$/);
     });
 });
 
 describe("imported functions and constants", () => {
-    const kernel = (imports: string, body: string) => `${imports}\nconst kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass, score] }) } }, (row) => { ${body} });`;
+    const kernel = (imports: string, body: string) => `${imports}\nconst kernel = System.create({ kernel: true, components: { with: [mass, score] } }, (row) => { ${body} });`;
     const scores = async (source: string, files: { readonly [file: string]: string }) =>
         run(await compile(source, files), 2, { mass: { "[]": [2, 3] } }).field("score");
 
@@ -1447,7 +1460,7 @@ describe("imported lists", () => {
     const Unit = ["health", "armor", "tagged"];
     const Guard = ["shield", "armor"];
     const commanding = (imports: string, body: string) =>
-        `${imports}\nconst kernel = System.create({ kernel: true, components: { query: Query.create({ with: [mass] }) } }, (row, { commands }) => { ${body} });`;
+        `${imports}\nconst kernel = System.create({ kernel: true, components: { with: [mass] } }, (row, { commands }) => { ${body} });`;
 
     test("name the keys of a list imported from another module, by the kernel's bindings or else through the list", async () => {
         const source = commanding(`import { health, armor } from "./components.js";\nimport { Unit, Guard } from "./archetypes.js";`, `
@@ -1486,12 +1499,12 @@ describe("imported lists", () => {
 
     test("in a declaration, bind keys the list's module defines to the kernel's imports of them, under any name", async () => {
         const source = `import { shield, Guard } from "./archetypes.js";\nimport { armor as plate } from "./components.js";
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score, ...Guard] }) } }, (row) => { row[score] = row[shield] * 10 + row[plate]; });`;
+const kernel = System.create({ kernel: true, components: { with: [score, ...Guard] } }, (row) => { row[score] = row[shield] * 10 + row[plate]; });`;
         const kernel = await compile(source, files, { shield: "shield", Guard, plate: "armor" });
         expect(run(kernel, 2, { shield: { "[]": [1, 2] }, armor: { "[]": [3, 4] } }).field("score")).toEqual([13, 24]);
         // What it requires but doesn't use, it only requires.
         expect(await failure(`import { shield, Guard } from "./archetypes.js";
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: [score, ...Guard] }) } }, (row) => { row[score] = row[shield]; });`, files)).toBe("compiled");
+const kernel = System.create({ kernel: true, components: { with: [score, ...Guard] } }, (row) => { row[score] = row[shield]; });`, files)).toBe("compiled");
     });
 
     test.each([
@@ -1542,8 +1555,8 @@ const kernel = System.create({ kernel: true, components: { query: Query.create({
 
     test("fail the build for a declaration's list computed when its module runs", async () => {
         expect(await failure(`import { Computed } from "./archetypes.js";
-const kernel = System.create({ kernel: true, components: { query: Query.create({ with: Computed }) } }, (row) => { void row.entity; });`, files))
-            .toBe("components.query: Computed is computed when /archetypes.js runs, so the compiler can't read its components; declare it as an array literal, `as const`");
+const kernel = System.create({ kernel: true, components: { with: Computed } }, (row) => { void row.entity; });`, files))
+            .toBe("components: Computed is computed when /archetypes.js runs, so the compiler can't read its components; declare it as an array literal, `as const`");
     });
 });
 
@@ -1564,28 +1577,37 @@ describe("queries", () => {
     };
     /** A kernel over `query`, whose body reads `read` and writes score. */
     const over = (imports: string, query: string, read: string) =>
-        `${imports}\nconst kernel = System.create({ kernel: true, components: { query: ${query} } }, (row) => { row[score] = row[${read}]; });`;
+        `${imports}\nconst kernel = System.create({ kernel: true, components: { ...${query} } }, (row) => { row[score] = row[${read}]; });`;
 
     test("follow a query written in place, a module constant holding one, and a constant naming another", async () => {
         expect(await failure(over("", "Query.create({ with: [mass, score] })", "mass"))).toBe("compiled");
         expect(await failure(over("const Moving = Query.create({ with: [mass, score] });", "Moving", "mass"))).toBe("compiled");
         expect(await failure(over("const Moving = Query.create({ with: [mass, score] });\nconst Alias = Moving;", "Alias", "mass"))).toBe("compiled");
     });
+    test("follow a declaration's own lists beside the queries it spreads, a later field replacing an earlier one", async () => {
+        const heavy = "const Heavy = Query.create({ with: [mass] });";
+        expect(await failure(`${heavy}\nconst kernel = System.create({ kernel: true, components: { ...Heavy, with: [mass, score] } }, (row) => { row[score] = row[mass]; });`)).toBe("compiled");
+        expect(await failure(`${heavy}\nconst kernel = System.create({ kernel: true, components: { ...Heavy, with: [score] } }, (row) => { row[score] = row[mass]; });`))
+            .toBe("mass isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
+        expect(await failure(`${heavy}\nconst kernel = System.create({ kernel: true, components: { with: [score], ...Heavy } }, (row) => { row[score] = row[mass]; });`))
+            .toBe("score isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
+        expect(await failure(`const Scored = { with: [score] };\nconst kernel = System.create({ kernel: true, components: { ...Scored } }, (row) => { row[score] = 1; });`)).toBe("compiled");
+    });
     test("follow Query.and through its queries, which together require what each does", async () => {
         const both = "const Heavy = Query.create({ with: [mass] });\nconst Scored = Query.create({ with: [score], not: [alive] });\nconst Both = Query.and(Heavy, Scored);";
         expect(await failure(over(both, "Both", "mass"))).toBe("compiled");
-        expect(await failure(over(both, "Query.and(Heavy, Query.create({ with: [position] }))", "position"))).toBe("score isn't in components query or optional, so the system doesn't require it: add it there to use it");
+        expect(await failure(over(both, "Query.and(Heavy, Query.create({ with: [position] }))", "position"))).toBe("score isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
     });
     test("follow imports, re-exports, namespace members and constants naming another, there", async () => {
         const imports = `import { health, armor } from "./components.js";\nimport { Healthy, Both } from "./queries.js";\nimport { Living, Alias } from "./barrel.js";\nimport * as Queries from "./queries.js";\nimport * as Barrel from "./barrel.js";`;
         for (const query of ["Living", "Alias", "Queries.Healthy", "Barrel.Kinds.Healthy", "Query.and(Healthy, Query.create({ with: [score] }))"].map(found => `Query.and(${found}, Query.create({ with: [score] }))`)) {
-            const source = `${imports}\nconst kernel = System.create({ kernel: true, components: { query: ${query} } }, (row) => { row[score] = row[health]; });`;
+            const source = `${imports}\nconst kernel = System.create({ kernel: true, components: { ...${query} } }, (row) => { row[score] = row[health]; });`;
             expect(await failure(source, files)).toBe("compiled");
         }
         // What the imported query requires is what the body may use.
-        expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { query: Query.and(Both, Query.create({ with: [score] })) } }, (row) => { row[score] = row[armor] + row[health]; });`, files)).toBe("compiled");
-        expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { query: Healthy } }, (row) => { row[armor] = 1; });`, files))
-            .toBe("armor isn't in components query or optional, so the system doesn't require it: add it there to use it");
+        expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { ...Query.and(Both, Query.create({ with: [score] })) } }, (row) => { row[score] = row[armor] + row[health]; });`, files)).toBe("compiled");
+        expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { ...Healthy } }, (row) => { row[armor] = 1; });`, files))
+            .toBe("armor isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
     });
     test("follow the package's Query however it's imported: renamed, as a namespace's member, or re-exported under another name", async () => {
         const reached = {
@@ -1598,72 +1620,72 @@ describe("queries", () => {
         };
         const imports = `import { health, armor } from "./components.js";\nimport { Renamed } from "./renamed.js";\nimport { Namespaced } from "./namespaced.js";\nimport { Rebarrelled } from "./rebarrelled.js";\nimport { Nested } from "./nested.js";\nimport { Query as Here } from "ecs";\nimport * as Ecs from "ecs";`;
         for (const query of ["Renamed", "Namespaced", "Here.create({ with: [health] })", "Ecs.Query.create({ with: [health] })", "Ecs.Query.and(Renamed, Here.create({}))"].map(found => `Query.and(${found}, Query.create({ with: [score] }))`)) {
-            const source = `${imports}\nconst kernel = System.create({ kernel: true, components: { query: ${query} } }, (row) => { row[score] = row[health]; });`;
+            const source = `${imports}\nconst kernel = System.create({ kernel: true, components: { ...${query} } }, (row) => { row[score] = row[health]; });`;
             expect(await failure(source, reached)).toBe("compiled");
         }
         for (const query of ["Rebarrelled", "Nested"]) {
-            expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { query: Query.and(${query}, Query.create({ with: [score] })) } }, (row) => { row[score] = row[armor] + row[health]; });`, reached)).toBe("compiled");
-            expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { query: ${query} } }, (row) => { row[score] = 1; });`, reached))
-                .toBe("score isn't in components query or optional, so the system doesn't require it: add it there to use it");
+            expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { ...Query.and(${query}, Query.create({ with: [score] })) } }, (row) => { row[score] = row[armor] + row[health]; });`, reached)).toBe("compiled");
+            expect(await failure(`${imports}\nconst kernel = System.create({ kernel: true, components: { ...${query} } }, (row) => { row[score] = 1; });`, reached))
+                .toBe("score isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
         }
     });
     test("fail the build for a Query of another module than the package", async () => {
-        const advice = "declare it as Query.create({ ... }) or Query.and(a, b), written in place or in a module-scope const";
+        const advice = "declare it as Query.create({ ... }) or Query.and(a, b) in a module-scope const, or write its with, not and where in place";
         const faked = {
             ...files,
             "/fake.js": `export const Query = { create: declaration => declaration, and: (a, b) => a };`,
             "/faked.js": `import { Query } from "./fake.js";\nimport { health } from "./components.js";\nexport const Faked = Query.create({ with: [health] });`,
         };
-        expect(await failure(`import { Query as Fake } from "./fake.js";\nconst kernel = System.create({ kernel: true, components: { query: Fake.create({ with: [score] }) } }, (row) => { row[score] = 1; });`, faked))
-            .toBe(`components.query: the query is computed where it's used, so the compiler can't read it; ${advice}`);
-        expect(await failure(`import { Faked } from "./faked.js";\nconst kernel = System.create({ kernel: true, components: { query: Faked } }, (row) => { row[score] = 1; });`, faked))
-            .toBe(`components.query: Faked is computed when /faked.js runs, so the compiler can't read its query; ${advice}`);
+        expect(await failure(`import { Query as Fake } from "./fake.js";\nconst kernel = System.create({ kernel: true, components: { ...Fake.create({ with: [score] }) } }, (row) => { row[score] = 1; });`, faked))
+            .toBe(`components: the query is computed where it's used, so the compiler can't read it; ${advice}`);
+        expect(await failure(`import { Faked } from "./faked.js";\nconst kernel = System.create({ kernel: true, components: { ...Faked } }, (row) => { row[score] = 1; });`, faked))
+            .toBe(`components: Faked is computed when /faked.js runs, so the compiler can't read its query; ${advice}`);
     });
     test("follow an entered or exited system's query, whose row the body reads only what it requires or lists optional", async () => {
         for (const constructor of ["entered", "exited"]) {
             const declared = `const Heavy = Query.create({ with: [mass] });\nconst Both = Query.and(Heavy, Query.create({ with: [position] }));`;
-            expect(await failure(`${declared}\nconst kept = System.${constructor}({ query: Both }, (row) => { void [row[mass], row[position]]; });`)).toBe("compiled");
-            expect(await failure(`${declared}\nconst kept = System.${constructor}({ query: Heavy }, (row) => { void row[position]; });`))
-                .toBe("position isn't in query or optional, so the system doesn't require it: add it there to use it");
+            expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Both }, (row) => { void [row[mass], row[position]]; });`)).toBe("compiled");
+            expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Heavy }, (row) => { void row[position]; });`))
+                .toBe("position isn't in with, where or optional, so the system doesn't require it: add it there to use it");
         }
     });
     test("follow a lookup's query, whose rows the body reads only what it requires", async () => {
         const lookup = (query: string, read: string) =>
-            `const kernel = System.create({ components: { query: Query.create({ with: [target, score] }) }, lookup: { targets: { query: ${query} } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) row[score] = found[${read}]; });`;
+            `const kernel = System.create({ components: { with: [target, score] }, lookup: { targets: { ...${query} } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) row[score] = found[${read}]; });`;
         expect(await failure(lookup("Query.create({ with: [mass] })", "mass"))).toBe("compiled");
         expect(await failure(`const Heavy = Query.create({ with: [mass] });\n${lookup("Heavy", "position")}`))
-            .toBe("position isn't in lookup.targets.query or optional, so the system doesn't require it: add it there to use it");
+            .toBe("position isn't in lookup.targets with, where or optional, so the system doesn't require it: add it there to use it");
     });
     test("fail the build for a kernel's lookup whose query has a where, and run a tried kernel's body as written", async () => {
-        const looking = (flag: string) => `const team = "team";\nconst kernel = System.create({ ${flag}components: { query: Query.create({ with: [target, score] }) }, lookup: { targets: { query: Query.create({ with: [mass], where: { [team]: 1 } }) } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) row[score] = found[mass]; });`;
-        expect(await failure(looking("kernel: true, "))).toBe("lookup.targets.query filters by where, which a lookup doesn't");
+        const looking = (flag: string) => `const team = "team";\nconst kernel = System.create({ ${flag}components: { with: [target, score] }, lookup: { targets: { with: [mass], where: { [team]: 1 } } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) row[score] = found[mass]; });`;
+        expect(await failure(looking("kernel: true, "))).toBe("lookup.targets filters by where, which a lookup doesn't");
         expect(await failure(looking(""))).toBe("compiled");
     });
     test("follow a render system's query", async () => {
-        expect(await failure(`const Heavy = Query.create({ with: [mass] });\nconst draw = System.render({ query: Heavy, shader: { accessors: {} } }, () => {});`)).toBe("compiled");
-        expect(await failure(`const draw = System.render({ query: make(), shader: { accessors: {} } }, () => {});\nfunction make() {}`)).toBe("compiled");
+        expect(await failure(`const Heavy = Query.create({ with: [mass] });\nconst draw = System.render({ ...Heavy, shader: { accessors: {} } }, () => {});`)).toBe("compiled");
+        expect(await failure(`const draw = System.render({ ...make(), shader: { accessors: {} } }, () => {});\nfunction make() {}`)).toBe("compiled");
     });
     test("compile a system whose query it can't read, which runs as written", async () => {
-        expect(await failure(`export const syncOf = (query) => System.create({ components: { query } }, (row) => { void row.entity; });`)).toBe("compiled");
-        expect(await failure(`export const lookupOf = (query) => System.create({ lookup: { targets: { query } } }, () => {});`)).toBe("compiled");
-        expect(await failure(`const kernel = System.create({ components: { query: make() } }, (row) => { void row.entity; });\nfunction make() {}`)).toBe("compiled");
+        expect(await failure(`export const syncOf = (query) => System.create({ components: { ...query } }, (row) => { void row.entity; });`)).toBe("compiled");
+        expect(await failure(`export const lookupOf = (query) => System.create({ lookup: { targets: { ...query } } }, () => {});`)).toBe("compiled");
+        expect(await failure(`const kernel = System.create({ components: { ...make() } }, (row) => { void row.entity; });\nfunction make() {}`)).toBe("compiled");
     });
     test("fail the build for a kernel's query that isn't a Query.create or Query.and written in place or in a module-scope const", async () => {
-        const read = (query: string, declared = "", source = files) => failure(`${declared}\nconst kernel = System.create({ kernel: true, components: { query: ${query} } }, (row) => { void row.entity; });`, source);
-        const advice = "declare it as Query.create({ ... }) or Query.and(a, b), written in place or in a module-scope const";
-        expect(await read("make()", "function make() {}")).toBe(`components.query: the query is computed where it's used, so the compiler can't read it; ${advice}`);
-        expect(await read("Made", "const Made = [Query.create({})][0];")).toBe(`components.query: Made is computed when this module runs, so the compiler can't read its query; ${advice}`);
-        expect(await read("Made", "function Made() {}")).toBe(`components.query: Made isn't a module-scope const, so the compiler can't read its query; ${advice}`);
-        expect(await read("Changing", "let Changing = Query.create({});")).toBe(`components.query: Changing isn't a module-scope const, so the compiler can't read its query; ${advice}`);
-        expect(await read("Computed", `import { Computed } from "./queries.js";`)).toBe(`components.query: Computed is computed when /queries.js runs, so the compiler can't read its query; ${advice}`);
-        expect(await read("Made", `import { Made } from "./queries.js";`)).toBe(`components.query: Made isn't a module-scope const, so the compiler can't read its query; ${advice}`);
-        expect(await read("Query.create(declared)", "const declared = { with: [mass] };")).toBe("components.query: Query.create takes its declaration as an object literal, which the compiler reads");
-        expect(await read("Self", "const Self = Self;")).toBe("components.query: Self refers to itself");
-        expect(await read("Both", "const Both = Query.and(Healthy, Query.create({}));\nconst Healthy = Query.and(Both, Query.create({}));")).toBe("components.query: Both refers to itself");
-        expect(await read("Missing.Healthy", "")).toBe(`components.query: Missing isn't bound at module scope, so the compiler can't read its query; ${advice}`);
+        const read = (query: string, declared = "", source = files) => failure(`${declared}\nconst kernel = System.create({ kernel: true, components: { ...${query} } }, (row) => { void row.entity; });`, source);
+        const advice = "declare it as Query.create({ ... }) or Query.and(a, b) in a module-scope const, or write its with, not and where in place";
+        expect(await read("make()", "function make() {}")).toBe(`components: the query is computed where it's used, so the compiler can't read it; ${advice}`);
+        expect(await read("Made", "const Made = [Query.create({})][0];")).toBe(`components: Made is computed when this module runs, so the compiler can't read its query; ${advice}`);
+        expect(await read("Made", "function Made() {}")).toBe(`components: Made isn't a module-scope const, so the compiler can't read its query; ${advice}`);
+        expect(await read("Changing", "let Changing = Query.create({});")).toBe(`components: Changing isn't a module-scope const, so the compiler can't read its query; ${advice}`);
+        expect(await read("Computed", `import { Computed } from "./queries.js";`)).toBe(`components: Computed is computed when /queries.js runs, so the compiler can't read its query; ${advice}`);
+        expect(await read("Made", `import { Made } from "./queries.js";`)).toBe(`components: Made isn't a module-scope const, so the compiler can't read its query; ${advice}`);
+        expect(await read("Query.create(declared)", "const declared = { with: [mass] };")).toBe("components: Query.create takes its declaration as an object literal, which the compiler reads");
+        expect(await read("Self", "const Self = Self;")).toBe("components: Self refers to itself");
+        expect(await read("Both", "const Both = Query.and(Healthy, Query.create({}));\nconst Healthy = Query.and(Both, Query.create({}));")).toBe("components: Both refers to itself");
+        expect(await read("Missing.Healthy", "")).toBe(`components: Missing isn't bound at module scope, so the compiler can't read its query; ${advice}`);
         // A lookup's query too.
-        expect(await failure(`const kernel = System.create({ kernel: true, lookup: { targets: { query: make() } } }, () => {});\nfunction make() {}`))
-            .toBe(`lookup.targets.query: the query is computed where it's used, so the compiler can't read it; ${advice}`);
+        expect(await failure(`const kernel = System.create({ kernel: true, lookup: { targets: { ...make() } } }, () => {});\nfunction make() {}`))
+            .toBe(`lookup.targets: the query is computed where it's used, so the compiler can't read it; ${advice}`);
     });
 });
 
@@ -1678,10 +1700,10 @@ describe("inferred access", () => {
     const system = (declaration: string, body: string) => `const system = System.create({ ${declaration} }, ${body});`;
 
     test("a row's reads and writes, its members in with's order", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position, velocity, mass] }) }", "(row) => { row[velocity] = row[mass] + row[position]; }")))
+        expect(await inferred(system("components: { with: [position, velocity, mass] }", "(row) => { row[velocity] = row[mass] + row[position]; }")))
             .toContain("components: { read: [position, mass], write: [velocity] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [score] }) }", "(row) => { row[score] += 1; }"))).toContain("components: { read: [], write: [score] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position, mass] }) }", "({ [position]: p, entity }) => { console.log(p, entity); }")))
+        expect(await inferred(system("components: { with: [score] }", "(row) => { row[score] += 1; }"))).toContain("components: { read: [], write: [score] }");
+        expect(await inferred(system("components: { with: [position, mass] }", "({ [position]: p, entity }) => { console.log(p, entity); }")))
             .toContain("components: { read: [position], write: [] }");
     });
 
@@ -1690,31 +1712,31 @@ describe("inferred access", () => {
             const result = await transform(source);
             return result !== null && "failure" in result ? result.failure : null;
         };
-        const passed = await failure(system("components: { query: Query.create({ with: [position] }) }", "(row) => { helper(row); }"));
+        const passed = await failure(system("components: { with: [position] }", "(row) => { helper(row); }"));
         expect(passed?.message).toMatch(/^the build can't follow how this body uses its row, since it passes its row on, aliases or spreads it, so it would take every component in with, added and changed as written: .*components: \{ whole: true \}/);
-        expect(passed?.position).toBe(header.length + "const system = System.create({ components: { query: Query.create({ with: [position] }) } }, (row) => { ".length);
-        const shadowed = await failure(system("components: { query: Query.create({ with: [position] }) }", "(row, { commands }) => { for (const row of list) commands.despawn(row); }"));
+        expect(passed?.position).toBe(header.length + "const system = System.create({ components: { with: [position] } }, (row) => { ".length);
+        const shadowed = await failure(system("components: { with: [position] }", "(row, { commands }) => { for (const row of list) commands.despawn(row); }"));
         expect(shadowed?.message).toContain("it declares another `row` here, which hides its row: rename one");
-        expect(shadowed?.position).toBe(header.length + "const system = System.create({ components: { query: Query.create({ with: [position] }) } }, (row, { commands }) => { for (const ".length);
-        expect((await failure(system("components: { query: Query.create({ with: [position] }) }", "(row) => { console.log(row.size); }")))?.message).toContain("it reads a member of its row by name");
-        expect((await failure(system("components: { query: Query.create({ with: [position] }) }", "(row) => { delete row[position]; }")))?.message).toContain("it deletes a member of its row");
+        expect(shadowed?.position).toBe(header.length + "const system = System.create({ components: { with: [position] } }, (row, { commands }) => { for (const ".length);
+        expect((await failure(system("components: { with: [position] }", "(row) => { console.log(row.size); }")))?.message).toContain("it reads a member of its row by name");
+        expect((await failure(system("components: { with: [position] }", "(row) => { delete row[position]; }")))?.message).toContain("it deletes a member of its row");
         for (const readonly of ["readonly: false, ", "readonly: watching, "]) {
-            expect(await failure(`const watching = true;\n${system(`${readonly}components: { query: Query.create({ with: [position] }) }`, "(row) => { helper(row); }")}`)).not.toBe(null);
+            expect(await failure(`const watching = true;\n${system(`${readonly}components: { with: [position] }`, "(row) => { helper(row); }")}`)).not.toBe(null);
         }
-        const whole = await transform(system("components: { query: Query.create({ with: [position] }), whole: true }", "(row) => { helper(row); }"));
+        const whole = await transform(system("components: { with: [position], whole: true }", "(row) => { helper(row); }"));
         expect(whole !== null && "code" in whole ? [whole.code.includes("components: null"), whole.warnings] : null).toEqual([true, []]);
         // Taken whole on purpose, a row the build could follow is still taken whole.
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }), whole: true }", "(row) => { console.log(row[position]); }"))).toContain("components: null");
+        expect(await inferred(system("components: { with: [position], whole: true }", "(row) => { console.log(row[position]); }"))).toContain("components: null");
     });
 
     test("commands by kind, keys and lists as their bindings name them, however the context reaches them", async () => {
-        const commanded = async (body: string, declaration = "components: { query: Query.create({ with: [position] }) }"): Promise<string> =>
+        const commanded = async (body: string, declaration = "components: { with: [position] }"): Promise<string> =>
             /commands: (null|\(\) => \(\{[^}]*\}\))/.exec(await inferred(`const Shapes = [mass];\nconst Listed = [velocity];\n${system(declaration, body)}`))?.[1] ?? "none";
         expect(await commanded("(row, { commands }) => { commands.spawn([mass, ...Shapes])({}); commands.add(row.entity, velocity, 1); commands.remove(row.entity, [mass]); }"))
             .toBe("() => ({ spawn: [mass, Shapes], add: [velocity], remove: [mass], despawn: false })");
         expect(await commanded("(row, context) => { const c = context.commands; c.despawn(row.entity); context.commands.add(row.entity, Listed, {}); }"))
             .toBe("() => ({ spawn: [], add: [Listed], remove: [], despawn: true })");
-        expect(await commanded("(row, context) => { const { commands } = context; commands.despawnWhere(Query.create({ with: [mass] })); }")).toContain("despawn: true");
+        expect(await commanded("(row, context) => { const { commands } = context; commands.despawnWhere({ with: [mass] }); }")).toContain("despawn: true");
         expect(await commanded("(row) => { row[position] = 1; }")).toBe("() => ({ spawn: [], add: [], remove: [], despawn: false })");
         for (const body of ["(row, { commands }) => { helper(commands); }", "(row, { commands }) => { commands.add(row.entity, keyOf(1), 1); }",
             "(row, { commands: { spawn } }) => { spawn([mass]); }", "(row, context) => { helper(context); }",
@@ -1724,12 +1746,12 @@ describe("inferred access", () => {
     });
 
     test("a readonly system's row it can't follow as unknown without a failure, since the world takes a readonly system's as read", async () => {
-        const result = await transform(system("readonly: true, components: { query: Query.create({ with: [position] }) }", "(row) => { helper(row); }"));
+        const result = await transform(system("readonly: true, components: { with: [position] }", "(row) => { helper(row); }"));
         expect(result !== null && "code" in result ? [result.code.includes("components: null"), result.warnings] : null).toEqual([true, []]);
     });
 
     test("a lookup's rows it can't follow without a failure, since what they hold is what the declaration says", async () => {
-        const result = await transform(system("components: { query: Query.create({ with: [target] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } }", "(row, { lookup }) => { helper(lookup.targets(row[target])); }"));
+        const result = await transform(system("components: { with: [target] }, lookup: { targets: { with: [mass] } }", "(row, { lookup }) => { helper(lookup.targets(row[target])); }"));
         expect(result !== null && "code" in result ? [result.code.includes(`"targets": null`), result.warnings] : null).toEqual([true, []]);
     });
 
@@ -1739,89 +1761,89 @@ describe("inferred access", () => {
         expect(await inferred(system("", "(context) => { const { resources } = context; resources[score] += 1; }")))
             .toContain("resources: { read: [score], write: [score], reduce: [] }");
         expect(await inferred(system("", "({ resources: { [delta]: d } }) => { console.log(d); }"))).toContain("resources: { read: [delta], write: [], reduce: [] }");
-        expect(await inferred(`const total = "total";\n${system("components: { query: Query.create({ with: [mass] }) }", "(row, { reduce }) => { reduce[total](row[mass]); }")}`))
+        expect(await inferred(`const total = "total";\n${system("components: { with: [mass] }", "(row, { reduce }) => { reduce[total](row[mass]); }")}`))
             .toContain("resources: { read: [], write: [], reduce: [total] }");
         expect(await inferred(system("", "(context) => { helper(context); }"))).toContain("resources: null");
     });
 
     test("what a lookup's rows are read for, by entity and through an index, or unknown", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [target] }) }, lookup: { targets: { query: Query.create({ with: [mass, position] }) } }",
+        expect(await inferred(system("components: { with: [target] }, lookup: { targets: { with: [mass, position] } }",
             "(row, { lookup }) => { console.log(lookup.targets(row[target])?.[mass]); }"))).toContain(`lookup: { "targets": [mass] }`);
-        expect(await inferred(system("components: { query: Query.create({ with: [target] }) }, lookup: { near: { index: grid } }",
+        expect(await inferred(system("components: { with: [target] }, lookup: { near: { index: grid } }",
             "(row, { lookup }) => { const near = lookup.near(row[target]); console.log(near.at(0)[mass], near.length); }"))).toContain(`lookup: { "near": [mass] }`);
-        expect(await inferred(system("components: { query: Query.create({ with: [target] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } }",
+        expect(await inferred(system("components: { with: [target] }, lookup: { targets: { with: [mass] } }",
             "(row, { lookup }) => { helper(lookup.targets(row[target])); }"))).toContain(`lookup: { "targets": null }`);
     });
 
     test("what its body reads of its parent", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [mass, score] }) }, up: { through: target }", "(row, { up }) => { row[score] = (up === null ? 0 : up[score]) + row[mass]; }")))
+        expect(await inferred(system("components: { with: [mass, score] }, up: { through: target }", "(row, { up }) => { row[score] = (up === null ? 0 : up[score]) + row[mass]; }")))
             .toContain("up: [score]");
     });
 
     test("fail the build for a key a body uses that its declaration doesn't require", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { console.log(row[mass]); }")))
-            .toBe("mass isn't in components query or optional, so the system doesn't require it: add it there to use it");
-        expect(await inferred(system("components: { query: Query.create({ with: [target] }) }, lookup: { targets: { query: Query.create({ with: [mass] }) } }", "(row, { lookup }) => { console.log(lookup.targets(row[target])?.[position]); }")))
-            .toBe("position isn't in lookup.targets.query or optional, so the system doesn't require it: add it there to use it");
+        expect(await inferred(system("components: { with: [position] }", "(row) => { console.log(row[mass]); }")))
+            .toBe("mass isn't in components with, where or optional, so the system doesn't require it: add it there to use it");
+        expect(await inferred(system("components: { with: [target] }, lookup: { targets: { with: [mass] } }", "(row, { lookup }) => { console.log(lookup.targets(row[target])?.[position]); }")))
+            .toBe("position isn't in lookup.targets with, where or optional, so the system doesn't require it: add it there to use it");
     });
 
     test.each(["exited", "entered"])("%s systems", async method => {
-        const result = await transformKernels(`import { Query, System } from "ecs";\nconst handle = "handle";\nconst count = "count";\nconst f = System.${method}({ query: Query.create({ with: [handle, count] }) }, (row, { resources }) => { console.log(row[handle], resources[count]); });`,
+        const result = await transformKernels(`import { Query, System } from "ecs";\nconst handle = "handle";\nconst count = "count";\nconst f = System.${method}({ with: [handle, count] }, (row, { resources }) => { console.log(row[handle], resources[count]); });`,
             "/sync-system.js", parse, async specifier => specifier === "ecs" ? ownCopy : null, index => JSON.stringify(`kernel:${index}`));
         expect(result !== null && "code" in result ? result.code : "").toContain("{ components: { read: [handle], write: [] }, resources: { read: [count], write: [], reduce: [] }");
     });
 
     test("a destructuring target, or a for…of target, written", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { ({ x: row[position] } = source); }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { ({ x: row[position] } = source); }")))
             .toContain("components: { read: [], write: [position] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { for ({ x: row[position] } of sources); }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { for ({ x: row[position] } of sources); }")))
             .toContain("components: { read: [], write: [position] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { [row[position]] = pair; }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { [row[position]] = pair; }")))
             .toContain("components: { read: [], write: [position] }");
         expect(await inferred(system("", "(context) => { ({ x: context.resources[score] } = source); }")))
             .toContain("resources: { read: [], write: [score], reduce: [] }");
     });
 
     test("defaults and computed keys of declared patterns, and of parameters, as uses", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { const { a = (row[position] = 5) } = {}; }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { const { a = (row[position] = 5) } = {}; }")))
             .toContain("components: { read: [], write: [position] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position, velocity] }) }", "(row) => { const { [row[velocity]]: v } = table; console.log(v); }")))
+        expect(await inferred(system("components: { with: [position, velocity] }", "(row) => { const { [row[velocity]]: v } = table; console.log(v); }")))
             .toContain("components: { read: [velocity], write: [] }");
         expect(await inferred(system("", "(context) => { const { a = context.resources[delta] } = {}; console.log(a); }")))
             .toContain("resources: { read: [delta], write: [], reduce: [] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position, velocity] }) }", "(row, context, step = row[velocity]) => { console.log(step); }")))
+        expect(await inferred(system("components: { with: [position, velocity] }", "(row, context, step = row[velocity]) => { console.log(step); }")))
             .toContain("components: { read: [velocity], write: [] }");
     });
 
     test("what a for…of or for…in loop goes over, as a read", async () => {
         expect(await inferred(system("", "({ resources }) => { for (const name of resources[delta]) console.log(name); }")))
             .toContain("resources: { read: [delta], write: [], reduce: [] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { for (const x of row[position]) console.log(x); }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { for (const x of row[position]) console.log(x); }")))
             .toContain("components: { read: [position], write: [] }");
     });
 
     test("a change inside a value, at any depth, as a change in place, for registration to judge by its kind", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { row[position].a.b = 1; }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { row[position].a.b = 1; }")))
             .toContain("components: { read: [position], write: [], mutate: [position] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { delete row[position].a; }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { delete row[position].a; }")))
             .toContain("components: { read: [position], write: [], mutate: [position] }");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { [row[position][0]] = pair; }")))
+        expect(await inferred(system("components: { with: [position] }", "(row) => { [row[position][0]] = pair; }")))
             .toContain("components: { read: [position], write: [], mutate: [position] }");
         expect(await inferred(system("", "(context) => { context.resources[score].a = 1; }")))
             .toContain("resources: { read: [score], write: [], reduce: [], mutate: [score] }");
     });
 
     test("a body mentioning eval as one it can't follow", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "(row) => { eval(\"row[position] = 1\"); }"))).toContain("since it calls `eval`");
+        expect(await inferred(system("components: { with: [position] }", "(row) => { eval(\"row[position] = 1\"); }"))).toContain("since it calls `eval`");
     });
 
     test("fail the build for an async or generator body", async () => {
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "async (row) => { row[position] = 1; }"))).toContain("a body can't be async");
-        expect(await inferred(system("components: { query: Query.create({ with: [position] }) }", "function* (row) { row[position] = 1; }"))).toContain("a body can't be a generator");
+        expect(await inferred(system("components: { with: [position] }", "async (row) => { row[position] = 1; }"))).toContain("a body can't be async");
+        expect(await inferred(system("components: { with: [position] }", "function* (row) { row[position] = 1; }"))).toContain("a body can't be a generator");
     });
 
     test("a body given by name, read where it's bound", async () => {
-        expect(await inferred(`const move = (row) => { row[position] = row[velocity]; };\n${system("components: { query: Query.create({ with: [position, velocity] }) }", "move")}`))
+        expect(await inferred(`const move = (row) => { row[position] = row[velocity]; };\n${system("components: { with: [position, velocity] }", "move")}`))
             .toContain("components: { read: [velocity], write: [position] }");
     });
 });

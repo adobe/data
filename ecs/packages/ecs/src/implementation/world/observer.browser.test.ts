@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { Index } from "../../interface/indexes/index-type.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { gpuDevice } from "../../interface/resources/gpu-device.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -19,16 +18,15 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 const spawn = System.create({}, ({ commands }) => {
     for (let i = 0; i < 100; i++) commands.spawn([heat, rate])({ [heat]: i, [rate]: 1 });
 });
-const warm = System.create({ kernel: "gpu", components: { query: Query.create({ with: [rate, heat] }) } }, row => {
+const warm = System.create({ kernel: "gpu", components: { with: [rate, heat] } }, row => {
     row[heat] = row[heat] + row[rate] * 100;
 });
 
 let total = 0;
-const sum = System.create({ readonly: true, components: { query: Query.create({ with: [heat] }) } }, row => { total += row[heat]; });
+const sum = System.create({ readonly: true, components: { with: [heat] } }, row => { total += row[heat]; });
 
 const byHeat = Index.create({ key: [heat], sorted: true });
 let hot = 0;

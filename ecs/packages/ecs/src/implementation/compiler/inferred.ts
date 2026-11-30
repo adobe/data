@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { ArrayExpression, Expression, Identifier, MemberExpression, ObjectExpression, Pattern, Property } from 'estree';
+import type { ArrayExpression, Expression, Identifier, MemberExpression, ObjectExpression, Pattern, Property, SpreadElement } from 'estree';
 import type { Used } from './body-access.js';
 
 /** An object literal's plain-named properties; none for anything else. */
@@ -23,20 +23,19 @@ const ordered = (names: ReadonlySet<string>, first: readonly string[]): Readonly
     new Set([...first.filter(name => names.has(name)), ...names]);
 
 /**
- * The components a query requires, its `with` and what its `where` names, as the body names them, by the query's node
- * in a declaration: null where the build can't name them. `transform.ts` reads them before a module's systems.
+ * The components a declaration requires, its `with` and what its `where` names, its own and those of the queries it
+ * spreads, as the body names them, by the declaration's node: null where the build can't name them. `transform.ts`
+ * reads them before a module's systems.
  */
-export type QueryKeys = (query: Expression) => readonly string[] | null;
+export type QueryKeys = (site: Expression) => readonly string[] | null;
 
-/** What a declaration's query, `query` of `parts`, requires, null where it can't be named; nothing without one. */
-const requiredBy = (parts: ReadonlyMap<string, Property>, queries: QueryKeys): readonly string[] | null => {
-    const query = valueOf(parts.get("query"));
-    return query === undefined ? [] : queries(query);
-};
+/** What a declaration requires, null where it can't be named; nothing without one. */
+const requiredBy = (site: Expression | undefined, queries: QueryKeys): readonly string[] | null =>
+    site === undefined ? [] : queries(site);
 
-/** The fields declaring a row: its `components`, or an exited system's own, its query and optional beside its lookups. */
-const rowFieldsOf = (declared: ReadonlyMap<string, Property>): ReadonlyMap<string, Property> =>
-    declared.has("components") ? fields(valueOf(declared.get("components"))) : declared;
+/** The declaration of a row: its `components`, or an exited or entered system's own, beside its lookups. */
+const rowSiteOf = (declaration: ObjectExpression, declared: ReadonlyMap<string, Property>): Expression | undefined =>
+    declared.has("components") ? valueOf(declared.get("components")) : declaration;
 
 /**
  * What a body uses, its row's and each lookup's keys in the order their queries list them, so the lists the world
@@ -44,14 +43,15 @@ const rowFieldsOf = (declared: ReadonlyMap<string, Property>): ReadonlyMap<strin
  */
 export const inOrder = (used: Used, declaration: ObjectExpression, queries: QueryKeys): Used => {
     const declared = fields(declaration);
-    const components = rowFieldsOf(declared);
-    const members = [...requiredBy(components, queries) ?? [], ...namesIn(valueOf(components.get("optional")))];
+    const site = rowSiteOf(declaration, declared);
+    const components = fields(site);
+    const members = [...requiredBy(site, queries) ?? [], ...namesIn(valueOf(components.get("optional")))];
     const lookups = fields(valueOf(declared.get("lookup")));
     return {
         ...used,
         query: used.query === null ? null : { read: ordered(used.query.read, members), write: ordered(used.query.write, members), mutate: ordered(used.query.mutate, members) },
         lookups: used.lookups === null ? null : new Map([...used.lookups].map(([name, read]) =>
-            [name, read === null ? null : ordered(read, requiredBy(fields(valueOf(lookups.get(name))), queries) ?? [])])),
+            [name, read === null ? null : ordered(read, requiredBy(valueOf(lookups.get(name)), queries) ?? [])])),
     };
 };
 
@@ -62,25 +62,26 @@ export const inOrder = (used: Used, declaration: ObjectExpression, queries: Quer
  */
 export const unrequired = (used: Used, declaration: ObjectExpression, queries: QueryKeys): { readonly key: string; readonly list: string } | null => {
     const declared = fields(declaration);
-    const components = rowFieldsOf(declared);
+    const site = rowSiteOf(declaration, declared);
+    const components = fields(site);
     const literal = (required: readonly string[] | null, names: readonly (Expression | undefined)[]): readonly string[] | null => {
         const lists = names.filter(node => node !== undefined);
         return required !== null && lists.every(node => node.type === "ArrayExpression" && node.elements.every(element => element?.type === "Identifier" || element?.type === "MemberExpression"))
             ? [...required, ...lists.flatMap(node => namesIn(node))] : null;
     };
-    const members = literal(requiredBy(components, queries), ["optional", "added", "changed"].map(name => valueOf(components.get(name))));
+    const members = literal(requiredBy(site, queries), ["optional", "added", "changed"].map(name => valueOf(components.get(name))));
     if (used.query !== null && members !== null) {
         const key = [...used.query.read, ...used.query.write].find(name => !members.includes(name));
-        if (key !== undefined) return { key, list: declared.has("components") ? "components query or optional" : "query or optional" };
+        if (key !== undefined) return { key, list: declared.has("components") ? "components with, where or optional" : "with, where or optional" };
     }
     if (used.lookups !== null) {
         for (const [name, lookup] of fields(valueOf(declared.get("lookup")))) {
             const parts = fields(valueOf(lookup));
             const read = used.lookups.get(name);
             if (parts.has("index") || read === null || read === undefined) continue;
-            const required = literal(requiredBy(parts, queries), [valueOf(parts.get("optional")), valueOf(parts.get("changed"))]);
+            const required = literal(requiredBy(valueOf(lookup), queries), [valueOf(parts.get("optional")), valueOf(parts.get("changed"))]);
             const key = required === null ? undefined : [...read].find(key => !required.includes(key));
-            if (key !== undefined) return { key, list: `lookup.${name}.query or optional` };
+            if (key !== undefined) return { key, list: `lookup.${name} with, where or optional` };
         }
     }
     return null;
@@ -121,8 +122,21 @@ const made = (at: { readonly start: number; readonly end: number }) => {
     const property = (name: string, value: Expression): Property => ({
         type: "Property", key: identifier(name), value, kind: "init", computed: false, method: false, shorthand: false, start: at.start, end: at.end,
     });
-    const object = (properties: readonly Property[]): ObjectExpression => ({ type: "ObjectExpression", properties: [...properties], start: at.start, end: at.end });
+    const object = (properties: readonly (Property | SpreadElement)[]): ObjectExpression => ({ type: "ObjectExpression", properties: [...properties], start: at.start, end: at.end });
     return { identifier, array, property, object };
+};
+
+/**
+ * What a declaration says of the entities it matches, as written, its `with`, `not`, `where` and the queries it
+ * spreads, in their order, then its fields `names` lists.
+ */
+const keepMatching = (node: Expression | undefined, names: readonly string[]): (Property | SpreadElement)[] => {
+    if (node?.type !== "ObjectExpression") return [];
+    const parts = fields(node);
+    return [
+        ...node.properties.filter(property => property.type === "SpreadElement" || (!property.computed && property.key.type === "Identifier" && ["with", "not", "where"].includes(property.key.name))),
+        ...names.flatMap(name => parts.get(name) ?? []),
+    ];
 };
 
 /** `node`'s value when it's a property whose value is an expression. */
@@ -138,7 +152,7 @@ const namesIn = (node: Expression | undefined): readonly string[] => node?.type 
 
 /**
  * A kernel's declaration as the compiler reads it, from the declaration written and what the build inferred its body
- * uses: `components` with `read` and `write` from the body beside its `query`, `resources` with `read` and `reduce`,
+ * uses: `components` with `read` and `write` from the body beside its `with`, `not`, `where` and spreads, `resources` with `read` and `reduce`,
  * each lookup with `read`, and `up` with `read`. `used` follows every use (`followsAll`).
  */
 export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): ObjectExpression => {
@@ -163,7 +177,7 @@ export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): 
                 properties.push(property("components", object([
                     property("read", array([...read].filter(key => !written.has(key)))),
                     property("write", array(written)),
-                    ...keep(parts, ["query", "optional", "added", "changed"]),
+                    ...keepMatching(value, ["optional", "added", "changed"]),
                 ])));
                 continue;
             }
@@ -187,7 +201,7 @@ export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): 
                     }
                     // Rows the build didn't follow read everything the lookup requires, which the compiler reads from its query.
                     const read = reads === null ? [] : [property("read", array(reads))];
-                    return property(name, object([...read, ...keep(lookupParts, ["query", "optional", "changed"])]));
+                    return property(name, object([...read, ...keepMatching(valueOf(lookup), ["optional", "changed"])]));
                 }))));
                 continue;
             }

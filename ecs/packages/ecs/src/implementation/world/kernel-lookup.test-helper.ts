@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from '../../interface/entity/entity.js';
 import { System } from '../../interface/system/system.js';
-import { Query } from '../../interface/query/query-type.js';
 import type { F32 } from '../../interface/math/index.js';
 
 /** A kernel whose lookup reads a value outside linear memory, which `System.create` rejects as this module runs. */
@@ -19,8 +18,8 @@ declare module "@adobe/ecs" {
 
 export const labels = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [target, offset] }) },
-    lookup: { named: { query: Query.create({ with: [label] }) } },
+    components: { with: [target, offset] },
+    lookup: { named: { with: [label] } },
 }, (row, { lookup: { named } }) => {
     const found = named(row[target]);
     row[offset] = found === null ? 0 : +found[label];

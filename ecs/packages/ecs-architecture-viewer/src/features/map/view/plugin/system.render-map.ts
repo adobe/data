@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System } from "@adobe/ecs";
+import { type Entity, System } from "@adobe/ecs";
 import { allNodes, loaded, type MapNode, node, parent } from "../../../../model/index.js";
 import { attach } from "../../../../view/index.js";
 import type { MapFolder } from "../../elements/index.js";
@@ -19,7 +19,7 @@ import { drawMap } from "./system.render-map/function.draw-map.js";
 export const renderMap: System = System.create({
     after: [findSurface, foldFolders],
     resources: { changed: [loaded, focus, shownPlaces], is: [surface] },
-    lookup: { all: { index: allNodes }, nodes: { query: Query.create({ with: [node] }), optional: [parent] } },
+    lookup: { all: { index: allNodes }, nodes: { with: [node], optional: [parent] } },
 }, ({ resources, lookup }) => {
     const map = resources[surface];
     const held = resources[loaded];

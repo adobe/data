@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Gpu, Query, System } from "@adobe/ecs";
+import { Gpu, System } from "@adobe/ecs";
 import { Cache, Frame, View } from "@adobe/ecs-gpu";
 import { position, voxel } from "../../../voxels/model/index.js";
 import { drawnVoxels } from "./index.drawn-voxels.js";
@@ -18,7 +18,7 @@ import { bindDrawList } from "./system.bind-draw-list.js";
  * they change: in `drawnVoxels`' order, a model's voxels a range of it, drawn with that place's matrix.
  */
 export const drawScene: System = System.render({
-    query: Query.create({ with: [voxel] }),
+    with: [voxel],
     order: drawnVoxels,
     shader: { group: 0, accessors: { voxelPosition: position, voxelSlot: materialSlot, voxelPaint: paintSlot } },
     after: [Frame.update, bindDrawList],

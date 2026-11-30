@@ -20,15 +20,15 @@ declare module '@adobe/ecs' {
     }
 }
 
-export const moveOnCpu = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, row => {
+export const moveOnCpu = System.create({ kernel: true, components: { with: [velocity, position] } }, row => {
     row[position] = Vec2.add(row[position], row[velocity]);
 });
 
-export const move = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [velocity, position] }) } }, row => {
+export const move = System.create({ kernel: 'gpu', components: { with: [velocity, position] } }, row => {
     row[position] = Vec2.add(row[position], row[velocity]);
 });
 
-export const drift = System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, row => {
+export const drift = System.create({ components: { with: [velocity, position] } }, row => {
     row[position] = Vec2.add(row[position], row[velocity]);
 });
 
@@ -73,14 +73,14 @@ describe('loadCompiledOf', () => {
             'model/index.ts': "export * from './component.position.js';\nexport * from './component.velocity.js';\nexport * from './system.move.js';\n",
             'model/component.position.ts': component('position'),
             'model/component.velocity.ts': component('velocity'),
-            'model/system.move.ts': `import { Query, System, Vec2 } from '@adobe/ecs';\nimport { position, velocity } from './index.js';\n\nexport const move = System.create({ kernel: 'gpu', components: { query: Query.create({ with: [velocity, position] }) } }, row => {\n    row[position] = Vec2.add(row[position], row[velocity]);\n});\n`,
+            'model/system.move.ts': `import { Query, System, Vec2 } from '@adobe/ecs';\nimport { position, velocity } from './index.js';\n\nexport const move = System.create({ kernel: 'gpu', components: { with: [velocity, position] } }, row => {\n    row[position] = Vec2.add(row[position], row[velocity]);\n});\n`,
         };
         const { nodes } = await architectureOf(apart, 'app', undefined, undefined, await loadCompiledOf(sourceFolder, apart));
         expect(nodes['system:model/system.move.ts#move']).toMatchObject({ compiled: { wasm: { state: 'compiled' }, wgsl: { state: 'compiled' } } });
     });
 
     it('gives a module the build fails to compile no compiled forms, and the rest of the map as it is', async () => {
-        const broken = { ...files, 'model/motion.ts': `${motion}\nexport const broken = System.create({ kernel: true, components: { query: Query.create({ with: [position] }) } }, row => {\n    console.log(row[position]);\n});\n` };
+        const broken = { ...files, 'model/motion.ts': `${motion}\nexport const broken = System.create({ kernel: true, components: { with: [position] } }, row => {\n    console.log(row[position]);\n});\n` };
         const compiledOf = await loadCompiledOf(sourceFolder, broken);
         const { nodes } = await architectureOf(broken, 'app', undefined, undefined, compiledOf);
         expect(nodes['system:model/motion.ts#move']).toBeDefined();

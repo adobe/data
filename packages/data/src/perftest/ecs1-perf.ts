@@ -1,9 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Column, createECS } from "../old-ecs/index.js";
+import { createECS } from "../old-ecs/index.js";
 import { F32, True, U32 } from "../schema/index.js";
 import { PerformanceTest } from "./perf-test.js";
-import * as assembly from "../../dist/assembly/index.js";
-import { createWasmMemoryAllocator } from "../cache/memory-allocator.js";
 import { TypedArray } from "../internal/typed-array/index.js";
 
 // const COUNT = 1_000_000;
@@ -14,9 +12,7 @@ import { TypedArray } from "../internal/typed-array/index.js";
 // const EXPECTED_MEMORY = (8 * SIZEOF_F32 + 2 * SIZEOF_BOOLEAN + OBJECT_OVERHEAD) * COUNT;
 
 function createECSWithParticles(count: number, batch = true) {
-  const ecs = createECS({
-    allocator: createWasmMemoryAllocator(assembly.memory),
-  })
+  const ecs = createECS()
     .withComponents({
       color: U32.schema,
       enabled: True.schema,
@@ -147,19 +143,8 @@ const create = (batch: boolean) => {
   return { setup, run: run, cleanup, type: "create" } satisfies PerformanceTest;
 };
 
-function addManagedArrays(
-  a: Column<number>,
-  b: Column<number>,
-  rows: number,
-  addWasm: typeof assembly.addF32Arrays
-) {
-  const aptr = (a.native as unknown as Float32Array).byteOffset.valueOf();
-  const bptr = (b.native as unknown as Float32Array).byteOffset.valueOf();
-  addWasm(aptr, bptr, rows);
-}
-
 function createMoveParticlesPerformanceTest(options: {
-  mode: "column" | "native" | typeof assembly.addF32Arrays;
+  mode: "column" | "native";
 }) {
   let ecs: ReturnType<typeof createECSWithParticles>;
   const setup = async (n: number) => {
@@ -167,17 +152,12 @@ function createMoveParticlesPerformanceTest(options: {
   };
   const run = () => {
     let total = 0;
-    const addWasm = typeof options.mode === "function" ? options.mode : null;
     for (const table of ecs.getTables(ecs.archetypes.VisibleEnabled, {
       mode: "write",
     })) {
       const { rows, columns } = table;
       total += rows;
-      if (addWasm) {
-        addManagedArrays(columns.positionX, columns.velocityX, rows, addWasm);
-        addManagedArrays(columns.positionY, columns.velocityY, rows, addWasm);
-        addManagedArrays(columns.positionZ, columns.velocityZ, rows, addWasm);
-      } else if (options.mode === "column") {
+      if (options.mode === "column") {
         const {
           positionX,
           positionY,
@@ -233,7 +213,4 @@ export const ecs1 = {
   create_batch: create(true),
   move_column: createMoveParticlesPerformanceTest({ mode: "column" }),
   move_native: createMoveParticlesPerformanceTest({ mode: "native" }),
-  move_wasm: createMoveParticlesPerformanceTest({ mode: assembly.addF32Arrays }),
-  move_wasm_simd4: createMoveParticlesPerformanceTest({ mode: assembly.addF32ArraysSimd4 }),
-  move_wasm_simd4_unrolled: createMoveParticlesPerformanceTest({ mode: assembly.addF32ArraysSimd4Unrolled }),
 };

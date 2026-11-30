@@ -11,6 +11,8 @@ import { toggleFeature } from "./features/map/model/index.js";
 import * as MapModel from "./features/map/model/index.js";
 import * as MapView from "./features/map/view/index.js";
 import * as LinksView from "./features/links/view/index.js";
+import { crossingsOf } from "./features/links/view/plugin/system.draw-links/function.crossings-of.js";
+import { netOf } from "./features/links/view/plugin/system.draw-links/function.net-of.js";
 
 const plugins: readonly Plugin<typeof root>[] = [MapModel.plugin, MapView.plugin, LinksView.plugin];
 
@@ -85,8 +87,8 @@ describe.skipIf(!inject("bench"))("drawLinks' performance", () => {
                     total += ms;
                 }
                 sample("total", total);
-                const drawn = JSON.stringify(globalThis.document.querySelector("map-links")?.links.map(link => link.points) ?? []);
-                sums.add(checksumOf(drawn));
+                const links = globalThis.document.querySelector("map-links")?.links ?? [];
+                sums.add(`${checksumOf(JSON.stringify(links.map(link => link.points)))}, ${crossingsOf(links.map(link => ({ points: link.points, net: netOf(link) })))} crossings`);
             }
             rows.push(`${view.name} (routes ${[...sums].join(" ")}): ${[...samples].map(([name, values]) => `${name.replace("links: ", "")} ${median(values).toFixed(1)}`).join(", ")}`);
         }

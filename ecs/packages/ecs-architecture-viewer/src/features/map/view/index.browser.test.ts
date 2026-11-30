@@ -41,21 +41,25 @@ describe("mapView", () => {
         expect(folderNamed("features").variant).toBe("group");
     });
 
-    it("lays a module's data out as data flows, components over resources, systems under what they compute", async () => {
+    it("stacks a module's groups, each headed and by name: components, resources, indexes, then its systems", async () => {
         await using _map = await mapWith(todosDocument, [mapModel, mapView]);
         const model = folderNamed("model");
-        const columns = [...model.querySelectorAll(".interface > .column")].map(column => [...column.querySelectorAll("map-row")].map(row => row.textContent));
-        // countShown reads label and done, so shown, which it writes, is right of them; and so is byDone, keyed by done
-        // and matching label, in a box of its own.
-        expect(columns).toEqual([
-            ["label : string", "done : boolean"], ["addTodo({ label: string })", "moveTodo(Move)"],
-            ["shown : number", "byDone : [done] sorted of label"], ["countShown [label, done]"],
+        expect(model.querySelector(".interface > .column")).toBe(null);
+        const groups = [...model.querySelectorAll(".interface > map-box")].map(box => [box.className, ...[...box.querySelectorAll("map-row")].map(row => row.textContent)]);
+        expect(groups).toEqual([
+            ["components", "components", "done : boolean", "label : string"],
+            ["resources", "resources", "shown : number"],
+            ["indexes", "indexes", "byDone : [done] sorted of label"],
+            ["systems", "systems", "addTodo({ label: string })", "countShown [label, done]", "moveTodo(Move)"],
         ]);
-        expect(model.querySelector("map-box.indexes")?.textContent).toBe("byDone : [done] sorted of label");
+        const heading = model.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.systems > map-row.heading");
+        expect(heading?.querySelector(".group")?.textContent).toBe("systems");
+        expect(heading?.left).toBe("none");
+        expect(model.querySelectorAll("map-box.systems > map-box.system")).toHaveLength(3);
         const byDone = [...model.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("byDone"));
         expect([byDone?.left, byDone?.right]).toEqual(["open", "open"]);
         expect(model.querySelector("map-box.components")).not.toBe(null);
-        expect(model.querySelector("map-box.resources")?.textContent).toBe("shown : number");
+        expect(model.querySelector("map-box.resources")?.textContent).toBe("resourcesshown : number");
         const done = [...model.querySelectorAll("map-row")].find(row => row.textContent === "done : boolean");
         // done may only be read from outside its module.
         expect([done?.left, done?.right]).toEqual(["closed", "open"]);
@@ -67,8 +71,8 @@ describe("mapView", () => {
         await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
         await frame();
         const view = folderNamed("view", 1);
-        expect(view.querySelector("map-box.resources")?.textContent).toBe("summary : string");
-        const summary = view.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.resources > map-row");
+        expect(view.querySelector("map-box.resources")?.textContent).toBe("resourcessummary : string");
+        const summary = view.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.resources > map-row:not(.heading)");
         expect(summary?.querySelector(".private")?.textContent).toBe("summary");
         expect([summary?.left, summary?.right]).toEqual(["closed", "closed"]);
     });

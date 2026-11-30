@@ -74,11 +74,12 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   not drawn. A feature with sub-features has a button (⊞, on its heading) expanding them, each with its own collapsed.
   What's in a collapsed sub-feature shows as the same-named layer of the nearest feature shown, or that feature where it
   has no such layer: its links end on that layer's border, a link within the layer isn't drawn, and links that now share
-  both ends are drawn as one. A layer's columns count only what it shows.
-- **A module's interface:** its data in columns as data flows, components over resources over indexes, its elements in
-  the first column, and its systems and plugins under what they compute. Rows are `name : type`, every other one striped across
+  both ends are drawn as one.
+- **A module's interface:** one column, top to bottom: a box of its components, one of its resources and one of its
+  indexes, its elements, a box of its systems, each in its own box, and its plugins. Each group box has a small muted
+  heading naming it, shows only when it holds something, and lists its items by name. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches, right of what it's built from; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
+  its key, `sorted` or `unique`, and what its query matches; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
   they may be set and read, and its events. A plugin holds its systems and its `connect`: the elements constants it
@@ -115,7 +116,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
 model/            the foundation: a document held as entities, one per node
 view/             the foundation of the DOM: the app's root, attach and entityOf, on, all, define
 features/
-    map/          model: focus, expansion, folds, where each node shows, columns, what a folder's links reach outside it; elements: <architecture-map>,
+    map/          model: focus, expansion, folds, where each node shows, what a folder's links reach outside it; elements: <architecture-map>,
                   <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document, the address
     links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
     related/      model: hover and what's related; view: outlining it
@@ -162,8 +163,14 @@ hover outlines what's related and brings its links forward. Links count every fe
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 56 | 111 | 19 | 0.5 |
-| ecs-particles-webgpu | 24 | 4 | 94 | 17 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 261 | 122 | 0.4 |
+| ecs-todo-vanillajs | 133 | 56 | 107 | 20 | 0.5 |
+| ecs-particles-webgpu | 24 | 4 | 89 | 16 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 318 | 222 | 0.4 |
 
 Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends.
+
+## Next
+
+- A "private" toggle in the top bar, off by default, hiding data a module doesn't export.
+- A legend of the kinds of line in the top bar, shown on demand.
+- The systems box split by how its systems run.

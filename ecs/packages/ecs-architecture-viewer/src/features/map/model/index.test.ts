@@ -4,8 +4,8 @@ import { Entity, System, workers, World } from "@adobe/ecs";
 import { byNodeId, loadDocument, type MapNode, mapDocumentOf } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import {
-    closedLayers, columnsOf, expandableOf, expanded, focus, focusFolder, foldFolders, folds, layersOf, outsideOf, placeNodes, showView, shownPlaces, subtreeOf,
-    systemColumn, toggledFolds, toggleFeature, toggleFold, toggleLayer,
+    closedLayers, expandableOf, expanded, focus, focusFolder, foldFolders, folds, layersOf, outsideOf, placeNodes, showView, shownPlaces, subtreeOf,
+    toggledFolds, toggleFeature, toggleFold, toggleLayer,
 } from "./index.js";
 import { foldsOf } from "./system.fold-folders/function.folds-of.js";
 import { shownPlacesOf } from "./system.place-nodes/function.shown-places-of.js";
@@ -17,32 +17,6 @@ const node = (id: string): MapNode => {
     if (found === undefined) throw new Error(`No ${id}.`);
     return found;
 };
-const declaration = (id: string): MapNode => ({ id, kind: "component", name: id });
-const system = (id: string, uses: { readonly reads?: readonly string[]; readonly writes?: readonly string[]; readonly adds?: readonly string[]; readonly removes?: readonly string[] }): MapNode => ({ id, kind: "system", name: id, ...uses });
-
-describe("columnsOf and systemColumn", () => {
-    it("put data right of what it's computed from, and a system under the leftmost data it writes", () => {
-        const data = ["a", "b", "c", "d"].map(declaration);
-        const systems = [system("ab", { reads: ["a"], writes: ["b"] }), system("bc", { reads: ["b"], adds: ["c"] }), system("reader", { reads: ["c", "a"] }), system("remover", { removes: ["d", "c"] })];
-        const columns = columnsOf(data, systems);
-        expect(Object.fromEntries(columns)).toEqual({ a: 0, b: 1, c: 2, d: 0 });
-        expect(systems.map(each => systemColumn(each, columns))).toEqual([1, 2, 2, 0]);
-    });
-
-    it("put an index right of what it's keyed by and matches, and a system looking it up under it", () => {
-        const index: MapNode = { id: "byA", kind: "index", name: "byA", key: ["b"], query: { with: ["a"], not: [] } };
-        const lookingUp: MapNode = { id: "reader", kind: "system", name: "reader", lookups: [{ index: "byA", changed: true }] };
-        const columns = columnsOf([...["a", "b", "c"].map(declaration), index], [system("ab", { reads: ["a"], writes: ["b"] }), { ...lookingUp, id: "writer", writes: ["c"] }]);
-        expect(Object.fromEntries(columns)).toEqual({ a: 0, b: 1, c: 3, byA: 2 });
-        expect(systemColumn(lookingUp, columns)).toBe(2);
-    });
-
-    it("put data in a cycle in one column", () => {
-        const columns = columnsOf(["a", "b", "c"].map(declaration), [system("ab", { reads: ["a"], writes: ["b"] }), system("ba", { reads: ["b"], writes: ["a"] }), system("bc", { reads: ["b"], writes: ["c"] })]);
-        expect(columns.get("a")).toBe(columns.get("b"));
-        expect(columns.get("c")).toBeGreaterThan(columns.get("b") ?? Infinity);
-    });
-});
 
 describe("subtreeOf and outsideOf", () => {
     it("give a folder's nodes, and what its links leave and enter outside it", () => {

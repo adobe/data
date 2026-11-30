@@ -10,7 +10,6 @@ import { mapModel, toggleFeature } from "../../map/model/index.js";
 import { mapView } from "../../map/view/index.js";
 import { hover } from "../../related/model/index.js";
 import { linksView } from "./index.js";
-import { margin } from "./plugin.links-view/system.draw-links/constant.margin.js";
 
 const app = "features/todos";
 
@@ -124,11 +123,11 @@ describe("linksView", () => {
             // Each link through a port passes through it.
             for (const index of port.links) expect(layer?.links[index]?.points.some(point => point.x === port.x && point.y === port.y), JSON.stringify([port, layer?.links[index]])).toBe(true);
         }
-        // done is read outside the model: an output port on the model's right border, level with done's own where nothing
-        // is between them; here the line just below byDone's index box, under shown's, which is.
+        // done is read outside the model: an output port on the model's right border, level with done's own, as nothing
+        // is right of done in its module.
         const model = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "model")?.firstElementChild?.getBoundingClientRect();
-        const indexes = document.querySelector("map-box.indexes")?.getBoundingClientRect();
-        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round((indexes?.bottom ?? 0) - origin.top) + margin), JSON.stringify(ports)).toBe(true);
+        const done = [...document.querySelectorAll("map-row")].find(row => row.textContent === "done : boolean")?.getBoundingClientRect();
+        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round((done?.top ?? 0) + (done?.height ?? 0) / 2 - origin.top)), JSON.stringify(ports)).toBe(true);
         expect(document.querySelectorAll("svg.ports circle")).toHaveLength(ports.length);
     });
 

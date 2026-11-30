@@ -18,12 +18,15 @@ export const lanesOf = (boxes: readonly Box[], point: Point, side: "left" | "rig
     const across = boxes.filter(box => box.left - margin < to && from < box.right + margin);
     const heights = new Set([point.y, ...across.flatMap(box => [...steps.flatMap(step => [box.top - margin - step, box.bottom + margin + step]),
         ...clearances.midlines.filter(midline => box.top - 2 * margin <= midline && midline <= box.bottom + 2 * margin)])]);
+    // The zones across and the boxes beside the exit in the way of any height, found once.
+    const zones = clearances.horizontal.filter(zone => !(zone.left >= to || from >= zone.right));
+    const beside = boxes.filter(box => !(box.left - margin >= exit || exit >= box.right + margin));
     return [...heights].filter(height => {
         if (height <= border.top || height >= border.bottom) return false;
         const low = Math.min(height, point.y), high = Math.max(height, point.y);
         return across.every(box => box.top - margin >= height || height >= box.bottom + margin)
-            && clearances.horizontal.every(zone => zone.left >= to || from >= zone.right || zone.top >= height || height >= zone.bottom)
-            && boxes.every(box => box.left - margin >= exit || exit >= box.right + margin || box.top - margin >= high || low >= box.bottom + margin);
+            && zones.every(zone => zone.top >= height || height >= zone.bottom)
+            && beside.every(box => box.top - margin >= high || low >= box.bottom + margin);
     }).sort((a, b) => Math.abs(a - point.y) - Math.abs(b - point.y) || a - b);
 };
 

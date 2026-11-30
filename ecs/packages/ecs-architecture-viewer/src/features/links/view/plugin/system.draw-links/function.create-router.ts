@@ -60,7 +60,8 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
     const xAt = new Map(xs.map((x, index) => [x, index])), yAt = new Map(ys.map((y, index) => [y, index]));
     // A state is a node and the move reaching it; past them, `finish`, reached from the end by the turn on into the input.
     const states = cells * 4, finish = states;
-    const best = new Float64Array(states + 1), came = new Int32Array(states + 1), stamp = new Uint32Array(states + 1), closed = new Uint32Array(states + 1);
+    // Each state's mark: twice the search's generation once it's reached in that search, once more once it's closed.
+    const best = new Float64Array(states + 1), came = new Int32Array(states + 1), mark = new Uint32Array(states + 1);
     const queue = createQueue(), lineXs = Float64Array.from(xs), lineYs = Float64Array.from(ys);
     // Each node's column and row, looked up rather than divided out in the search's hot loop.
     const columnOf = new Int32Array(cells), rowOf = new Int32Array(cells);
@@ -117,17 +118,18 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
         // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
         generation++;
+        const seen = generation * 2, shut = seen + 1;
         queue.clear(bend);
         const first = (si + sj * nx) * 4;
-        stamp[first] = generation;
+        mark[first] = seen;
         best[first] = 0;
         came[first] = -1;
         queue.push(0, 0, first);
         let found = -1;
         while (!queue.empty) {
             const state = queue.pop();
-            if (closed[state] === generation) continue;
-            closed[state] = generation;
+            if (mark[state] === shut) continue;
+            mark[state] = shut;
             if (state === finish) {
                 found = came[finish];
                 break;
@@ -164,15 +166,16 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
                 if (length === Infinity) continue;
                 const total = spent + length + (next === move ? 0 : bend);
                 const reached = target * 4 + next;
-                if (stamp[reached] === generation && total >= best[reached]) continue;
-                stamp[reached] = generation;
+                const marked = mark[reached];
+                if (marked >= seen && total >= best[reached]) continue;
+                if (marked !== shut) mark[reached] = seen;
                 best[reached] = total;
                 came[reached] = state;
                 if (target === goal && next !== 1) {
                     // Arriving down or up, the link turns on right into its input: a bend more.
                     const done = total + (next === 0 ? 0 : bend);
-                    if (stamp[finish] !== generation || done < best[finish]) {
-                        stamp[finish] = generation;
+                    if (mark[finish] < seen || done < best[finish]) {
+                        if (mark[finish] !== shut) mark[finish] = seen;
                         best[finish] = done;
                         came[finish] = reached;
                         queue.push(done, 0, finish);

@@ -153,7 +153,9 @@ test/             documents/model, a small document; maps/view, a world showing 
   nearer a layer than those 20 pixels but straight across to or from its ports, and 4 pixels off the groups' dashed
   borders, so between them, not on them. `clearancesOf` sets how far each run keeps off the borders it runs alongside,
   across as well as down: 6 pixels off the group boxes in a layer, plugins and connects too, and where two group boxes
-  or two layers face each other closer than both their clearances and two margins more, on the gap's midline. The
+  or two layers face each other closer than both their clearances and two margins more, on the gap's midline. Every
+  box, plugins and connects too, is in a link's way but on its leg straight out of or into a row it holds, and so is
+  the docked header where it rests, the map starting far enough below it for a link to run between them. The
   area the links are drawn on reaches 24 pixels past the farthest, so the page scrolls to each. It runs straight out of its end to the line just outside the boxes holding
   it, `exitOf`, on to the layer's midline where nothing is between; it leaves going right, up or down, and arrives
   going right, up or down, a bend more where it then turns right into its end. It takes the fewest bends, then the

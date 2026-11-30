@@ -92,6 +92,11 @@ export class ArchitectureMap extends HTMLElement {
         message.hidden = value === "";
     }
 
+    /** The panel docked in the window's top left corner, around the title, the trail and the layer toggles. */
+    get header(): HTMLElement {
+        return this.#built().header;
+    }
+
     /** Where what's drawn goes. */
     get content(): HTMLElement {
         return this.#built().content;
@@ -140,7 +145,7 @@ export class ArchitectureMap extends HTMLElement {
         content.className = "map-content";
         const overlay = canvas.appendChild(document.createElement("div"));
         overlay.className = "map-overlay";
-        this.#parts = { heading, trail, layers, message, content, overlay };
+        this.#parts = { header, heading, trail, layers, message, content, overlay };
         this.#listen(trail, layers);
         return this.#parts;
     }
@@ -191,7 +196,7 @@ export class ArchitectureMap extends HTMLElement {
 /** A layer's toggle: its name, and whether its folders are open. */
 type MapLayer = { readonly name: string; readonly open: boolean };
 
-type Parts = { readonly heading: HTMLElement; readonly trail: HTMLElement; readonly layers: HTMLElement; readonly message: HTMLElement; readonly content: HTMLElement; readonly overlay: HTMLElement };
+type Parts = { readonly header: HTMLElement; readonly heading: HTMLElement; readonly trail: HTMLElement; readonly layers: HTMLElement; readonly message: HTMLElement; readonly content: HTMLElement; readonly overlay: HTMLElement };
 
 /** How long the pointer rests on a label before its place is peeked. */
 const peekDelay = 400;

@@ -56,7 +56,7 @@ export const drawLinks: System = System.create({
         const folder = (placed.get(at.place) ?? []).find(element => element instanceof MapFolder);
         return folder instanceof MapFolder ? { element: folder, place: at.place, box: at.box, hidden: true } : null;
     };
-    const obstacles: Box[] = [], walls = new Map<string, Wall>(), borders: Box[] = [], frames: Box[] = [];
+    const obstacles: Box[] = [], walls = new Map<string, Wall>(), borders: Box[] = [];
     /** A module's wall: its border, what its body shows, and its heading's bottom. */
     const moduleWall = (folder: MapFolder): Wall => {
         const shown = folder.open ? [...folder.body.children].filter(visible).map(boxOf) : [];
@@ -66,9 +66,9 @@ export const drawLinks: System = System.create({
         };
         return wallOf(boxOf(folder.firstElementChild ?? folder), content, boxOf(folder.summary).bottom);
     };
-    for (const box of map.content.querySelectorAll("map-box")) {
-        if (box instanceof MapBox && visible(box)) (blocking.has(box.variant) ? obstacles : frames).push(boxOf(box));
-    }
+    // Every box, which a link crosses only on its way straight out of or into a row it holds.
+    for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && visible(box)) obstacles.push(boxOf(box));
+    obstacles.push(restingOf(map.header, boxOf));
     for (const folder of map.content.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
         obstacles.push(boxOf(folder.summary));
@@ -192,7 +192,7 @@ export const drawLinks: System = System.create({
         const folder = folders.get(key);
         if (folder?.open === true && folder.variant === "module") walls.set(key, moduleWall(folder));
     }
-    const clearances = clearancesOf(obstacles, [...walls.values()], borders, frames);
+    const clearances = clearancesOf(obstacles, [...walls.values()], borders);
     /** An end with the heights at which a link from it on a side reaches its box's border. */
     const lanedOf = (end: LayoutEnd<PortStyle>, side: "left" | "right"): LayoutEnd<PortStyle> => {
         const border = end.box === null || end.bundled ? undefined : boxes.get(end.box)?.rect;
@@ -248,8 +248,13 @@ const scrollPadding = 24;
 /** What a system does to what it uses, in a link's tip. */
 const verbs = { read: "reads", write: "writes", add: "adds", remove: "removes", delete: "deletes" } as const;
 
-/** The boxes links go around: the rest, plugins and connects, they run inside. */
-const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "indexes", "systems", "element", "outside"]);
+/**
+ * Where the map's docked header rests, before the page scrolls: links go around it, so none runs under it.
+ */
+const restingOf = (header: HTMLElement, boxOf: (element: Element) => Box): Box => {
+    const box = boxOf(header), shift = header.getBoundingClientRect().top - (header.parentElement?.getBoundingClientRect().top ?? 0) - parseFloat(getComputedStyle(header).marginTop);
+    return { ...box, top: box.top - shift, bottom: box.bottom - shift };
+};
 
 /** Whether a row is a stub of what's outside a folder shown alone. */
 const isStub = (row: MapRow | MapFolder): boolean => row instanceof MapRow && row.parentElement instanceof MapBox && row.parentElement.variant === "outside";

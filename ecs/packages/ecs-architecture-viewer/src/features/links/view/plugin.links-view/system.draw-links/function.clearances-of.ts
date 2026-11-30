@@ -7,14 +7,13 @@ import type { Clearances } from "./type.clearances.js";
 import type { Wall } from "./type.wall.js";
 
 /**
- * How far links running alongside each border keep off it: `margin` off `boxes`, which links go around, and off both
- * sides of `frames`, the boxes holding them, which links cross; `wallClearance` off the outside of `walls`; and
- * `borderClearance` off both sides of `borders`, the dashed borders of folders. Where two borders of boxes, frames or
- * walls face each other closer than both their clearances and two margins more, a link running between them runs on
+ * How far links running alongside each border keep off it: `margin` off `boxes`, which links go around;
+ * `wallClearance` off the outside of `walls`; and `borderClearance` off both sides of `borders`, the dashed borders of
+ * folders. Where two borders of boxes or walls face each other closer than both their clearances and two margins more, a link running between them runs on
  * the gap's midline, `margin` off each at least, or not at all where they're closer than two margins. A wall's inside
  * and a dashed border face nothing.
  */
-export const clearancesOf = (boxes: readonly Box[], walls: readonly Wall[], borders: readonly Box[], frames: readonly Box[]): Clearances => {
+export const clearancesOf = (boxes: readonly Box[], walls: readonly Wall[], borders: readonly Box[]): Clearances => {
     const faces: Face[] = [];
     /** A box's borders, facing out of it, into it, or both ways. */
     const add = (box: Box, sides: "out" | "in" | "both", clearance: number, pairs: boolean, reach = 0): void => {
@@ -26,7 +25,6 @@ export const clearancesOf = (boxes: readonly Box[], walls: readonly Wall[], bord
         }
     };
     for (const box of boxes) add(box, "out", margin, true);
-    for (const frame of frames) add(frame, "both", margin, true);
     for (const { border } of walls) {
         add(border, "out", wallClearance, true, wallClearance);
         add(border, "in", 0, false);

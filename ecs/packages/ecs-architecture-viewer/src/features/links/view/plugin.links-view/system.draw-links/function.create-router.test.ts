@@ -39,7 +39,7 @@ const facesRight = (points: readonly Point[]): boolean => {
 const route = (from: Point, to: Point, boxes: readonly Box[] = [], walls: readonly Box[] = [], borders: readonly Box[] = []): readonly Point[] => {
     const last = { x: to.x - margin, y: to.y };
     const walled = walls.map(wall => wallOf(wall, null, wall.top));
-    return [...createRouter(boxes, walled, clearancesOf(boxes, walled, borders, []), [from, last]).route(from, last), to];
+    return [...createRouter(boxes, walled, clearancesOf(boxes, walled, borders), [from, last]).route(from, last), to];
 };
 
 describe("createRouter", () => {
@@ -147,7 +147,7 @@ describe("createRouter", () => {
         expect(wall.midlines).toEqual({ left: 20, right: 380, top: 30, bottom: 280 });
         // Two boxes in the content, a link from the right of the lower one round to the left of the upper.
         const boxes = [{ left: 60, right: 340, top: 60, bottom: 120 }, { left: 60, right: 340, top: 180, bottom: 240 }];
-        const points = [...createRouter(boxes, [wall], clearancesOf(boxes, [wall], [], []), [{ x: 380, y: 210 }, { x: 20, y: 90 }]).route({ x: 380, y: 210 }, { x: 20, y: 90 }), { x: 60, y: 90 }];
+        const points = [...createRouter(boxes, [wall], clearancesOf(boxes, [wall], []), [{ x: 380, y: 210 }, { x: 20, y: 90 }]).route({ x: 380, y: 210 }, { x: 20, y: 90 }), { x: 60, y: 90 }];
         expect(facesRight(points)).toBe(true);
         for (const [a, b] of stretches(points)) {
             if (a.x === b.x && (a.x < content.left || a.x > content.right)) expect([20, 380]).toContain(a.x);

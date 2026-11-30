@@ -240,6 +240,62 @@ const crampedOf = (): string[] => {
     return found;
 };
 
+/** Where the map's docked header rests, before the page scrolls, `margin` out each way, over the map. */
+const headerOf = (): Box => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const header = document.querySelector(".map-header"), map = header?.parentElement;
+    if (!(header instanceof HTMLElement) || map === null || map === undefined) return { left: 0, right: 0, top: 0, bottom: 0 };
+    const rect = header.getBoundingClientRect(), top = map.getBoundingClientRect().top + parseFloat(getComputedStyle(header).marginTop);
+    return {
+        left: Math.round(rect.left - origin.left) - margin, right: Math.round(rect.right - origin.left) + margin,
+        top: Math.round(top - origin.top) - margin, bottom: Math.round(top + rect.height - origin.top) + margin,
+    };
+};
+
+/**
+ * Where links cross a border they may not: a box's, but on the way straight right out of a row it holds, from the
+ * link's start, or into one, to its end; or a layer's, but across through a port on it.
+ */
+const crossingsOf = (): string[] => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const boxOf = (element: Element): Box => {
+        const rect = element.getBoundingClientRect();
+        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+    };
+    const boxes = [...document.querySelectorAll("map-box")].flatMap(box => box instanceof MapBox && box.checkVisibility() ? [{ box: boxOf(box), name: `${box.variant} box` }] : []);
+    const layers = [...document.querySelectorAll("map-folder")].flatMap(folder => folder instanceof MapFolder && folder.variant === "module" && folder.open && folder.summary.checkVisibility()
+        ? [{ box: boxOf(folder.firstElementChild ?? folder), name: `layer ${folder.summary.textContent?.trim() ?? ""}` }] : []);
+    const layer = document.querySelector("map-links");
+    const ports = new Set((layer?.ports ?? []).map(port => `${port.x},${port.y}`));
+    const strictlyIn = (point: Point, box: Box): boolean => box.left < point.x && point.x < box.right && box.top < point.y && point.y < box.bottom;
+    const holds = (point: Point, box: Box): boolean => box.left <= point.x && point.x <= box.right && box.top < point.y && point.y < box.bottom;
+    /** Whether a straight stretch passes through a box's border. */
+    const crosses = (a: Point, b: Point, box: Box): boolean => {
+        if (strictlyIn(a, box) !== strictlyIn(b, box)) return true;
+        if (strictlyIn(a, box)) return false;
+        const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
+        return a.y === b.y ? box.top < a.y && a.y < box.bottom && left < box.left && box.right < right : box.left < a.x && a.x < box.right && top < box.top && box.bottom < bottom;
+    };
+    const found: string[] = [];
+    for (const link of layer?.links ?? []) {
+        const start = link.points[0], end = link.points.at(-1), runs = runsOf(link.points);
+        if (start === undefined || end === undefined) continue;
+        runs.forEach((run, at) => {
+            for (const { box, name } of boxes) {
+                if (!crosses(run.from, run.to, box)) continue;
+                const leg = run.direction === "right" && ((at === 0 && holds(start, box)) || (at === runs.length - 1 && holds(end, box)));
+                if (!leg) found.push(`${link.labels[0]}: ${run.direction} from ${run.from.x},${run.from.y} to ${run.to.x},${run.to.y} crosses the ${name}'s border`);
+            }
+            for (const { box, name } of layers) {
+                if (!crosses(run.from, run.to, box)) continue;
+                const through = run.from.y === run.to.y && [box.left, box.right].some(x => Math.min(run.from.x, run.to.x) < x && x < Math.max(run.from.x, run.to.x) && ports.has(`${x},${run.from.y}`));
+                if (!through) found.push(`${link.labels[0]}: ${run.direction} from ${run.from.x},${run.from.y} to ${run.to.x},${run.to.y} crosses the ${name}'s border off its ports`);
+            }
+        });
+    }
+    return found;
+};
+
 const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNodeId } } }, ({ lookup }) => (id: string): Entity | undefined => lookup.byId(id)?.entity);
@@ -294,7 +350,7 @@ describe("drawLinks", () => {
             expect(offMidline).toEqual([]);
         });
 
-        it(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, and lets the page scroll to each`, async () => {
+        it(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, across borders only out of and into rows and through ports, clear of the header, and lets the page scroll to each`, async () => {
             const text = inject("documents")[view.app];
             if (text === undefined) throw new Error(`No document of ${view.app}.`);
             // The document `ecs-architecture map --json` wrote.
@@ -306,6 +362,11 @@ describe("drawLinks", () => {
                 await frame();
             }
             expect(crampedOf()).toEqual([]);
+            expect(crossingsOf()).toEqual([]);
+            const header = headerOf();
+            expect((globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)).filter(run =>
+                Math.min(run.from.x, run.to.x) < header.right && header.left < Math.max(run.from.x, run.to.x)
+                && Math.min(run.from.y, run.to.y) < header.bottom && header.top < Math.max(run.from.y, run.to.y))).toEqual([]);
             const origin = globalThis.document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
             const points = (globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => link.points);
             const page = globalThis.document.scrollingElement ?? globalThis.document.documentElement;

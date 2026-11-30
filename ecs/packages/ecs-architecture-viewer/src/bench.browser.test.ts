@@ -11,6 +11,7 @@ import { toggleFeature } from "./features/map/model/index.js";
 import * as MapModel from "./features/map/model/index.js";
 import * as MapView from "./features/map/view/index.js";
 import * as LinksView from "./features/links/view/index.js";
+import type { Point } from "./features/links/view/plugin/system.draw-links/type.point.js";
 import { crossingsOf } from "./features/links/view/plugin/system.draw-links/function.crossings-of.js";
 import { netOf } from "./features/links/view/plugin/system.draw-links/function.net-of.js";
 
@@ -50,6 +51,14 @@ const phasesOf = (): Map<string, { readonly ms: number; readonly count: number }
     return phases;
 };
 
+/** A path's corners: its ends and where it turns, as drawn, each once. */
+const cornersOf = (points: readonly Point[]): Point[] => points.filter((point, at) => {
+    const before = points[at - 1], after = points[at + 1];
+    if (before === undefined || after === undefined) return true;
+    if (before.x === point.x && before.y === point.y) return false;
+    return !((before.x === point.x && point.x === after.x) || (before.y === point.y && point.y === after.y));
+});
+
 /** A checksum of the links drawn, which changes where any route does. */
 const checksumOf = (text: string): string => {
     let hash = 0x811c9dc5;
@@ -88,7 +97,7 @@ describe.skipIf(!inject("bench"))("drawLinks' performance", () => {
                 }
                 sample("total", total);
                 const links = globalThis.document.querySelector("map-links")?.links ?? [];
-                sums.add(`${checksumOf(JSON.stringify(links.map(link => link.points)))}, ${crossingsOf(links.map(link => ({ points: link.points, net: netOf(link) })))} crossings`);
+                sums.add(`${checksumOf(JSON.stringify(links.map(link => cornersOf(link.points))))}, ${crossingsOf(links.map(link => ({ points: link.points, net: netOf(link) })))} crossings`);
             }
             rows.push(`${view.name} (routes ${[...sums].join(" ")}): ${[...samples].map(([name, values]) => `${name.replace("links: ", "")} ${median(values).toFixed(1)}`).join(", ")}`);
         }

@@ -1,9 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Compiler } from "@adobe/ecs/compiler";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { extname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { type Connect, defineConfig, type Plugin, type UserConfig } from "vite";
-import { isolation } from "./isolation.ts";
+import { headers, isolation } from "./isolation.ts";
 import { packageUpdates } from "./package-updates.ts";
 import { isolationWorker, publish } from "./publish.ts";
 import { packages, samples } from "./samples.ts";
@@ -27,6 +28,30 @@ const redirect = (server: { readonly middlewares: Connect.Server }): void => {
     });
 };
 const browser: Plugin = { name: "sample-browser", configureServer: redirect, configurePreviewServer: redirect };
+
+const types: { readonly [extension: string]: string } = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+
+/**
+ * Serves each sample's architecture map at `/<package>/architecture/`, where the site publishes it, from the map its
+ * last build wrote, `dist/architecture/`, as it is, isolated as every page here is: the map's page loads classic scripts, which the dev server's
+ * transform would make modules.
+ */
+const maps: Plugin = {
+    name: "sample-maps",
+    configureServer(server) {
+        const names = new Set(samples().map(sample => sample.name));
+        server.middlewares.use((request, response, next) => {
+            const found = /^\/([\w.-]+)\/architecture\/([\w.-]*)$/.exec((request.url ?? "").split("?")[0] ?? "");
+            const name = found?.[1] ?? "";
+            const file = `${packages}${name}/dist/architecture/${found?.[2] || "index.html"}`;
+            if (!names.has(name) || !existsSync(file)) return next();
+            response.setHeader("Content-Type", types[extname(file)] ?? "application/octet-stream");
+            response.setHeader("Cache-Control", "no-store");
+            for (const [header, value] of Object.entries(headers)) response.setHeader(header, value);
+            response.end(readFileSync(file));
+        });
+    },
+};
 
 /** Whether a value is a list of Vite plugins, each an object with a name. */
 const isPlugins = (value: unknown): value is readonly Plugin[] => Array.isArray(value)
@@ -56,7 +81,7 @@ export default defineConfig(async (): Promise<UserConfig> => {
         root: packages,
         base: "./",
         appType: "mpa",
-        plugins: [Compiler.plugin(), isolation, browser, publish(packages, "ecs-sample-browser/"), packageUpdates(["dist", "src"].map(folder => `${packages}ecs/${folder}/`.replace(/\\/g, "/"))), ...forPages],
+        plugins: [Compiler.plugin(), isolation, browser, maps, publish(packages, "ecs-sample-browser/"), packageUpdates(["dist", "src"].map(folder => `${packages}ecs/${folder}/`.replace(/\\/g, "/"))), ...forPages],
         worker: { plugins: () => [Compiler.plugin(), ...forWorkers] },
         optimizeDeps: { entries },
         build: {

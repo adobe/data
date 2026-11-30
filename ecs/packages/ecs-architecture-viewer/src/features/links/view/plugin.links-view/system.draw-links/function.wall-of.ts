@@ -12,7 +12,7 @@ export const wallOf = (border: Box, content: Box | null, heading: number): Wall 
     midlines: content === null
         ? { left: border.left + margin, right: border.right - margin, top: border.top + margin, bottom: border.bottom - margin }
         : {
-            left: Math.round((border.left + content.left) / 2), right: Math.round((content.right + border.right) / 2),
-            top: Math.round((Math.max(border.top, heading) + content.top) / 2), bottom: Math.round((content.bottom + border.bottom) / 2),
+            left: (border.left + content.left) / 2, right: (content.right + border.right) / 2,
+            top: (Math.max(border.top, heading) + content.top) / 2, bottom: (content.bottom + border.bottom) / 2,
         },
 });

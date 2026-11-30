@@ -40,7 +40,7 @@ export const drawLinks: System = System.create({
     const origin = map.overlay.getBoundingClientRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
-        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+        return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
     };
     const rowOf = (entity: Entity | undefined): MapRow | null => {
         for (const element of entity === undefined ? [] : placed.get(entity) ?? []) if (element instanceof MapRow) return element;
@@ -90,12 +90,12 @@ export const drawLinks: System = System.create({
         const found = (placed.get(box) ?? []).find(element => element instanceof MapFolder);
         const folder = found instanceof MapFolder && visible(found.summary) ? found : null;
         folders.set(key, folder);
-        if (folder !== null) boxes.set(key, { rect: boxOf(folder.firstElementChild ?? folder), heading: Math.round(middleOf(boxOf(folder.summary))) });
+        if (folder !== null) boxes.set(key, { rect: boxOf(folder.firstElementChild ?? folder), heading: middleOf(boxOf(folder.summary)) });
         return folder;
     };
     const sideOf = (element: Element, side: "left" | "right"): Point => {
         const box = boxOf(element);
-        return { x: Math.round(side === "left" ? box.left : box.right), y: Math.round(middleOf(box)) };
+        return { x: side === "left" ? box.left : box.right, y: middleOf(box) };
     };
     /**
      * Where a link joins a target on a side: its row's port, or what shows the row folded away; bundled in its box where
@@ -233,8 +233,8 @@ export const drawLinks: System = System.create({
             height = Math.max(height, point.y + scrollPadding);
         }
     }
-    layer.width = width;
-    layer.height = height;
+    layer.width = Math.ceil(width);
+    layer.height = Math.ceil(height);
     layer.links = routed;
     layer.ports = ports.map(port => ({
         x: port.x, y: port.y, side: port.side, variant: port.style?.variant ?? "module", closed: port.style?.closed ?? false,

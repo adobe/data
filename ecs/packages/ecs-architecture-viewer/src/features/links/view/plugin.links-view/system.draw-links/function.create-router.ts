@@ -101,11 +101,11 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
         paths.set(key, path);
         return path;
     };
-    const covers = (point: Point): boolean => xAt.has(Math.round(point.x)) && yAt.has(Math.round(point.y));
+    const covers = (point: Point): boolean => xAt.has(point.x) && yAt.has(point.y);
     return { route, covers };
 
     function search(from: Point, to: Point): readonly Point[] {
-        const si = xAt.get(Math.round(from.x)), sj = yAt.get(Math.round(from.y)), gi = xAt.get(Math.round(to.x)), gj = yAt.get(Math.round(to.y));
+        const si = xAt.get(from.x), sj = yAt.get(from.y), gi = xAt.get(to.x), gj = yAt.get(to.y);
         if (si === undefined || sj === undefined || gi === undefined || gj === undefined) return straight(from, to);
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
         // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
@@ -202,25 +202,26 @@ const bendsTo = (move: number, dx: number, dy: number): number => {
  */
 const straight = (from: Point, to: Point): readonly Point[] => {
     if (to.x > from.x) {
-        const middle = Math.round((from.x + to.x) / 2);
+        const middle = (from.x + to.x) / 2;
         return from.y === to.y ? [from, to] : [from, { x: middle, y: from.y }, { x: middle, y: to.y }, to];
     }
-    const level = from.y === to.y ? from.y + 4 * margin : Math.round((from.y + to.y) / 2);
+    const level = from.y === to.y ? from.y + 4 * margin : (from.y + to.y) / 2;
     return [from, { x: from.x + margin, y: from.y }, { x: from.x + margin, y: level }, { x: to.x - margin, y: level }, { x: to.x - margin, y: to.y }, to];
 };
 
 /**
  * The grid's lines on one axis: each of `lines`, one four margins past the first and the last, so a path can come
- * round to an end at the edge, and one between any two more than four margins apart, sorted, each once.
+ * round to an end at the edge, and one between any two more than four margins apart, sorted, each once, as measured:
+ * an end is on the grid where it's exactly on a line.
  */
 const linesOf = (lines: readonly number[]): number[] => {
-    const set = new Set(lines.map(Math.round));
+    const set = new Set(lines);
     if (set.size > 0) {
         set.add(Math.min(...set) - 4 * margin);
         set.add(Math.max(...set) + 4 * margin);
     }
     const sorted = [...set].sort((a, b) => a - b);
-    for (let index = 0; index + 1 < sorted.length; index++) if (sorted[index + 1] - sorted[index] > 4 * margin) set.add(Math.round((sorted[index] + sorted[index + 1]) / 2));
+    for (let index = 0; index + 1 < sorted.length; index++) if (sorted[index + 1] - sorted[index] > 4 * margin) set.add((sorted[index] + sorted[index + 1]) / 2);
     return [...set].sort((a, b) => a - b);
 };
 

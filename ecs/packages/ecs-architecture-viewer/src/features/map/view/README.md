@@ -7,5 +7,5 @@ caret; the map's layer toggles fold every folder of a layer. Folders flow left t
 bottom; a module shows its interface in one column, its components, archetypes, resources and indexes, its elements, a row each of its systems and
 its plugins, each group headed and by name; modules inside a module fold away. A folder shown alone has the
 stubs of what its links reach outside it on its left, and a trail back to the root. Each place drawn, attached to its
-node, is listed in `places`; `layout` counts the changes of layout that draw nothing again, a folder opened or folded or
-the window resized, for what's drawn over the map.
+node, is listed in `places`; `layout` counts the changes of layout that draw nothing again, a folder opened or folded, or
+the map's geometry changed as the page zooms, the window resizes or a font loads, for what's drawn over the map.

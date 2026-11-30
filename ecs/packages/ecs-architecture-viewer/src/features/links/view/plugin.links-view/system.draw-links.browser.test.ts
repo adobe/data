@@ -1,6 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import "../../../main/view/viewer.css";
 import { describe, expect, inject, it } from "vitest";
+import { cdp, page } from "vitest/browser";
+import type {} from "@vitest/browser-playwright";
 import { type Entity, type Plugin, System, type World } from "@adobe/ecs";
 import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { byNodeId } from "../../../../model/index.js";
@@ -48,7 +50,7 @@ const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonl
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
-        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+        return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
     };
     const obstacles: Box[] = [], walls: Box[] = [], gutters: Wall[] = [], borders: Box[] = [];
     for (const box of document.querySelectorAll("map-box")) {
@@ -192,7 +194,7 @@ const bordersOf = (): { readonly box: Box; readonly inside: number; readonly out
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
-        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+        return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
     };
     const found: ReturnType<typeof bordersOf>[number][] = [];
     for (const box of document.querySelectorAll("map-box")) if (box instanceof MapBox && box.checkVisibility()) found.push({ box: boxOf(box), inside: margin, outside: margin, pairs: true, name: `${box.variant} box` });
@@ -247,8 +249,8 @@ const headerOf = (): Box => {
     if (!(header instanceof HTMLElement) || map === null || map === undefined) return { left: 0, right: 0, top: 0, bottom: 0 };
     const rect = header.getBoundingClientRect(), top = map.getBoundingClientRect().top + parseFloat(getComputedStyle(header).marginTop);
     return {
-        left: Math.round(rect.left - origin.left) - margin, right: Math.round(rect.right - origin.left) + margin,
-        top: Math.round(top - origin.top) - margin, bottom: Math.round(top + rect.height - origin.top) + margin,
+        left: rect.left - origin.left - margin, right: rect.right - origin.left + margin,
+        top: top - origin.top - margin, bottom: top + rect.height - origin.top + margin,
     };
 };
 
@@ -260,7 +262,7 @@ const crossingsOf = (): string[] => {
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
     const boxOf = (element: Element): Box => {
         const rect = element.getBoundingClientRect();
-        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+        return { left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top };
     };
     const boxes = [...document.querySelectorAll("map-box")].flatMap(box => box instanceof MapBox && box.checkVisibility() ? [{ box: boxOf(box), name: `${box.variant} box` }] : []);
     const layers = [...document.querySelectorAll("map-folder")].flatMap(folder => folder instanceof MapFolder && folder.variant === "module" && folder.open && folder.summary.checkVisibility()
@@ -375,5 +377,73 @@ describe("drawLinks", () => {
             expect(page.scrollWidth).toBeGreaterThanOrEqual(right + 24);
             expect(page.scrollHeight).toBeGreaterThanOrEqual(bottom + 24);
         });
+    }
+});
+
+/**
+ * How far each link's ends are off what they meet, more than half a pixel: a row's port at its outer side, level with
+ * its middle, or a port on a module's border at its middle.
+ */
+const misjoinedOf = (): string[] => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const meets: Point[] = [];
+    for (const port of document.querySelectorAll(".port")) {
+        if (!port.checkVisibility()) continue;
+        const rect = port.getBoundingClientRect(), y = (rect.top + rect.bottom) / 2 - origin.top;
+        meets.push({ x: (port.classList.contains("left") ? rect.left : rect.right) - origin.left, y });
+    }
+    for (const circle of document.querySelectorAll("svg.ports circle")) {
+        const rect = circle.getBoundingClientRect();
+        meets.push({ x: (rect.left + rect.right) / 2 - origin.left, y: (rect.top + rect.bottom) / 2 - origin.top });
+    }
+    const layer = document.querySelector("map-links");
+    return (layer?.links ?? []).flatMap(link => [link.points[0], link.points.at(-1)].flatMap(end => {
+        if (end === undefined) return [];
+        const off = Math.min(...meets.map(at => Math.hypot(at.x - end.x, at.y - end.y)));
+        return off > 0.5 ? [`${link.labels[0]}: ends ${off} off its port`] : [];
+    }));
+};
+
+/** Zooms the page as the browser does: its device pixels per CSS pixel `factor` times, the window as many fewer CSS pixels wide. */
+const zoom = async (factor: number): Promise<void> => {
+    await page.viewport(Math.round(1400 / factor), Math.round(900 / factor));
+    await cdp().send("Emulation.setDeviceMetricsOverride", { width: Math.round(1400 / factor), height: Math.round(900 / factor), deviceScaleFactor: factor, mobile: false });
+};
+
+describe("drawLinks at a zoom", () => {
+    for (const factor of [0.8, 1.25, 1.5, 2]) {
+        for (const when of ["loaded zoomed", "zoomed once loaded"] as const) {
+            it(`joins every link to its ports, clear of every border, ${when} to ${factor * 100}%, drawing again once`, async () => {
+                const text = inject("documents")["ecs-voxel-editor"];
+                if (text === undefined) throw new Error("No document of ecs-voxel-editor.");
+                // The document `ecs-architecture map --json` wrote.
+                const document: ArchitectureDocument = JSON.parse(text);
+                try {
+                    if (when === "loaded zoomed") await zoom(factor);
+                    await using _map = await mapWith(document, plugins);
+                    await frame();
+                    let drawn = 0;
+                    const layer = globalThis.document.querySelector("map-links");
+                    const watching = new MutationObserver(() => drawn++);
+                    watching.observe(layer?.querySelector("svg.links") ?? globalThis.document.body, { childList: true });
+                    if (when === "zoomed once loaded") await zoom(factor);
+                    for (let count = 0; count < 5; count++) await frame();
+                    // Drawn again once as the page zooms, and not again after.
+                    const settled = drawn;
+                    expect(settled).toBe(when === "zoomed once loaded" ? 1 : 0);
+                    for (let count = 0; count < 5; count++) await frame();
+                    expect(drawn).toBe(settled);
+                    watching.disconnect();
+                    expect(devicePixelRatio).toBeCloseTo(factor);
+                    expect(misjoinedOf()).toEqual([]);
+                    expect(crossingsOf()).toEqual([]);
+                    expect(crampedOf()).toEqual([]);
+                }
+                finally {
+                    await cdp().send("Emulation.clearDeviceMetricsOverride");
+                    await page.viewport(1400, 900);
+                }
+            });
+        }
     }
 });

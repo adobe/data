@@ -56,8 +56,8 @@ describe("linksView", () => {
         const end = read?.points.at(-1);
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
         const border = view?.firstElementChild?.getBoundingClientRect(), heading = view?.summary.getBoundingClientRect();
-        expect(end?.x).toBe(Math.round((border?.left ?? 0) - (origin?.left ?? 0)));
-        expect(end?.y).toBe(Math.round(((heading?.top ?? 0) + (heading?.bottom ?? 0)) / 2 - (origin?.top ?? 0)));
+        expect(end?.x).toBe((border?.left ?? 0) - (origin?.left ?? 0));
+        expect(end?.y).toBe(((heading?.top ?? 0) + (heading?.bottom ?? 0)) / 2 - (origin?.top ?? 0));
         // Expanded, completion's links end on its own rows, and toggleAll's on done.
         await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
         await frame();
@@ -76,8 +76,8 @@ describe("linksView", () => {
         const port = event?.portAt("right").getBoundingClientRect();
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
         const [, x, y] = /^M(-?[\d.]+) (-?[\d.]+)/.exec(path) ?? [];
-        expect(Number(x)).toBe(Math.round((port?.right ?? 0) - (origin?.left ?? 0)));
-        expect(Number(y)).toBe(Math.round(((port?.top ?? 0) + (port?.bottom ?? 0)) / 2 - (origin?.top ?? 0)));
+        expect(Number(x)).toBe((port?.right ?? 0) - (origin?.left ?? 0));
+        expect(Number(y)).toBe(((port?.top ?? 0) + (port?.bottom ?? 0)) / 2 - (origin?.top ?? 0));
         expect(path).not.toMatch(/[CA]/);
     });
 
@@ -105,7 +105,7 @@ describe("linksView", () => {
         const border = model?.firstElementChild?.getBoundingClientRect();
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
         const end = /L(-?[\d.]+) (-?[\d.]+)$/.exec(document.querySelector("svg.links > g.runs > .line")?.getAttribute("d") ?? "");
-        expect(Number(end?.[1])).toBe(Math.round((border?.left ?? 0) - (origin?.left ?? 0)));
+        expect(Number(end?.[1])).toBe((border?.left ?? 0) - (origin?.left ?? 0));
     });
 
     it("puts a port on a module's border for each end inside it a link crosses it to, inputs left and outputs right", async () => {
@@ -113,7 +113,7 @@ describe("linksView", () => {
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
         const borders = [...document.querySelectorAll("map-folder")].filter(folder => folder.open).map(folder => {
             const box = folder.firstElementChild?.getBoundingClientRect() ?? new DOMRect();
-            return { left: Math.round(box.left - origin.left), right: Math.round(box.right - origin.left), top: box.top - origin.top, bottom: box.bottom - origin.top };
+            return { left: box.left - origin.left, right: box.right - origin.left, top: box.top - origin.top, bottom: box.bottom - origin.top };
         });
         const layer = document.querySelector("map-links");
         const ports = layer?.ports ?? [];
@@ -127,7 +127,7 @@ describe("linksView", () => {
         // is right of done in its module.
         const model = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "model")?.firstElementChild?.getBoundingClientRect();
         const done = [...document.querySelectorAll("map-row")].find(row => row.textContent === "done : boolean")?.getBoundingClientRect();
-        expect(ports.some(port => port.side === "right" && port.x === Math.round((model?.right ?? 0) - origin.left) && port.y === Math.round((done?.top ?? 0) + (done?.height ?? 0) / 2 - origin.top)), JSON.stringify(ports)).toBe(true);
+        expect(ports.some(port => port.side === "right" && port.x === (model?.right ?? 0) - origin.left && Math.abs(port.y - ((done?.top ?? 0) + (done?.height ?? 0) / 2 - origin.top)) <= 0.5), JSON.stringify(ports)).toBe(true);
         expect(document.querySelectorAll("svg.ports circle")).toHaveLength(ports.length);
     });
 
@@ -146,8 +146,8 @@ describe("linksView", () => {
         const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...document.querySelectorAll("map-row")].find(each => each.textContent?.startsWith(text));
         const input = row("done :")?.portAt("left").getBoundingClientRect(), output = row("moveTodo")?.portAt("right").getBoundingClientRect();
         const end = deleted[0]?.points.at(-1), start = deleted[0]?.points[0];
-        expect(end?.x).toBe(Math.round((input?.left ?? 0) - origin.left));
-        expect(start?.x).toBe(Math.round((output?.right ?? 0) - origin.left));
+        expect(end?.x).toBe((input?.left ?? 0) - origin.left);
+        expect(start?.x).toBe((output?.right ?? 0) - origin.left);
     });
 
     it("says what each link is: what reads, writes, adds, fires and calls what", async () => {
@@ -190,7 +190,7 @@ describe("linksView", () => {
         check();
         const view = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "view" && folder.firstElementChild?.querySelector("map-row") !== null);
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect();
-        const right = Math.round((view?.firstElementChild?.getBoundingClientRect().right ?? 0) - (origin?.left ?? 0));
+        const right = (view?.firstElementChild?.getBoundingClientRect().right ?? 0) - (origin?.left ?? 0);
         const addTodo = String(at(`system:${app}/model/system.add-todo.ts#addTodo`));
         const runs = document.querySelector("map-links")?.links.find(link => link.kind === "runs" && link.groups.includes(addTodo));
         expect(runs?.points[0]?.x).toBe(right);

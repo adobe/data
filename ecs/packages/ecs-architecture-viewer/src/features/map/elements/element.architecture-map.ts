@@ -11,6 +11,9 @@
  * `peekDelay` milliseconds it dispatches `map-peek` from its place, at once while one is peeked or was a moment ago,
  * and from itself as the pointer leaves it. A trail's button dispatches `map-crumb`. The place last hovered, the one
  * peeked and the last clicked are `hoveredPlace`, `peekedPlace` and `pickedPlace`.
+ *
+ * As what's drawn changes its laid-out size, or the page's zoom changes, or a font loads, it dispatches `map-resize`,
+ * once a frame at most, so what's drawn over it can be drawn again; a change of `overlay` alone never does.
  */
 export class ArchitectureMap extends HTMLElement {
     #parts: Parts | null = null;
@@ -23,13 +26,43 @@ export class ArchitectureMap extends HTMLElement {
     #peeked: Element | null = null;
     #peekTimer: ReturnType<typeof setTimeout> | undefined = undefined;
     #unpeekedAt = -Infinity;
+    #resizes: ResizeObserver | null = null;
+    #edits: MutationObserver | null = null;
+    #geometry = "";
+    #ratio = 1;
+    #edited = false;
+    #resizeFrame = 0;
+    #zoom: MediaQueryList | null = null;
 
     connectedCallback(): void {
-        this.#built();
+        const { content } = this.#built();
+        this.#geometry = this.#measured();
+        this.#ratio = devicePixelRatio;
+        // What's drawn in it changes its geometry as it's drawn, and is drawn over again then: no `map-resize` for that.
+        this.#edits = new MutationObserver(() => {
+            this.#edited = true;
+        });
+        this.#edits.observe(content, { childList: true, subtree: true, attributes: true, attributeFilter: ["open", "hidden", "class"] });
+        this.#resizes = new ResizeObserver(() => this.#resized());
+        // The device pixel box changes with the page's zoom as well as with the content's size.
+        this.#resizes.observe(content, { box: "device-pixel-content-box" });
+        document.fonts.addEventListener("loadingdone", this.#changed);
+        addEventListener("resize", this.#changed);
+        this.#watchZoom();
     }
 
     disconnectedCallback(): void {
         clearTimeout(this.#peekTimer);
+        cancelAnimationFrame(this.#resizeFrame);
+        this.#resizeFrame = 0;
+        this.#resizes?.disconnect();
+        this.#resizes = null;
+        this.#edits?.disconnect();
+        this.#edits = null;
+        document.fonts.removeEventListener("loadingdone", this.#changed);
+        removeEventListener("resize", this.#changed);
+        this.#zoom?.removeEventListener("change", this.#zoomed);
+        this.#zoom = null;
     }
 
     get heading(): string {
@@ -174,6 +207,49 @@ export class ArchitectureMap extends HTMLElement {
         });
     }
 
+    readonly #changed = (): void => this.#resized();
+
+    readonly #zoomed = (): void => {
+        this.#watchZoom();
+        this.#resized();
+    };
+
+    /** Listens for the page's zoom to change from what it is. */
+    #watchZoom(): void {
+        this.#zoom?.removeEventListener("change", this.#zoomed);
+        this.#zoom = matchMedia(`(resolution: ${devicePixelRatio}dppx)`);
+        this.#zoom.addEventListener("change", this.#zoomed);
+    }
+
+    /**
+     * Dispatches `map-resize` in the next frame, if the content's laid-out size or the page's zoom has changed by then,
+     * but not where only what's drawn in it changed it.
+     */
+    #resized(): void {
+        if (this.#resizeFrame !== 0) return;
+        this.#resizeFrame = requestAnimationFrame(() => {
+            this.#resizeFrame = 0;
+            const geometry = this.#measured(), zoomed = devicePixelRatio !== this.#ratio, edited = this.#edited;
+            this.#edited = false;
+            this.#ratio = devicePixelRatio;
+            if (geometry === this.#geometry) return;
+            this.#geometry = geometry;
+            if (edited && !zoomed) return;
+            dispatch(this, "map-resize");
+        });
+    }
+
+    /** The content's laid-out size, its boxes', and the page's zoom, as one key. */
+    #measured(): string {
+        const { content } = this.#built();
+        const sizes = [...content.querySelectorAll("map-box, summary")].map(element => {
+            const rect = element.getBoundingClientRect();
+            return `${rect.width}x${rect.height}`;
+        });
+        const rect = content.getBoundingClientRect();
+        return `${devicePixelRatio} ${rect.width}x${rect.height} ${sizes.join(" ")}`;
+    }
+
     #hover(place: Element | null): void {
         if (place === this.#hovered) return;
         this.#hovered = place;
@@ -223,6 +299,7 @@ type ArchitectureMapEvents = {
     readonly "map-peek": CustomEvent<null>;
     readonly "map-pin": CustomEvent<null>;
     readonly "map-crumb": CustomEvent<null>;
+    readonly "map-resize": CustomEvent<null>;
     readonly "layer-toggle": CustomEvent<{ readonly layer: string }>;
 };
 

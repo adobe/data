@@ -158,7 +158,8 @@ test/             documents/model, a small document; maps/view, a world showing 
   or two layers face each other closer than both their clearances and two margins more, on the gap's midline. Every
   box, plugins and connects too, is in a link's way but on its leg straight out of or into a row it holds, and so is
   the docked header where it rests, the map starting far enough below it for a link to run between them. The
-  area the links are drawn on reaches 24 pixels past the farthest, so the page scrolls to each. It runs straight out of its end to the line just outside the boxes holding
+  area the links are drawn on reaches 24 pixels past the farthest, so the page scrolls to each. Links are drawn again as the page zooms, the window resizes or a font loads, from
+  positions kept as measured, in fractions of a pixel, so every end meets its port at any zoom. It runs straight out of its end to the line just outside the boxes holding
   it, `exitOf`, on to the layer's midline where nothing is between; it leaves going right, up or down, and arrives
   going right, up or down, a bend more where it then turns right into its end. It takes the fewest bends, then the
   shortest: a bend costs more than any path's length, and the estimate, the fewest bends and the distance left with the

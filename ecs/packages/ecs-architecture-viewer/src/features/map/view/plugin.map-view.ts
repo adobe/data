@@ -13,7 +13,7 @@ import { showLayers } from "./plugin.map-view/system.show-layers.js";
  * The map on the page within the app's root: the document's folders, drawn as it's loaded and as a folder is shown
  * alone and as features expand, its folders opening and folding as their folds show, a folder's button showing it
  * alone, a feature's expanding or collapsing its sub-features, the trail's showing a folder above it again, and a
- * layer's toggle opening or folding every folder of the layer.
+ * layer's toggle opening or folding every folder of the layer; what's drawn over it is drawn again as its geometry changes.
  */
 export const mapView: Plugin<typeof root> = {
     systems: [findSurface, renderMap, bindFolds, showLayers],
@@ -29,6 +29,8 @@ export const mapView: Plugin<typeof root> = {
                 void world.run(toggleFold, { entity: entityOf(event), inside: event.target instanceof MapFolder && event.target.variant === "modules" });
                 void world.run(relayout);
             }),
+            // The map's laid-out geometry has changed, as the page zooms, or a font loads, so its links are drawn again.
+            on(page, "map-resize", () => void world.run(relayout)),
             on(page, "layer-toggle", event => void world.run(toggleLayer, { layer: event.detail.layer })),
             on(page, "feature-expand", event => void world.run(toggleFeature, { entity: entityOf(event) })),
         );

@@ -61,7 +61,7 @@ export const clearancesOf = (boxes: readonly Box[], walls: readonly Wall[], bord
             if (other === undefined || !other.pairs || facingOf(indexOf.get(other) ?? -1) !== face) return;
             const gap = other.line - face.line;
             if (gap >= face.clearance + other.clearance + 2 * margin) return;
-            const midline = Math.round((face.line + other.line) / 2);
+            const midline = (face.line + other.line) / 2;
             reach.set(face, midline - face.line);
             reach.set(other, other.line - midline);
             if (gap < 2 * margin) {

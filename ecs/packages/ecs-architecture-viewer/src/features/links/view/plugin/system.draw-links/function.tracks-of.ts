@@ -63,23 +63,8 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
                 if (a !== b && from !== to) (between[from] ?? [])[to] = ((between[from] ?? [])[to] ?? 0) + crossingsOf(a, b);
             }
         }
-        const costOfOrder = (sequence: readonly number[]): number => {
-            let cost = 0;
-            for (let i = 0; i < sequence.length; i++) for (let j = i + 1; j < sequence.length; j++) cost += between[sequence[i] ?? 0]?.[sequence[j] ?? 0] ?? 0;
-            return cost;
-        };
-        let best = ranks.map((_, index) => index), bestCost = costOfOrder(best);
-        if (count <= 7) {
-            // Every order, in lexicographic order, the first cheapest kept.
-            const sequence = [...best];
-            while (nextPermutation(sequence)) {
-                const cost = costOfOrder(sequence);
-                if (cost < bestCost) {
-                    best = [...sequence];
-                    bestCost = cost;
-                }
-            }
-        }
+        let best = ranks.map((_, index) => index);
+        if (count <= 7) best = cheapestOrder(between, count);
         else {
             // Too many to try every order: those whose being lower costs least first, then moving any one elsewhere
             // while that crosses fewer.
@@ -137,14 +122,32 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
     return { tracks: track.map(each => ranks[each] ?? 0), count };
 };
 
-/** Rearranges `values` into the next order of them, lexicographically; false, leaving them, where they're the last. */
-const nextPermutation = (values: number[]): boolean => {
-    let pivot = values.length - 2;
-    while (pivot >= 0 && (values[pivot] ?? 0) >= (values[pivot + 1] ?? 0)) pivot--;
-    if (pivot < 0) return false;
-    let swap = values.length - 1;
-    while ((values[swap] ?? 0) <= (values[pivot] ?? 0)) swap--;
-    [values[pivot], values[swap]] = [values[swap] ?? 0, values[pivot] ?? 0];
-    for (let low = pivot + 1, high = values.length - 1; low < high; low++, high--) [values[low], values[high]] = [values[high] ?? 0, values[low] ?? 0];
-    return true;
+/**
+ * The cheapest order of `count` tracks, the first lowest, by what each placed lower than another costs, `between`; of
+ * the cheapest, the first in lexicographic order. What's left to place costs, at best, `rest` of the tracks placed,
+ * found for every set of them, from all placed back, so the order is built a track at a time.
+ */
+const cheapestOrder = (between: readonly (readonly number[])[], count: number): number[] => {
+    const all = (1 << count) - 1, rest = new Float64Array(all + 1);
+    /** What placing `track` next, after `placed`, costs: it lower than each track still to place. */
+    const next = (placed: number, track: number): number => {
+        let cost = 0;
+        for (let other = 0; other < count; other++) if (other !== track && (placed & (1 << other)) === 0) cost += between[track]?.[other] ?? 0;
+        return cost;
+    };
+    for (let placed = all - 1; placed >= 0; placed--) {
+        let least = Infinity;
+        for (let track = 0; track < count; track++) if ((placed & (1 << track)) === 0) least = Math.min(least, next(placed, track) + (rest[placed | (1 << track)] ?? 0));
+        rest[placed] = least;
+    }
+    const order: number[] = [];
+    for (let placed = 0; placed !== all;) {
+        for (let track = 0; track < count; track++) {
+            if ((placed & (1 << track)) !== 0 || next(placed, track) + (rest[placed | (1 << track)] ?? 0) !== rest[placed]) continue;
+            order.push(track);
+            placed |= 1 << track;
+            break;
+        }
+    }
+    return order;
 };

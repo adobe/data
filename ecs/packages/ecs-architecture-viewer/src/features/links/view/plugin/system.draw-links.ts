@@ -259,8 +259,9 @@ export const drawLinks: System = System.create({
         return found;
     };
     let routing = routeLinks(), tracked = tracking();
+    const gaps = new Map<HTMLElement, Map<string, number>>();
     for (let pass = 1; pass < passes; pass++) {
-        const widening = performance.now(), widened = widen(tracked.corridors, routing.outlines);
+        const widening = performance.now(), widened = widen(tracked.corridors, routing.outlines, gaps);
         mark("links: widen", widening);
         if (!widened) break;
         routing = routeLinks();

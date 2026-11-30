@@ -6,19 +6,25 @@ import type { Outline } from "./type.outline.js";
 
 /**
  * Widens each gap too narrow for its corridor's tracks by as much as they need, in whole pixels, `wideningTargetOf`.
- * Says whether any widened.
+ * A gap widened before, each in `widened` with how wide it then was, and no wider for it, isn't widened again: what
+ * widens it doesn't. Says whether any widened.
  */
-export const widen = (corridors: readonly { readonly corridor: Corridor; readonly widening: number }[], outlines: readonly Outline[]): boolean => {
-    let widened = false;
+export const widen = (
+    corridors: readonly { readonly corridor: Corridor; readonly widening: number }[], outlines: readonly Outline[], widened: Map<HTMLElement, Map<string, number>>,
+): boolean => {
+    let any = false;
     for (const { corridor: { vertical, before, after }, widening } of corridors) {
         if (before === null || after === null || widening <= 0) continue;
         const target = wideningTargetOf(vertical, before, after, outlines);
         if (target === null) continue;
+        const gap = after.line - before.line, gaps = widened.get(target.element) ?? new Map<string, number>(), was = gaps.get(target.property);
+        if (was !== undefined && Math.abs(gap - was) < 0.5) continue;
+        widened.set(target.element, gaps.set(target.property, gap));
         const current = parseFloat(target.element.style.getPropertyValue(target.property)) || 0;
         target.element.style.setProperty(target.property, `${Math.ceil(current + widening - 0.01)}px`);
-        widened = true;
+        any = true;
     }
-    return widened;
+    return any;
 };
 
 /**

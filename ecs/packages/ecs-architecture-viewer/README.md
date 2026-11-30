@@ -186,7 +186,7 @@ test/             documents/model, a small document; maps/view, a world showing 
   `--widen-bottom` padding inside its border, else a `--widen-before` or `--widen-after` margin in its row of folders,
   a `--widen-above` or `--widen-below` margin in its column of folders or boxes, or the header's `--widen-below`; the
   links are routed again on the wider layout, from the layout as drawn, until every gap holds its tracks, at most four
-  times. Then, on the final layout, `uncross` lessens the crossings of the whole drawing, `crossingsOf`, a run down
+  times; a gap widened once that came out no wider isn't widened again. Then, on the final layout, `uncross` lessens the crossings of the whole drawing, `crossingsOf`, a run down
   crossing a run across of another net strictly inside both: corridor by corridor, it orders each one's tracks again
   by where the runs joining them now are, those across having moved after those down were ordered, and trades
   neighbouring tracks, keeping each change only where the links on them cross fewer, until none helps.
@@ -195,16 +195,67 @@ test/             documents/model, a small document; maps/view, a world showing 
 
 Apple M4 Max, Chromium, the dev server. Load is from navigation to the links drawn; a fold, of the first open module, draws every link again; a
 hover outlines what's related and brings its links forward. Links count the todo sample with todos' sub-features expanded, and the others as they load.
+Load and fold are medians of five, measured against the routing of 659906b0 and as it is now.
 
-| Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
+| Document | Nodes | Links | Load ms, 659906b0 → now | Fold ms, 659906b0 → now | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 81 | 283 | 144 | 0.5 |
-| ecs-particles-webgpu | 24 | 6 | 105 | 10 | 0.4 |
-| ecs-voxel-editor | 338 | 469 | 2304 | 2499 | 0.4 |
+| ecs-todo-vanillajs | 133 | 81 | 319 → 232 | 152 → 76 | 0.5 |
+| ecs-particles-webgpu | 24 | 6 | 152 → 151 | 6 → 14 | 0.4 |
+| ecs-voxel-editor | 338 | 469 | 2308 → 790 | 2424 → 604 | 0.4 |
 
-The voxel editor's fold takes over two seconds: routing, about 350 ms a time, three times as its gaps widen for their
-tracks; putting the runs on tracks, about 100 ms a time; and lessening the crossings once, about 800 ms, counting
-the crossings of the links on each pair of tracks traded against every link near them.
+A load's time past drawing the links is the app starting and laying out the map: the todo sample's links take about 25
+ms of its 232.
+
+### Routing performance
+
+`pnpm run bench` times each phase of drawing the links, as the browser's performance timeline shows them (`links: …`
+measures, also in DevTools' Performance panel), for each map as its first open module folds, the median of five, with
+a checksum of the links' corners and how many times they cross, so a change that should leave the routes alone shows
+that it did. Drawing the voxel editor's links, in ms, summed over the passes (×) each phase runs:
+
+| Phase | 659906b0 | Now |
+|---|---:|---:|
+| measure: the layout, from the page | 23.5 ×4 | 18.1 ×3 |
+| lanes: clearances, and the heights a link may leave its box at | 31.7 ×4 | 24.3 ×3 |
+| grid: the router's grid, and where each link turns out of its end | 36.2 ×4 | 21.6 ×3 |
+| ports | 1.0 ×4 | 0.6 ×3 |
+| route: a path for each link | 978 ×4 | 295 ×3 |
+| tracks: runs sharing a corridor on parallel tracks | 367 ×4 | 55 ×3 |
+| uncross: tracks rearranged to cross less, once | 780 | 146 |
+| total | 2219 | 562 |
+
+The todo sample's take 56 ms (99.9 with todos' sub-features expanded), and 25 (38).
+
+What helped, the routes the same throughout but where said:
+
+- **The router's queue.** Profiling (a CPU profile of the fold, through CDP) put most of routing in the search's binary
+  heap: about 7.9 million states popped over the four passes, 2,900 a search, nearly all at the fewest bends a path
+  can have, the search ruling out the paths only a little longer than a straight one. The heap is a class over typed
+  arrays; the state reached going straight on, usually the next one popped, is held out of the heap; states a bend or
+  more worse than the least are set aside unordered until the heap empties. Each node's column and row are looked up
+  rather than divided out.
+- **Routes carry only their corners.** A route listed every grid node it passed, hundreds a link, which every later
+  step walked. Its shape is the same; the crossing pass, matching a run by its index among the points, had lost runs
+  to the nodes a moved run dragged along and reorders those corridors now, crossing a few fewer: the browser tests'
+  crossing counts are lower by that.
+- **A gap that doesn't widen isn't widened again.** The voxel editor's links need a gap below its `view` module widened;
+  what widens it, `view`'s margin below, doesn't move the heading below the gap, so each pass widened it again and
+  routed every link again for it, four passes instead of three, the module 536 px further from what's below it.
+- **Crossings counted once.** The crossing pass counted the crossings of the links a trade moves against every link,
+  before and after each of about 2,600 trades. A table keeps each two links' crossings, a link's total, and counts again
+  only a moved link's, against the links near the runs it changed, over runs packed in typed arrays; a trade taken
+  back restores what it had.
+- **Tracks without needless work.** Runs near each other found in order across, not by every pair; a run moving to
+  another track weighed by its own crossings, not the corridor's; every order of a corridor's tracks tried in place;
+  a run's free span found among the faces of its own axis.
+- **Once a pass.** Where a link turns out of each point, found for each link end and height, is found once.
+
+What didn't: a spatial index of the links' bounds, or of their runs by cells, to find those near a moved link (their
+upkeep cost more than the bounds checks it saved, the links being long); landmarks for the router (distances from the
+grid's corners and edges, as a lower bound on a path's length, cut the states popped by 7% for 270 ms of Dijkstra a
+fold); a four-way heap; and a closure for the search's moves. The length of a path is what the search mostly waits on:
+with each goal's exact distance, ignoring bends, as its estimate, it pops a sixth as many states, but finding that
+distance costs a search of the whole grid for each goal, as many goals as links.
 
 ## Follow-ups
 

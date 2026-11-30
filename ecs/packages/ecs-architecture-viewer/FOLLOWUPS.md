@@ -32,6 +32,13 @@ Open items awaiting a decision or work. Remove an item once it's decided or done
 
 - **Shorter detours:** links from a model and from a view's `connect` can run all the way around a feature group;
   the router should prefer nearer gaps between layers, narrowing those bundles.
-- **Performance:** the voxel editor's map takes about 2.3 seconds to route, mostly the router running again as gaps
-  widen and the pass that reduces crossings. It runs only when the layout changes, but could be faster: route only
-  the links a widened gap moves, cache routes by their ends, and count crossings incrementally.
+- **Performance:** the voxel editor's links take about 560 ms to draw on a fold, half of it the router's search, three
+  passes as gaps widen (README, "Routing performance"). Its estimate of a path's length ignores what's in the way, so
+  it rules out every path only a little longer than a straight one: a tighter estimate, such as each goal's distance
+  over a coarser grid of only the walls, or a search from both ends, would pop fewer. Neither keeps every tie the
+  search breaks today, so the routes' checksums would change, their bends and lengths the same. Routing passes
+  after a widening could route again only the links whose ends or explored region it moved.
+- **A gap below a module in a column:** a voxel editor corridor between its `view` module and the heading below asks
+  for 268 px more, which the module's margin below doesn't give it. The router widens it once, then leaves it; the
+  widening should move what's below, or the corridor should take its gap from what actually bounds it.
+

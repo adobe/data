@@ -374,17 +374,17 @@ const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNode
  * sub-features expanded; and how many crossings each has, as its tracks were last ordered.
  */
 const views: readonly { readonly name: string; readonly app: string; readonly crossings: number; readonly change?: (world: World) => Promise<void> }[] = [
-    { name: "the todo sample", app: "ecs-todo-vanillajs", crossings: 590 },
-    { name: "the todo sample, its view folded", app: "ecs-todo-vanillajs", crossings: 471, change: async world => void await world.run(toggleLayer, { layer: "view" }) },
+    { name: "the todo sample", app: "ecs-todo-vanillajs", crossings: 589 },
+    { name: "the todo sample, its view folded", app: "ecs-todo-vanillajs", crossings: 470, change: async world => void await world.run(toggleLayer, { layer: "view" }) },
     {
-        name: "the todo sample, todos' sub-features expanded", app: "ecs-todo-vanillajs", crossings: 683, change: async world => {
+        name: "the todo sample, todos' sub-features expanded", app: "ecs-todo-vanillajs", crossings: 682, change: async world => {
             const entity = (await world.run(entityOf))("folder:features/todos");
             if (entity !== undefined) await world.run(toggleFeature, { entity });
         },
     },
     { name: "the particles sample", app: "ecs-particles-webgpu", crossings: 9 },
-    { name: "the voxel editor", app: "ecs-voxel-editor", crossings: 18325 },
-    { name: "the viewer itself", app: "ecs-architecture-viewer", crossings: 2198 },
+    { name: "the voxel editor", app: "ecs-voxel-editor", crossings: 18297 },
+    { name: "the viewer itself", app: "ecs-architecture-viewer", crossings: 2196 },
 ];
 
 describe("drawLinks", () => {

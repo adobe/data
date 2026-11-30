@@ -20,7 +20,7 @@ describe("notesView", () => {
     it("shows a node's doc comment beside it once the pointer rests on its name, slightly translucent, never under the pointer", async () => {
         await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, RelatedView.plugin, plugin]);
         const done = row("done :");
-        // Its port, its type and its row are no name: hovering them outlines what's related at once, but shows no tip.
+        // Its port, its type and its row are no name: hovering them tints what's related at once, but shows no tip.
         for (const target of [done?.portAt("right"), done?.partAt(2), done]) {
             target?.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
             await rest();

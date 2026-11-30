@@ -56,8 +56,6 @@ summary:hover > .folder-focus { visibility: visible; }
 .folder-expand { margin-left: 6px; padding: 0 3px; border: 1px solid #bbb; border-radius: 3px; background: #fff; color: #555; font-size: 12px; line-height: 1; cursor: pointer; }
 .folder-expand:hover { border-color: #888; color: #222; }
 .folder-expand[aria-expanded="true"] { background: #eef2fa; }
-map-folder[related] { outline-color: transparent; box-shadow: none; }
-map-folder[related] > details.folder { outline-color: #ff2d95; outline-offset: 2px; box-shadow: 0 0 10px 2px rgba(255, 45, 149, 0.45); }
 .folders { display: flex; align-items: flex-start; gap: 24px; }
 .folders > *, .layers > * { flex: none; }
 .folders > * { margin-left: var(--widen-before); margin-right: var(--widen-after); }
@@ -107,9 +105,11 @@ map-box.element .port { color: #8a4fc7; }
 map-box.systems .port, map-box.connect .port { color: #d08a2c; }
 map-box.outside .port { color: #888; }
 
-/* A related place's outline: solid hot pink with a glow, fading in and out as it comes and goes. */
-map-row, map-box, map-folder > details.folder { outline: 2px solid transparent; outline-offset: 1px; transition: outline-color 150ms ease-out, box-shadow 150ms ease-out; }
-[related] { outline-color: #ff2d95; border-radius: 2px; box-shadow: 0 0 8px 1px rgba(255, 45, 149, 0.5); }
+/* A related place's tint: hot pink, a row's across its box like its stripe, a folder hiding one fainter, fading in and out as it comes and goes. */
+map-row, map-box, map-folder > details.folder, span[place] { transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
+map-row[related] { background-color: rgba(255, 45, 149, 0.2); box-shadow: -8px 0 0 rgba(255, 45, 149, 0.2), 8px 0 0 rgba(255, 45, 149, 0.2); }
+map-box[related], span[related] { background-color: rgba(255, 45, 149, 0.2); border-radius: 2px; }
+map-folder[related] > details.folder { background-color: rgba(255, 45, 149, 0.08); }
 
 map-links { display: block; }
 .link-tip { position: fixed; z-index: 4; padding: 2px 6px; border: 1px solid #bbb; border-radius: 3px; background: #fffef8; opacity: 0.88;

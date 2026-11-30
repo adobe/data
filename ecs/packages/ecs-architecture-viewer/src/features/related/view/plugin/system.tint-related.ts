@@ -5,10 +5,10 @@ import { places, surface } from "../../../map/view/index.js";
 import { related } from "../../model/index.js";
 
 /**
- * Outlines every place of the hovered node and its neighbours, and the layer showing any of them hidden in a collapsed
+ * Tints every place of the hovered node and its neighbours, and the layer showing any of them hidden in a collapsed
  * sub-feature, and no other, as they change and as the map is drawn.
  */
-export const outlineRelated: System = System.create({
+export const tintRelated: System = System.create({
     readonly: true,
     resources: { changed: [related, places], is: [surface, places] },
 }, ({ resources }) => {

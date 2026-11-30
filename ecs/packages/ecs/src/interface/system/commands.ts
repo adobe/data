@@ -3,8 +3,9 @@ import type { Component } from '../component/component.js';
 import type { Entity } from '../entity/entity.js';
 import type { Shared } from '../component/value.js';
 import type { Table } from '../world/table/table.js';
-import type { RowQuery } from '../query/query-type.js';
-import type { RequiredBy } from '../query/required.js';
+import type { Declaration as QueryDeclaration } from '../query/declaration.js';
+import type { QueryChecks, RequiredBy } from '../query/required.js';
+import type { Known } from './known.js';
 import type { ValuesOf } from './values-of.js';
 
 /** The value an `add` of one component takes: none for a tag. */
@@ -65,13 +66,16 @@ export type Commands = {
     ): (...values: SpawnValues<C, P>) => Entity;
     despawn(entity: Entity): void;
     /**
-     * Despawns, as a `despawn` of each would, every entity alive before its sync point that `query` matches once the
-     * commands issued before it apply, as a row system over the same query despawning each of its rows would; never one
-     * the sync point spawns, whenever spawned. Its `where` is tested on the values as
-     * those commands leave them, a shared component's once per archetype. The query requires at least one component.
-     * Never the resource entity. Only on the world's thread: a joined thread's throws.
+     * Despawns, as a `despawn` of each would, every entity alive before its sync point with every component in `with`
+     * and each `where` names, none in `not`, and each value `where` names matching it, once the commands issued before
+     * it apply, as a row system over the same entities despawning each of its rows would; never one the sync point
+     * spawns, whenever spawned. A `where` value is a value of its component; for a number, string or boolean, a
+     * comparison too; for a struct or tuple, matches of some of its members; tested on the values as those commands
+     * leave them, a shared component's once per archetype. It requires at least one component. A query, as
+     * `Query.create` or `Query.and` returns it, is such a declaration. Never the resource entity. Only on the world's
+     * thread: a joined thread's throws.
      */
-    despawnWhere<const Q extends RowQuery>(query: Q & ([RequiredBy<Q>] extends [never] ? { readonly "error: despawnWhere's query requires at least one component, in with or where": true } : unknown)): void;
+    despawnWhere<const Q extends QueryDeclaration & object>(query: Q & Known<Q, QueryDeclaration> & QueryChecks<Q, "row"> & ([RequiredBy<Q>] extends [never] ? { readonly "error: despawnWhere requires at least one component, in with or where": true } : unknown)): void;
     /** Adds or replaces one component's value, marking it changed. */
     add<K extends Component.Key>(entity: Entity, component: K, ...value: ValueArgument<K>): void;
     /** Adds or replaces the values of `components`, marking them changed. */

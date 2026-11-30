@@ -1,11 +1,11 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { data, position, randomRange, velocity } from "../../../../model/index.js";
 import { dataSystem } from "./system.data-system.js";
 import { movementSystem } from "./system.movement-system.js";
 
 /** `MoreComplexSystem`: every tenth `thingy`, a new random direction, drawn from the data's generator. */
-export const moreComplexSystem: System = System.create({ kernel: true, components: { query: Query.create({ with: [position, velocity, data] }) }, after: [movementSystem, dataSystem] }, row => {
+export const moreComplexSystem: System = System.create({ kernel: true, components: { with: [position, velocity, data] }, after: [movementSystem, dataSystem] }, row => {
     const value = row[data];
     if (value.thingy % 10 === 0) {
         const at = row[position];

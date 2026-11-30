@@ -30,10 +30,10 @@ describe("passInputSchemas", () => {
         ]);
     });
     test("finds the input after the row when the declaration has components", async () => {
-        expect(await schemasOf(`System.create({ components: { query: Query.create({ with: [a] }) } }, (row, context, input: { dx: number }) => {});`)).toEqual([
+        expect(await schemasOf(`System.create({ components: { with: [a] } }, (row, context, input: { dx: number }) => {});`)).toEqual([
             { type: "object", properties: { dx: { type: "number" } } },
         ]);
-        expect(await schemasOf(`System.create({ components: { query: Query.create({ with: [a] }) } }, (row, context) => {});`)).toBe(null);
+        expect(await schemasOf(`System.create({ components: { with: [a] } }, (row, context) => {});`)).toBe(null);
     });
     test("takes a declaration not written in place's input from a third parameter, or a second with a type", async () => {
         expect(await schemasOf([

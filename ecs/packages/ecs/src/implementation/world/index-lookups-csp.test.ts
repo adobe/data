@@ -6,7 +6,6 @@ import { System } from "../../interface/system/system.js";
 import { createWorld } from "./create.js";
 import type { Vec2 } from "../../interface/math/index.js";
 
-import { Query } from "../../interface/query/query-type.js";
 const spot = Symbol("indexLookupsCspTest/spot");
 const size = Symbol("indexLookupsCspTest/size");
 declare module "@adobe/ecs" {
@@ -16,7 +15,7 @@ declare module "@adobe/ecs" {
     }
 }
 
-const bySpot = Index.create({ key: [spot], query: Query.create({ with: [size] }) });
+const bySpot = Index.create({ key: [spot], with: [size] });
 const bySize = Index.create({ key: [size], sorted: true, unique: true });
 
 describe("index lookups where code can't be generated", () => {

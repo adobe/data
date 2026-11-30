@@ -45,16 +45,16 @@ const alive = async (world: World, entity: Entity): Promise<boolean> =>
 
 const aliveEach = (world: World, entities: readonly Entity[]): Promise<boolean[]> => Promise.all(entities.map(entity => alive(world, entity)));
 
-const removeTagged = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.remove(row.entity, tagged); });
-const addTagged = System.create({ components: { query: Query.create({ with: [amount], not: [tagged] }) } }, (row, { commands }) => { commands.add(row.entity, tagged); });
-const removePoint = System.create({ kernel: true, components: { query: Query.create({ with: [point, amount] }) } }, (row, { commands }) => { commands.remove(row.entity, point); });
-const addPoint = System.create({ kernel: true, components: { query: Query.create({ with: [amount], not: [point] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: -row[amount] }); });
-const addConstant = System.create({ kernel: true, components: { query: Query.create({ with: [amount], not: [point] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: 7, y: -7 }); });
-const despawnTagged = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
+const removeTagged = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.remove(row.entity, tagged); });
+const addTagged = System.create({ components: { with: [amount], not: [tagged] } }, (row, { commands }) => { commands.add(row.entity, tagged); });
+const removePoint = System.create({ kernel: true, components: { with: [point, amount] } }, (row, { commands }) => { commands.remove(row.entity, point); });
+const addPoint = System.create({ kernel: true, components: { with: [amount], not: [point] } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: -row[amount] }); });
+const addConstant = System.create({ kernel: true, components: { with: [amount], not: [point] } }, (row, { commands }) => { commands.add(row.entity, point, { x: 7, y: -7 }); });
+const despawnTagged = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.despawn(row.entity); });
 
 /** The amounts of the rows a system with `changed: [point]` passes. */
 const changedPoints: number[] = [];
-const readChanged = System.create({ components: { query: Query.create({ with: [point, amount] }), changed: [point] } }, row => { changedPoints.push(row[amount]); });
+const readChanged = System.create({ components: { with: [point, amount], changed: [point] } }, row => { changedPoints.push(row[amount]); });
 
 const spawnMany = (commands: Commands, entities: Entity[], count: number, offset = 0): void => {
     for (let i = 0; i < count; i++) entities.push(commands.spawn([tagged, amount, point, note])({ [amount]: offset + i, [point]: { x: offset + i, y: 0 }, [note]: { text: `n${offset + i}` } }));
@@ -97,7 +97,7 @@ describe("commands naming a whole archetype", () => {
         const { world, run } = withCommands();
         const entities: Entity[] = [];
         await run(commands => spawnMany(commands, entities, 40));
-        const removeThenMore = System.create({ components: { query: Query.create({ with: [tagged, amount] }) } }, (row, { commands }) => {
+        const removeThenMore = System.create({ components: { with: [tagged, amount] } }, (row, { commands }) => {
             commands.remove(row.entity, tagged);
             if (row[amount] === 39) {
                 commands.add(entities[3], extra);
@@ -110,7 +110,7 @@ describe("commands naming a whole archetype", () => {
         await world.run(addTagged);
         await run(commands => {
             for (const entity of entities) if (entity !== entities[5]) commands.remove(entity, tagged);
-            commands.despawnWhere(Query.create({ with: [amount], where: { [amount]: { "<": 10 } } }));
+            commands.despawnWhere({ with: [amount], where: { [amount]: { "<": 10 } } });
         });
         expect(await aliveEach(world, entities)).toEqual(entities.map((_, i) => i >= 10));
         expect(await count(world, Query.create({ with: [tagged] }))).toBe(0);
@@ -183,8 +183,8 @@ describe("commands naming a whole archetype", () => {
         const { world, run } = withCommands();
         const entities: Entity[] = [];
         await run(commands => spawnMany(commands, entities, 30));
-        const replace = System.create({ components: { query: Query.create({ with: [tagged, amount] }) } }, (row, { commands }) => { commands.add(row.entity, amount, row[amount] * 2); });
-        const removeAbsent = System.create({ components: { query: Query.create({ with: [tagged] }) } }, (row, { commands }) => { commands.remove(row.entity, extra); });
+        const replace = System.create({ components: { with: [tagged, amount] } }, (row, { commands }) => { commands.add(row.entity, amount, row[amount] * 2); });
+        const removeAbsent = System.create({ components: { with: [tagged] } }, (row, { commands }) => { commands.remove(row.entity, extra); });
         await world.run(replace);
         await world.run(removeAbsent);
         expect(await count(world, Query.create({ with: [tagged, amount, point, note] }))).toBe(30);

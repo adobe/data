@@ -16,7 +16,9 @@ import type { ChangeSet, Context, Row, Watched, WatchedResources, WatchListed } 
 import type { ChangesDeclaration, Declaration, SyncSystemValue } from './sync-system-declaration.js';
 import type { ChangesSystem, EnteredSystem, ExitedSystem, Resolved, ResolvedChanges } from './sync-system.js';
 import { accessOf, compact, lookupsLists, resourceUses, type Access } from './resolve.js';
-import { requireArchetypeQuery, requiredBy } from '../query/declaration.js';
+import { requiredBy } from '../query/declaration.js';
+import { archetypeQueryIn, queryIn } from '../query/create.js';
+import type { QueryChecks } from '../query/required.js';
 import type { System } from './system.js';
 import type { Known } from './known.js';
 
@@ -57,12 +59,11 @@ const resolveShared = (what: string, declared: Declaration | ChangesDeclaration,
 };
 
 /**
- * An exited or entered system's row lists: what its body reads, the rest of what its query requires only required,
- * and its query's `where`. Throws for a body writing its row, which is read-only, or a query that isn't an archetype
- * query.
+ * An exited or entered system's row lists: what its body reads, the rest of what it requires only required, and its
+ * `where`. Throws for a body writing its row, which is read-only, or a `where` matching rows.
  */
 const componentReads = (what: string, declared: Declaration, access: Access, readOnly: string): Resolved["components"] => {
-    const query = requireArchetypeQuery(what, declared.query);
+    const query = archetypeQueryIn(what, declared) ?? queryIn(what, {});
     const required = requiredBy(query);
     const written = access.components?.write[0];
     if (written !== undefined) throw new Error(`${what} writes "${labelOf(written)}" of its row, which is read-only: ${readOnly}`);
@@ -101,7 +102,7 @@ const checkOrdered = (what: string, declaration: { readonly before?: readonly Sy
  * the world's, or is ordered with what isn't a changes, exited or entered system.
  */
 export const exited = <const D extends Declaration>(
-    declared: D & Inferred & Known<D, Declaration> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & Remote<D>,
+    declared: D & Inferred & Known<D, Declaration> & QueryChecks<D, "archetype"> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & Remote<D>,
     body: (row: Row<D>, context: Context<D>) => void,
 ): System<never> => {
     const id = takeIdOfDeclaration(declared);
@@ -145,7 +146,7 @@ const checkMatched = (what: "Exited system" | "Entered system", name: string, de
  * does, and for one reading objects on another thread than the world's.
  */
 export const entered = <const D extends Declaration>(
-    declared: D & Inferred & Known<D, Declaration> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & EnteredOnWorld<D>,
+    declared: D & Inferred & Known<D, Declaration> & QueryChecks<D, "archetype"> & OneThread<ThreadsOf<D>, ThreadedBy<D>> & EnteredOnWorld<D>,
     body: (row: Row<D>, context: Context<D>) => void,
 ): System<never> => {
     const id = takeIdOfDeclaration(declared);

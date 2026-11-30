@@ -2,7 +2,7 @@
 import { basename, dirname, relative } from '../path.js';
 import type { ESTree } from 'vite';
 import { isEntry, isTest, isTestFeature, isWithin, type Graph } from '../graph.js';
-import { declarationOf, declaredBy, exportedVariables, isLocal, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
+import { declarationOf, declaredBy, exportedVariables, isLocal, lineOf, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
 import { camel, relativeSpec, type Context } from './context.js';
 import { keepUnused } from './exports.js';
 import type { Imports } from './imports.js';
@@ -52,7 +52,7 @@ export const bindingOrigin = (graph: Graph, file: string, local: string, seen = 
 };
 
 /** The declaration `name` is in the module a namespace import, `import * as namespace`, binds. */
-const namespaceOrigin = (graph: Graph, file: string, namespace: string, name: string): Origin | undefined => {
+export const namespaceOrigin = (graph: Graph, file: string, namespace: string, name: string): Origin | undefined => {
     for (const statement of graph.moduleOf(file).program.body) {
         if (statement.type !== 'ImportDeclaration' || !statement.specifiers.some(each => each.type === 'ImportNamespaceSpecifier' && each.local.name === namespace)) continue;
         const target = graph.resolve(file, statement.source.value);
@@ -60,6 +60,11 @@ const namespaceOrigin = (graph: Graph, file: string, namespace: string, name: st
     }
     return undefined;
 };
+
+/** The declaration an identifier, or a namespace import's member, `Namespace.name`, names. */
+export const referenceOrigin = (graph: Graph, file: string, node: Node): Origin | undefined =>
+    node.type === 'Identifier' ? bindingOrigin(graph, file, node.name)
+        : isMember(node) && node.object.type === 'Identifier' ? namespaceOrigin(graph, file, node.object.name, node.property.name) : undefined;
 
 /** Whether a node reads a member by its name: `a.b`. */
 const isMember = (node: Node): node is ESTree.StaticMemberExpression => node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier';
@@ -158,28 +163,50 @@ export const checkSideEffects = ({ graph, violate }: Context): void => {
     }
 };
 
-/** A layer has at most one plugin, `plugin.<feature>-<layer>.ts`, which lists the layer's systems; no two plugins share a name. */
+/** A layer has at most one plugin, `plugin.ts`, which lists the layer's systems. */
 export const checkPlugins = ({ graph, violate }: Context): void => {
-    const named = new Map<string, string>();
     for (const component of graph.components) {
         if (graph.componentOf(component) !== undefined) continue;
         const plugins = graph.rootFiles(component).filter(file => /^plugin\./.test(basename(file)));
-        // The source root, the root feature, is the app.
-        const feature = graph.featureOf(component);
-        const name = `${feature === '.' ? 'app' : basename(feature)}-${basename(component)}`;
         for (const file of plugins) {
-            if (isTestFeature(file)) continue;
-            const first = named.get(name);
-            if (first === undefined) named.set(name, file);
-            else {
-                violate(file, 'plugin-name-clash', `\`${basename(file)}\` exports ${camel(name)}, as ${first} does.`,
-                    `Every plugin meets the others in main, so each name is the app's own: rename this feature, or the other, for what sets it apart (${basename(feature)} is a feature's folder).`);
-            }
-            if (file === `${component}/plugin.${name}.ts`) continue;
-            violate(file, 'plugin-name', plugins.length > 1 ? `\`${component}\` has more than one plugin.` : `\`${basename(file)}\` isn't named for its feature and layer.`,
-                `A layer has one plugin, plugin.${name}.ts, exporting ${camel(name)}: its systems and its connect to what's outside the world.`);
+            if (file === `${component}/plugin.ts`) continue;
+            violate(file, 'plugin-name', plugins.length > 1 ? `\`${component}\` has more than one plugin.` : `\`${basename(file)}\` isn't named plugin.ts.`,
+                `A layer has one plugin, plugin.ts, exporting plugin, with its parts in plugin/: its systems and its connect to what's outside the world. Other modules import it as ${namespaceOf(graph, component)}.plugin.`);
         }
     }
+};
+
+/**
+ * Another module imports a layer's plugin only through a namespace import of the layer's index named for its feature
+ * and layer, `import * as TodosView from '../../todos/view/index.js'`, as `TodosView.plugin`: every plugin is `plugin`.
+ */
+export const checkPluginImports = ({ graph, violate }: Context): void => {
+    for (const file of graph.tsPaths) {
+        const module = graph.moduleOf(file);
+        const from = graph.componentOf(file);
+        for (const statement of module.program.body) {
+            if (statement.type !== 'ImportDeclaration' || !statement.source.value.startsWith('.')) continue;
+            const target = graph.resolve(file, statement.source.value);
+            const to = target === undefined ? undefined : graph.componentOf(target);
+            if (to === undefined || to === from || !graph.files.has(`${to}/plugin.ts`)) continue;
+            const namespace = namespaceOf(graph, to);
+            const fix = `Import the layer's index as a namespace named for its feature and layer, import * as ${namespace} from '${statement.source.value}', and use ${namespace}.plugin.`;
+            for (const specifier of statement.specifiers) {
+                if (specifier.type === 'ImportSpecifier' && nameOf(specifier.imported) === 'plugin') {
+                    violate(file, 'plugin-import', `imports \`plugin\` from \`${to}\` by name.`, fix);
+                } else if (specifier.type === 'ImportNamespaceSpecifier' && specifier.local.name !== namespace && membersRead(module, specifier.local.name).includes('plugin')) {
+                    violate(file, 'plugin-import', `imports \`${to}\` as ${specifier.local.name}, for its plugin, rather than ${namespace}.`, fix);
+                }
+            }
+        }
+    }
+};
+
+/** The namespace another module imports a layer's index by: its feature's and layer's names, `TodosView`; `App<Layer>` at the root. */
+export const namespaceOf = (graph: Graph, component: string): string => {
+    const feature = graph.featureOf(component);
+    const pascal = (kebab: string): string => camel(kebab).replace(/^./, letter => letter.toUpperCase());
+    return `${pascal(feature === '.' ? 'app' : basename(feature))}${pascal(basename(component))}`;
 };
 
 /**
@@ -301,15 +328,16 @@ export const checkPluginSystems = ({ graph, violate }: Context): void => {
                 for (const element of node.value.elements) {
                     if (element === null) continue;
                     const expression = element.type === 'SpreadElement' ? element.argument : element;
-                    const ofPlugin = isMember(expression) && expression.property.name === 'systems' && expression.object.type === 'Identifier';
-                    const name = ofPlugin && expression.object.type === 'Identifier' ? expression.object.name : expression.type === 'Identifier' ? expression.name : undefined;
-                    if (name === undefined || isLocal(module, expression, name)) continue;
-                    const origin = bindingOrigin(graph, file, name);
+                    const ofPlugin = isMember(expression) && expression.property.name === 'systems';
+                    const named = ofPlugin ? expression.object : expression;
+                    const local = named.type === 'Identifier' ? named.name : isMember(named) && named.object.type === 'Identifier' ? named.object.name : undefined;
+                    if (local === undefined || isLocal(module, expression, local)) continue;
+                    const origin = referenceOrigin(graph, file, named);
                     const from = origin === undefined ? undefined : graph.componentOf(origin.file);
                     if (origin === undefined || from === undefined || graph.topOf(from) === component) continue;
                     const fromFeature = graph.featureOf(from);
                     const subFeaturePlugin = ofPlugin && basename(graph.topOf(from)) === basename(component) && fromFeature !== feature
-                        && isWithin(fromFeature, feature) && /^plugin\./.test(basename(origin.file));
+                        && isWithin(fromFeature, feature) && basename(origin.file) === 'plugin.ts';
                     if (subFeaturePlugin) continue;
                     violate(file, 'plugin-foreign-systems', `\`${basename(file)}\` lists ${textOf(module, expression)}, systems of \`${graph.topOf(from)}\`.`,
                         'A plugin lists its own layer\'s systems, and spreads its sub-features\' plugins of the same layer. Start the other plugin beside this one, where main starts the plugins.');
@@ -372,6 +400,30 @@ export const checkLoadOrder = ({ graph, violate }: Context): void => {
             atLoad(module, statement, node => {
                 if ((node.type === 'CallExpression' || node.type === 'NewExpression') && node.callee.type === 'Identifier' && !isLocal(module, node.callee, node.callee.name)) call(node.callee.name, node.callee.name);
             });
+        });
+    }
+};
+
+/** The constructors whose declarations say what they match, and `despawnWhere`, which takes one. */
+const sitePattern = /(^|\.)(System\.(create|render|entered|exited)|Index\.create|despawnWhere)$/;
+
+/**
+ * A query is declared once and spread where it's used: a `Query.create` or `Query.and` written in place inside a
+ * system's, an index's or `despawnWhere`'s declaration is a violation.
+ */
+export const checkQueriesInPlace = ({ graph, violate }: Context): void => {
+    for (const file of graph.tsPaths) {
+        const module = graph.moduleOf(file);
+        walk(module, node => {
+            if (node.type !== 'CallExpression') return;
+            const callee = textOf(module, node.callee);
+            if (!/(^|\.)Query\.(create|and)$/.test(callee)) return;
+            for (let at = module.parents.get(node); at !== undefined && at.type !== 'Program'; at = module.parents.get(at)) {
+                if (at.type !== 'CallExpression' || !sitePattern.test(textOf(module, at.callee))) continue;
+                violate(file, 'query-in-place', `${callee} is written in place in ${textOf(module, at.callee)}'s declaration (line ${lineOf(module, node)}).`,
+                    'Write its with, not and where in the declaration itself, or, to reuse it, export it from a query.<name>.ts and spread it there: { ...name, changed: [...] }.');
+                return;
+            }
         });
     }
 };

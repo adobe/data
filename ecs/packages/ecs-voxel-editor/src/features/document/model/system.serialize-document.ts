@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System } from "@adobe/ecs";
+import { type Entity, System } from "@adobe/ecs";
 import { baseColor, isPaint, Material, materials, metallic, name, roughness } from "../../materials/model/index.js";
 import { namedSelections } from "../../selection/model/index.js";
 import { instanceOf, instancesIn, mainModel, material, modelName, models, paint, paintedFaces, position, rotation, scale, size, sizeUnlocked, source, voxels } from "../../voxels/model/index.js";
@@ -16,7 +16,7 @@ export const serializeDocument: System<
     { readonly path: string; readonly standalone: boolean; readonly thumbnails: readonly (readonly [string, string])[] },
     readonly { readonly path: string; readonly text: string }[]
 > = System.create({
-    lookup: { models: { index: models }, sources: { query: Query.create({ with: [source] }) }, unlocked: { query: Query.create({ with: [sizeUnlocked] }) }, voxels: { index: voxels }, placed: { index: instancesIn }, materials: { query: Query.create({ with: [...Material] }), optional: [isPaint] }, allMaterials: { index: materials } },
+    lookup: { models: { index: models }, sources: { with: [source] }, unlocked: { with: [sizeUnlocked] }, voxels: { index: voxels }, placed: { index: instancesIn }, materials: { with: [...Material], optional: [isPaint] }, allMaterials: { index: materials } },
 }, ({ lookup, resources }, input: { readonly path: string; readonly standalone: boolean; readonly thumbnails: readonly (readonly [string, string])[] }) => {
     const own = input.path;
     const thumbnails = new Map(input.thumbnails);

@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { runReported } from "../implementation/world/outcomes.test-helper.js";
@@ -24,7 +23,7 @@ declare module "@adobe/ecs" {
 export const enteredEntities = 10_000;
 
 const counted = { count: 0 };
-const acquire = System.entered({ query: Query.create({ with: [place], not: [hidden] }) }, row => {
+const acquire = System.entered({ with: [place], not: [hidden] }, row => {
     if (row[place][0] >= 0) counted.count++;
 });
 
@@ -34,10 +33,10 @@ const spawn = System.create({}, ({ commands }) => {
 const spawnHidden = System.create({}, ({ commands }) => {
     for (let k = 0; k < enteredEntities; k++) commands.spawn([place, hidden])({ [place]: [k, 0, 0] });
 });
-const show = System.create({ kernel: false, components: { query: Query.create({ with: [place, hidden] }) } }, (row, { commands }) => {
+const show = System.create({ kernel: false, components: { with: [place, hidden] } }, (row, { commands }) => {
     commands.remove(row.entity, hidden);
 });
-const despawn = System.create({ kernel: false, components: { query: Query.create({ with: [place] }) } }, (row, { commands }) => {
+const despawn = System.create({ kernel: false, components: { with: [place] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 

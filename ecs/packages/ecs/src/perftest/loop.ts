@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { always } from "../interface/resources/always.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { backToBack, createWorld } from "../implementation/index.js";
 import { idle, unused } from "./suite.js";
 import { eachTick } from "./observer.js";
@@ -13,7 +12,7 @@ export const loopTicks = 10_000;
 export const observerIdles = 100;
 
 /** Observer systems no entity matches, each run after every tick. */
-const idleObserver = Array.from({ length: observerIdles }, (_, i) => System.create({ readonly: true, components: { query: Query.create({ with: [unused] }) } }, () => {}));
+const idleObserver = Array.from({ length: observerIdles }, (_, i) => System.create({ readonly: true, components: { with: [unused] } }, () => {}));
 
 /**
  * The fastest of `stretches` stretches of `loopTicks` ticks with nothing changed, after one to warm up: a world with

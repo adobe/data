@@ -15,13 +15,13 @@ import type { ReadonlyType as ResourceType } from '../resource/value.js';
 import type { Elsewhere, ThreadsOf } from './threads.js';
 
 /**
- * The entity that stopped or started matching, with the values of what its query requires, as they are before the sync
+ * The entity that stopped or started matching, with the values of what its declaration requires, as they are before the sync
  * point applies for an exited system and after for an entered one, and of its `optional` where it has them, `undefined`
  * where it doesn't.
  */
 export type Row<D extends Declaration> =
-    { readonly entity: Entity } & { readonly [K in RequiredBy<Property<D, "query">> & Component.Key]: Component<K> }
-    & { readonly [K in Exclude<Listed<D, "optional">, RequiredBy<Property<D, "query">>> & Component.Key]: Component<K> | undefined };
+    { readonly entity: Entity } & { readonly [K in RequiredBy<D> & Component.Key]: Component<K> }
+    & { readonly [K in Exclude<Listed<D, "optional">, RequiredBy<D>> & Component.Key]: Component<K> | undefined };
 
 /**
  * Every resource, its lookups when declared, and the commands it issues for the next sync point: none on another

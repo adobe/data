@@ -52,39 +52,39 @@ const Caption = { default: none };
 const spawn = System.create({}, ({ commands }, input: { readonly x: number }) => {
     commands.spawn([point, caption, widget, kept])({ [point]: input.x, [kept]: `k${input.x}`, [widget]: null });
 });
-const nullCaptions = System.create({ components: { query: Query.create({ with: [caption, point] }) } }, (row, { commands }) => {
+const nullCaptions = System.create({ components: { with: [caption, point] } }, (row, { commands }) => {
     commands.add(row.entity, caption, null);
 });
-const restartCaptions = System.create({ components: { query: Query.create({ with: [caption, point] }) } }, (row, { commands }) => {
+const restartCaptions = System.create({ components: { with: [caption, point] } }, (row, { commands }) => {
     commands.add(row.entity, caption, none);
 });
-const dropCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => {
+const dropCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => {
     commands.remove(row.entity, caption);
 });
-const giveCaption = System.create({ components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
+const giveCaption = System.create({ components: { with: [point] } }, (row, { commands }) => {
     commands.add(row.entity, caption, { text: "a caption only the thread gives" });
 });
-const giveWidget = System.create({ components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
+const giveWidget = System.create({ components: { with: [point] } }, (row, { commands }) => {
     commands.add(row.entity, widget, { draw: () => "drawn" });
 });
 const spawnCaptioned = System.create({}, ({ commands }) => {
     commands.spawn([point, caption])({ [point]: 1, [caption]: { text: "a caption only the thread gives" } });
 });
 /** A kernel giving the thread's objects null, which they take, and a number, which they don't. */
-const nullCaptionsKernel = System.create({ kernel: true, components: { query: Query.create({ with: [point, caption] }) } }, (row, { commands }) => {
+const nullCaptionsKernel = System.create({ kernel: true, components: { with: [point, caption] } }, (row, { commands }) => {
     if (row[point] > 0) commands.add(row.entity, caption, null);
 });
-const numberHandlesKernel = System.create({ kernel: true, components: { query: Query.create({ with: [point] }) } }, (row, { commands }) => {
+const numberHandlesKernel = System.create({ kernel: true, components: { with: [point] } }, (row, { commands }) => {
     commands.add(row.entity, handle, row[point]);
 });
 /** Reaches its commands, so it isn't terminal: its tier blocks rather than running as a tail. */
-const readCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => {
+const readCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => {
     if (row[caption]?.text === "never") commands.despawn(row.entity);
 });
 const idle = System.create({}, () => {});
 const after = System.create({}, () => {});
 /** Declared without a binding, so the build gives it no id. */
-const [guard] = [System.exited({ query: Query.create({ with: [guarded] }) }, row => { void row[guarded]; })];
+const [guard] = [System.exited({ with: [guarded] }, row => { void row[guarded]; })];
 
 const spawnTablesGiven: { resources: { readonly [key: symbol]: unknown } } = { resources: {} };
 const setResources = System.create(({ commands }) => { commands.spawnTables([], { resources: spawnTablesGiven.resources }); });
@@ -227,7 +227,7 @@ describe("objects a joined thread fills", () => {
         await taken.remote.dispose();
         await taken.world.dispose();
         // Declared in a function, so the build gives it no id, and another thread can't name it.
-        const unnamed = System.create({ components: { query: Query.create({ with: [caption] }) } }, row => { void row[caption]; });
+        const unnamed = System.create({ components: { with: [caption] } }, row => { void row[caption]; });
         await world.run(unnamed);
         // Both sides of a refused claim say why.
         const refusedSystem = 'System "unnamed" runs on thread "remoteTest" and has no id, so a joined thread can\'t run it';

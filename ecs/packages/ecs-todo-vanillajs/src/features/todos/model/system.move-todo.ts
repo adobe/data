@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Query, System } from "@adobe/ecs";
+import { Entity, System } from "@adobe/ecs";
 import { order } from "./persistent.component.order.js";
 import { todo } from "./persistent.component.todo.js";
 import { ordered } from "./index.ordered.js";
@@ -9,7 +9,7 @@ import { ordered } from "./index.ordered.js";
  * neighbours'. When no number lies between them, every todo is numbered again.
  */
 export const moveTodo: System<{ readonly entity: Entity; readonly before: Entity }> = System.create({
-    lookup: { todos: { query: Query.create({ with: [order, todo] }) }, ordered: { index: ordered } },
+    lookup: { todos: { with: [order, todo] }, ordered: { index: ordered } },
 }, ({ lookup, commands }, input: { readonly entity: Entity; readonly before: Entity }) => {
     const { entity, before } = input;
     if (entity === before || lookup.todos(entity) === null) return;

@@ -72,17 +72,24 @@ of links to the source, `{file}` and `{line}` standing for a node's, every node 
 `system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
 Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
 files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its
-file), `index` (with the components it's keyed by, in order, those its query matches `with` and `not`, whether it's
+file), `index` (with the components it's keyed by, in order, its `with` and `not`, whether it's
 `sorted` and `unique`, and whether it's `exported`), `archetype` (a list of components an `archetype.<name>.ts` file
 exports, `[todo, label, done, order] as const`: its `members`, the components in order, a spread or named list standing for
 its own; the systems spawning entities with it, `spawn(Todo)` or `spawn([...Todo, extra])`, its `spawnedBy`; and
 `exported`), `system` (with the
-indexes its `lookups` look up, each `changed` where it watches them), `element`, `property`, `event`, `field` (a system's input's
+indexes its `lookups` look up, each `changed` where it watches them, and, where the build compiles it, `compiled`:
+`{ runsOn, js?, wasm?, wgsl? }`, what runs it by default in the build's words, and its JS kernel, its WASM kernel as WAT
+and its WGSL compute shader, each `{ state: "compiled", code }`, `{ state: "eligible", code, reason }` for code it would
+compile to if declared so, or `{ state: "registration", reason }` for code the world generates only when it registers
+it), `element`, `property`, `event`, `field` (a system's input's
 or an event's detail's, written in place or named), `plugin`, `connect`, `definitions` (an elements constant) and
 `listener` (an event a connect handles, with each system it runs and which event field each input field is given).
 Types are as written, without `readonly`, a system's input's as its `inputType`; where one names an object type of the
 app's own files, an alias or interface, imported or not, its node's `expanded` gives that type's fields:
-`{ start: number; end: number }`. It reads no file and writes none. In node they parse
+`{ start: number; end: number }`. Its optional `accessOf` and `compiledOf` give what each system uses and what it
+compiles to; `ecs-architecture map` and the Vite plugin pass the build's own, describing each file with systems as
+`@adobe/ecs`'s compiler does, with the components and resources it imports from the app laid out beside it, as the world
+lays them out when it registers its systems. A file the build can't compile shows no compiled forms. It reads no file and writes none. In node they parse
 with the app's Vite; in a browser, built by Vite, with oxc's WebAssembly parser, `@oxc-parser/binding-wasm32-wasip1`,
 which the app installs to run them there. It loads its parser on the first call.
 
@@ -104,6 +111,13 @@ holds the standard's:
 `kinds` sets what a public declaration's file may be named by, after any modifiers of the app's own; `headless` the
 layers that run headless, and `banned` the modules a layer may not import. `agents` is the folder the agent rules go in, for an app in
 a repository copied into another.
+
+## Upgrading to 0.7.2
+
+A layer's plugin is `plugin` in `plugin.ts`, its parts in `plugin/`: rename each `plugin.<feature>-<layer>.ts` to
+`plugin.ts`, its folder `plugin.<feature>-<layer>/` to `plugin/`, and its export to `plugin`. Other modules import it
+through a namespace of the layer's index named for its feature and layer, `import * as TodosView from
+"../../todos/view/index.js"`, as `TodosView.plugin`; `check` reports each named import of `plugin` with that fix.
 
 ## Upgrading to 0.5
 

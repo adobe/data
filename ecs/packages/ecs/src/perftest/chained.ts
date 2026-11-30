@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { fastest } from "./suite.js";
@@ -26,14 +25,14 @@ const length = 8;
 const runs = 100;
 
 /** A system spawning, when firing, what each of the composite's systems matches. */
-const commanding = (after: readonly System[]): System => System.create({ components: { query: Query.create({ with: [event] }) }, after }, (_row, { commands }) => {
+const commanding = (after: readonly System[]): System => System.create({ components: { with: [event] }, after }, (_row, { commands }) => {
     if (firing) commands.spawn([event])();
 });
 /** A system spawning, when firing, what none of them matches. */
-const noting = (after: readonly System[]): System => System.create({ components: { query: Query.create({ with: [event] }) }, after }, (_row, { commands }) => {
+const noting = (after: readonly System[]): System => System.create({ components: { with: [event] }, after }, (_row, { commands }) => {
     if (firing) commands.spawn([note])();
 });
-const quiet = (after: readonly System[]): System => System.create({ components: { query: Query.create({ with: [event] }) }, after }, () => {});
+const quiet = (after: readonly System[]): System => System.create({ components: { with: [event] }, after }, () => {});
 
 /** `length` systems made by `make`, each after the one before when `ordered`. */
 const composite = (make: (after: readonly System[]) => System, ordered: boolean): System => {

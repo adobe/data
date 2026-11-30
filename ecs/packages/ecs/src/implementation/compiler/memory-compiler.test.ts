@@ -132,7 +132,7 @@ describe("the memory compiler", () => {
         guideFiles.set(file, `import { Query, System, Vec3 } from "@adobe/ecs";
 export const position = Symbol();
 declare module "@adobe/ecs" { interface Components { [position]: { type: Vec3 } } }
-export const move = System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] = Vec3.add(row[position], [1, 0, 0]); });
+export const move = System.create({ components: { with: [position] } }, row => { row[position] = Vec3.add(row[position], [1, 0, 0]); });
 `);
         for (const path of files.keys()) if (path.startsWith(root)) guideFiles.set(`/node_modules/@adobe/ecs${path.slice(root.length)}`, files.get(path) ?? "");
         const { parse, strip } = await wasmHost();

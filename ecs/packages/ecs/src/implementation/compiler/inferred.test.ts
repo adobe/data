@@ -25,7 +25,7 @@ const readOf = (declaration: ObjectExpression, name: string): readonly string[] 
 
 describe("resolvedDeclaration", () => {
     test("leaves a lookup by entity whose rows the build didn't follow without read, which the compiler takes as all its query requires", () => {
-        const declaration = declarationOf("{ lookup: { targets: { query: Query.create({ with: [mass, position] }) } } }");
+        const declaration = declarationOf("{ lookup: { targets: { with: [mass, position] } } }");
         const resolved = resolvedDeclaration(declaration, { query: null, resources: null, lookups: new Map([["targets", null]]), up: null, commands: null });
         expect(readOf(resolved, "targets")).toBeNull();
     });

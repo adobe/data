@@ -42,7 +42,7 @@ export const todosDocument: ArchitectureDocument = {
         "index:features/todos/model/index.by-done.ts#byDone": {
             kind: "index", name: "byDone", parent: "folder:features/todos/model", sorted: true, unique: false, exported: true,
             key: ["component:features/todos/model/component.done.ts#done"], query: { with: ["component:features/todos/model/component.label.ts#label"], not: [] },
-            doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, query: Query.create({ with: [label] }) });",
+            doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, with: [label] });",
             file: "features/todos/model/index.by-done.ts", line: 6,
         },
         "archetype:features/todos/model/archetype.todo.ts#Todo": {
@@ -117,40 +117,40 @@ export const todosDocument: ArchitectureDocument = {
             doc: "The todos elements by their tag names.", source: "export const todosElements = { \"todo-entry\": TodoEntry, \"todo-row\": TodoRow };",
             file: "features/todos/elements/constant.todos-elements.ts", line: 5,
         },
-        "plugin:features/todos/view/plugin.todos-view.ts#todosView": {
-            kind: "plugin", name: "todosView", parent: "folder:features/todos/view",
-            doc: "Todos on the page.", source: "export const todosView: Plugin = { systems: [renderRows], connect };",
-            file: "features/todos/view/plugin.todos-view.ts", line: 8,
+        "plugin:features/todos/view/plugin.ts#plugin": {
+            kind: "plugin", name: "plugin", parent: "folder:features/todos/view",
+            doc: "Todos on the page.", source: "export const plugin: Plugin = { systems: [renderRows], connect };",
+            file: "features/todos/view/plugin.ts", line: 8,
         },
-        "system:features/todos/view/plugin.todos-view/system.render-rows.ts#renderRows": {
-            kind: "system", name: "renderRows", parent: "plugin:features/todos/view/plugin.todos-view.ts#todosView", runs: "readonly",
+        "system:features/todos/view/plugin/system.render-rows.ts#renderRows": {
+            kind: "system", name: "renderRows", parent: "plugin:features/todos/view/plugin.ts#plugin", runs: "readonly",
             doc: "Renders the rows.", source: "export const renderRows: System = System.create({ readonly: true }, () => {});",
-            file: "features/todos/view/plugin.todos-view/system.render-rows.ts", line: 6,
+            file: "features/todos/view/plugin/system.render-rows.ts", line: 6,
             lookups: [{ index: "index:features/todos/model/index.by-done.ts#byDone", changed: false }],
             reads: ["component:features/todos/model/component.label.ts#label", "component:features/todos/model/component.done.ts#done"],
             writes: ["property:features/todos/elements/element.todo-row.ts#TodoRow.label"], adds: [], removes: [],
         },
-        "connect:features/todos/view/plugin.todos-view.ts#todosView": {
-            kind: "connect", name: "connect", parent: "plugin:features/todos/view/plugin.todos-view.ts#todosView",
+        "connect:features/todos/view/plugin.ts#plugin": {
+            kind: "connect", name: "connect", parent: "plugin:features/todos/view/plugin.ts#plugin",
             defines: ["definitions:features/todos/elements/constant.todos-elements.ts#todosElements"], connects: [],
-            source: "connect: (world, { [root]: page }) => { define(todosElements); }", file: "features/todos/view/plugin.todos-view.ts", line: 10,
+            source: "connect: (world, { [root]: page }) => { define(todosElements); }", file: "features/todos/view/plugin.ts", line: 10,
         },
-        "listener:features/todos/view/plugin.todos-view.ts#todosView.todo-add": {
-            kind: "listener", name: "todo-add", parent: "connect:features/todos/view/plugin.todos-view.ts#todosView", event: "todo-add",
+        "listener:features/todos/view/plugin.ts#plugin.todo-add": {
+            kind: "listener", name: "todo-add", parent: "connect:features/todos/view/plugin.ts#plugin", event: "todo-add",
             events: ["event:features/todos/elements/element.todo-entry.ts#TodoEntry.todo-add"],
             runs: [{
                 system: "system:features/todos/model/system.add-todo.ts#addTodo",
                 fields: { "field:features/todos/model/system.add-todo.ts#addTodo.label": "field:features/todos/elements/element.todo-entry.ts#TodoEntry.todo-add.label" },
             }],
             source: "on(page, \"todo-add\", event => void world.run(addTodo, { label: event.detail.label }))",
-            file: "features/todos/view/plugin.todos-view.ts", line: 12,
+            file: "features/todos/view/plugin.ts", line: 12,
         },
-        "listener:features/todos/view/plugin.todos-view.ts#todosView.todo-delete": {
-            kind: "listener", name: "todo-delete", parent: "connect:features/todos/view/plugin.todos-view.ts#todosView", event: "todo-delete",
+        "listener:features/todos/view/plugin.ts#plugin.todo-delete": {
+            kind: "listener", name: "todo-delete", parent: "connect:features/todos/view/plugin.ts#plugin", event: "todo-delete",
             events: ["event:features/todos/elements/element.todo-row.ts#TodoRow.todo-delete"],
-            runs: [{ system: "system:features/todos/view/plugin.todos-view.ts#deleteTodo", name: "deleteTodo", fields: {} }],
+            runs: [{ system: "system:features/todos/view/plugin.ts#deleteTodo", name: "deleteTodo", fields: {} }],
             source: "on(page, \"todo-delete\", event => void world.run(deleteTodo))",
-            file: "features/todos/view/plugin.todos-view.ts", line: 13,
+            file: "features/todos/view/plugin.ts", line: 13,
         },
         "folder:features/todos/features": { kind: "folder", name: "features", parent: "folder:features/todos", module: false, layer: false, order: 3 },
         "folder:features/todos/features/completion": { kind: "folder", name: "completion", parent: "folder:features/todos/features", module: false, layer: false, order: 0 },
@@ -174,34 +174,34 @@ export const todosDocument: ArchitectureDocument = {
             kind: "event", name: "todo-toggle-all", eventName: "todo-toggle-all", parent: "element:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll",
             type: "CustomEvent<null>", file: "features/todos/features/completion/elements/element.todo-toggle-all.ts", line: 12,
         },
-        "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView": {
-            kind: "plugin", name: "completionView", parent: "folder:features/todos/features/completion/view",
-            file: "features/todos/features/completion/view/plugin.completion-view.ts", line: 8,
+        "plugin:features/todos/features/completion/view/plugin.ts#plugin": {
+            kind: "plugin", name: "plugin", parent: "folder:features/todos/features/completion/view",
+            file: "features/todos/features/completion/view/plugin.ts", line: 8,
         },
-        "resource:features/todos/features/completion/view/plugin.completion-view/resource.summary.ts#summary": {
+        "resource:features/todos/features/completion/view/plugin/resource.summary.ts#summary": {
             kind: "resource", name: "summary", parent: "folder:features/todos/features/completion/view", type: "string", public: true, exported: false,
             doc: "What the toggle says.", source: "[summary]: { type: string; default: \"\" };",
-            file: "features/todos/features/completion/view/plugin.completion-view/resource.summary.ts", line: 4,
+            file: "features/todos/features/completion/view/plugin/resource.summary.ts", line: 4,
         },
-        "system:features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion": {
-            kind: "system", name: "bindCompletion", parent: "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView", runs: "readonly",
-            file: "features/todos/features/completion/view/plugin.completion-view/system.bind-completion.ts", line: 6,
+        "system:features/todos/features/completion/view/plugin/system.bind-completion.ts#bindCompletion": {
+            kind: "system", name: "bindCompletion", parent: "plugin:features/todos/features/completion/view/plugin.ts#plugin", runs: "readonly",
+            file: "features/todos/features/completion/view/plugin/system.bind-completion.ts", line: 6,
             lookups: [{ index: "index:features/todos/model/index.by-done.ts#byDone", changed: true }],
             reads: ["component:features/todos/model/component.done.ts#done"],
             writes: [
                 "property:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.checked",
-                "resource:features/todos/features/completion/view/plugin.completion-view/resource.summary.ts#summary",
+                "resource:features/todos/features/completion/view/plugin/resource.summary.ts#summary",
             ], adds: [], removes: [],
         },
-        "connect:features/todos/features/completion/view/plugin.completion-view.ts#completionView": {
-            kind: "connect", name: "connect", parent: "plugin:features/todos/features/completion/view/plugin.completion-view.ts#completionView",
-            defines: [], connects: [], file: "features/todos/features/completion/view/plugin.completion-view.ts", line: 10,
+        "connect:features/todos/features/completion/view/plugin.ts#plugin": {
+            kind: "connect", name: "connect", parent: "plugin:features/todos/features/completion/view/plugin.ts#plugin",
+            defines: [], connects: [], file: "features/todos/features/completion/view/plugin.ts", line: 10,
         },
-        "listener:features/todos/features/completion/view/plugin.completion-view.ts#completionView.todo-toggle-all": {
-            kind: "listener", name: "todo-toggle-all", parent: "connect:features/todos/features/completion/view/plugin.completion-view.ts#completionView", event: "todo-toggle-all",
+        "listener:features/todos/features/completion/view/plugin.ts#plugin.todo-toggle-all": {
+            kind: "listener", name: "todo-toggle-all", parent: "connect:features/todos/features/completion/view/plugin.ts#plugin", event: "todo-toggle-all",
             events: ["event:features/todos/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.todo-toggle-all"],
             runs: [{ system: "system:features/todos/features/completion/model/system.toggle-all.ts#toggleAll", fields: {} }],
-            file: "features/todos/features/completion/view/plugin.completion-view.ts", line: 12,
+            file: "features/todos/features/completion/view/plugin.ts", line: 12,
         },
         "folder:features/todos/features/filter": { kind: "folder", name: "filter", parent: "folder:features/todos/features", module: false, layer: false, order: 1 },
         "folder:features/todos/features/filter/model": { kind: "folder", name: "model", parent: "folder:features/todos/features/filter", module: true, layer: true, order: 0 },

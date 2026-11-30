@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, System, workers, World } from "@adobe/ecs";
 import { expect, it } from "vitest";
 import type { Entry } from "../run/protocol.js";
 import type { FileSystems } from "../compile/messages.js";
@@ -20,7 +20,7 @@ type Read = {
 const read: Read[] = [];
 const readChapters = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [slug, chapterNumber, sources, revision, fileShown, revealed, runState, logged, page, typeProblems, buildProblems, tab, consoleSeen] }), optional: [shown] },
+    components: { with: [slug, chapterNumber, sources, revision, fileShown, revealed, runState, logged, page, typeProblems, buildProblems, tab, consoleSeen], optional: [shown] },
 }, row => {
     read.push({
         entity: row.entity, slug: row[slug], shown: row[shown] !== undefined, revision: row[revision], code: row[sources].map(file => file.code),
@@ -191,7 +191,7 @@ it("frames a chapter shown again only once its new revision compiles, not its la
 /** What a chapter's systems compile to, and the system opened, as tests read them. */
 const compiledOf = async (world: World): Promise<unknown> => {
     let found: unknown = null;
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [shown, described, systemOpened, tab, tabPicked] }) } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [shown, described, systemOpened, tab, tabPicked] } }, row => {
         found = { described: row[described], opened: row[systemOpened], tab: row[tab], picked: row[tabPicked] };
     }));
     return found;

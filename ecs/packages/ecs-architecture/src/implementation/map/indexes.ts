@@ -5,6 +5,7 @@ import { bindingOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import { keysIn } from './keys.js';
+import { matchedBy } from './matching.js';
 import { declaratorIn } from './systems.js';
 
 type ObjectExpression = Extract<Node, { readonly type: 'ObjectExpression' }>;
@@ -31,20 +32,6 @@ const namesIn = (module: Module, node: Node | undefined): string[] => {
     return names;
 };
 
-/** The keys, by `file#name`, a query's `with` and `not` list: one written in place, or a constant holding one, followed through imports. */
-const queryKeysOf = (graph: Graph, file: string, value: Node | undefined): IndexSummary['query'] => {
-    const module = graph.moduleOf(file);
-    const query = createdBy(module, value, 'Query');
-    if (query !== undefined) {
-        const keysOf = keysIn(graph)(file);
-        const listed = (key: string): string[] => keysOf(namesIn(module, propertyOf(query, key)));
-        return { with: listed('with'), not: listed('not') };
-    }
-    const origin = value?.type === 'Identifier' ? bindingOrigin(graph, file, value.name) : undefined;
-    const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
-    return origin === undefined || declarator === undefined ? { with: [], not: [] } : queryKeysOf(graph, origin.file, declarator.init ?? undefined);
-};
-
 /** The index a variable of `file` declares by `Index.create`; undefined for anything else. */
 export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, exported: boolean): IndexSummary | undefined => {
     const module = graph.moduleOf(file);
@@ -52,9 +39,10 @@ export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableD
     if (declarator.id.type !== 'Identifier' || declaration === undefined) return undefined;
     const flag = (key: string): boolean => { const value = propertyOf(declaration, key); return value?.type === 'Literal' && value.value === true; };
     const statement = statementOf(module, declarator);
+    const matched = matchedBy(graph, file, declaration);
     return {
         name: declarator.id.name, key: keysIn(graph)(file)(namesIn(module, propertyOf(declaration, 'key'))),
-        query: queryKeysOf(graph, file, propertyOf(declaration, 'query')), sorted: flag('sorted'), unique: flag('unique'), exported,
+        query: { with: matched.with, not: matched.not }, sorted: flag('sorted'), unique: flag('unique'), exported,
         doc: docOf(module, statement), source: textOf(module, statement), file, line: lineOf(module, statement),
     };
 };

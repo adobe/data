@@ -39,43 +39,43 @@ declare module "@adobe/ecs" {
     }
 }
 
-const regenerate = System.create({ kernel: true, components: { query: Query.create({ with: [hp] }) } }, row => {
+const regenerate = System.create({ kernel: true, components: { with: [hp] } }, row => {
     row[hp] = row[hp] < 10 ? row[hp] + 2 : row[hp] - 1;
 });
-const hurt = System.create({ kernel: true, components: { query: Query.create({ with: [hp, armor] }) }, after: [regenerate] }, row => {
+const hurt = System.create({ kernel: true, components: { with: [hp, armor] }, after: [regenerate] }, row => {
     if (row[hp] > row[armor]) row[hp] = row[hp] - row[armor];
 });
-const show = System.create({ kernel: true, components: { query: Query.create({ with: [hp, shown] }) }, after: [hurt] }, (row, { resources }) => {
+const show = System.create({ kernel: true, components: { with: [hp, shown] }, after: [hurt] }, (row, { resources }) => {
     row[shown] = row[hp] > 5 ? row[hp] + resources[bonus] : 0;
 });
 /** Writes a component nothing in the group touches, in the tier the group's first member leaves. */
-const tally = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => {
+const tally = System.create({ kernel: true, components: { with: [score] } }, row => {
     row[score] += 0.5;
 });
 const chain = System.create([regenerate, hurt, show, tally]);
-const raise = System.create({ kernel: true, components: { query: Query.create({ with: [level, glow] }) } }, row => {
+const raise = System.create({ kernel: true, components: { with: [level, glow] } }, row => {
     row[glow] = row[level] * 2;
 });
 /** Writes what the kernel before it writes, reading nothing. */
-const mark = System.create({ kernel: true, components: { query: Query.create({ with: [level, glow] }) }, after: [raise] }, row => {
+const mark = System.create({ kernel: true, components: { with: [level, glow] }, after: [raise] }, row => {
     row[glow] = 1;
 });
 
 /** Counts its rows' hp changes, reading no hp. */
-const countChanges = System.create({ components: { query: Query.create({ with: [score] }), changed: [hp] }, after: [regenerate] }, row => {
+const countChanges = System.create({ components: { with: [score], changed: [hp] }, after: [regenerate] }, row => {
     row[score] += 1;
 });
 /** Reads what `regenerate` writes, after `countChanges`. */
-const reveal = System.create({ kernel: true, components: { query: Query.create({ with: [hp, shown] }) }, after: [countChanges] }, row => {
+const reveal = System.create({ kernel: true, components: { with: [hp, shown] }, after: [countChanges] }, row => {
     row[shown] = row[hp] + 1;
 });
 
 /** Wraps at 32 bits, as its kernel's I32 arithmetic does. */
-const advance = System.create({ kernel: true, components: { query: Query.create({ with: [counter, next] }) } }, row => {
+const advance = System.create({ kernel: true, components: { with: [counter, next] } }, row => {
     row[next] = row[counter] + 1;
 });
 /** Compiled as written, reading what `advance` writes. */
-const copy = System.create({ components: { query: Query.create({ with: [next, copied] }) }, after: [advance] }, row => {
+const copy = System.create({ components: { with: [next, copied] }, after: [advance] }, row => {
     row[copied] = row[next];
 });
 

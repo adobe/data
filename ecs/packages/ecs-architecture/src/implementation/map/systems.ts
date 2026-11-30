@@ -5,8 +5,7 @@ import type { Graph } from '../graph.js';
 import { fieldsOf, namedTypeOf, plain } from './types.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
-import { bindingOrigin } from '../check/systems.js';
-import { keysIn } from './keys.js';
+import { declaresMatching, matchedBy } from './matching.js';
 import { indexNamed } from './indexes.js';
 import { spawnsIn } from './archetypes.js';
 
@@ -29,15 +28,25 @@ const propertyOf = (object: ObjectExpression, key: string): Expression | undefin
 const elementsOf = (module: Module, value: Expression): string[] =>
     value.type === 'ArrayExpression' ? value.elements.flatMap(element => (element === null ? [] : [textOf(module, element)])) : [textOf(module, value)];
 
-/** What a query matches: `Query.create({ with, not, where })` written in place as its lists, any other as its text. */
-const queryOf = (module: Module, value: Expression): SystemSummary['query'] => {
-    const argument = value.type === 'CallExpression' && textOf(module, value.callee) === 'Query.create' ? value.arguments[0] : undefined;
-    if (argument?.type !== 'ObjectExpression') return { with: [textOf(module, value)], not: [], where: false };
-    const list = (key: string): string[] => {
-        const found = propertyOf(argument, key);
-        return found === undefined ? [] : elementsOf(module, found);
-    };
-    return { with: list('with'), not: list('not'), where: propertyOf(argument, 'where') !== undefined };
+/**
+ * What a declaration matches, each part as written: its `with` and `not` lists, a query it spreads as its text in
+ * `with`, and whether it, or a query it spreads, has a `where`.
+ */
+const queryOf = (graph: Graph, file: string, site: ObjectExpression): SystemSummary['query'] => {
+    const module = graph.moduleOf(file);
+    const found: { with: string[]; not: string[]; where: boolean } = { with: [], not: [], where: false };
+    for (const property of site.properties) {
+        if (property.type === 'SpreadElement') {
+            found.with.push(textOf(module, property.argument));
+            found.where ||= matchedBy(graph, file, property.argument).where;
+            continue;
+        }
+        if (property.computed || property.key.type !== 'Identifier') continue;
+        const { name } = property.key;
+        if (name === 'with' || name === 'not') found[name].push(...elementsOf(module, property.value));
+        else if (name === 'where') found.where = true;
+    }
+    return found;
 };
 
 /** How a system created by `System.<factory>` with `declaration` runs. */
@@ -51,10 +60,11 @@ const runsOf = (factory: string, declaration: ObjectExpression | undefined): Sys
     return propertyOf(declaration, 'readonly') === undefined ? 'system' : 'readonly';
 };
 
-/** The query a declaration matches by: its components', or a render system's own. */
-const matchOf = (module: Module, declaration: ObjectExpression): Expression | undefined => {
+/** The declaration saying what a system matches: its components', or a render, entered or exited system's own. */
+const matchOf = (declaration: ObjectExpression): ObjectExpression | undefined => {
     const components = propertyOf(declaration, 'components');
-    return components?.type === 'ObjectExpression' ? propertyOf(components, 'query') : propertyOf(declaration, 'query');
+    const site = components?.type === 'ObjectExpression' ? components : declaration;
+    return declaresMatching(site) ? site : undefined;
 };
 
 /** The indexes a declaration's lookups name, each once, with whether it's `changed: true`, or once with each where both. */
@@ -88,46 +98,19 @@ const propertiesUsedIn = (module: Module, node: Node): { readonly get: string[];
     return { get: [...get], set: [...set] };
 };
 
-/** The names a `Query.create({ with })` written in place lists with, or undefined for any other expression. */
-const withOf = (value: Node | undefined | null): string[] | undefined => {
-    if (value?.type !== 'CallExpression' || value.callee.type !== 'MemberExpression' || value.callee.property.type !== 'Identifier' || value.callee.property.name !== 'create') return undefined;
-    const argument = value.arguments[0];
-    const found = argument?.type === 'ObjectExpression' ? propertyOf(argument, 'with') : undefined;
-    return found?.type === 'ArrayExpression' ? found.elements.flatMap(element => element?.type === 'Identifier' ? [element.name] : []) : undefined;
-};
-
-/** The keys, by `file#name`, a query `name` bound in `file` matches with, the query of an index `name` too. */
-const queryKeys = (graph: Graph, file: string, name: string): string[] => {
-    const origin = bindingOrigin(graph, file, name);
-    const init = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name)?.init;
-    if (origin === undefined || init === undefined || init === null) return [];
-    const argument = init.type === 'CallExpression' ? init.arguments[0] : undefined;
-    const indexed = argument?.type === 'ObjectExpression' ? propertyOf(argument, 'query') : undefined;
-    const names = withOf(init) ?? withOf(indexed);
-    if (names !== undefined) return keysIn(graph)(origin.file)(names);
-    return indexed?.type === 'Identifier' ? queryKeys(graph, origin.file, indexed.name) : [];
-};
-
 /**
- * The keys, by `file#name`, of the entities a system despawns, by the query they're found by: `despawnWhere`'s own;
- * for `despawn`, the lookup whose rows it despawns, followed through the constants holding them, else the system's
- * own query.
+ * The keys, by `file#name`, of the entities a system despawns, by what they're found by: `despawnWhere`'s `with`; for
+ * `despawn`, the lookup whose rows it despawns, followed through the constants holding them, else the system's own.
  */
-const deletedBy = (graph: Graph, file: string, call: ESTree.CallExpression, declaration: ObjectExpression | undefined, match: Expression | undefined): string[] => {
+const deletedBy = (graph: Graph, file: string, call: ESTree.CallExpression, declaration: ObjectExpression | undefined, match: ObjectExpression | undefined): string[] => {
     const module = graph.moduleOf(file);
-    const keysOf = keysIn(graph)(file);
     const lookups = declaration === undefined ? undefined : propertyOf(declaration, 'lookup');
     const constants = new Map<string, Node>();
     walk(module, node => {
         if (node.type === 'VariableDeclarator' && node.id.type === 'Identifier' && node.init !== null && node.init !== undefined) constants.set(node.id.name, node.init);
     }, call);
-    /** The keys a query or an index, written in place or named, matches with. */
-    const matched = (value: Node | undefined): string[] => {
-        if (value === undefined) return [];
-        const names = withOf(value);
-        if (names !== undefined) return keysOf(names);
-        return value.type === 'Identifier' ? queryKeys(graph, file, value.name) : [];
-    };
+    /** The keys a declaration, a query or an index, written in place or named, matches with. */
+    const matched = (value: Node | undefined): readonly string[] => matchedBy(graph, file, value).with;
     /** The keys of the lookup an expression's rows come from, through members, calls of them and constants. */
     const lookedUp = (value: Node | undefined, depth: number): string[] | undefined => {
         if (value === undefined || depth > 8) return undefined;
@@ -138,7 +121,7 @@ const deletedBy = (graph: Graph, file: string, call: ESTree.CallExpression, decl
         if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier' && textOf(module, callee.object).endsWith('lookup') && lookups?.type === 'ObjectExpression') {
             const lookup = propertyOf(lookups, callee.property.name);
             if (lookup?.type !== 'ObjectExpression') return undefined;
-            return matched(propertyOf(lookup, 'query') ?? propertyOf(lookup, 'index'));
+            return [...matched(propertyOf(lookup, 'index') ?? lookup)];
         }
         return callee.type === 'MemberExpression' ? lookedUp(callee.object, depth + 1) : undefined;
     };
@@ -164,7 +147,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
     const annotation = declarator.id.typeAnnotation?.typeAnnotation;
     const input = annotation?.type === 'TSTypeReference' ? annotation.typeArguments?.params[0] : undefined;
     const named = input === undefined ? undefined : namedTypeOf(graph, file, input);
-    const match = declaration === undefined ? undefined : matchOf(module, declaration);
+    const match = declaration === undefined ? undefined : matchOf(declaration);
     const systems = declaration === undefined ? undefined : propertyOf(declaration, 'systems');
     const used = systems === undefined && keysOf !== undefined ? accessOf?.(module.program, call, property.name) : undefined;
     const elementUse = systems === undefined && setsOf !== undefined ? propertiesUsedIn(module, call) : { get: [], set: [] };
@@ -178,7 +161,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
         doc: docOf(module, statement),
         line: lineOf(module, statement),
         source: textOf(module, statement),
-        ...(match === undefined ? {} : { query: queryOf(module, match) }),
+        ...(match === undefined ? {} : { query: queryOf(graph, file, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
         ...(lookups.length === 0 ? {} : { lookups }),
         ...(spawns.length === 0 ? {} : { spawns }),

@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { createWorld } from "./create.js";
 import { runRan, runReported } from "./outcomes.test-helper.js";
@@ -21,15 +20,15 @@ const order: string[] = [];
 let firing = false;
 
 const plant = System.create(({ commands }) => { commands.spawn([seed])({ [seed]: 1 }); });
-const emit = System.create({ components: { query: Query.create({ with: [seed] }) } }, (row, { commands }) => {
+const emit = System.create({ components: { with: [seed] } }, (row, { commands }) => {
     order.push("emit");
     if (firing) commands.spawn([event])({ [event]: row[seed] });
 });
-const handle = System.create({ components: { query: Query.create({ with: [event] }) }, after: [emit] }, row => { order.push(`handle ${row[event]}`); });
+const handle = System.create({ components: { with: [event] }, after: [emit] }, row => { order.push(`handle ${row[event]}`); });
 const finish = System.create({ after: [handle] }, () => { order.push("finish"); });
 const chain = System.create([emit, handle, finish]);
 
-const fail = System.create({ components: { query: Query.create({ with: [seed] }) }, after: [emit] }, () => {
+const fail = System.create({ components: { with: [seed] }, after: [emit] }, () => {
     order.push("fail");
     throw new Error("passesTest: fail");
 });

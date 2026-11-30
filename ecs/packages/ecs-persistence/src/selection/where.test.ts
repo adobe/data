@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Index, Query, System, type Vec2, workers, World } from "@adobe/ecs";
+import { Entity, Index, System, type Vec2, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { decode } from "../decode.js";
 import { encode } from "../encode.js";
@@ -39,13 +39,13 @@ const fill = System.create({}, ({ commands }, input: { readonly perChunk: number
 });
 
 /** Despawns the entities of chunk `x` from its `from`th spot on. */
-const clear = System.create({ components: { query: Query.create({ with: [cell, spot] }) } }, (row, { commands }, input: { readonly x: number; readonly from: number }) => {
+const clear = System.create({ components: { with: [cell, spot] } }, (row, { commands }, input: { readonly x: number; readonly from: number }) => {
     if (row[cell][0] === input.x && row[spot] % 100 >= input.from) commands.despawn(row.entity);
 });
 
 type Placed = { readonly entity: Entity; readonly x: number; readonly spot: number; readonly owner: Entity | undefined };
 const placed: Placed[] = [];
-const look = System.create({ readonly: true, components: { query: Query.create({ with: [cell, spot] }), optional: [owner] } }, row => {
+const look = System.create({ readonly: true, components: { with: [cell, spot], optional: [owner] } }, row => {
     placed.push({ entity: row.entity, x: row[cell][0], spot: row[spot], owner: row[owner] });
 });
 const placedIn = async (world: World): Promise<readonly Placed[]> => {
@@ -55,10 +55,10 @@ const placedIn = async (world: World): Promise<readonly Placed[]> => {
 };
 
 /** The counts of the archetypes holding chunk 1, most first. */
-const chunkTables = System.create({ readonly: true, tables: { query: Query.create({ where: { [cell]: [1, 0] } }), components: [spot] } }, ({ tables }) => tables.archetypes.map(table => table.count).sort((a, b) => b - a));
+const chunkTables = System.create({ readonly: true, tables: { where: { [cell]: [1, 0] }, components: [spot] } }, ({ tables }) => tables.archetypes.map(table => table.count).sort((a, b) => b - a));
 
 const taken = async (world: World, x: number): Promise<Snapshot> => {
-    const result = await snapshot({ world, by: saved, query: Query.create({ where: { [cell]: [x, 0] } }) });
+    const result = await snapshot({ world, by: saved, entities: { where: { [cell]: [x, 0] } } });
     if (result.failure !== undefined) throw new Error(result.failure);
     return result;
 };
@@ -72,7 +72,7 @@ describe("snapshots by shared values", () => {
         await using into = inline();
         await spawn({ world: into, snapshot: chunk });
         expect((await placedIn(into)).map(item => [item.x, item.spot])).toEqual([[2, 200], [2, 201], [2, 202], [2, 203], [2, 204]]);
-        const none = await snapshot({ world, by: saved, query: Query.create({ where: { [cell]: [9, 9] } }) });
+        const none = await snapshot({ world, by: saved, entities: { where: { [cell]: [9, 9] } } });
         if (none.failure !== undefined) throw new Error(none.failure);
         await using empty = inline();
         await spawn({ world: empty, snapshot: none });
@@ -112,12 +112,13 @@ describe("snapshots by shared values", () => {
         expect((await placedIn(world)).length).toBe(20);
     });
 
-    it("fail, as data, for a row query, and Query.create throws for a value not of the component's type", async () => {
+    it("fail, as data, for a where naming what isn't a shared component or giving one a value not of its type", async () => {
         await using world = inline();
-        // @ts-expect-error: an archetype query, whose where names only shared components.
-        const unshared = await snapshot({ world, by: saved, query: Query.create({ where: { [plain]: 1 } }) });
+        // @ts-expect-error: where names only shared components.
+        const unshared = await snapshot({ world, by: saved, entities: { where: { [plain]: 1 } } });
         expect(unshared.failure).toMatch(/takes an archetype query/);
         // @ts-expect-error: a value of the component's type.
-        expect(() => Query.create({ where: { [cell]: "far" } })).toThrow(/isn't one of its type's values/);
+        const far = await snapshot({ world, by: saved, entities: { where: { [cell]: "far" } } });
+        expect(far.failure).toMatch(/isn't one of its type's values/);
     });
 });

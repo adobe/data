@@ -4,9 +4,10 @@ import { Entity, Plugin, System, workers, World } from "@adobe/ecs";
 import { byNodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { root } from "../../../view/index.js";
-import { closedLayers, expanded, focus, focusFolder, mapModel, toggledFolds, toggleLayer } from "../model/index.js";
-import { mapView } from "../view/index.js";
-import { mapPorts } from "./index.js";
+import { closedLayers, expanded, focus, focusFolder, toggledFolds, toggleLayer } from "../model/index.js";
+import * as MapModel from "../model/index.js";
+import * as MapView from "../view/index.js";
+import { plugin } from "./index.js";
 
 const app = "features/todos";
 const page = `${location.pathname}${location.search}`;
@@ -28,7 +29,7 @@ const started = async () => {
     Reflect.set(globalThis, "architectureMap", todosDocument);
     document.body.replaceChildren(document.createElement("architecture-map"));
     const world = World.create({ [workers]: 0, [root]: document.body });
-    const plugins = Plugin.start(world, [mapModel, mapView, mapPorts], { [root]: document.body });
+    const plugins = Plugin.start(world, [MapModel.plugin, MapView.plugin, plugin], { [root]: document.body });
     for (let wait = 0; document.querySelector("map-row") === null && wait < 100; wait++) await frame();
     await frame();
     const at = await world.run(System.create({ readonly: true, lookup: { byId: { index: byNodeId } } }, ({ lookup }) =>

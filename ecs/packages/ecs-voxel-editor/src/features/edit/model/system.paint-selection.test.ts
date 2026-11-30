@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Query, System, workers, World } from "@adobe/ecs";
+import { System, workers, World } from "@adobe/ecs";
 import { loadDocument, serializeDocument } from "../../document/model/index.js";
-import { recordHistory } from "../../history/model/plugin.history-model/system.record-history.js";
+import { recordHistory } from "../../history/model/plugin/system.record-history.js";
 import { undo } from "../../history/model/index.js";
 import { isPaint, materialNamed, name, seedMaterials, selectedPaint, setLayer } from "../../materials/model/index.js";
 import { faceCell, faceSide, SelectedFace } from "../../selection/model/index.js";
@@ -20,7 +20,7 @@ const pickPaint = System.create({ lookup: { named: { index: materialNamed } } },
 });
 
 /** Each voxel as `cell=material/paint:faces`, by name, its painted faces' bits. */
-const read = System.create({ lookup: { voxels: { index: voxels }, names: { query: Query.create({ with: [name] }) } } }, ({ lookup }) => {
+const read = System.create({ lookup: { voxels: { index: voxels }, names: { with: [name] } } }, ({ lookup }) => {
     const all = lookup.voxels();
     const found: string[] = [];
     for (let i = 0; i < all.length; i++) {
@@ -30,7 +30,7 @@ const read = System.create({ lookup: { voxels: { index: voxels }, names: { query
     return found.sort();
 });
 
-const isPaintNamed = System.create({ lookup: { named: { index: materialNamed }, paints: { query: Query.create({ with: [isPaint] }) } } }, ({ lookup }, input: { readonly name: string }) => {
+const isPaintNamed = System.create({ lookup: { named: { index: materialNamed }, paints: { with: [isPaint] } } }, ({ lookup }, input: { readonly name: string }) => {
     const found = lookup.named(input.name);
     return found !== null && lookup.paints(found.entity) !== null;
 });

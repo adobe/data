@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { read } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -17,13 +16,12 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 describe("traits", () => {
     it("leave index 0 to Entity.none, which no lookup finds", async () => {
         let first = Entity.none;
         let found: unknown = undefined;
         const spawn = System.create({}, ({ commands }) => { first = commands.spawn([score])({ [score]: 1 }); });
-        const lookup = System.create({ lookup: { scores: { query: Query.create({ with: [score] }) } } }, ({ lookup: { scores } }) => { found = scores(Entity.none); });
+        const lookup = System.create({ lookup: { scores: { with: [score] } } }, ({ lookup: { scores } }) => { found = scores(Entity.none); });
         const world = createWorld({ [workers]: 0 });
         await world.run(spawn);
         await world.run(lookup);

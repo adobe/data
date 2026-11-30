@@ -36,7 +36,7 @@ declare module "@adobe/ecs" {
 }
 
 
-const grid = Index.create({ key: [cell], query: Query.create({ with: [weight], not: [hidden] }) });
+const grid = Index.create({ key: [cell], with: [weight], not: [hidden] });
 const byServerId = Index.create({ key: [serverId], unique: true });
 const byLabel = Index.create({ key: [label] });
 const children = Index.create({ key: [owner] });
@@ -62,7 +62,7 @@ const look = System.create({
 });
 
 /** Moves every entity in cell [0, 0] to [1, 0], before `lookAfter` in the same run. */
-const shift = System.create({ components: { query: Query.create({ with: [cell] }) } }, row => {
+const shift = System.create({ components: { with: [cell] } }, row => {
     if (row[cell][0] === 0 && row[cell][1] === 0) row[cell] = [1, 0];
 });
 let afterShift: number | null = null;
@@ -230,7 +230,7 @@ describe("call sites", () => {
 
 describe("exited systems", () => {
     const released: number[] = [];
-    const release = System.exited({ query: Query.create({ with: [order, cell] }), lookup: { near: { index: grid } } }, (row, { lookup }) => {
+    const release = System.exited({ with: [order, cell], lookup: { near: { index: grid } } }, (row, { lookup }) => {
         released.push(lookup.near(row[cell]).length);
     });
     it("look up through indexes as they are before the sync point applies", async () => {
@@ -260,7 +260,7 @@ describe("index lifetime", () => {
         await using world = createWorld({ [workers]: 0, [always]: true }, { loop: driver });
         await world.run(spawnCells, { cells: [[0, 0], [1, 1]] });
         // Ticks of what an index is keyed by stay once started, as any component's do.
-        await world.run(System.create({ components: { query: Query.create({ with: [cell] }), changed: [cell] } }, row => { void row[cell]; }));
+        await world.run(System.create({ components: { with: [cell], changed: [cell] } }, row => { void row[cell]; }));
         const before = await tablesAfterCollecting(world);
         // A system made for one run is collected, and its index with it.
         await world.run(System.create({ lookup: { near: { index: grid } } }, ({ lookup }) => { void lookup.near([0, 0]).length; }));
@@ -329,7 +329,7 @@ const foldOf = (bucket: readonly number[]): number => bucket.reduce((sum, entity
 /** A kernel folding the entities of its row's own cell's list, so kernels' lookups are checked against the same index. */
 const foldNear = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [cell, folded] }) },
+    components: { with: [cell, folded] },
     lookup: { near: { index: grid } },
 }, (row, { lookup }) => {
     const [x, y] = row[cell];
@@ -341,7 +341,7 @@ const foldNear = System.create({
 
 /** Moves each row whose weight is below `share` of 1000 to the cell `cell` gives it, so keys change during runs. */
 const rekey = System.create({
-    components: { query: Query.create({ with: [weight, cell] }) }, before: [probe],
+    components: { with: [weight, cell] }, before: [probe],
 }, (row, _context, input: { readonly share: number; readonly seed: number }) => {
     if ((row[weight] * 7919 + input.seed) % 1000 < input.share * 1000) row[cell] = cells[(row[weight] + input.seed) % cells.length];
 });
@@ -372,7 +372,7 @@ describe("an incrementally refreshed hash index", () => {
             }));
             // Now and then most rows' keys change, past what a patch takes.
             await world.run(System.create({ systems: [rekey, probe] }), { share: next() < 0.1 ? 0.9 : 0.05, seed: step });
-            const scratch = Index.create({ key: [cell], query: Query.create({ with: [weight], not: [hidden] }) });
+            const scratch = Index.create({ key: [cell], with: [weight], not: [hidden] });
             let rebuilt: readonly (readonly number[])[] = [];
             await world.run(System.create({ lookup: { near: { index: scratch } } }, ({ lookup }) => { rebuilt = bucketsOf(key => lookup.near(key)); }));
             expect(incremental).toEqual(rebuilt);
@@ -401,7 +401,7 @@ declare module "@adobe/ecs" {
 }
 
 const byRank = Index.create({ key: [rank], sorted: true });
-const byLaneRank = Index.create({ key: [lane, rank], sorted: true, query: Query.create({ with: [weight] }) });
+const byLaneRank = Index.create({ key: [lane, rank], sorted: true, with: [weight] });
 const byName = Index.create({ key: [label], sorted: true, unique: true });
 const byFlagPair = Index.create({ key: [flag, pair], sorted: true });
 
@@ -562,7 +562,7 @@ const probeSorted = System.create({ lookup: { lanes: { index: byLaneRank } } }, 
     });
 });
 const rerank = System.create({
-    components: { query: Query.create({ with: [weight, rank] }) }, before: [probeSorted],
+    components: { with: [weight, rank] }, before: [probeSorted],
 }, (row, _context, input: { readonly share: number; readonly seed: number }) => {
     if ((row[weight] * 7919 + input.seed) % 1000 < input.share * 1000) row[rank] = (row[weight] * 31 + input.seed * 17) % 1000;
 });
@@ -570,7 +570,7 @@ const rerank = System.create({
 /** A kernel folding the entities of its row's lane's range of ranks within 50 of its own, so kernels' sorted lookups are checked against the same index. */
 const foldLane = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [lane, rank, folded] }) },
+    components: { with: [lane, rank, folded] },
     lookup: { lanes: { index: byLaneRank } },
 }, (row, { lookup }) => {
     const r = row[rank];
@@ -603,7 +603,7 @@ describe("an incrementally refreshed sorted index", () => {
                 }
             }));
             await world.run(System.create({ systems: [rerank, probeSorted] }), { share: next() < 0.1 ? 0.9 : 0.05, seed: step });
-            const scratch = Index.create({ key: [lane, rank], sorted: true, query: Query.create({ with: [weight] }) });
+            const scratch = Index.create({ key: [lane, rank], sorted: true, with: [weight] });
             let rebuiltRanks: readonly number[] = [];
             let rebuiltLanes: readonly (readonly number[])[] = [];
             await world.run(System.create({ lookup: { lanes: { index: scratch } } }, ({ lookup }) => {
@@ -633,7 +633,7 @@ describe("an incrementally refreshed sorted index", () => {
             expect(kernel.map(values => values?.[folded] ?? -1)).toEqual(expected);
             held = Math.max(held, incrementalRanks.length);
             // Once its blocks have split, every entity of a lane goes, so whole blocks empty and are dropped.
-            if (step === 40) await world.run(System.create({ components: { query: Query.create({ with: [lane] }) } }, (row, { commands }) => { if (row[lane] < 1) commands.despawn(row.entity); }));
+            if (step === 40) await world.run(System.create({ components: { with: [lane] } }, (row, { commands }) => { if (row[lane] < 1) commands.despawn(row.entity); }));
         }
         expect(held).toBeGreaterThan(250);
     });
@@ -689,7 +689,7 @@ describe("a lookup's rows across sync points", () => {
         expect(weights).toEqual([0, 1]);
         // Enough spawns into the same archetype to grow its arrays, and new weights for the two already read.
         await world.run(spawnCells, { cells: Array.from({ length: 200 }, () => [5, 5]) });
-        await world.run(System.create({ components: { query: Query.create({ with: [cell, weight] }) } }, row => {
+        await world.run(System.create({ components: { with: [cell, weight] } }, row => {
             if (row[cell][0] === 0) row[weight] += 10;
         }));
         await world.run(read);

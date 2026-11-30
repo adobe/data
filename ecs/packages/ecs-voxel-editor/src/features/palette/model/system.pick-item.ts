@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Query, System } from "@adobe/ecs";
+import { Entity, System } from "@adobe/ecs";
 import { paintModel } from "../../edit/model/index.js";
 import { isPaint, materialNamed, selectedMaterial, selectedPaint } from "../../materials/model/index.js";
 import { modelNamed } from "../../voxels/model/index.js";
@@ -9,7 +9,7 @@ import { modelNamed } from "../../voxels/model/index.js";
  * model, `model:<name>`, to place instances of; or, for a paint's key, what painting coats voxels with.
  */
 export const pickItem: System<{ readonly key: string }> = System.create({
-    lookup: { materials: { index: materialNamed }, paints: { query: Query.create({ with: [isPaint] }) }, models: { index: modelNamed } },
+    lookup: { materials: { index: materialNamed }, paints: { with: [isPaint] }, models: { index: modelNamed } },
 }, ({ lookup, resources }, input: { readonly key: string }) => {
     const [kind, ...rest] = input.key.split(":");
     const name = rest.join(":");

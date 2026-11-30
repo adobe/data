@@ -102,6 +102,10 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **A query, `query.<name>.ts`, exports a module-scope `Query.create({ ... })` or `Query.and(a, b)`, its type left
   inferred:** annotated `Query`, it loses the declaration rows are typed by. The build reads its components from it.
   (check)
+- **What a system, lookup, index or `despawnWhere` matches is written in its declaration,** `components: { with: [todo],
+  not: [done] }`, **or a query spread into it,** `components: { ...visibleTodos, changed: [done] }`,
+  `Index.create({ key: [order], ...todos })`; a query made where it's used, `Query.create` or `Query.and` written in
+  place in a declaration, is declared once instead, in a `query.<name>.ts` or written out. (check)
 - **A system is typed `System`**, with type arguments only for its input and result: `System<{ readonly amount: number }, Entity>`,
   `void` for no input. (check)
 - **Anything else is private, and lives with what uses it.** What only one declaration uses is its part: by default an
@@ -113,7 +117,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
     take one at a time, its parts become files, each about one of them.
 
   So `system.draw-frame.ts` keeps its parts in `system.draw-frame/`, `function.frame.ts` in `function.frame/`,
-  `entry.page.ts` in `entry.page/`, and a plugin its systems in `plugin.todos-view/`; a declaration in `internal/` keeps
+  `entry.page.ts` in `entry.page/`, and `plugin.ts` its systems in `plugin/`; a declaration in `internal/` keeps
   its parts in a folder beside it there. A reader sees the declaration,
   and its folder is its implementation, each part a file named as at the root. (check)
 - **`internal/` holds only what several of a component's public declarations use,** directly, through their parts or
@@ -144,7 +148,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
   what an entry imports are used, and so is what a used public export of the same component imports, as an elements
   constant names its classes; what only tests import isn't, so tests never widen an interface. (check)
 - **A test reaching past a component's interface imports the file by its path,** private ones included, which only tests
-  may do: `import { bindRows } from "../../todos/view/plugin.todos-view/system.bind-rows.js"`. A test feature, test code
+  may do: `import { bindRows } from "../../todos/view/plugin/system.bind-rows.js"`. A test feature, test code
   too, may do the same, and neither's imports make a file of `internal/` shared. Test features are themselves used
   through their index. (check)
 - **Each layer has a `README.md`:** `# <name>`, a concise summary paragraph, then only as much as understanding it
@@ -153,19 +157,22 @@ feature, and of its sub-features, import them, and they add no systems to an app
 ## Systems and plugins
 
 - **A layer whose systems an app adds together, or that connects to the outside, exports one plugin,**
-  `plugin.<feature>-<layer>.ts` exporting `<feature><Layer>`: `Plugin` from `@adobe/ecs`, its `systems` and an optional
-  `connect` to what's outside the world. Its `systems` lists the layer's own systems, those only it reaches its parts
-  in `plugin.<feature>-<layer>/` and those others run or order against public at the root, and spreads its
-  sub-features' plugins of the same layer; never another feature's or another layer's, so a ports plugin often only
-  connects, and whoever starts it starts its model's plugin beside it. As every plugin meets
-  the others in `main`, no two share a name: features of one name in different places are renamed for what sets them
-  apart. (check)
+  `plugin.ts` exporting `plugin`: `Plugin` from `@adobe/ecs`, its `systems` and an optional `connect` to what's outside
+  the world. A layer has at most one plugin, so `plugin` is both its kind and its name, and its file is named for its
+  one export, as every root file is. Its `systems` lists the layer's own systems, those only it reaches its parts in
+  `plugin/` and those others run or order against public at the root, and spreads its sub-features' plugins of the
+  same layer; never another feature's or another layer's, so a ports plugin often only connects, and whoever starts it
+  starts its model's plugin beside it. (check)
+- **Another module imports a layer's plugin only through a namespace import of the layer's index,** named in
+  PascalCase for its feature and layer, as a typespace is: `import * as TodosView from "../../todos/view/index.js"`,
+  then `TodosView.plugin`; the root feature is `app`, so the root's layers are `AppView`, `AppModel` and so on. A named
+  import of `plugin` from another layer is a violation, as is a namespace named otherwise for its plugin. (check)
 - **A layer offering systems for the app to choose among,** alternatives such as a CPU and a GPU move, or frames an
   app runs itself, exports them as public systems and has no plugin; the app's entry composes the ones it picks. A
   layer of helpers alone, such as the root's `view` of DOM helpers, has neither.
-- **A parent's plugin composes its sub-features' plugins:** `todosView` lists its own systems and spreads
-  `filterView`'s and `completionView`'s, and connects them, so `main` starts `todos` alone. A root layer's plugin is
-  `plugin.app-<layer>.ts`.
+- **A parent's plugin composes its sub-features' plugins:** the todos' view plugin lists its own systems and spreads
+  `...FilterView.plugin.systems` and `...CompletionView.plugin.systems`, and connects them, so `main` starts
+  `TodosView.plugin` alone: `Plugin.start(world, [TodosView.plugin], config)`.
 - **`main` starts the plugins** with `Plugin.start(world, plugins, config)`, which composes their systems into one, the
   config left out when no plugin asks for anything. An app splitting its world over threads may instead add a
   plugin's `systems` on the thread that runs them. `main` starts the models' plugins beside the views' and the
@@ -199,7 +206,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **A release is listed beside what creates it:** an exited system (`System.exited`) runs only while added, so it goes
   in the same plugin as the system making what it releases, or as the entered system (`System.entered`) acquiring it.
 - **Persist only independent data;** what systems compute from it is computed again on load.
-- **Read with a query,** not an `Index`, unless the system looks up by key or reads a set from inside another system.
+- **Read by a system's `with`, `not` and `where`,** not an `Index`, unless the system looks up by key or reads a set from inside another system.
 - **Commands,** not row assignment, for anything a changes system must see.
 - **Prefer pure functions and immutable values.** Keep a component's or resource's value `readonly` throughout and
   change it by assignment or `commands`, which is what change filters, changes systems, persistence and other threads

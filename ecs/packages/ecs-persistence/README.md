@@ -50,11 +50,11 @@ const spawned = await spawn({ world: other, snapshot: loaded });
 ```
 
 - `snapshot({ world, by, ... })` takes, of each entity it takes, the components the trait `by` covers: every entity
-  holding one of them, those an archetype `query` matches, or `root` and everything it owns through owner
+  holding one of them, those of the archetypes `entities: { with, not, where }` matches, or `root` and everything it owns through owner
   references the trait covers. Except with `root` or `resources: false`, it takes the resources the trait covers too.
   A snapshot holds the trait it was taken or read by.
-- **Chunks:** the query's `where` takes values of shared components:
-  `snapshot({ world, by: file, query: Query.create({ where: { [chunk]: [4, 0] } }) })` reads the archetypes holding
+- **Chunks:** `where` takes values of shared components:
+  `snapshot({ world, by: file, entities: { where: { [chunk]: [4, 0] } } })` reads the archetypes holding
   them whole and no others, so
   one chunk's snapshot costs what it holds, not the world. `spawn` puts each entity back into the archetype of its
   shared values.
@@ -73,7 +73,7 @@ const spawned = await spawn({ world: other, snapshot: loaded });
   `spawn({ world, snapshot, match: [materialByName] })`. An entity an index holds in the world, with the key of one
   of the snapshot's it holds, stands for that one, keeping its own values, and every entity value naming the
   snapshot's names it; `entities` maps the one to the other. Keys compare as stored, a number's or a vector's bytes and
-  a string's or an object's value. It fails for an index whose key or query names a component the snapshot's
+  a string's or an object's value. It fails for an index whose key, `with` or `not` names a component the snapshot's
   trait doesn't cover, or two of the snapshot's entities one index holds with one key.
 - **Updating:** with `update: true`, each entity `match` found takes the snapshot's components of its own, as
   `commands.add` gives them: added where it lacks one, replaced and marked changed where it has it, its other
@@ -108,5 +108,5 @@ entity, this package with reading rows and spawning entity by entity. At 1M enti
 against 110 ms, encoding 5 ms against 150 ms for `JSON.stringify` of the rows, and decoding views the bytes where they
 are. Spawning takes about 165 ms against 1,450 ms. Matching reads the world's entities each index holds, so its cost
 grows with those: a merge of 1M entities, each matched by a unique index on its `Vec3`, takes about 440 ms. One
-chunk of 10K among 1M entities, told apart by a shared component, snapshots in about 0.13 ms by a query's `where`, against 6 ms
+chunk of 10K among 1M entities, told apart by a shared component, snapshots in about 0.13 ms by its `where`, against 6 ms
 for the whole world and 55 ms for its root's subtree, and spawns in about 2 ms.

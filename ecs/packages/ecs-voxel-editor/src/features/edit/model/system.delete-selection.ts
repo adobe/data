@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { faceCell, faces, faceSide, normalOf } from "../../selection/model/index.js";
 import { editFrame, editing, Instance, lookupsOf, mainModel, model, scale, size, voxelAt } from "../../voxels/model/index.js";
 
@@ -9,7 +9,7 @@ import { editFrame, editing, Instance, lookupsOf, mainModel, model, scale, size,
  * staying a face of its own. A face of the model's walls stays.
  */
 export const deleteSelection: System = System.create({
-    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, voxelAt: { index: voxelAt }, faces: { index: faces } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faces: { index: faces } },
 }, ({ lookup, commands, resources }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame === null) return;

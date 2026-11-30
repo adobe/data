@@ -2,7 +2,6 @@
 import { Index } from "../../interface/indexes/index-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 import type { U32, Vec2 } from "../../interface/math/index.js";
@@ -21,7 +20,7 @@ declare module "@adobe/ecs" {
     }
 }
 
-const grid = Index.create({ key: [cell], query: Query.create({ with: [weight] }) });
+const grid = Index.create({ key: [cell], with: [weight] });
 const serials = Index.create({ key: [serial], unique: true });
 
 const width = 300;
@@ -36,13 +35,13 @@ const seed = System.create({}, ({ commands }) => {
 });
 
 /** Moves every entity to another cell, so the next refresh builds the index again. */
-const shuffle = System.create({ components: { query: Query.create({ with: [cell] }) } }, row => {
+const shuffle = System.create({ components: { with: [cell] } }, row => {
     const [x, y] = row[cell];
     row[cell] = [(x * 7 + 3) % width, (y + x) % height];
 });
 
 /** A kernel, so the pool starts, as it does with a world's first kernel. */
-const warm = System.create({ kernel: true, components: { query: Query.create({ with: [serial, weight] }) } }, row => {
+const warm = System.create({ kernel: true, components: { with: [serial, weight] } }, row => {
     row[weight] = row[serial] % 13;
 });
 
@@ -72,7 +71,7 @@ const read = System.create({
 });
 
 /** The same folds without an index: each cell's rows sorted by entity, and each serial's lowest entity. */
-const reference = System.create({ components: { query: Query.create({ with: [cell, serial, weight] }) } }, row => {
+const reference = System.create({ components: { with: [cell, serial, weight] } }, row => {
     const [x, y] = row[cell];
     const cellRows = byCell[x * height + y] ??= [];
     cellRows.push([row.entity, row[weight]]);

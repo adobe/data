@@ -57,11 +57,12 @@ const propertyName = (property: Property): string => {
     return fail(property.key, "kernel declaration keys must be plain names");
 };
 
-const properties = (node: Expression | Pattern, what: string): readonly (readonly [string, Property])[] => {
+/** An object literal's fields; a spread fails, or with `spreads`, is skipped. */
+const properties = (node: Expression | Pattern, what: string, spreads = false): readonly (readonly [string, Property])[] => {
     if (node.type !== "ObjectExpression") return fail(node, `${what} must be an object literal in a kernel declaration`);
-    return node.properties.map((property: Property | SpreadElement) => property.type === "SpreadElement"
-        ? fail(property, `${what} can't use spread in a kernel declaration`)
-        : entry(propertyName(property), property));
+    return node.properties.flatMap((property: Property | SpreadElement) => property.type === "SpreadElement"
+        ? spreads ? [] : fail(property, `${what} can't use spread in a kernel declaration`)
+        : [entry(propertyName(property), property)]);
 };
 
 /** Keys a kernel declaration lists, as `Lists.names` reads them; `what` names the list in a failure. */
@@ -71,14 +72,22 @@ const identifiers = (node: Expression | Pattern, what: string, lists: Lists): re
 };
 
 /**
- * What a query requires of a kernel's rows, its `with`, as `Lists.query` reads it: the world keeps a system to the
- * archetypes its `where` passes. It fails for a query with `where` where `unfiltered` says why it can't have one.
+ * What a declaration requires of a kernel's rows, its `with` and those of the queries it spreads, as `Lists.query`
+ * reads them: the world keeps a system to the archetypes its `where` passes. It fails for a `where` where `unfiltered`
+ * says why it can't have one.
  */
-const required = (property: Property, what: string, lists: Lists, unfiltered: string | null): readonly string[] => {
-    const query = lists.query(property.value);
-    if ("error" in query) return fail(property.value, `${what}: ${query.error}`);
-    if (query.where.length > 0 && unfiltered !== null) return fail(property.value, `${what} filters by where, which ${unfiltered}`);
+const required = (node: Expression | Pattern, what: string, lists: Lists, unfiltered: string | null): readonly string[] => {
+    const query = lists.query(node);
+    if ("error" in query) return fail(node, `${what}: ${query.error}`);
+    if (query.where.length > 0 && unfiltered !== null) return fail(node, `${what} filters by where, which ${unfiltered}`);
     return query.with;
+};
+
+/** A declaration's fields but `with`, `not`, `where` and the queries it spreads, which `required` reads. */
+const unmatched = (node: Expression | Pattern, what: string): readonly (readonly [string, Property])[] => {
+    if (node.type !== "ObjectExpression") return fail(node, `${what} must be an object literal in a kernel declaration`);
+    return node.properties.flatMap((property: Property | SpreadElement) => property.type === "SpreadElement" ? []
+        : [entry(propertyName(property), property)]).filter(([name]) => name !== "with" && name !== "not" && name !== "where");
 };
 
 /** `resources: { reduce: [resource, ...] }`, each folded with its declaration's `reduce` trait. */
@@ -150,10 +159,9 @@ export const signature = (declaration: ObjectExpression, module: ModuleScope, li
     for (const [name, property] of properties(declaration, "a kernel declaration")) {
         switch (name) {
             case "components": {
-                const listed = new Map<string, readonly string[]>();
-                for (const [field, item] of properties(property.value, "components")) {
-                    if (field === "query") listed.set("with", required(item, "components.query", lists, null));
-                    else if (["read", "write", "optional", "added", "changed"].includes(field)) listed.set(field, identifiers(item.value, `components.${field}`, lists));
+                const listed = new Map<string, readonly string[]>([["with", required(property.value, "components", lists, null)]]);
+                for (const [field, item] of unmatched(property.value, "components")) {
+                    if (["read", "write", "optional", "added", "changed"].includes(field)) listed.set(field, identifiers(item.value, `components.${field}`, lists));
                     else fail(item, `components.${field} is not allowed in a kernel declaration`);
                 }
                 components = listed;
@@ -173,19 +181,16 @@ export const signature = (declaration: ObjectExpression, module: ModuleScope, li
             case "lookup":
                 for (const [lookup, value] of properties(property.value, "lookup")) {
                     // The index is a value the world resolves; only that a lookup goes through one changes how it compiles.
-                    const fields = properties(value.value, `lookup.${lookup}`);
-                    const index = fields.some(([field]) => field === "index");
-                    const listed = fields.filter(([field]) => field !== "index");
+                    const index = properties(value.value, `lookup.${lookup}`, true).some(([field]) => field === "index");
+                    const listed = (index ? properties(value.value, `lookup.${lookup}`) : unmatched(value.value, `lookup.${lookup}`)).filter(([field]) => field !== "index");
                     const declaredRead = listed.flatMap(([field, item]) => {
-                        if (index ? field !== "read" && field !== "changed" : field !== "read" && field !== "query" && field !== "optional" && field !== "changed") return fail(item, `lookup.${lookup}.${field} is not allowed in a kernel declaration`);
+                        if (index ? field !== "read" && field !== "changed" : field !== "read" && field !== "optional" && field !== "changed") return fail(item, `lookup.${lookup}.${field} is not allowed in a kernel declaration`);
                         // An index lookup's `changed: true` filters the system's runs, which the world does before calling it.
                         if (index && field === "changed" && item.value.type === "Literal" && item.value.value === true) return [];
-                        if (field === "query") return [];
                         const names = identifiers(item.value, `lookup.${lookup}.${field}`, lists);
                         return field === "read" ? names : [];
                     });
-                    const query = listed.find(([field]) => field === "query")?.[1];
-                    const requires = query === undefined ? [] : required(query, `lookup.${lookup}.query`, lists, "a lookup doesn't");
+                    const requires = index ? [] : required(value.value, `lookup.${lookup}`, lists, "a lookup doesn't");
                     // Rows the build didn't follow read everything the lookup requires.
                     const read = listed.some(([field]) => field === "read") ? declaredRead : requires;
                     const optionalComponents = listed.flatMap(([field, item]) => field === "optional" ? identifiers(item.value, `lookup.${lookup}.optional`, lists) : []);

@@ -8,25 +8,25 @@ import { nameOf } from '../registry/items.js';
 import { layoutOf } from '../registry/layout.js';
 import { declarationOf, firstKeyOf, kindOf, labelOf, whyUnregistered } from '../registry/names.js';
 import type { Schema } from '../schema/schema.js';
-import type { Property } from '../system/property.js';
 import type { Known } from '../system/known.js';
-import { requireArchetypeQuery } from '../query/declaration.js';
-import type { RequiredBy, WhereKeysOf } from '../query/required.js';
-import type { RowQuery } from '../query/query-type.js';
+import { queryIn } from '../query/create.js';
+import type { QueryChecks, WhereKeysOf } from '../query/required.js';
 import type { Created } from './created.js';
 import type { Declaration } from './declaration.js';
 import type { Index } from './index-type.js';
 
-/** The components query `Q` excludes; none for anything that isn't a query. */
-type Excluded<Q> = Q extends RowQuery<infer D> ? D extends { readonly not: readonly (infer K)[] } ? K : never : never;
+/** The components declaration `D` excludes, when they're known. */
+type Excluded<D> = D extends { readonly not: infer L extends readonly Component.Key[] } ? readonly Component.Key[] extends L ? never : L[number] : never;
 
 /**
- * The query excludes no key part and has no `where`. An index without a key isn't unique. A key part is a value each
- * entity holds, never a shared component's, which systems keep to with their query's `where` or a `filter`.
+ * `not` excludes no key part nor what `with` requires, and `where` names nothing. An index without a key isn't unique.
+ * A key part is a value each entity holds, never a shared component's, which systems keep to with their `where` or a
+ * `filter`.
  */
 type Validate<D extends Declaration> =
-    ([Excluded<Property<D, "query">> & D["key"][number]] extends [never] ? unknown : { readonly query: { readonly "error: an index's query excludes none of its key parts": Excluded<Property<D, "query">> & D["key"][number] } })
-    & ([WhereKeysOf<Property<D, "query">>] extends [never] ? unknown : { readonly query: { readonly "error: an index's query takes no where": true } })
+    ([Excluded<D> & D["key"][number]] extends [never] ? unknown : { readonly not: { readonly "error: an index's not excludes none of its key parts": Excluded<D> & D["key"][number] } })
+    & QueryChecks<D, "row">
+    & ([WhereKeysOf<D>] extends [never] ? unknown : { readonly where: { readonly "error: an index takes no where: filter its lookups' rows instead": true } })
     & Known<D, Declaration>
     & (D["key"] extends readonly [] ? { readonly unique?: false } : unknown)
     & ([D["key"][number] & Shared] extends [never] ? unknown : { readonly key: { readonly "error: a key part is a value each entity holds, never a shared component's": D["key"][number] & Shared } });
@@ -43,9 +43,9 @@ const collection = (schema: Schema): boolean => "type" in schema && (schema.type
 
 /**
  * Declares an index over components' values and returns it; nothing is built until a world's system or sync system uses
- * it. It holds the entities with every key part that `query` matches, keyed by the values
+ * it. It holds the entities with every key part and every component in `with`, and none in `not`, keyed by the values
  * of `key`, compared part by part: numbers and tuples by value, an entity with its generation, so a stale one finds
- * nothing. With an empty key it holds those entities, every entity but the resource entity without a query, and its lookup takes no key and gives them all, in entity order.
+ * nothing. With an empty key it holds those entities, every entity but the resource entity without `with` and `not`, and its lookup takes no key and gives them all, in entity order.
  * - `sorted`: keeps key order, numbers numerically, NaN last, booleans false first, strings by code point, tuples
  *   element by element, then entity order, so a lookup takes a prefix of the key whose last part may be a comparison.
  * - `unique`: at most one entity per key: a lookup by a whole key returns its row or null. When two entities share a
@@ -53,17 +53,17 @@ const collection = (schema: Schema): boolean => "type" in schema && (schema.type
  *
  * Throws if a key part isn't a registered component of data, is listed twice, is a set or map or shared, a sorted part has no
  * order, its object parts live on different threads, or on another than the world's beside a string, which the world
- * keeps its keys of, it's unique without a key, its query isn't an archetype query or has a `where`, or its `not` names
- * a key part.
+ * keeps its keys of, it's unique without a key, its `where` names a component, or its `not` names a key part or what it
+ * requires.
  */
 export const create = <const D extends Declaration>(declaration: D & Validate<D>): Index<D> => {
     const id = takeIdOfDeclaration(declaration);
     const name = nameOf(declaration, id, "index");
     const fail = (message: string): never => { throw new Error(`Index "${name}" ${message}.`); };
     const { key, sorted } = declaration;
-    const query = declaration.query === undefined ? undefined : requireArchetypeQuery(`Index "${name}"`, declaration.query);
-    if (query !== undefined && Object.getOwnPropertySymbols(query.where).length > 0) fail("has a query with where, which an index can't take: filter its lookups' rows instead");
-    const components = query === undefined ? undefined : { has: query.with, not: query.not };
+    const query = declaration.with === undefined && declaration.not === undefined && declaration.where === undefined ? undefined : queryIn(`Index "${name}"`, declaration);
+    if (query !== undefined && Object.getOwnPropertySymbols(query.where).length > 0) fail("has a where, which an index can't take: filter its lookups' rows instead");
+    const components = query === undefined || query.with.length + query.not.length === 0 ? undefined : { has: query.with, not: query.not };
     if (!Array.isArray(key)) fail("needs a key: a list of components");
     if (key.length === 0 && declaration.unique === true) fail("is unique without a key: it holds at most one entity per key");
     const threads = new Set<string>();

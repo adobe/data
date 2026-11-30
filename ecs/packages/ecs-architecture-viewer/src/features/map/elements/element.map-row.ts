@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 /**
- * `<map-row>`: a line of a box, its `parts` side by side, each in the style it names; a part marked `place` is a place
+ * `<map-row>`: a line of a box, its `parts` side by side, each in the style it names, with its `title` as its tooltip; a part marked `place` is a place
  * of its own. A part naming a place, a place of its own or a place's first, is its `label`. `left` and `right` are its ports, where links join it: `open`, `closed`, drawn faint, or `none`. Its
  * `variant` styles it: a `heading`, a `declaration`, an `event`, a `system`, a `listener`, or `text`. Every row but
  * `text` is a place.
@@ -24,6 +24,7 @@ export class MapRow extends HTMLElement {
             const span = document.createElement("span");
             span.textContent = part.text;
             if (part.style !== undefined) span.className = part.style;
+            if (part.title !== undefined) span.title = part.title;
             if (part.place === true) span.setAttribute("place", "");
             if (part.place === true || index === 0) span.setAttribute("label", "");
             return span;
@@ -81,11 +82,11 @@ export class MapRow extends HTMLElement {
     }
 }
 
-/** A part of a row: its text, the style it's shown in, and whether it's a place of its own. */
-type MapRowPart = { readonly text: string; readonly style?: MapRowStyle; readonly place?: boolean };
+/** A part of a row: its text, the style it's shown in, whether it's a place of its own, and its tooltip. */
+type MapRowPart = { readonly text: string; readonly style?: MapRowStyle; readonly place?: boolean; readonly title?: string };
 
 /** How a part of a row is shown. */
-type MapRowStyle = "name" | "type" | "input" | "match" | "not" | "event" | "muted" | "private" | "tag" | "group";
+type MapRowStyle = "name" | "type" | "input" | "match" | "not" | "event" | "muted" | "private" | "tag" | "group" | "badge";
 
 /** A port: where links join, drawn faint where what joins it isn't allowed, or none. */
 type MapPort = "open" | "closed" | "none";

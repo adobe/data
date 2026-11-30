@@ -45,7 +45,7 @@ const spawn = System.create({
 });
 
 const move = System.create({
-    components: { query: Query.create({ with: [velocity, position], not: [frozen] }) },
+    components: { with: [velocity, position], not: [frozen] },
     after: [spawn],
 }, row => {
     const [x, y] = row[position];
@@ -62,7 +62,7 @@ const watch = System.create({
 
 /** A kernel whose module can't be imported. */
 const missing = attachKernel(
-    System.create({ kernel: true, components: { query: Query.create({ with: [velocity] }) } }, () => {}),
+    System.create({ kernel: true, components: { with: [velocity] } }, () => {}),
     { columns: [], shapes: [], resources: [], lookups: [], keys: [], spawns: [], structuredValues: [], url: "/@missing/kernel.js", program: null, reductions: [], reducedShapes: [] },
 );
 
@@ -178,7 +178,7 @@ describe("World.create", () => {
     });
 
     it("throws at creating a composite with an unordered conflict, naming nothing", () => {
-        const push = System.create({ components: { query: Query.create({ with: [position] }) } }, row => { row[position] = [0, 0]; });
+        const push = System.create({ components: { with: [position] } }, row => { row[position] = [0, 0]; });
         expect(() => System.create({ systems: [move, push] })).toThrow('"move" and "push"');
         expect(() => System.create({ systems: [move] })).not.toThrow();
     });
@@ -242,7 +242,7 @@ describe("World.create", () => {
 
     it("skips every row when a system's only filter is an unchanged resource", async () => {
         const count = System.create({
-            components: { query: Query.create({ with: [velocity] }) },
+            components: { with: [velocity] },
             resources: { changed: [spawnCount] },
         }, (_, { resources }) => {
             resources[seen] += 1;
@@ -280,11 +280,11 @@ describe("World.create", () => {
             if (input.action === "spawn") for (let i = 0; i < 2100; i++) spawned.push(commands.spawn([velocity])({ [velocity]: i }));
             else commands.despawn(spawned[5]);
         });
-        const writer = System.create({ components: { query: Query.create({ with: [velocity] }) } }, row => {
+        const writer = System.create({ components: { with: [velocity] } }, row => {
             if (row[velocity] === 2099) row[velocity] = -1;
         });
         const changes: number[] = [];
-        const observer = System.create({ components: { query: Query.create({ with: [velocity] }), changed: [velocity] } }, row => {
+        const observer = System.create({ components: { with: [velocity], changed: [velocity] } }, row => {
             changes.push(row[velocity]);
         });
         const world = createWorld();

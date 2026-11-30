@@ -1,6 +1,6 @@
 # view
 
-The scene, drawn with WebGPU through `@adobe/ecs-gpu`: `sceneView` moves the page's `canvas.scene` to a surface the
+The scene, drawn with WebGPU through `@adobe/ecs-gpu`: its `plugin` moves the page's `canvas.scene` to a surface the
 world presents to, sized as it's laid out, spawns a view of the whole of it, and draws each frame the world ticks.
 
 - `aimView` aims the view through the camera, before `Frame.update`, and gives the shaders the sky's inverse projection,

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
 import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, voxelAt } from "../../voxels/model/index.js";
 import { SelectedFace } from "./archetype.selected-face.js";
@@ -16,7 +16,7 @@ import type { Pointer } from "./internal/type.pointer.js";
  * became. Which faces it covers `dragSelect` decides as it moves, by the keys held then.
  */
 export const pressSelect: System<Pointer> = System.create({
-    lookup: { models: { query: Query.create({ with: [model, size, scale] }) }, instances: { query: Query.create({ with: [...Instance] }) }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
 }, ({ lookup, resources, commands }, input: Pointer) => {
     if (resources[drag] !== null) resources[drag] = null;
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));

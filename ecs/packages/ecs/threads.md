@@ -111,7 +111,7 @@ All derived from declarations and, for terminal systems, the plugin's analysis o
 
 - **A system's thread** is the thread of every object component and object resource its body reads or writes, as
   the build infers, of those it filters on by `added` and `changed`, of resource `is`, and the key parts of the
-  indexes it looks up through or orders its rows by. Strings and structs don't place it. Components its query only requires,
+  indexes it looks up through or orders its rows by. Strings and structs don't place it. Components it only requires,
   in `with`, and those in its `not` are structural, and read a shared presence word, so they don't place it. With no objects, a kernel runs on the pool and any other system on `world`.
   Render systems and `kernel: "gpu"` systems are on `world`, with `gpuDevice`.
 - **Errors when declared:** objects of two threads in one system or exited system, in types and when it's created, which
@@ -481,7 +481,7 @@ consecutive tiers all on that thread are one task, which stops after a tier with
   thread's objects. The thread's systems compare the count of reclaims and reuses in the arrivals control block at
   each run, and on a change read arrivals, drop reclaimed matches, match reused ones anew and reread every record
   they've seen.
-- **`where` and `filter`** run there, as written, over the thread's views: a query's `where` value compared by its
+- **`where` and `filter`** run there, as written, over the thread's views: a `where` value compared by its
   canonical text with each archetype's, a `filter` predicate reading the thread's view of the resources, each archetype's point kept there, rows moved
   in owing by the arrivals ring the world writes (`arrivals.ts`), read through the run's tick, its offset in the
   directory header. The world posts a readonly system with `where` or `filter` and change filters after

@@ -18,16 +18,16 @@ declare module "@adobe/ecs" {
         [scale]: { type: number };
     }
 }
-export const move = System.create({ components: { query: Query.create({ with: [position] }) } }, (row, { resources }) => { row[position] += resources[scale]; });
-export const show = System.create({ components: { query: Query.create({ with: [position, element] }) } }, row => { row[element].textContent = String(row[position]); });
+export const move = System.create({ components: { with: [position] } }, (row, { resources }) => { row[position] += resources[scale]; });
+export const show = System.create({ components: { with: [position, element] } }, row => { row[element].textContent = String(row[position]); });
 export const all = System.create({ systems: [move, show] });
 export const draw = System.render({ shader: { accessors: { place: position } } }, () => {});
-export const release = System.exited({ query: Query.create({ with: [element] }) }, row => { row[element].remove(); });
+export const release = System.exited({ with: [element] }, row => { row[element].remove(); });
 declare const create: Create;
 declare const wgsl: typeof Gpu.wgsl;
 export const world = create({ [workers]: 4, [gpuDevice]: null });
-export const read = System.create({ readonly: true, components: { query: Query.create({ with: [position, slot] }) } }, () => {});
-export const readOne = System.create({ readonly: true, lookup: { at: { query: Query.create({ with: [position, slot] }) } } }, () => {});
+export const read = System.create({ readonly: true, components: { with: [position, slot] } }, () => {});
+export const readOne = System.create({ readonly: true, lookup: { at: { with: [position, slot] } } }, () => {});
 export const report = world.run(all);
 export const shader = wgsl(draw);
 export const added = world.add(read);

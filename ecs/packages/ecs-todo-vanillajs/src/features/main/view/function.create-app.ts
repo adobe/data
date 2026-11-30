@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Plugin, World, workers } from "@adobe/ecs";
 import { root } from "../../../view/index.js";
-import { todosView } from "../../todos/view/index.js";
+import * as TodosView from "../../todos/view/index.js";
 import type { App } from "./function.create-app/type.app.js";
 
 /**
@@ -11,7 +11,7 @@ import type { App } from "./function.create-app/type.app.js";
  */
 export const createApp = (element: HTMLElement): App => {
     const world = World.create({ [workers]: 0, [root]: element });
-    const plugins = Plugin.start(world, [todosView], { [root]: element });
+    const plugins = Plugin.start(world, [TodosView.plugin], { [root]: element });
     return {
         world,
         dispose: async () => {

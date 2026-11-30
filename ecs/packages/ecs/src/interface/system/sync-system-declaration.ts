@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
 import type { Lookup } from './access.js';
-import type { Query } from '../query/query-type.js';
+import type { ArchetypeWhere } from '../query/where.js';
 import type { System } from './system.js';
 import type { Resource } from '../resource/resource.js';
 import type { Traits } from '../trait/types.js';
@@ -27,7 +27,12 @@ type Shared = {
  * that starts to. Its `optional` components, which never decide either, its row reads where the entity has them.
  */
 export type Declaration = Shared & {
-    readonly query: Query;
+    /** Components it requires, which its row holds. */
+    readonly with?: readonly Component.Key[];
+    /** Components it excludes. */
+    readonly not?: readonly Component.Key[];
+    /** Whole values of shared components, keeping it to the archetypes holding them; each one required too. */
+    readonly where?: ArchetypeWhere;
     readonly optional?: readonly Component.Key[];
 };
 

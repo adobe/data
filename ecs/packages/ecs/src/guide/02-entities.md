@@ -14,7 +14,7 @@ Systems change which entities exist through `commands`:
 - `commands.add` and `commands.remove` add and remove components; `commands.despawn` removes the entity. Here
   [`defeat`](02-entities.ts#L24-L26) removes the tag, so the entity stops being a foe.
 
-A system with `components: { query: Query.create({ with: [...] }) }` runs once per entity that has every listed
+A system with `components: { with: [...] }` runs once per entity that has every listed
 component, its *row*, which holds those values. `with: [...Particle]` spreads an archetype into a list. Since `defeat`
 removed the tag, [the last read](02-entities.ts#L42) finds no foe and logs nothing. [Queries](09-queries.md) shows what else a
-query matches on.
+system matches on.

@@ -1,6 +1,6 @@
 {
   "name": "@adobe/ecs-architecture-viewer",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A viewer for @adobe/ecs-architecture's documents: an app's folders, data, systems, elements and plugins, and the links between them",
   "license": "MIT",
   "repository": {
@@ -29,7 +29,8 @@
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
     "typecheck": "tsc",
     "architecture": "ecs-architecture map",
-    "test": "pnpm exec playwright install chromium && vitest --run"
+    "test": "pnpm exec playwright install chromium && vitest --run",
+    "bench": "BENCH=1 vitest --run --project browser --silent=false src/bench.browser"
   },
   "dependencies": {
     "@adobe/ecs": "workspace:*"

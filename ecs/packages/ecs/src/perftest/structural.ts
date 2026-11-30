@@ -83,22 +83,22 @@ export const spawnSixteen = System.create({}, ({ commands }, input: { readonly c
 });
 
 /** A spawn per row, from a kernel. */
-export const spawnKernel = System.create({ kernel: true, components: { query: Query.create({ with: [index], not: [spawned] }) } }, (row, { commands }) => {
+export const spawnKernel = System.create({ kernel: true, components: { with: [index], not: [spawned] } }, (row, { commands }) => {
     commands.spawn(made)({ [index]: row[index], [value]: 0 });
 });
 
 /** Despawns every entity a spawn benchmark made. */
-export const despawnSpawned = System.create({ kernel: false, components: { query: Query.create({ with: [spawned] }) } }, (row, { commands }) => {
+export const despawnSpawned = System.create({ kernel: false, components: { with: [spawned] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
 /** Despawns every seeded entity. */
-export const despawnAll = System.create({ kernel: false, components: { query: Query.create({ with: [index], not: [spawned] }) } }, (row, { commands }) => {
+export const despawnAll = System.create({ kernel: false, components: { with: [index], not: [spawned] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
 /** The same, from a kernel. */
-export const despawnKernel = System.create({ kernel: true, components: { query: Query.create({ with: [index], not: [spawned] }) } }, (row, { commands }) => {
+export const despawnKernel = System.create({ kernel: true, components: { with: [index], not: [spawned] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
@@ -115,19 +115,19 @@ export const despawnOne = System.create({}, ({ commands }) => {
     if (entity !== undefined) commands.despawn(entity);
 });
 
-export const addFlag = System.create({ kernel: false, components: { query: Query.create({ with: [index], not: [flag, spawned] }) } }, (row, { commands }) => {
+export const addFlag = System.create({ kernel: false, components: { with: [index], not: [flag, spawned] } }, (row, { commands }) => {
     commands.add(row.entity, flag);
 });
 
-export const removeFlag = System.create({ kernel: false, components: { query: Query.create({ with: [flag] }) } }, (row, { commands }) => {
+export const removeFlag = System.create({ kernel: false, components: { with: [flag] } }, (row, { commands }) => {
     commands.remove(row.entity, flag);
 });
 
-export const addFlagKernel = System.create({ kernel: true, components: { query: Query.create({ with: [index], not: [flag, spawned] }) } }, (row, { commands }) => {
+export const addFlagKernel = System.create({ kernel: true, components: { with: [index], not: [flag, spawned] } }, (row, { commands }) => {
     commands.add(row.entity, flag);
 });
 
-export const removeFlagKernel = System.create({ kernel: true, components: { query: Query.create({ with: [flag] }) } }, (row, { commands }) => {
+export const removeFlagKernel = System.create({ kernel: true, components: { with: [flag] } }, (row, { commands }) => {
     commands.remove(row.entity, flag);
 });
 
@@ -140,7 +140,7 @@ export const spawnDoomed = System.create({}, ({ commands }, input: { readonly co
 });
 
 /** Despawns every `doomed` entity, a command per row. */
-export const despawnDoomedRows = System.create({ kernel: false, components: { query: Query.create({ with: [doomed] }) } }, (row, { commands }) => {
+export const despawnDoomedRows = System.create({ kernel: false, components: { with: [doomed] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
@@ -149,23 +149,23 @@ export const despawnDoomedWhere = System.create({}, ({ commands }) => {
     commands.despawnWhere(doomedQuery);
 });
 
-export const addAmount = System.create({ kernel: false, components: { query: Query.create({ with: [index], not: [amount, spawned] }) } }, (row, { commands }) => {
+export const addAmount = System.create({ kernel: false, components: { with: [index], not: [amount, spawned] } }, (row, { commands }) => {
     commands.add(row.entity, amount, row[index]);
 });
 
-export const removeAmount = System.create({ kernel: false, components: { query: Query.create({ with: [amount] }) } }, (row, { commands }) => {
+export const removeAmount = System.create({ kernel: false, components: { with: [amount] } }, (row, { commands }) => {
     commands.remove(row.entity, amount);
 });
 
 /** Adds a value every row already has: no archetype moves, only values replaced and marked changed. */
-export const replaceAmount = System.create({ kernel: false, components: { query: Query.create({ with: [amount] }) } }, (row, { commands }) => {
+export const replaceAmount = System.create({ kernel: false, components: { with: [amount] } }, (row, { commands }) => {
     commands.add(row.entity, amount, row[amount] + 1);
 });
 
-export const addSeveral = System.create({ kernel: false, components: { query: Query.create({ with: [index], not: [flag, spawned] }) } }, (row, { commands }) => {
+export const addSeveral = System.create({ kernel: false, components: { with: [index], not: [flag, spawned] } }, (row, { commands }) => {
     commands.add(row.entity, several, { [amount]: row[index], [extra]: 1 });
 });
 
-export const removeSeveral = System.create({ kernel: false, components: { query: Query.create({ with: [flag, amount, extra] }) } }, (row, { commands }) => {
+export const removeSeveral = System.create({ kernel: false, components: { with: [flag, amount, extra] } }, (row, { commands }) => {
     commands.remove(row.entity, several);
 });

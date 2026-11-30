@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System } from "@adobe/ecs";
+import { System } from "@adobe/ecs";
 import { chapterNumber, shown } from "../chapters/data.js";
 import { sources } from "../examples/data.js";
 import { dark, gpuChapter, proseWidth, stacked, webgpu } from "./data.js";
@@ -38,7 +38,7 @@ export const bindWebgpu = System.create({
 /** Shows the note in the chapter on GPU kernels only. */
 export const bindNote = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, chapterNumber] }), changed: [shown] },
+    components: { with: [shown, chapterNumber], changed: [shown] },
     resources: { is: [note] },
 }, (row, { resources }) => {
     resources[note].hidden = row[chapterNumber] !== gpuChapter;
@@ -50,7 +50,7 @@ export const bindNote = System.create({
  */
 export const bindColumns = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [shown, sources] }) },
+    components: { with: [shown, sources] },
     resources: { is: [columnsElement] },
 }, (row, { resources }) => {
     const element = resources[columnsElement];

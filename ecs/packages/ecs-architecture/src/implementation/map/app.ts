@@ -5,6 +5,7 @@ import type { Config } from '../../config.js';
 import { architectureOf, type ArchitectureDocument } from '../../map.js';
 import { configOf } from '../cli/config-of.js';
 import { loadBuildAccess } from './build-access.js';
+import { loadCompiledOf } from './build-compiled.js';
 import { editorLink, webLinkOf, type Repository } from './links.js';
 
 /** An application's package: its folder, its package.json's `name`, `repository` and configuration, and its source folder. */
@@ -70,7 +71,8 @@ export const filesOf = (folder: string): Record<string, string> => {
  */
 export const documentOfApp = async (app: App, web: boolean): Promise<ArchitectureDocument> => {
     const source = web ? webLinkOf(app.repository, app.folder, app.source) : editorLink(app.source);
-    const document = await architectureOf(filesOf(app.source), app.title, app.config, await loadBuildAccess());
+    const files = filesOf(app.source);
+    const document = await architectureOf(files, app.title, app.config, await loadBuildAccess(), await loadCompiledOf(app.source, files));
     return source === undefined ? document : { ...document, links: { source } };
 };
 

@@ -12,7 +12,7 @@ chunk's units share an archetype.
 - Assigning a shared component is a type error. `commands.add` with another value
   [moves the entity](20-shared.ts#L49-L53) to that value's archetype, creating it if needed.
 
-A system's query's **`where`** and its **`filter`** keep it to the archetypes whose shared values pass:
+A system's **`where`** and its **`filter`** keep it to the archetypes whose shared values pass:
 
 - A value passes the archetypes holding an equal one: [`where: { [cell]: [4, 0] }`](20-shared.ts#L77-L79) counts only
   the chunk the step's crossing units move into.

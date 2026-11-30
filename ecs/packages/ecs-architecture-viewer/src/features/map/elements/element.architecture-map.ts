@@ -9,8 +9,8 @@
  * from itself as the pointer leaves every place, and a click dispatches `map-pin` from the place clicked, or from
  * itself for a click on none. An element with a `label` attribute in a place names it: as the pointer rests on one for
  * `peekDelay` milliseconds it dispatches `map-peek` from its place, at once while one is peeked or was a moment ago,
- * and from itself as the pointer leaves it. A trail's button dispatches `map-crumb`. The place last hovered, the one
- * peeked and the last clicked are `hoveredPlace`, `peekedPlace` and `pickedPlace`.
+ * and from itself as the pointer leaves it. A trail's button dispatches `map-crumb`. The place last hovered and the one
+ * peeked are `hoveredPlace` and `peekedPlace`.
  *
  * As what's drawn changes its laid-out size, or the page's zoom changes, or a font loads, it dispatches `map-resize`,
  * once a frame at most, so what's drawn over it can be drawn again; a change of `overlay` alone never does.
@@ -22,7 +22,6 @@ export class ArchitectureMap extends HTMLElement {
     #layers: readonly MapLayer[] = [];
     #message = "";
     #hovered: Element | null = null;
-    #picked: Element | null = null;
     #peeked: Element | null = null;
     #peekTimer: ReturnType<typeof setTimeout> | undefined = undefined;
     #unpeekedAt = -Infinity;
@@ -154,10 +153,6 @@ export class ArchitectureMap extends HTMLElement {
         return this.#peeked;
     }
 
-    get pickedPlace(): Element | null {
-        return this.#picked;
-    }
-
     #built(): Parts {
         if (this.#parts !== null) return this.#parts;
         const header = this.appendChild(document.createElement("header"));
@@ -194,8 +189,7 @@ export class ArchitectureMap extends HTMLElement {
         });
         this.addEventListener("click", event => {
             if (event.target instanceof Node && (trail.contains(event.target) || layers.contains(event.target))) return;
-            this.#picked = placeOf(event.target);
-            dispatch(this.#picked ?? this, "map-pin");
+            dispatch(placeOf(event.target) ?? this, "map-pin");
         });
         trail.addEventListener("click", event => {
             const crumb = event.target instanceof Element ? event.target.closest(".map-crumb") : null;

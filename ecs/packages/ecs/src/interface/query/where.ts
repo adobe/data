@@ -34,4 +34,4 @@ export type RowWhere = { readonly [K in Component.Key]?: RowMatching<Component<K
 export type ArchetypeWhere = { readonly [K in Shared]?: Component<K> };
 
 /** Whether every component `M` names is shared and given a whole value of it, so it matches whole archetypes. */
-export type Archetypal<M> = [{ [K in keyof M]-?: K extends Shared ? [M[K]] extends [Component<K>] ? never : K : K }[keyof M]] extends [never] ? true : false;
+export type Archetypal<M> = [{ [K in keyof M]-?: K extends Shared ? [Exclude<M[K], undefined>] extends [Component<K>] ? never : K : K }[keyof M]] extends [never] ? true : false;

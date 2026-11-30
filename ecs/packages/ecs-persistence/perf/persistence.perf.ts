@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Index, Query, System, type Vec2, type Vec3, workers, World } from "@adobe/ecs";
+import { Entity, Index, System, type Vec2, type Vec3, workers, World } from "@adobe/ecs";
 import { it } from "vitest";
 import { decode } from "../src/decode.js";
 import { encode } from "../src/encode.js";
@@ -49,7 +49,7 @@ const build = System.create(({ commands }) => {
 /** The row form of a snapshot: each entity's values, read row by row. */
 type Rows = { entities: Entity[]; positions: Vec3[]; healths: number[]; parents: Entity[]; links: { readonly to: Entity; readonly weight: number }[] };
 const rows: Rows = { entities: [], positions: [], healths: [], parents: [], links: [] };
-const readRows = System.create({ readonly: true, components: { query: Query.create({ with: [position, health, link] }), optional: [parent] } }, row => {
+const readRows = System.create({ readonly: true, components: { with: [position, health, link], optional: [parent] } }, row => {
     rows.entities.push(row.entity);
     rows.positions.push(row[position]);
     rows.healths.push(row[health]);
@@ -141,7 +141,7 @@ const buildChunks = System.create(({ commands }) => {
 });
 const roots: Entity[] = [];
 /** Despawns chunk `x`. */
-const despawnChunk = System.create({ components: { query: Query.create({ with: [cell] }) } }, (row, { commands }, input: { readonly x: number }) => {
+const despawnChunk = System.create({ components: { with: [cell] } }, (row, { commands }, input: { readonly x: number }) => {
     if (row[cell][0] === input.x) commands.despawn(row.entity);
 });
 
@@ -152,8 +152,8 @@ it(`persists one chunk of ${chunks} among 1000000 entities`, async () => {
     await world.run(buildChunks);
     const ms = (value: number): string => `${value.toFixed(2)} ms`;
     const x = 42;
-    let one = await snapshot({ world, by: saved, query: Query.create({ where: { [cell]: [x, 0] } }), resources: false });
-    const chunkSnapshot = await timed(runs, () => {}, async () => { one = await snapshot({ world, by: saved, query: Query.create({ where: { [cell]: [x, 0] } }), resources: false }); });
+    let one = await snapshot({ world, by: saved, entities: { where: { [cell]: [x, 0] } }, resources: false });
+    const chunkSnapshot = await timed(runs, () => {}, async () => { one = await snapshot({ world, by: saved, entities: { where: { [cell]: [x, 0] } }, resources: false }); });
     if ("failure" in one && one.failure !== undefined) throw new Error(one.failure);
     const ready = one;
     let bytes = encode(ready);

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, Query, System, type Vec2, World } from "@adobe/ecs";
+import { Index, System, type Vec2, World } from "@adobe/ecs";
 import { decode, encode, snapshot, spawn } from "../index.js";
 
 /** Saved in a file, under its name there. */
@@ -31,16 +31,16 @@ const grow = System.create(({ commands }) => {
 
 /** Unloads chunk `x`: despawns the trees of the archetype holding its coordinates, by one command. */
 const unload = System.create({}, ({ commands }, input: { readonly x: number }) => {
-    commands.despawnWhere(Query.create({ with: [tree], where: { [chunk]: [input.x, 0] } }));
+    commands.despawnWhere({ with: [tree], where: { [chunk]: [input.x, 0] } });
 });
 
 /** Cuts the trees of chunk 2 down: those from `from` on. */
-const cut = System.create({ components: { query: Query.create({ with: [chunk, tree] }) } }, (row, { commands }, input: { readonly from: number }) => {
+const cut = System.create({ components: { with: [chunk, tree] } }, (row, { commands }, input: { readonly from: number }) => {
     if (row[chunk][0] === 2 && row[tree] % 10 >= input.from) commands.despawn(row.entity);
 });
 
 const trees: string[] = [];
-const survey = System.create({ readonly: true, components: { query: Query.create({ with: [chunk, tree] }) } }, row => {
+const survey = System.create({ readonly: true, components: { with: [chunk, tree] } }, row => {
     trees.push(`${row[chunk][0]}:${row[tree]}`);
 });
 const surveyed = async (world: World): Promise<string> => {
@@ -54,7 +54,7 @@ export const main = async (): Promise<void> => {
     await world.run(grow);
 
     // Chunk 2 alone: only the archetype holding its coordinates is read.
-    const saved = await snapshot({ world, by: file, query: Query.create({ where: { [chunk]: [2, 0] } }), resources: false });
+    const saved = await snapshot({ world, by: file, entities: { where: { [chunk]: [2, 0] } }, resources: false });
     if (saved.failure !== undefined) return console.log(saved.failure);
     const bytes = encode(saved);
 

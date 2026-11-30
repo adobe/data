@@ -14,9 +14,9 @@ import type { RenderContext } from './render.js';
 import type { Tables } from './tables.js';
 import type { ComponentValues, LookupFunction, ReadonlyResourceValues, ResourceValues, Values } from './values.js';
 
-/** The components every entity a declaration matches has: those its query requires, and those in `added` and `changed`. */
+/** The components every entity a declaration matches has: those it requires, in `with` and `where`, and those in `added` and `changed`. */
 export type Members<D> =
-    | RequiredBy<Property<Property<D, "components">, "query">> | Listed<Property<D, "components">, "added"> | Listed<Property<D, "components">, "changed">;
+    | RequiredBy<Property<D, "components">> | Listed<Property<D, "components">, "added"> | Listed<Property<D, "components">, "changed">;
 
 /** Whether a declaration only reads: one declared `readonly`, or a render system. */
 type Reading<D> = D extends { readonly readonly: true } | { readonly shader: object } ? true : false;

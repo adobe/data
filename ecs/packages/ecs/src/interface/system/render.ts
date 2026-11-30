@@ -1,7 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Component } from '../component/component.js';
-import type { Query } from '../query/query-type.js';
-import { requireArchetypeQuery, requiredBy } from '../query/declaration.js';
+import type { ArchetypeWhere } from '../query/where.js';
+import { requiredBy } from '../query/declaration.js';
+import { archetypeQueryIn } from '../query/create.js';
+import type { QueryChecks } from '../query/required.js';
 import type { Index } from '../indexes/index-type.js';
 import { takeIdOfDeclaration } from '../registry/ids.js';
 import { nameOf } from '../registry/items.js';
@@ -47,8 +49,12 @@ export type RenderContext = {
 };
 
 type RenderDeclaration = {
-    /** It matches the archetypes its query matches that hold the components its accessors name. */
-    readonly query?: Query;
+    /** Components it requires beside those its accessors name. */
+    readonly with?: readonly Component.Key[];
+    /** Components it excludes. */
+    readonly not?: readonly Component.Key[];
+    /** Whole values of shared components, keeping it to the archetypes holding them; each one required too. */
+    readonly where?: ArchetypeWhere;
     /** It runs only while `gpuDevice` is set, as if `is` listed it. What its body reads of resources the build infers. */
     readonly resources?: { readonly is?: readonly Condition[]; readonly not?: readonly Condition[] };
     /**
@@ -78,7 +84,7 @@ type Inferred = {
  * matching archetypes, 2^30 with up to four, and so on.
  */
 export const render = <const D extends RenderDeclaration, B extends Body<D>>(
-    declaration: D & Inferred & Known<D, RenderDeclaration> & OneThread<ThreadsOf<D> | ThreadOfResource<typeof gpuDevice>, ThreadedBy<D>>,
+    declaration: D & Inferred & Known<D, RenderDeclaration> & QueryChecks<D, "archetype"> & OneThread<ThreadsOf<D> | ThreadOfResource<typeof gpuDevice>, ThreadedBy<D>>,
     body: B & ReturnsNoPromise<B>,
 ): System => {
     const id = takeIdOfDeclaration(declaration);
@@ -87,8 +93,8 @@ export const render = <const D extends RenderDeclaration, B extends Body<D>>(
     const read = [...new Set<symbol>(Object.values(declaration.shader.accessors))];
     const is = [...new Set<symbol>([...declaration.resources?.is ?? [], gpuDevice])];
     const uses = resourceUses(what, accessOf(what, declaration), is);
-    const query = declaration.query === undefined ? undefined : requireArchetypeQuery(what, declaration.query);
-    const { query: _, resources, ...rest } = declaration;
+    const query = archetypeQueryIn(what, declaration);
+    const { with: _with, not: _not, where: _where, resources, ...rest } = declaration;
     const system: Leaf & System = {
         kind: "render",
         name,

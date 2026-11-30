@@ -31,14 +31,14 @@ declare module "@adobe/ecs" {
 
 const propagateFull = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, full], not: [hidden] }) },
+    components: { with: [local, full], not: [hidden] },
     up: { through: parent },
 }, (row, { up }) => {
     row[full] = (up === null ? 0 : up[full]) + row[local];
 });
 const propagateFiltered = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, filtered], not: [hidden] }), changed: [local] },
+    components: { with: [local, filtered], not: [hidden], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[filtered] = (up === null ? 0 : up[filtered]) + row[local];
@@ -47,7 +47,7 @@ const propagateFiltered = System.create({
 /** As `propagateFiltered`, into `free`, over rows without `marked`: it agrees with the others until a marked row exists. */
 const propagateUnmarked = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, free], not: [hidden, marked] }), changed: [local] },
+    components: { with: [local, free], not: [hidden, marked], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[free] = (up === null ? 0 : up[free]) + row[local];
@@ -220,7 +220,7 @@ let ranRows = 0;
 /** As `propagateFiltered`, in JS, counting the rows it runs. */
 const countFiltered = System.create({
     kernel: false,
-    components: { query: Query.create({ with: [local, filtered], not: [hidden] }), changed: [local] },
+    components: { with: [local, filtered], not: [hidden], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     ranRows++;
@@ -257,7 +257,7 @@ declare module "@adobe/ecs" {
 /** A filtered `up` every run of which is a whole pass, since the resource it filters on changes every frame. */
 const layoutEveryFrame = System.create({
     kernel: false,
-    components: { query: Query.create({ with: [local, filtered] }), changed: [local] },
+    components: { with: [local, filtered], changed: [local] },
     resources: { changed: [camera] },
     up: { through: parent },
 }, (row, { up }) => {

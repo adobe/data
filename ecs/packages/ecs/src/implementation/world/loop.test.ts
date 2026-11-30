@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Query, System } from "../../index.js";
+import { System } from "../../index.js";
 import { requireDefinition, type Composite } from "../../interface/registry/index.js";
 import type { Cadence } from "../../interface/resources/cadence.js";
 import { backToBack, createLoop, type Clock, type LoopSettings } from "./loop.js";
@@ -16,9 +16,9 @@ declare module "@adobe/ecs" {
     }
 }
 
-const increment = requireDefinition(System.create({ components: { query: Query.create({ with: [count] }) } }, row => { row[count] += 1; }));
-const reader = requireDefinition(System.create({ components: { query: Query.create({ with: [count] }) } }, row => { void row[count]; }));
-const ordered = requireDefinition(System.create({ components: { query: Query.create({ with: [count] }) }, after: [System.create({}, () => {})] }, row => { void row[count]; }));
+const increment = requireDefinition(System.create({ components: { with: [count] } }, row => { row[count] += 1; }));
+const reader = requireDefinition(System.create({ components: { with: [count] } }, row => { void row[count]; }));
+const ordered = requireDefinition(System.create({ components: { with: [count] }, after: [System.create({}, () => {})] }, row => { void row[count]; }));
 const takesInput = requireDefinition(System.create({}, (_context, input: { readonly by: number }) => {}));
 
 /** A host whose frames and timers run only when the test says, at the times it gives. */
@@ -175,7 +175,7 @@ describe("a world's loop platform", () => {
     it("can be given, so a back-to-back driver ticks as fast as tasks run", async () => {
         const driver = backToBack();
         const world = createWorld({ [always]: true }, { loop: driver });
-        world.add(System.create({ components: { query: Query.create({ with: [count] }) } }, () => {}));
+        world.add(System.create({ components: { with: [count] } }, () => {}));
         const start = performance.now();
         // At 60 frames a second, a timer's frames would take 1.6 s.
         await new Promise<void>(resolve => {

@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { Entity, workers, World } from "@adobe/ecs";
 import { define, entityOfElement, root } from "../../../../../view/index.js";
 import { settled, watchTicks } from "../../../../../test/ticks/model/index.js";
-import * as todos from "../../../view/index.js";
+import * as TodosView from "../../../view/index.js";
 import { TodoList, TodoRow } from "../../../elements/index.js";
 import { addTodo, deleteTodo, editTodo, toggleTodo } from "../../../model/index.js";
 import { TodoSummary, TodoToggleAll } from "../elements/index.js";
@@ -22,7 +22,7 @@ it("shows the counts and whether all are done, and clears the rows of todos done
     document.body.append(box, list, count);
     await using world = World.create({ [workers]: 0, [root]: document.body });
     await watchTicks(world);
-    for (const system of todos.todosView.systems) world.add(system);
+    for (const system of TodosView.plugin.systems) world.add(system);
     const state = (): string => `${count.remaining} left, ${count.completed} done, ${box.empty ? "empty" : box.checked ? "all done" : "some left"}, ${list.children.length} rows`;
     // The tick after the first run finds the elements.
     await settled(world.run(clearCompleted));

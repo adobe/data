@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { giveAccess } from "../../interface/registry/ids.test-helper.js";
-import { Index, Query, System, workers } from "../../index.js";
+import { Index, System, workers } from "../../index.js";
 import { isObserver, requireDefinition } from "../../interface/registry/index.js";
 import type { World } from "../../interface/world/world.js";
 import { createWorld } from "./create.js";
@@ -33,7 +33,7 @@ const reset = (): void => {
 
 const raise = System.create({}, ({ resources }) => { resources[level] += 1; });
 const spawn = System.create({}, ({ commands }) => { commands.spawn([amount, cell])({ [amount]: 1, [cell]: 7 }); });
-const grow = System.create({ components: { query: Query.create({ with: [amount] }) } }, row => { row[amount] += 1; });
+const grow = System.create({ components: { with: [amount] } }, row => { row[amount] += 1; });
 const nothing = System.create({}, () => {});
 
 // It keeps its context, which the build can't follow, so it's given what it reads.
@@ -41,8 +41,8 @@ const watchLevel = System.create(giveAccess({ readonly: true }, { resources: { r
     seen.levels.push(context.resources[level]);
     seen.contexts.push(context);
 });
-const watchAmounts = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }), changed: [amount] } }, row => { seen.amounts.push(row[amount]); });
-const count = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }) } }, () => { seen.counted.push(1); });
+const watchAmounts = System.create({ readonly: true, components: { with: [amount], changed: [amount] } }, row => { seen.amounts.push(row[amount]); });
+const count = System.create({ readonly: true, components: { with: [amount] } }, () => { seen.counted.push(1); });
 const inCell = System.create({ readonly: true, lookup: { found: { index: byCell } } }, ({ lookup }) => {
     seen.cells.push(lookup.found(7).length);
 });

@@ -40,7 +40,7 @@ declare module "@adobe/ecs" {
 const inZone = Query.create({ with: [size], where: { [zone]: 1 } });
 
 /** One spawn per row, from a kernel, staged and committed at the sync point. */
-const spawnMade = System.create({ kernel: true, components: { query: Query.create({ with: [amount] }) } }, (row, { commands }) => {
+const spawnMade = System.create({ kernel: true, components: { with: [amount] } }, (row, { commands }) => {
     commands.spawn([made])({ [made]: row[amount] * 2 });
 });
 
@@ -57,7 +57,7 @@ const step = (world: ReturnType<typeof createWorld>) => (run: (commands: System.
 const watched = () => {
     const world = createWorld({ [workers]: 0 });
     const seen: [Entity, number][] = [];
-    const arrive = System.entered({ query: Query.create({ with: [size], not: [hidden] }) }, row => { seen.push([row.entity, row[size]]); });
+    const arrive = System.entered({ with: [size], not: [hidden] }, row => { seen.push([row.entity, row[size]]); });
     world.add(arrive);
     return { world, seen, edit: step(world) };
 };
@@ -111,7 +111,7 @@ describe("entered systems", () => {
     it("run, as exited systems do, for a required component removed and added again within a sync point, not for one only given a value", async () => {
         const { world, seen, edit } = watched();
         const left: number[] = [];
-        world.add(System.exited({ query: Query.create({ with: [size], not: [hidden] }) }, row => { left.push(row[size]); }));
+        world.add(System.exited({ with: [size], not: [hidden] }, row => { left.push(row[size]); }));
         let entity = Entity.none;
         await edit(commands => { entity = commands.spawn([size])({ [size]: 1 }); });
         await edit(commands => { commands.add(entity, size, 2); });
@@ -132,7 +132,7 @@ describe("entered systems", () => {
             commands.spawn([size, hidden])({ [size]: 3 });
         });
         const seen: number[] = [];
-        world.add(System.entered({ query: Query.create({ with: [size], not: [hidden] }) }, row => { seen.push(row[size]); }));
+        world.add(System.entered({ with: [size], not: [hidden] }, row => { seen.push(row[size]); }));
         await step(world)(() => {});
         expect(seen.sort()).toEqual([1, 2]);
         await step(world)(commands => { entities.push(commands.spawn([size])({ [size]: 4 })); });
@@ -142,10 +142,10 @@ describe("entered systems", () => {
 
     it("issue commands that apply at the next sync point", async () => {
         const world = createWorld({ [workers]: 0 });
-        const mark = System.entered({ query: Query.create({ with: [size], not: [marked] }) }, (row, { commands }) => { commands.add(row.entity, marked); });
+        const mark = System.entered({ with: [size], not: [marked] }, (row, { commands }) => { commands.add(row.entity, marked); });
         const runs: Entity[] = [];
         world.add(mark);
-        world.add(System.entered({ query: Query.create({ with: [marked] }) }, row => { runs.push(row.entity); }));
+        world.add(System.entered({ with: [marked] }, row => { runs.push(row.entity); }));
         let entity = Entity.none;
         const steps = step(world);
         await steps(commands => { entity = commands.spawn([size])({ [size]: 1 }); });
@@ -159,9 +159,9 @@ describe("entered systems", () => {
     it("run in the order before and after give, among each other", async () => {
         const world = createWorld({ [workers]: 0 });
         const order: string[] = [];
-        const last = System.entered({ query: Query.create({ with: [size] }) }, () => { order.push("last"); });
-        const first = System.entered({ query: Query.create({ with: [size] }), before: [last] }, () => { order.push("first"); });
-        const middle = System.entered({ query: Query.create({ with: [size] }), after: [first], before: [last] }, () => { order.push("middle"); });
+        const last = System.entered({ with: [size] }, () => { order.push("last"); });
+        const first = System.entered({ with: [size], before: [last] }, () => { order.push("first"); });
+        const middle = System.entered({ with: [size], after: [first], before: [last] }, () => { order.push("middle"); });
         world.add(last);
         world.add(middle);
         world.add(first);
@@ -174,8 +174,8 @@ describe("entered systems", () => {
         const world = createWorld({ [workers]: 0 });
         const entered: number[] = [];
         const exited: number[] = [];
-        world.add(System.entered({ query: inZone }, row => { entered.push(row[size] * 10 + row[zone]); }));
-        world.add(System.exited({ query: inZone }, row => { exited.push(row[size] * 10 + row[zone]); }));
+        world.add(System.entered({ ...inZone }, row => { entered.push(row[size] * 10 + row[zone]); }));
+        world.add(System.exited({ ...inZone }, row => { exited.push(row[size] * 10 + row[zone]); }));
         let near = Entity.none;
         let far = Entity.none;
         await step(world)(commands => {
@@ -197,11 +197,11 @@ describe("entered systems", () => {
     it("write resources that changes systems see, also after an exited system wrote them at the same sync point", async () => {
         const world = createWorld({ [workers]: 0 });
         const notes: string[] = [];
-        const exit = System.exited({ query: Query.create({ with: [hidden] }) }, (_, { resources }) => { resources[note] = "exited"; });
+        const exit = System.exited({ with: [hidden] }, (_, { resources }) => { resources[note] = "exited"; });
         const record = System.changes({ watch: [note], after: [exit] }, changes => { for (const change of changes.resources) notes.push(change.next); });
         world.add(exit);
         world.add(record);
-        world.add(System.entered({ query: Query.create({ with: [marked] }), after: [record] }, (_, { resources }) => { resources[note] = "entered"; }));
+        world.add(System.entered({ with: [marked], after: [record] }, (_, { resources }) => { resources[note] = "entered"; }));
         let leaving = Entity.none;
         await step(world)(commands => { leaving = commands.spawn([hidden])({}); });
         await step(world)(commands => {
@@ -217,7 +217,7 @@ describe("entered systems", () => {
         it(`run for entities a ${wasm ? "WASM" : "JS"} kernel spawns`, async () => {
             const world = createWorld({ [workers]: 0 }, { wasm });
             const seen: number[] = [];
-            world.add(System.entered({ query: Query.create({ with: [made] }) }, row => { seen.push(row[made]); }));
+            world.add(System.entered({ with: [made] }, row => { seen.push(row[made]); }));
             await step(world)(commands => { for (const value of [1, 2, 3]) commands.spawn([amount])({ [amount]: value }); });
             await world.run(spawnMade);
             expect(seen.sort()).toEqual([2, 4, 6]);
@@ -228,7 +228,7 @@ describe("entered systems", () => {
     it("with where, run for an archetype emptied and made again, and not for one of another value", async () => {
         const world = createWorld({ [workers]: 0 });
         const seen: number[] = [];
-        world.add(System.entered({ query: inZone }, row => { seen.push(row[size]); }));
+        world.add(System.entered({ ...inZone }, row => { seen.push(row[size]); }));
         let first = Entity.none;
         await step(world)(commands => { first = commands.spawn([size, zone], { [zone]: 1 })({ [size]: 1 }); });
         await step(world)(commands => { commands.despawn(first); });
@@ -245,8 +245,8 @@ describe("entered systems", () => {
         const world = createWorld({ [workers]: 0 });
         const entered: Entity[] = [];
         const exited: Entity[] = [];
-        world.add(System.entered({ query: Query.create({ with: [size], not: [held] }) }, row => { entered.push(row.entity); }));
-        world.add(System.exited({ query: Query.create({ with: [held] }) }, row => { exited.push(row.entity); }));
+        world.add(System.entered({ with: [size], not: [held] }, row => { entered.push(row.entity); }));
+        world.add(System.exited({ with: [held] }, row => { exited.push(row.entity); }));
         let entity = Entity.none;
         await step(world)(commands => { entity = commands.spawn([size, host, held])({ [size]: 1 }); });
         expect([entered, exited]).toEqual([[], []]);
@@ -260,7 +260,7 @@ describe("entered systems", () => {
         let other = Entity.none;
         await step(world)(commands => { other = commands.spawn([marked])({}); });
         const found: (number | null)[] = [];
-        world.add(System.entered({ query: Query.create({ with: [hidden] }), lookup: { sized: { query: Query.create({ with: [size] }) } } }, (_, { lookup }) => {
+        world.add(System.entered({ with: [hidden], lookup: { sized: { with: [size] } } }, (_, { lookup }) => {
             found.push(lookup.sized(other)?.[size] ?? null);
         }));
         await step(world)(commands => {
@@ -275,9 +275,9 @@ describe("entered systems", () => {
         const world = createWorld({ [workers]: 0 });
         recorderOf(world);
         const seen: number[] = [];
-        const throwing = System.entered({ query: Query.create({ with: [size] }) }, () => { throw new Error("entered system failed"); });
+        const throwing = System.entered({ with: [size] }, () => { throw new Error("entered system failed"); });
         world.add(throwing);
-        world.add(System.entered({ query: Query.create({ with: [size] }), after: [throwing] }, row => { seen.push(row[size]); }));
+        world.add(System.entered({ with: [size], after: [throwing] }, row => { seen.push(row[size]); }));
         const { outcome } = await outcomeOf(world, step(world)(commands => { commands.spawn([size])({ [size]: 1 }); }));
         expect(outcome.failures.map(({ kind, name, message }) => ({ kind, name, message }))).toEqual([{ kind: "sync system", name: "throwing", message: "entered system failed" }]);
         expect(seen).toEqual([1]);
@@ -288,7 +288,7 @@ describe("entered systems", () => {
         const world = createWorld({ [workers]: 0 });
         await step(world)(commands => { commands.spawn([size])({ [size]: 1 }); });
         const seen: number[] = [];
-        const arrive = System.entered({ query: Query.create({ with: [size] }) }, row => { seen.push(row[size]); });
+        const arrive = System.entered({ with: [size] }, row => { seen.push(row[size]); });
         world.add(arrive);
         world.remove(arrive);
         await step(world)(commands => { commands.spawn([size])({ [size]: 2 }); });
@@ -304,7 +304,7 @@ describe("entered systems", () => {
             commands.spawn([size])({ [size]: 3 });
         });
         const seen: number[] = [];
-        world.add(System.entered({ query: inZone }, row => { seen.push(row[size]); }));
+        world.add(System.entered({ ...inZone }, row => { seen.push(row[size]); }));
         await step(world)(() => {});
         expect(seen).toEqual([1]);
         await world.dispose();

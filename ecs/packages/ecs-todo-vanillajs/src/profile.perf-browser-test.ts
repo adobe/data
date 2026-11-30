@@ -3,12 +3,12 @@
 import { it } from "vitest";
 import { cdp } from "vitest/browser";
 import { Entity, System, workers, World } from "@adobe/ecs";
-import { bindCompletion } from "./features/todos/features/completion/view/plugin.completion-view/system.bind-completion.js";
-import { bindFilters } from "./features/todos/features/filter/view/plugin.filter-view/system.bind-filters.js";
-import { filterRows } from "./features/todos/features/filter/view/plugin.filter-view/system.filter-rows.js";
+import { bindCompletion } from "./features/todos/features/completion/view/plugin/system.bind-completion.js";
+import { bindFilters } from "./features/todos/features/filter/view/plugin/system.bind-filters.js";
+import { filterRows } from "./features/todos/features/filter/view/plugin/system.filter-rows.js";
 import { addGenerated } from "./features/todos/features/generate/model/index.js";
-import { bindRows } from "./features/todos/view/plugin.todos-view/system.bind-rows.js";
-import { renderRows } from "./features/todos/view/plugin.todos-view/system.render-rows.js";
+import { bindRows } from "./features/todos/view/plugin/system.bind-rows.js";
+import { renderRows } from "./features/todos/view/plugin/system.render-rows.js";
 import { toggleTodo } from "./features/todos/model/index.js";
 import { todosOf } from "./test/todos/model/index.js";
 import { createApp } from "./features/main/view/function.create-app.js";

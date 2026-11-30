@@ -87,52 +87,52 @@ export const issue = (commands: Commands, entity: Entity): void => {
     commands.despawn(entity);
 
     // `despawnWhere` takes a query of at least one component.
-    commands.despawnWhere(Query.create({ with: [player] }));
-    commands.despawnWhere(Query.create({ with: [position, slot], not: [player] }));
-    commands.despawnWhere(Query.create({ with: particle }));
-    // @ts-expect-error the query requires at least one component
-    commands.despawnWhere(Query.create({ with: [] }));
-    // @ts-expect-error nor does a query without lists
-    commands.despawnWhere(Query.create({}));
-    // `where` names what it requires too.
-    commands.despawnWhere(Query.create({ where: { [position]: { ">": 0 } } }));
-    // @ts-expect-error a query, which Query.create makes
     commands.despawnWhere({ with: [player] });
+    commands.despawnWhere({ with: [position, slot], not: [player] });
+    commands.despawnWhere({ with: particle });
+    // @ts-expect-error the query requires at least one component
+    commands.despawnWhere({ with: [] });
+    // @ts-expect-error nor does a query without lists
+    commands.despawnWhere({});
+    // `where` names what it requires too.
+    commands.despawnWhere({ where: { [position]: { ">": 0 } } });
+    // A query, as Query.create or Query.and returns it, is such a declaration.
+    commands.despawnWhere(Query.create({ with: [player] }));
     // @ts-expect-error a query names components, not resources
-    commands.despawnWhere(Query.create({ with: [time] }));
+    commands.despawnWhere({ with: [time] });
     // @ts-expect-error in `not` too
-    commands.despawnWhere(Query.create({ with: [player], not: [time] }));
+    commands.despawnWhere({ with: [player], not: [time] });
     // @ts-expect-error it takes a query, not an entity
     commands.despawnWhere(entity);
     // Its `where` gives what components' values match: a value, bounds on a number, or matches of a struct's or
     // tuple's members, the others left free. A shared component's is tested once per archetype.
-    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: 3 } }));
-    commands.despawnWhere(Query.create({ with: [position], where: { [position]: 3 } }));
-    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "<": 0 } } }));
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { hp: { "<=": 0 } } } }));
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: false, cell: { 0: { ">=": 8, "<": 16 } } } } }));
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { hp: 0, alive: true, cell: [1, 2] } } }));
-    commands.despawnWhere(Query.create({ with: [position], where: { [cell]: { 1: { "!=": 0 } } } }));
-    commands.despawnWhere(Query.create({ with: [position], where: { [label]: "gone" } }));
+    commands.despawnWhere({ with: [position], where: { [chunk]: 3 } });
+    commands.despawnWhere({ with: [position], where: { [position]: 3 } });
+    commands.despawnWhere({ with: [position], where: { [position]: { "<": 0 } } });
+    commands.despawnWhere({ with: [health], where: { [health]: { hp: { "<=": 0 } } } });
+    commands.despawnWhere({ with: [health], where: { [health]: { alive: false, cell: { 0: { ">=": 8, "<": 16 } } } } });
+    commands.despawnWhere({ with: [health], where: { [health]: { hp: 0, alive: true, cell: [1, 2] } } });
+    commands.despawnWhere({ with: [position], where: { [cell]: { 1: { "!=": 0 } } } });
+    commands.despawnWhere({ with: [position], where: { [label]: "gone" } });
     const unloaded = { [chunk]: 4 } as const;
-    commands.despawnWhere(Query.create({ with: [position], where: unloaded }));
+    commands.despawnWhere({ with: [position], where: unloaded });
     const doomed = { [health]: { hp: { "<=": 0 } } } as const;
-    commands.despawnWhere(Query.create({ with: [health], where: doomed }));
+    commands.despawnWhere({ with: [health], where: doomed });
     // @ts-expect-error a value of the component's type
-    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: "3" } }));
+    commands.despawnWhere({ with: [position], where: { [chunk]: "3" } });
     // Comparisons of numbers, strings and booleans, "==" and "!=" among them.
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: { "<": true, "!=": false } } } }));
-    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "==": 1 } } }));
+    commands.despawnWhere({ with: [health], where: { [health]: { alive: { "<": true, "!=": false } } } });
+    commands.despawnWhere({ with: [position], where: { [position]: { "==": 1 } } });
     // @ts-expect-error a comparison's operands are of the compared type
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { alive: { "<": 1 } } } }));
+    commands.despawnWhere({ with: [health], where: { [health]: { alive: { "<": 1 } } } });
     // @ts-expect-error a number's comparison takes numbers
-    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "<": "0" } } }));
+    commands.despawnWhere({ with: [position], where: { [position]: { "<": "0" } } });
     // @ts-expect-error "!==" isn't an operator
-    commands.despawnWhere(Query.create({ with: [position], where: { [position]: { "!==": 0 } } }));
+    commands.despawnWhere({ with: [position], where: { [position]: { "!==": 0 } } });
     // @ts-expect-error only the struct's members
-    commands.despawnWhere(Query.create({ with: [health], where: { [health]: { mana: 0 } } }));
+    commands.despawnWhere({ with: [health], where: { [health]: { mana: 0 } } });
     // @ts-expect-error where takes values and bounds, not predicates
-    commands.despawnWhere(Query.create({ with: [position], where: { [chunk]: (value: number) => value > 3 } }));
+    commands.despawnWhere({ with: [position], where: { [chunk]: (value: number) => value > 3 } });
     // @ts-expect-error nor resources
-    commands.despawnWhere(Query.create({ with: [position], where: { [time]: 3 } }));
+    commands.despawnWhere({ with: [position], where: { [time]: 3 } });
 };

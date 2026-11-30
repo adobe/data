@@ -95,7 +95,7 @@ export type IndexSummary = {
     readonly name: string;
     /** The components it's keyed by, in order, each by `file#name`. */
     readonly key: readonly string[];
-    /** The components its query matches with and without, by `file#name`. */
+    /** The components it holds with and without beside its key, by `file#name`. */
     readonly query: { readonly with: readonly string[]; readonly not: readonly string[] };
     readonly sorted: boolean;
     readonly unique: boolean;
@@ -131,7 +131,7 @@ export type SystemSummary = {
     readonly doc: string;
     /** Its declaration's code, as written. */
     readonly source: string;
-    /** What its query matches, each part as written: a query not written in place is its text in `with`. */
+    /** What it matches, each part as written: a query it spreads is its text in `with`. */
     readonly query?: { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: boolean };
     /** A group's systems, as written. */
     readonly systems?: readonly string[];

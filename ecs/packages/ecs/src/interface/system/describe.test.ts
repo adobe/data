@@ -2,8 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { Index } from "../indexes/index-type.js";
 import { System } from "./system.js";
-import { Query } from "../query/query-type.js";
-
 const position = Symbol("describeTest/position");
 const cell = Symbol("describeTest/cell");
 const speed = Symbol("describeTest/speed");
@@ -23,11 +21,11 @@ declare module "@adobe/ecs" {
 const byCell = Index.create({ key: [cell] });
 
 const spawnCells = System.create(({ commands }) => { commands.spawn([position])({ [position]: 1 }); });
-const move = System.create({ components: { query: Query.create({ with: [position] }) }, after: [spawnCells] }, (row, { resources }) => { row[position] += resources[speed]; });
-const deriveCells = System.create({ components: { query: Query.create({ with: [position], not: [cell] }) }, after: [move] }, (row, { commands }) => { commands.add(row.entity, cell, row[position]); });
+const move = System.create({ components: { with: [position] }, after: [spawnCells] }, (row, { resources }) => { row[position] += resources[speed]; });
+const deriveCells = System.create({ components: { with: [position], not: [cell] }, after: [move] }, (row, { commands }) => { commands.add(row.entity, cell, row[position]); });
 const pick = System.create({ lookup: { cells: { index: byCell } }, after: [deriveCells] }, ({ lookup, resources }) => { resources[hover] = lookup.cells(1).length; });
-const nudge = System.create({ components: { query: Query.create({ with: [position] }), whole: true } }, row => { Reflect.set(row, position, 0); });
-const watch = System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, row => { void row[position]; });
+const nudge = System.create({ components: { with: [position], whole: true } }, row => { Reflect.set(row, position, 0); });
+const watch = System.create({ readonly: true, components: { with: [position] } }, row => { void row[position]; });
 const frame = System.create([spawnCells, move, deriveCells, pick, watch]);
 
 describe("System.describe", () => {
@@ -52,19 +50,19 @@ describe("System.describe", () => {
             null,
         ]);
         // Despawning may change anything a later system matches; writing values needs no sync point.
-        const clear = System.create({ components: { query: Query.create({ with: [cell] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
-        const count = System.create({ components: { query: Query.create({ with: [position] }) }, after: [clear] }, row => { void row[position]; });
+        const clear = System.create({ components: { with: [cell] } }, (row, { commands }) => { commands.despawn(row.entity); });
+        const count = System.create({ components: { with: [position] }, after: [clear] }, row => { void row[position]; });
         const tally = System.create({ after: [count] }, ({ resources }) => { resources[hover] = resources[speed]; });
         expect(System.describe(System.create([clear, count, tally])).tiers.map(tier => tier.sync)).toEqual([[{ from: clear, to: count, keys: [] }], null, null]);
     });
     it("lists no conflict on a key two systems reach through rows that never match one entity", () => {
-        const placeCells = System.create({ components: { query: Query.create({ with: [position, cell] }) } }, row => { row[cell] = row[position]; });
-        const clearCells = System.create({ components: { query: Query.create({ with: [cell], not: [position] }) }, after: [placeCells] }, row => { row[cell] = 0; });
+        const placeCells = System.create({ components: { with: [position, cell] } }, row => { row[cell] = row[position]; });
+        const clearCells = System.create({ components: { with: [cell], not: [position] }, after: [placeCells] }, row => { row[cell] = 0; });
         expect(System.describe(System.create([placeCells, clearCells])).tiers[1]?.systems[0]?.after).toEqual([{ system: placeCells, name: "placeCells", because: "after", conflicts: [] }]);
     });
     it("says a system follows another by a resource one lists in before or after", () => {
         const setSpeed = System.create({ before: [speed] }, ({ resources }) => { resources[speed] = 2; });
-        const readSpeed = System.create({ components: { query: Query.create({ with: [position] }) } }, (row, { resources }) => { row[position] = resources[speed]; });
+        const readSpeed = System.create({ components: { with: [position] } }, (row, { resources }) => { row[position] = resources[speed]; });
         const readHover = System.create({ after: [hover] }, ({ resources }) => resources[hover] + resources[speed]);
         const setHover = System.create({ after: [setSpeed] }, ({ resources }) => { resources[hover] = 1; });
         const described = System.describe(System.create([readHover, readSpeed, setHover, setSpeed]));

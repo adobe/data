@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import type { Vec2 } from "../math/index.js";
-import { queryDefinitionOf, requireArchetypeQuery } from "./declaration.js";
+import { queryDefinitionOf } from "./declaration.js";
+import { archetypeQueryIn } from "./create.js";
 import { Query } from "./query-type.js";
 import { System } from "../system/system.js";
 
@@ -41,19 +42,19 @@ const untypedAnd = (a: unknown, b: unknown): unknown => Reflect.apply(Query.and,
 describe("Query.create", () => {
     it("holds its lists and where, every field given", () => {
         const query = Query.create({ with: [health], not: [hidden] });
-        expect(query).toEqual({ kind: "archetype", with: [health], not: [hidden], where: {} });
-        expect(queryDefinitionOf(Query.create({}))).toEqual({ kind: "archetype", with: [], not: [], where: {} });
+        expect(query).toEqual({ with: [health], not: [hidden], where: {} });
+        expect(queryDefinitionOf(Query.create({}))).toEqual({ with: [], not: [], where: {} });
     });
     it("is an archetype query when where gives only shared components whole values", () => {
-        expect(Query.create({ where: { [team]: "red", [cell]: [1, 2], [style]: { color: "red", weight: 1 } } }).kind).toBe("archetype");
+        expect(queryDefinitionOf(Query.create({ where: { [team]: "red", [cell]: [1, 2], [style]: { color: "red", weight: 1 } } }))?.kind).toBe("archetype");
     });
     it("is a row query for any other where", () => {
-        expect(Query.create({ where: { [health]: 3 } }).kind).toBe("row");
-        expect(Query.create({ where: { [team]: { "!=": "red" } } }).kind).toBe("row");
-        expect(Query.create({ where: { [level]: { ">=": 2 } } }).kind).toBe("row");
-        expect(Query.create({ where: { [style]: { color: "red" } } }).kind).toBe("row");
-        expect(Query.create({ where: { [cell]: { 0: 1 } } }).kind).toBe("row");
-        expect(Query.create({ where: { [label]: { ">=": "a", "<": "b" }, [position]: { 1: { "<": 0 } } } }).kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [health]: 3 } }))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [team]: { "!=": "red" } } }))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [level]: { ">=": 2 } } }))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [style]: { color: "red" } } }))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [cell]: { 0: 1 } } }))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.create({ where: { [label]: { ">=": "a", "<": "b" }, [position]: { 1: { "<": 0 } } } }))?.kind).toBe("row");
     });
     it("keeps copies of its lists and where, which the caller's later changes don't reach", () => {
         const required: symbol[] = [health];
@@ -66,7 +67,7 @@ describe("Query.create", () => {
         excluded.push(health);
         bounds[">"] = 10;
         where[team] = "red";
-        expect(queryDefinitionOf(query)).toEqual({ kind: "row", with: [health], not: [hidden], where: { [health]: { ">": 0 } } });
+        expect(queryDefinitionOf(query)).toEqual({ with: [health], not: [hidden], where: { [health]: { ">": 0 } } });
     });
     it("throws for keys that aren't registered components", () => {
         expect(() => untyped({ with: [unregistered] })).toThrow(`Query has "queryCreateTest/unregistered", which isn't a registered component`);
@@ -97,7 +98,7 @@ describe("Query.and", () => {
 
     it("concatenates the lists and merges the wheres", () => {
         const { visible, red, healthy } = queries();
-        expect(Query.and(visible, red)).toEqual({ kind: "archetype", with: [health], not: [hidden], where: { [team]: "red" } });
+        expect(Query.and(visible, red)).toEqual({ with: [health], not: [hidden], where: { [team]: "red" } });
         expect(queryDefinitionOf(Query.and(red, Query.create({ where: { [team]: "red" } })))?.where).toEqual({ [team]: "red" });
         expect(queryDefinitionOf(Query.and(healthy, Query.create({ where: { [health]: { "<": 10 } } })))?.where).toEqual({ [health]: { ">": 0, "<": 10 } });
         expect(queryDefinitionOf(Query.and(Query.create({ where: { [style]: { color: "red" } } }), Query.create({ where: { [style]: { weight: 1 } } })))?.where).toEqual({ [style]: { color: "red", weight: 1 } });
@@ -111,9 +112,9 @@ describe("Query.and", () => {
     });
     it("is an archetype query only when both are", () => {
         const { visible, red, healthy } = queries();
-        expect(Query.and(visible, red).kind).toBe("archetype");
-        expect(Query.and(visible, healthy).kind).toBe("row");
-        expect(Query.and(healthy, red).kind).toBe("row");
+        expect(queryDefinitionOf(Query.and(visible, red))?.kind).toBe("archetype");
+        expect(queryDefinitionOf(Query.and(visible, healthy))?.kind).toBe("row");
+        expect(queryDefinitionOf(Query.and(healthy, red))?.kind).toBe("row");
     });
     it("throws when one requires what the other excludes", () => {
         const { visible, red, healthy } = queries();
@@ -131,16 +132,17 @@ describe("Query.and", () => {
     });
     it("keeps one of two equal whole values, whatever the order of their fields", () => {
         const both = Query.and(Query.create({ where: { [span]: { a: 1, b: 2 } } }), Query.create({ where: { [span]: { b: 2, a: 1 } } }));
-        expect(both).toEqual({ kind: "row", with: [], not: [], where: { [span]: { a: 1, b: 2 } } });
-        expect(Query.and(Query.create({ where: { [style]: { color: "red", weight: 1 } } }), Query.create({ where: { [style]: { weight: 1, color: "red" } } })).kind).toBe("archetype");
+        expect(both).toEqual({ with: [], not: [], where: { [span]: { a: 1, b: 2 } } });
+        expect(queryDefinitionOf(Query.and(Query.create({ where: { [style]: { color: "red", weight: 1 } } }), Query.create({ where: { [style]: { weight: 1, color: "red" } } })))?.kind).toBe("archetype");
     });
     it("merges a whole value with a part of one in a row query", () => {
         expect(queryDefinitionOf(Query.and(Query.create({ where: { [cell]: [1, 2] } }), Query.create({ where: { [cell]: { 0: 1 } } })))?.where).toEqual({ [cell]: [1, 2] });
         expect(queryDefinitionOf(Query.and(Query.create({ where: { [style]: { color: "red", weight: 1 } } }), Query.create({ where: { [style]: { weight: 1 } } })))?.where).toEqual({ [style]: { color: "red", weight: 1 } });
     });
-    it("throws for arguments no Query function made", () => {
-        const { visible, red, healthy } = queries();
-        expect(() => untypedAnd(visible, { with: [health] })).toThrow("Query.and: its second argument isn't a value Query.create or Query.and returned.");
+    it("takes a query's declaration as given, checked as Query.create checks it", () => {
+        const { visible } = queries();
+        expect(untypedAnd(visible, { with: [position] })).toEqual({ with: [health, position], not: [hidden], where: {} });
+        expect(() => untypedAnd(visible, { with: [unregistered] })).toThrow(`Query.and has "queryCreateTest/unregistered", which isn't a registered component`);
     });
 });
 
@@ -155,11 +157,18 @@ describe("a query's fields", () => {
     });
 });
 
-describe("requireArchetypeQuery", () => {
-    it("returns an archetype query and throws for a row query or another value", () => {
-        const red = Query.create({ where: { [team]: "red" } });
-        expect(requireArchetypeQuery("Index \"grid\"", red)).toBe(red);
-        expect(() => requireArchetypeQuery("Index \"grid\"", Query.create({ where: { [health]: 1 } }))).toThrow(`Index "grid" takes an archetype query, whose where gives only shared components whole values; this one matches rows.`);
-        expect(() => requireArchetypeQuery("Index \"grid\"", { with: [] })).toThrow(`Index "grid": query is a value Query.create or Query.and returned.`);
+describe("archetypeQueryIn", () => {
+    it("returns the archetype query a declaration gives, undefined for none, and throws for a row query", () => {
+        expect(archetypeQueryIn("Index \"grid\"", { where: { [team]: "red" } })).toEqual({ with: [], not: [], where: { [team]: "red" } });
+        expect(archetypeQueryIn("Index \"grid\"", {})).toBeUndefined();
+        expect(() => archetypeQueryIn("Index \"grid\"", { where: { [health]: 1 } })).toThrow(`Index "grid" takes an archetype query, whose where gives only shared components whole values; this one matches rows.`);
+    });
+});
+
+describe("spreading a query", () => {
+    it("gives its with, not and where, and not its kind", () => {
+        const visible = Query.create({ with: [health], not: [hidden], where: { [team]: "red" } });
+        expect(Object.keys({ ...visible })).toEqual(["with", "not", "where"]);
+        expect(queryDefinitionOf(visible)?.kind).toBe("archetype");
     });
 });

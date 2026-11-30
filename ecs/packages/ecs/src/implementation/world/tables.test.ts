@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { clock, Component, Entity, Query, Resource, System, workers } from "../../index.js";
+import { clock, Component, Entity, Resource, System, workers } from "../../index.js";
 import type { Vec3 } from "../../interface/math/index.js";
 import type { Tables } from "../../interface/system/tables.js";
 import type { Table } from "../../interface/world/table/table.js";
@@ -45,7 +45,7 @@ const inline = () => createWorld({ [workers]: 0 });
 
 /** A readonly system's tables of these components. */
 const tablesOf = (components: readonly Component.Key[], resources: readonly Resource.Key[] = [], not: readonly Component.Key[] = []) =>
-    System.create({ readonly: true, tables: { components, resources, query: Query.create({ not }) } }, ({ tables }): Tables => tables);
+    System.create({ readonly: true, tables: { components, resources, not } }, ({ tables }): Tables => tables);
 
 const spawnedBy: { spawned: Table.Spawned } = { spawned: { entities: [], dropped: 0 } };
 const given: { tables: readonly Table[]; resources?: { readonly [key: symbol]: unknown }; existing?: ReadonlyMap<Entity, Entity>; update?: boolean } = { tables: [] };
@@ -82,7 +82,7 @@ const spawnLabels = async (world: ReturnType<typeof inline>, labels: readonly st
     return made;
 };
 
-const values = System.create({ readonly: true, components: { query: Query.create({ with: [label] }), optional: [position, parent, target, link, friends, tags, buddy] } }, row => {
+const values = System.create({ readonly: true, components: { with: [label], optional: [position, parent, target, link, friends, tags, buddy] } }, row => {
     found.push({ entity: row.entity, label: row[label], position: row[position], parent: row[parent], target: row[target], link: row[link], friends: row[friends], tags: row[tags], buddy: row[buddy] });
 });
 type Found = { entity: Entity; label: string; position?: Vec3; parent?: Entity; target?: Entity; link?: { readonly to: Entity; readonly weight: number }; friends?: readonly Entity[]; tags?: readonly string[]; buddy?: Entity };
@@ -274,7 +274,7 @@ describe("tables", () => {
             mine = commands.spawn([label, hidden, target, team], { [team]: "blue" })({ [label]: "mine", [target]: kept });
         }));
         const changed: string[] = [];
-        const watch = System.create({ components: { query: Query.create({ with: [label] }), changed: [label] } }, row => { changed.push(row[label]); });
+        const watch = System.create({ components: { with: [label], changed: [label] } }, row => { changed.push(row[label]); });
         await other.run(watch);
         changed.length = 0;
         const { entities, dropped } = await spawnTables(other, archetypes, new Map([[steel, mine]]), true);
@@ -380,13 +380,13 @@ describe("tables", () => {
             commands.spawn([team, label], { [team]: "blue" })({ [label]: "blue" });
             commands.spawn([label])({ [label]: "none" });
         }));
-        const red = await world.run(System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [team]: "red" } }) } }, ({ tables }): Tables => tables));
+        const red = await world.run(System.create({ readonly: true, tables: { components: [label], where: { [team]: "red" } } }, ({ tables }): Tables => tables));
         expect(red.archetypes.map(table => table.columns[label]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))
             .toEqual([{ kind: "values", values: ["red placed"] }, { kind: "values", values: ["red"] }]);
-        const placed = await world.run(System.create({ readonly: true, tables: { components: [label], query: Query.create({ with: [position], where: { [team]: "red" } }) } }, ({ tables }): Tables => tables));
+        const placed = await world.run(System.create({ readonly: true, tables: { components: [label], with: [position], where: { [team]: "red" } } }, ({ tables }): Tables => tables));
         expect(placed.archetypes.map(table => table.columns[label])).toEqual([{ kind: "values", values: ["red placed"] }]);
         // One system's tables follow its archetypes as they come and go.
-        const blue = System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [team]: "blue" } }) } }, ({ tables }): Tables => tables);
+        const blue = System.create({ readonly: true, tables: { components: [label], where: { [team]: "blue" } } }, ({ tables }): Tables => tables);
         expect((await world.run(blue)).archetypes.map(table => table.count)).toEqual([1]);
         await world.run(System.create(({ commands }) => {
             commands.spawn([team, label, position], { [team]: "blue" })({ [label]: "blue placed", [position]: [2, 2, 2] });
@@ -397,7 +397,7 @@ describe("tables", () => {
     it("give no table for a shared value no archetype holds", async () => {
         await using world = inline();
         await world.run(System.create(({ commands }) => { commands.spawn([team, label], { [team]: "red" })({ [label]: "red" }); }));
-        const blue = System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [team]: "blue" } }) } }, ({ tables }): Tables => tables);
+        const blue = System.create({ readonly: true, tables: { components: [label], where: { [team]: "blue" } } }, ({ tables }): Tables => tables);
         expect((await world.run(blue)).archetypes).toEqual([]);
         await world.run(System.create(({ commands }) => { commands.spawn([team, label], { [team]: "blue" })({ [label]: "blue" }); }));
         expect((await world.run(blue)).archetypes.map(table => table.columns[label])).toEqual([{ kind: "values", values: ["blue"] }]);
@@ -405,12 +405,13 @@ describe("tables", () => {
 
     it("take an archetype query: values of shared components in where", () => {
         // @ts-expect-error: tables' query is an archetype query, whose where names only shared components.
-        expect(() => System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [label]: "a" } }) } }, () => {})).toThrow(`System "system #`);
-        expect(() => System.create({ readonly: true, tables: { components: [label], query: Reflect.apply(Query.create, undefined, [{ where: { [label]: "a" } }]) } }, () => {})).toThrow(/tables takes an archetype query, whose where gives only shared components whole values; this one matches rows/);
+        expect(() => System.create({ readonly: true, tables: { components: [label], where: { [label]: "a" } } }, () => {})).toThrow(`System "system #`);
+        // @ts-expect-error a where matching rows
+        expect(() => System.create({ readonly: true, tables: { components: [label], where: { [label]: "a" } } }, () => {})).toThrow(/tables takes an archetype query, whose where gives only shared components whole values; this one matches rows/);
         // @ts-expect-error: a query's where takes values, not predicates.
-        expect(() => System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [team]: (value: string) => value === "red" } }) } }, () => {})).toThrow(/Query gives "tablesTest\/team" a predicate/);
+        expect(() => System.create({ readonly: true, tables: { components: [label], where: { [team]: (value: string) => value === "red" } } }, () => {})).toThrow(/tables gives "tablesTest\/team" a predicate/);
         // @ts-expect-error: a value of the component's type.
-        expect(() => System.create({ readonly: true, tables: { components: [label], query: Query.create({ where: { [team]: "green" } }) } }, () => {})).toThrow(/isn't one of its type's values/);
+        expect(() => System.create({ readonly: true, tables: { components: [label], where: { [team]: "green" } } }, () => {})).toThrow(/isn't one of its type's values/);
     });
 
     it("are read only by a readonly system without components", () => {

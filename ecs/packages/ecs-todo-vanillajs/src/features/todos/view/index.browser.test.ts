@@ -2,10 +2,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Entity, System, workers, World } from "@adobe/ecs";
 import { define, entityOfElement, root } from "../../../view/index.js";
-import { todosView } from "./index.js";
+import { plugin } from "./index.js";
 import { onlyDone } from "../model/index.js";
-import { renderRows } from "./plugin.todos-view/system.render-rows.js";
-import { findList } from "./plugin.todos-view/system.find-list.js";
+import { renderRows } from "./plugin/system.render-rows.js";
+import { findList } from "./plugin/system.find-list.js";
 import { TodoList, TodoRow } from "../elements/index.js";
 import { addTodo, deleteTodo, done, editTodo, label, moveTodo, order, Todo, toggleTodo } from "../model/index.js";
 import { todosOf } from "../../../test/todos/model/index.js";
@@ -22,7 +22,7 @@ const createDriven = async (height = ""): Promise<{ readonly world: World; reado
     element.style.height = height;
     document.body.append(element);
     const world = World.create({ [workers]: 0, [root]: document.body });
-    for (const system of todosView.systems) world.add(system);
+    for (const system of plugin.systems) world.add(system);
     // Finds the list now, rather than on the first tick.
     await world.run(findList);
     return { world, element };
@@ -140,7 +140,7 @@ describe("the todos feature's DOM systems", () => {
 
     it("make no rows while the page has no list", async () => {
         await using world = World.create({ [workers]: 0, [root]: document.body });
-        for (const system of todosView.systems) world.add(system);
+        for (const system of plugin.systems) world.add(system);
         await world.run(findList);
         await world.run(addTodo, { label: "a" });
         expect(document.querySelectorAll("todo-row")).toHaveLength(0);

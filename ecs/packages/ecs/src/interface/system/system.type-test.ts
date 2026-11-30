@@ -3,7 +3,6 @@ import { Resource } from '../resource/resource.js';
 import { Component } from '../component/component.js';
 import { Entity } from '../entity/entity.js';
 import { System } from './system.js';
-import { Query } from '../query/query-type.js';
 import type { Index } from '../indexes/index-type.js';
 
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
@@ -43,7 +42,7 @@ declare module '@adobe/ecs' {
 
 // Row: the values of what `with` requires, writable; what the body reads and writes the build infers.
 export const integrate = System.create({
-    components: { query: Query.create({ with: [velocity, position, player] }) },
+    components: { with: [velocity, position, player] },
 }, (row, { resources: { [time]: delta } }) => {
     row[position] += row[velocity] * delta;
     const entity: Entity = row.entity;
@@ -52,7 +51,7 @@ export const integrate = System.create({
     void row[player];
 });
 
-System.create({ components: { query: Query.create({ with: [position] }) } }, row => {
+System.create({ components: { with: [position] } }, row => {
     // @ts-expect-error components outside with are not in the row
     void row[velocity];
 });
@@ -63,15 +62,15 @@ System.create({
 }, () => {});
 
 // A reference changes only through commands, so the row holds it read-only.
-System.create({ components: { query: Query.create({ with: [owner] }) } }, row => {
+System.create({ components: { with: [owner] } }, row => {
     // @ts-expect-error a reference is read-only in a row
     row[owner] = Entity.none;
 });
 
 // Lookups: read-only values by entity, or null.
 export const follow = System.create({
-    components: { query: Query.create({ with: [target, position, velocity] }) },
-    lookup: { targets: { query: Query.create({ with: [position] }) } },
+    components: { with: [target, position, velocity] },
+    lookup: { targets: { with: [position] } },
     after: [integrate],
 }, (row, { lookup: { targets } }) => {
     const other = targets(row[target]);
@@ -89,8 +88,8 @@ export const follow = System.create({
 // A lookup by entity with `changed`: its row also says whether what `changed` names may have changed since the system
 // last ran.
 System.create({
-    components: { query: Query.create({ with: [target, velocity] }) },
-    lookup: { targets: { query: Query.create({ with: [position] }), changed: [position] }, players: { query: Query.create({ with: [player] }), changed: [player] } },
+    components: { with: [target, velocity] },
+    lookup: { targets: { with: [position], changed: [position] }, players: { with: [player], changed: [player] } },
 }, (row, { lookup: { targets, players } }) => {
     const other = targets(row[target]);
     if (other !== null) {
@@ -104,21 +103,21 @@ System.create({
 });
 
 System.create({
-    components: { query: Query.create({ with: [target, velocity] }) },
+    components: { with: [target, velocity] },
     // @ts-expect-error a lookup by entity's changed names what its with requires
-    lookup: { targets: { query: Query.create({ with: [position] }), changed: [velocity] } },
+    lookup: { targets: { with: [position], changed: [velocity] } },
 }, () => {});
 
 // Input: the type of the body's parameter after its context.
 export const move = System.create({
-    components: { query: Query.create({ with: [position, player] }) },
+    components: { with: [position, player] },
 }, (row, _context, input: { readonly distance: number }) => {
     row[position] += input.distance;
     // @ts-expect-error input has the type the body gives it
     void input.missing;
 });
 // The row is still typed by the declaration, and the context holds every resource.
-System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, (row, { resources }, input: { readonly by: number }) => {
+System.create({ components: { with: [velocity, position] } }, (row, { resources }, input: { readonly by: number }) => {
     row[position] += row[velocity] * resources[time] * input.by;
     // @ts-expect-error components outside with are not in the row
     void row[player];
@@ -197,7 +196,7 @@ declare module '@adobe/ecs' {
 // Kernels: a kernel's `with` may require any component; what its body reads must be linear, which the build checks.
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity, vector, player, target, position, label, path, marks] }) },
+    components: { with: [velocity, vector, player, target, position, label, path, marks] },
 }, row => {
     row[position] = row[velocity];
 });
@@ -207,8 +206,8 @@ declare const byTarget: Index<{ readonly key: readonly [typeof target] }>;
 // A kernel's lookup by entity matches has and not, as any system's does.
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [target, position] }) },
-    lookup: { players: { query: Query.create({ with: [position, player], not: [velocity] }) } },
+    components: { with: [target, position] },
+    lookup: { players: { with: [position, player], not: [velocity] } },
 }, (row, { lookup }) => {
     const found = lookup.players(row[target]);
     if (found !== null) row[position] = found[position];
@@ -216,40 +215,40 @@ System.create({
 
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
     // @ts-expect-error an index lookup matches what its index holds, so it takes no query
-    lookup: { byTarget: { index: byTarget, query: Query.create({ with: [player] }) } },
+    lookup: { byTarget: { index: byTarget, with: [player] } },
 }, () => {});
 
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
 }, () => {});
 
 // GPU kernels: everything kernels can't do, and no lookups, change filters or commands.
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [velocity, position] }) },
+    components: { with: [velocity, position] },
 }, row => {
     row[position] = row[velocity];
 });
 
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [target, position] }) },
+    components: { with: [target, position] },
     // @ts-expect-error GPU kernels can't use lookups
-    lookup: { targets: { query: Query.create({ with: [position] }) } },
+    lookup: { targets: { with: [position] } },
 }, () => {});
 
 System.create({
     kernel: "gpu",
     // @ts-expect-error GPU kernels can't use change filters
-    components: { query: Query.create({ with: [position] }), changed: [velocity] },
+    components: { with: [position], changed: [velocity] },
 }, () => {});
 
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [velocity, position] }) },
+    components: { with: [velocity, position] },
 }, (row, context) => {
     // @ts-expect-error GPU kernels can't issue commands
     context.commands.despawn(row.entity);
@@ -261,8 +260,8 @@ System.create({
 }, () => {});
 
 // Without the flag a body compiles when it can; false runs it as written, whatever it uses.
-System.create({ components: { query: Query.create({ with: [label] }) } }, () => {});
-System.create({ kernel: false, components: { query: Query.create({ with: [label, path] }) } }, () => {});
+System.create({ components: { with: [label] } }, () => {});
+System.create({ kernel: false, components: { with: [label, path] } }, () => {});
 
 System.create({
     // @ts-expect-error a system without components runs once, so there's nothing to compile
@@ -275,7 +274,7 @@ System.create({
 
 // Reductions: each reduced resource is a function contributing a value of its type, folded with its trait's operator.
 System.create({
-    components: { query: Query.create({ with: [velocity, vector] }), changed: [velocity] },
+    components: { with: [velocity, vector], changed: [velocity] },
 }, (row, { reduce }) => {
     reduce[total](row[velocity]);
     reduce[bounds](row[vector]);
@@ -293,12 +292,11 @@ System.create({}, ({ reduce }) => {
 
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
 }, () => {});
 
-
 // Render systems: the accessors name the components they read.
-System.render({ query: Query.create({ with: [player] }), shader: { accessors: { place: position, speed: velocity } } }, (gpu, { resources }) => {
+System.render({ with: [player], shader: { accessors: { place: position, speed: velocity } } }, (gpu, { resources }) => {
     void [gpu.encoder, resources[time]];
 });
 System.render({ shader: { accessors: { place: position } } }, (_, context) => {
@@ -331,7 +329,7 @@ System.render({ shader: { accessors: { place: position } } }, gpu => {
 declare const byPosition: Index<{ readonly key: readonly [typeof position]; readonly sorted: true }>;
 declare const hashedByPosition: Index<{ readonly key: readonly [typeof position] }>;
 declare const someIndex: Index;
-System.render({ query: Query.create({ with: [player] }), order: byPosition, shader: { accessors: { place: position } } }, gpu => {
+System.render({ with: [player], order: byPosition, shader: { accessors: { place: position } } }, gpu => {
     const pass = gpu.encoder.beginRenderPass({ colorAttachments: [] });
     drawAll(gpu, pass);
     pass.end();
@@ -353,7 +351,7 @@ System.render({
 }, () => {});
 
 // Names are optional: a declaration may leave it out, and a system that declares nothing is just its body.
-export const unnamed = System.create({ components: { query: Query.create({ with: [position] }) } }, (row, { resources }) => {
+export const unnamed = System.create({ components: { with: [position] } }, (row, { resources }) => {
     row[position] += resources[time];
 });
 check<Equal<typeof unnamed, System>>();
@@ -377,8 +375,8 @@ System.render({ shader: { accessors: { place: position } } }, gpu => { void gpu.
 // Observer systems read what a sync point left, after it: rows, resources, lookups and change filters, and no commands.
 export const watchPositions = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [position] }), changed: [position] },
-    lookup: { targets: { query: Query.create({ with: [velocity] }) } },
+    components: { with: [position], changed: [position] },
+    lookup: { targets: { with: [velocity] } },
 }, (row, context) => {
     const read: number = row[position] + context.resources[time];
     void [read, context.lookup.targets(row.entity)];
@@ -396,7 +394,7 @@ check<Equal<typeof withWatch, System>>();
 System.create({ observer: true }, () => {});
 // @ts-expect-error readonly is true or left out
 System.create({ readonly: false }, () => {});
-System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, (row, { resources }) => {
+System.create({ readonly: true, components: { with: [position] } }, (row, { resources }) => {
     // @ts-expect-error a readonly system writes no components
     row[position] = 0;
     // @ts-expect-error a readonly system writes no resources
@@ -445,10 +443,10 @@ System.create({ readonly: true }, ({ resources }) => {
 // @ts-expect-error a readonly system takes no input
 System.create({ readonly: true }, (_context, input: { readonly count: number }) => { void input; });
 // @ts-expect-error a readonly system isn't a kernel
-System.create({ readonly: true, kernel: true, components: { query: Query.create({ with: [position] }) } }, () => {});
+System.create({ readonly: true, kernel: true, components: { with: [position] } }, () => {});
 // @ts-expect-error a readonly system isn't a GPU kernel
-System.create({ readonly: true, kernel: "gpu", components: { query: Query.create({ with: [position] }) } }, () => {});
-System.create({ readonly: true, kernel: false, components: { query: Query.create({ with: [position] }) } }, () => {});
+System.create({ readonly: true, kernel: "gpu", components: { with: [position] } }, () => {});
+System.create({ readonly: true, kernel: false, components: { with: [position] } }, () => {});
 // @ts-expect-error a readonly system is ordered with nothing
 System.create({ readonly: true, after: [integrate] }, () => {});
 // @ts-expect-error a readonly system is ordered with nothing
@@ -458,15 +456,15 @@ System.create({ readonly: true, during: [integrate] }, () => {});
 
 // A system on one entity: its input names the entity, and its body runs on that entity's row.
 type OnOne = { readonly entity: Entity; readonly by: number };
-export const nudge = System.create({ target: "entity", components: { query: Query.create({ with: [position] }) } }, (row, _context, input: OnOne) => {
+export const nudge = System.create({ target: "entity", components: { with: [position] } }, (row, _context, input: OnOne) => {
     row[position] += input.by;
 });
 check<Equal<typeof nudge, System<OnOne>>>();
 // @ts-expect-error its target is an entity field of its input
-System.create({ target: "by", components: { query: Query.create({ with: [position] }) } }, (_row, _context, input: OnOne) => { void input; });
+System.create({ target: "by", components: { with: [position] } }, (_row, _context, input: OnOne) => { void input; });
 // @ts-expect-error it takes its target from its input, so it takes input
-System.create({ target: "entity", components: { query: Query.create({ with: [position] }) } }, row => { void row; });
+System.create({ target: "entity", components: { with: [position] } }, row => { void row; });
 // @ts-expect-error it runs on a row, so it needs components
 System.create({ target: "entity" }, (_context, input: OnOne) => { void input; });
 // @ts-expect-error not a kernel
-System.create({ target: "entity", kernel: true, components: { query: Query.create({ with: [position] }) } }, (_row, _context, input: OnOne) => { void input; });
+System.create({ target: "entity", kernel: true, components: { with: [position] } }, (_row, _context, input: OnOne) => { void input; });

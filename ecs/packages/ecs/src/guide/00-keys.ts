@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Query, System, World } from "../index.js";
+import { System, World } from "../index.js";
 
 // Each key a Symbol() bound at the module's top level.
 export const score = Symbol();
@@ -19,11 +19,11 @@ const spawn = System.create(({ commands }) => {
 });
 
 // No generics: the declarations type row[score] and resources[bonus] as numbers.
-const award = System.create({ components: { query: Query.create({ with: [score] }) } }, (row, { resources }) => {
+const award = System.create({ components: { with: [score] } }, (row, { resources }) => {
     row[score] += resources[bonus];
 });
 
-const read = System.create({ readonly: true, components: { query: Query.create({ with: [score] }) } }, row => {
+const read = System.create({ readonly: true, components: { with: [score] } }, row => {
     console.log("score", row[score]);
 });
 

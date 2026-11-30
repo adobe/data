@@ -51,7 +51,8 @@ of links to the source, `{file}` and `{line}` standing for a node's, `root`, the
 `not`, `sorted`, `unique` and `exported`; `archetype`, with its components, `members`, in order, the systems
 spawning it, `spawnedBy`, and `exported`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
 watches it), `group`, `inputType`,
-`input` (its fields) and the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them; `element`, with its `property` and `event`
+`input` (its fields), the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them, and what it
+`compiled` to; `element`, with its `property` and `event`
 nodes; `field`, of a system's input or an event's detail; `plugin`; `connect`, with what it `defines` and `connects`;
 `definitions`; and `listener`, with the systems it `runs`. A type naming an object type of the app has its
 expansion, `expanded`.
@@ -83,13 +84,14 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   indexes, its elements, a box of its systems, and its plugins. Each group box has a small muted
   heading naming it, shows only when it holds something, and lists its items by name. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches; an archetype's, `Todo : todo, label, done, order`, its
+  its key, `sorted` or `unique`, and what it matches; an archetype's, `Todo : todo, label, done, order`, its
   components in order, without ports, as no link reaches it; a system's, `name(input)`, a named input type by its
-  name, `addRange(Range)`, else its fields, `addTodo({ label: string })`; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
+  name, `addRange(Range)`, else its fields, `addTodo({ label: string })`, then a small badge for each form the build compiles it to, `JS`, `WASM`
+  and `GPU` (a JS kernel, a WASM kernel, a WGSL compute shader), its tooltip saying what runs it; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
-  they may be set and read, and its events. A plugin, headed by its name, holds a box of its systems and its `connect`: the elements constants it
-  defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
+  they may be set and read, and its events. A plugin, headed by its feature and layer, `todos view plugin`, holds a box of its systems and its `connect`: the elements constants it
+  defines elements by, the plugins it connects, each by feature and layer, and each event it listens for and the systems it runs.
 - **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, what an index is built from
   reaching it dashed teal, a system looking up an index teal and one watching it, running as its entries change, thick teal, an event
   reaching a listener dotted orange, a listener running a system dashed orange, and a link a `public` trait doesn't
@@ -103,16 +105,21 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   right, one per thing inside, level with it where nothing inside is in the way, else on the line just past what is
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
-  The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
-  done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
-- **Hovering** anything outlines, in glowing hot pink fading in and out, every place showing it or what it's related to: what it refers
+  The pointer on a link shows, a moment after, a small tip beside it saying what the link nearest it is, `toggleTodo writes
+  done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todos view todo-add listener`, `todos view todo-add listener calls addTodo`, each once.
+- **Hovering** anything tints the background, hot pink fading in and out, of every place showing it or what it's related to: what it refers
   to, what refers to it, an archetype's components and the systems spawning it, and, for a field a listener gives a system's input, the event's field it's given. Its links
-  are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a link brings forward every link stacked there. A layer hiding a related node is
-  outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
+  are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a line brings forward that one link alone, the nearest to the pointer. A layer hiding a related node is
+  faintly tinted too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
-- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
-  `matches: todo, label, done`, above its code, in the
-  window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
+- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what it matches,
+  `matches: todo, label, done`, above its code, then each form it compiles to under its heading, JavaScript (highlighted),
+  WebAssembly (WAT) and WGSL, one it would compile to if declared so, or the world makes only when it registers it, saying
+  why. The note docks in the window's bottom right corner, fixed as the page scrolls, translucent over a light blur and
+  below the header. What's pinned stays in focus: its places and its related places stay tinted and its links hot, in
+  front and flowing, wherever the pointer goes; hovering something else shows its own over them, while lines under the
+  pointer are left as they are, with no tip, but for its own, which show theirs; names still show their doc comments. Its close button (×),
+  a click elsewhere or Escape unpins it; clicking another pinnable thing pins that instead.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
   folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown
   alone has its sub-features collapsed until expanded.
@@ -128,7 +135,7 @@ features/
     map/          model: focus, expansion, folds, where each node shows, what a folder's links reach outside it; elements: <architecture-map>,
                   <map-folder>, <map-box>, <map-row>; view: drawing the map; ports: loading the document, the address
     links/        elements: <map-links>; view: routing and drawing the links, the hovered node's in front
-    related/      model: hover and what's related; view: outlining it
+    related/      model: hover, and what's related to what's pinned and hovered; view: tinting it
     notes/        model: pin; elements: <map-tip>, <map-note>; view: tips and notes
     main/view/    the page's entry and createApp
 test/             documents/model, a small document; maps/view, a world showing one
@@ -139,18 +146,19 @@ test/             documents/model, a small document; maps/view, a world showing 
   owner reference) and its `neighbours`, the entities it refers to or that refer to it, and the field a listener gives
   a system's input and the event field it's given. Indexes find a node by id (`byNodeId`) and list them in order
   (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `closedLayers`, `toggledFolds`,
-  `shownPlaces`, `folds`, `hovered`, `related` and `pinned`.
+  `shownPlaces`, `folds`, `hovered`, `pinned` and `related`.
 - **Systems do the work.** `hover`, `pin`, `focusFolder`, `toggleFeature`, `toggleLayer` and `toggleFold` are the
-  model's, run by the views' `connect`s from their elements' events; `placeNodes`, in `mapModel`, keeps `shownPlaces`
+  model's, run by the views' `connect`s from their elements' events; `relate`, in `RelatedModel.plugin`, keeps `related`,
+  the pinned and hovered nodes and their neighbours, as either changes; `placeNodes`, in `MapModel.plugin`, keeps `shownPlaces`
   as the document, focus or expansion changes: each node's place, itself or the layer it's hidden in, and the layer
-  holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `mapPorts` runs
+  holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `MapPorts.plugin` runs
   `showView` with the view the address names, as the document loads and as the history moves, and its `writeLocation`
   writes the view back to the address.
   `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and
   listing it in `places`; `drawLinks` routes and draws the links as `places` or `layout` changes, a folder opening or
-  folding; `heatLinks`, `outlineRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
+  folding; `heatLinks`, heating the pinned and hovered nodes' links, `tintRelated`, `showTip` and `showNote` follow `hovered`, `related` and `pinned`.
 - **Elements know nothing of the ECS.** They take properties and dispatch events: `map-hover` and `map-pin` from the
-  place under the pointer, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
+  place under the pointer, `note-close` from a note's close button, `folder-focus`, `folder-toggle`, `feature-expand`, `map-crumb` and `layer-toggle`.
 - **Routing.** `segmentsOf` splits each link at the borders of the layers holding its ends, from `shownPlaces`, and
   places their ports, a port of a thing with something in its way on the lane, of those `lanesOf` gives, its links take
   with fewest bends; `createRouter` routes each segment with A* on a grid of the lines just outside every box, on each
@@ -186,7 +194,7 @@ test/             documents/model, a small document; maps/view, a world showing 
   `--widen-bottom` padding inside its border, else a `--widen-before` or `--widen-after` margin in its row of folders,
   a `--widen-above` or `--widen-below` margin in its column of folders or boxes, or the header's `--widen-below`; the
   links are routed again on the wider layout, from the layout as drawn, until every gap holds its tracks, at most four
-  times. Then, on the final layout, `uncross` lessens the crossings of the whole drawing, `crossingsOf`, a run down
+  times; a widening that didn't move apart what bounds its gap, measured once all are made, is taken back. Then, on the final layout, `uncross` lessens the crossings of the whole drawing, `crossingsOf`, a run down
   crossing a run across of another net strictly inside both: corridor by corridor, it orders each one's tracks again
   by where the runs joining them now are, those across having moved after those down were ordered, and trades
   neighbouring tracks, keeping each change only where the links on them cross fewer, until none helps.
@@ -195,16 +203,77 @@ test/             documents/model, a small document; maps/view, a world showing 
 
 Apple M4 Max, Chromium, the dev server. Load is from navigation to the links drawn; a fold, of the first open module, draws every link again; a
 hover outlines what's related and brings its links forward. Links count the todo sample with todos' sub-features expanded, and the others as they load.
+Load and fold are medians of five, measured against the routing of 659906b0 and as it is now.
 
-| Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
+| Document | Nodes | Links | Load ms, 659906b0 → now | Fold ms, 659906b0 → now | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 81 | 283 | 144 | 0.5 |
-| ecs-particles-webgpu | 24 | 6 | 105 | 10 | 0.4 |
-| ecs-voxel-editor | 338 | 469 | 2304 | 2499 | 0.4 |
+| ecs-todo-vanillajs | 133 | 81 | 319 → 235 | 152 → 48 | 0.5 |
+| ecs-particles-webgpu | 24 | 6 | 152 → 161 | 6 → 5 | 0.4 |
+| ecs-voxel-editor | 338 | 469 | 2308 → 792 | 2424 → 591 | 0.4 |
 
-The voxel editor's fold takes over two seconds: routing, about 350 ms a time, three times as its gaps widen for their
-tracks; putting the runs on tracks, about 100 ms a time; and lessening the crossings once, about 800 ms, counting
-the crossings of the links on each pair of tracks traded against every link near them.
+A load's time past drawing the links is the app starting and laying out the map: the todo sample's links take about 25
+ms of its 235, the voxel editor's about 560 of its 792.
+
+### Routing performance
+
+`pnpm run bench` times each phase of drawing the links, as the browser's performance timeline shows them (`links: …`
+measures, also in DevTools' Performance panel), for each map as its first open module folds, the median of five, with
+a checksum of the links' corners and how many times they cross, so a change that should leave the routes alone shows
+that it did. Drawing the voxel editor's links, in ms, summed over the passes (×) each phase runs:
+
+| Phase | 659906b0 | Now |
+|---|---:|---:|
+| measure: the layout, from the page | 23.5 ×4 | 18.0 ×3 |
+| lanes: clearances, and the heights a link may leave its box at | 31.7 ×4 | 13.3 ×3 |
+| grid: the router's grid, and where each link turns out of its end | 36.2 ×4 | 22.3 ×3 |
+| ports | 1.0 ×4 | 0.7 ×3 |
+| route: a path for each link | 978 ×4 | 290–310 ×3 |
+| tracks: runs sharing a corridor on parallel tracks | 367 ×4 | 50 ×3 |
+| widen: gaps widened, and those that didn't widen taken back | 0.1 ×3 | 1.1 ×3 |
+| uncross: tracks rearranged to cross less, once | 780 | 147 |
+| total | 2219 | 560 |
+
+The todo sample's take 56 ms (99.9 with todos' sub-features expanded), and 23 (36).
+
+What helped, the routes the same throughout but where said:
+
+- **The router's queue.** Profiling (a CPU profile of the fold, through CDP) put most of routing in the search's binary
+  heap: about 7.9 million states popped over the four passes, 2,900 a search, nearly all at the fewest bends a path
+  can have, the search ruling out the paths only a little longer than a straight one. The heap is a class over typed
+  arrays; the state reached going straight on, usually the next one popped, is held out of the heap; states a bend or
+  more worse than the least are set aside unordered until the heap empties. Each node's column and row are looked up
+  rather than divided out.
+- **Routes carry only their corners.** A route listed every grid node it passed, hundreds a link, which every later
+  step walked. Its shape is the same; the crossing pass, matching a run by its index among the points, had lost runs
+  to the nodes a moved run dragged along and reorders those corridors now, crossing a few fewer: the browser tests'
+  crossing counts are lower by that.
+- **A widening that doesn't widen its gap is taken back.** The voxel editor's links need a gap below its `view` module
+  widened; what widens it, `view`'s margin below, moves nothing, `view` last in its column, so each pass widened it
+  again, to no avail, and routed every link again for it, four passes instead of three, 536 px of blank space below
+  the module. Each widening is measured once all are made, what bounds the gap on each side as laid out, and one that
+  didn't move them apart is taken back: the routes are those of before, without the space, the particles sample's
+  too, whose one widening was such a one.
+- **Crossings counted once.** The crossing pass counted the crossings of the links a trade moves against every link,
+  before and after each of about 2,600 trades. A table keeps each two links' crossings, a link's total, and counts again
+  only a moved link's, against the links near the runs it changed, over runs packed in typed arrays; a trade taken
+  back restores what it had.
+- **Tracks without needless work.** Runs near each other found in order across, not by every pair; a run moving to
+  another track weighed by its own crossings, not the corridor's; every order of a corridor's tracks tried in place;
+  a run's free span found among the faces of its own axis.
+- **Once a pass.** Where a link turns out of each point, found for each link end and height, is found once; a port's
+  lanes are checked against only the zones and boxes in their way.
+- **A corridor's order of tracks** is the cheapest found over the sets of tracks placed (the first cheapest in
+  lexicographic order, as trying every order found), not by trying every order.
+
+What didn't: a spatial index of the links' bounds, or of their runs by cells, to find those near a moved link (their
+upkeep cost more than the bounds checks it saved, the links being long); landmarks for the router (distances from the
+grid's corners and edges, as a lower bound on a path's length, cut the states popped by 7% for 270 ms of Dijkstra a
+fold); a four-way heap, finer levels in the queue, and a closure for the search's moves; counting a moved link's
+crossings by only the runs it changed, and counting a trade's crossings before keeping any. The length of a path is
+what the search mostly waits on: with each goal's exact distance, ignoring bends, as its estimate, it pops a sixth as
+many states, but finding that distance, by a search back from the goal to the start, visits 11.5 million nodes a fold
+against the 5 million states it saves; cut short, the bound it gives saves nothing. Of the searches a pass makes, 4%
+have the same ends as the pass before, the widening having moved the rest.
 
 ## Follow-ups
 

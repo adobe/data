@@ -69,5 +69,5 @@ it("shows each file importing the package as a consumer does, line for line as t
         expect(file.source).not.toContain("../index.js");
         expect(file.source.split("\n").length).toBe(asConsumer(file.source, "package").split("\n").length);
     }
-    expect(numbered(3)?.files[0]?.source).toContain(`import { Query, System, Vec3, World } from "@adobe/ecs";`);
+    expect(numbered(3)?.files[0]?.source).toContain(`import { System, Vec3, World } from "@adobe/ecs";`);
 });

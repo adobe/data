@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { gpuDevice, Index, Query, System } from "@adobe/ecs";
+import { gpuDevice, Index, System } from "@adobe/ecs";
 import * as Surface from "../surface/surface.js";
 import * as Target from "../target/target.js";
 import * as View from "../view/view.js";
 
-const everyTarget = Index.create({ key: [], query: Query.create({ with: [Target.options, Target.size] }) });
-const everySurface = Index.create({ key: [], query: Query.create({ with: [Surface.canvas, Surface.options, Target.size] }) });
-const everyView = Index.create({ key: [], query: Query.create({ with: [View.target, View.viewport, View.projection] }) });
+const everyTarget = Index.create({ key: [], with: [Target.options, Target.size] });
+const everySurface = Index.create({ key: [], with: [Surface.canvas, Surface.options, Target.size] });
+const everyView = Index.create({ key: [], with: [View.target, View.viewport, View.projection] });
 
 /**
  * Brings render targets, surfaces and views up to date with their entities and the world's device, then clears each
@@ -34,7 +34,7 @@ export const update = System.create({
  * presents, even where the run waited between them.
  */
 export const present = System.render({
-    query: Query.create({ with: [Surface.canvas] }),
+    with: [Surface.canvas],
     shader: { accessors: {} },
     after: [update],
 }, ({ encoder }, { resources }) => {

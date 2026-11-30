@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
-import { Entity, Query, System } from "../../index.js";
+import { Entity, System } from "../../index.js";
 import { createWorld } from "../index.js";
 import type { Tables } from "../../interface/system/tables.js";
 import type { Table } from "../../interface/world/table/table.js";
@@ -24,13 +24,13 @@ declare module "@adobe/ecs" {
 }
 
 // An entity spent leaves an echo, which its sync system spawns at the next sync point.
-System.exited({ query: Query.create({ with: [name, spent] }) }, (row, { commands }) => { commands.spawn([echo])({ [echo]: row[name] }); });
+System.exited({ with: [name, spent] }, (row, { commands }) => { commands.spawn([echo])({ [echo]: row[name] }); });
 
 const spawn = System.create({}, ({ commands }, input: { readonly who: string }) => { commands.spawn([name])({ [name]: input.who }); });
-const score10 = System.create({ components: { query: Query.create({ with: [name], not: [score] }) }, after: [spawn] }, (row, { commands }) => { commands.add(row.entity, score, 10); });
+const score10 = System.create({ components: { with: [name], not: [score] }, after: [spawn] }, (row, { commands }) => { commands.add(row.entity, score, 10); });
 const enter = System.create([spawn, score10]);
-const rescore = System.create({ components: { query: Query.create({ with: [score] }) } }, (row, { commands }) => { commands.add(row.entity, score, row[score] + 1); });
-const spend = System.create({ components: { query: Query.create({ with: [name] }) } }, (row, { commands, resources }) => {
+const rescore = System.create({ components: { with: [score] } }, (row, { commands }) => { commands.add(row.entity, score, row[score] + 1); });
+const spend = System.create({ components: { with: [name] } }, (row, { commands, resources }) => {
     commands.add(row.entity, spent);
     commands.despawn(row.entity);
     resources[budget] -= 1;
@@ -39,7 +39,7 @@ const raise = System.create({}, ({ resources }) => { resources[budget] = resourc
 const readNamed = System.create({ readonly: true, tables: { components: [name] } }, ({ tables }): Tables => tables);
 const copied: { tables: readonly Table[] } = { tables: [] };
 const copy = System.create(({ commands }) => { commands.spawnTables(copied.tables); });
-const clear = System.create(({ commands }) => { commands.despawnWhere(Query.create({ with: [name] })); });
+const clear = System.create(({ commands }) => { commands.despawnWhere({ with: [name] }); });
 
 const describe = (changes: Awaited<ReturnType<typeof run>>) => changes.groups.map(group => ({
     from: group.from?.map(key => key.description) ?? null, to: group.to?.map(key => key.description) ?? null,

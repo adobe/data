@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { forest, local, propagateChanged } from "./hierarchy.js";
@@ -20,7 +19,7 @@ const moved = 250;
 const frames = 64;
 
 /** Flags `moved` rows, or unflags them, from `start` on in storage order. */
-const toggle = System.create({ kernel: false, components: { query: Query.create({ with: [local] }) } }, (row, { commands }, input: { readonly start: number; readonly on: boolean }) => {
+const toggle = System.create({ kernel: false, components: { with: [local] } }, (row, { commands }, input: { readonly start: number; readonly on: boolean }) => {
     const at = row.entity % 4_096;
     if (at < input.start || at >= input.start + moved) return;
     if (input.on) commands.add(row.entity, flag, true);

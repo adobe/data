@@ -5,15 +5,20 @@ import type { Condition } from '../resource/condition.js';
 import type { Index } from '../indexes/index-type.js';
 import type { Shared } from '../component/value.js';
 import type { ReadResources } from './body.js';
-import type { Query } from '../query/query-type.js';
+import type { ArchetypeWhere } from '../query/where.js';
 
 /**
- * The entities a system runs over: those its `query` matches with every component in `added` and `changed`. What its
- * body reads and writes of them the build infers from the body.
+ * The entities a system runs over: those with every component in `with`, `added` and `changed` and each `where` names,
+ * none in `not`, and each shared value `where` gives; every entity without them. Spreading a query gives its `with`,
+ * `not` and `where`. What its body reads and writes of them the build infers from the body.
  */
 export type ComponentAccess = {
-    /** The archetypes it runs over; every one without it. Its row holds what the query requires. */
-    readonly query?: Query;
+    /** Components it requires, which its row holds. */
+    readonly with?: readonly Component.Key[];
+    /** Components it excludes. */
+    readonly not?: readonly Component.Key[];
+    /** Whole values of shared components, keeping it to the archetypes holding them; each one required too. */
+    readonly where?: ArchetypeWhere;
     /** Components its rows hold where an entity has them, `undefined` where it doesn't; they never narrow what it matches. */
     readonly optional?: readonly Component.Key[];
     /** Passes rows where any of these were added since the system last ran. */
@@ -22,7 +27,7 @@ export type ComponentAccess = {
     readonly changed?: readonly Component.Key[];
     /**
      * Keeps the system to the archetypes whose shared components' values each predicate returns true for, each one
-     * required as the query's `with` requires it. A predicate reads its value and the world's resources, never anything
+     * required as `with` requires it. A predicate reads its value and the world's resources, never anything
      * else that may change, and runs as written on the thread that runs the system, once per archetype as it appears and
      * again whenever a resource it reads changed. With change filters, an archetype it skipped keeps its rows unseen
      * until it passes again.
@@ -37,15 +42,22 @@ export type ComponentAccess = {
 };
 
 /**
- * Read-only access to other entities: by entity, those its `query` matches, its `optional` components read where an
- * entity has them, or through an index by key, whose rows hold what every entity the index holds has. What the body
- * reads of them the build infers. A lookup by entity's `changed` names components its query requires, whose changes
- * its row's `changed` reports, and an index lookup's those of its rows. Both report as a system's `changed` filter
- * does; its system can't write a key part or what it reads.
+ * Read-only access to other entities: by entity, those with every component in `with` and each `where` names, none in
+ * `not`, and each shared value `where` gives, its `optional` components read where an entity has them; or through an
+ * index by key, whose rows hold what every entity the index holds has. What the body reads of them the build infers. A
+ * lookup by entity's `changed` names components it requires, whose changes its row's `changed` reports, and an index
+ * lookup's those of its rows. Both report as a system's `changed` filter does; its system can't write a key part or
+ * what it reads.
  */
 export type Lookup =
-    | { readonly query?: Query; readonly optional?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never }
-    | { readonly index: Index; readonly changed?: readonly Component.Key[]; readonly query?: never; readonly optional?: never };
+    | {
+        readonly with?: readonly Component.Key[]; readonly not?: readonly Component.Key[]; readonly where?: ArchetypeWhere;
+        readonly optional?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never;
+    }
+    | {
+        readonly index: Index; readonly changed?: readonly Component.Key[];
+        readonly with?: never; readonly not?: never; readonly where?: never; readonly optional?: never;
+    };
 
 /**
  * A system's lookup. An index lookup's `changed: true` makes the index a change filter, as a resource in `changed` is:

@@ -2,7 +2,8 @@
 
 Copying entities from one world into another is a snapshot spawned there, without bytes.
 `snapshot({ world, by: file, root })` takes [`root`](02-copying.ts#L51) and every entity it owns, directly or through
-others, by owner references its trait covers; `query` takes the entities an archetype query matches instead.
+others, by owner references its trait covers; `entities` takes those of the archetypes its `with`, `not` and `where`
+match instead.
 
 - **Entities outside:** an entity value naming one that's left out does what despawning it would. A copied entity
   [owned by one left behind](02-copying.ts#L65-L67) isn't spawned, nor anything it owns, and `dropped` counts them; a

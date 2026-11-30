@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type F32, Query, System, World } from "../index.js";
+import { type F32, System, World } from "../index.js";
 
 const mass = Symbol();
 const total = Symbol();
@@ -17,7 +17,7 @@ declare module "@adobe/ecs" {
     }
 }
 
-const weigh = System.create({ components: { query: Query.create({ with: [mass] }) } }, (row, { reduce }) => {
+const weigh = System.create({ components: { with: [mass] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
     reduce[heaviest](row[mass]);
     reduce[count](1);

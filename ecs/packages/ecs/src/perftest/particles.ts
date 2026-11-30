@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Schema } from "../interface/schema/schema.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import { Vec3, type F32, type U32 } from "../interface/math/index.js";
 
 // Mirrors adobe/data's ecs1/ecs2 perftests (packages/data/src/perftest): 1M particles split evenly across
@@ -37,7 +36,6 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 /** Interleaved like ecs2's seedSingle: entity i goes to archetype i % 4. */
 const archetypes = [
     [color, mass, position, velocity, visible, enabled] as const,
@@ -56,7 +54,7 @@ export const spawn = System.create({}, ({ commands }, input: { readonly count: n
 
 export const move = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity, position, visible, enabled] }) },
+    components: { with: [velocity, position, visible, enabled] },
 }, row => {
     const [px, py, pz] = row[position];
     const [vx, vy, vz] = row[velocity];
@@ -68,14 +66,14 @@ export const move = System.create({
  * to position, through nested calls.
  */
 export const integrate = System.create({
-    components: { query: Query.create({ with: [velocity, position, mass, visible, enabled] }) },
+    components: { with: [velocity, position, mass, visible, enabled] },
 }, (row, _context, input: { readonly delta: number }) => {
     row[position] = Vec3.add(row[position], Vec3.scale(row[velocity], row[mass] * input.delta));
 });
 
 /** `integrate` for the rows whose velocity changed since it last ran. */
 export const integrateChanged = System.create({
-    components: { query: Query.create({ with: [velocity, position, mass, visible, enabled] }), changed: [velocity] },
+    components: { with: [velocity, position, mass, visible, enabled], changed: [velocity] },
 }, (row, { resources }) => {
     row[position] = Vec3.add(row[position], Vec3.scale(row[velocity], row[mass] * resources[step]));
 });
@@ -83,7 +81,7 @@ export const integrateChanged = System.create({
 /** Writes the velocity of a scattered half of the rows, by a hash of each entity: changes no branch predicts. */
 export const nudgeHalf = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity, visible, enabled] }) },
+    components: { with: [velocity, visible, enabled] },
 }, (row, _context, input: { readonly z: number }) => {
     const hashed = Math.imul(row.entity ^ (row.entity >>> 16), 0x45d9f3b);
     if (((hashed ^ (hashed >>> 16)) & 1) === 0) row[velocity] = [row[velocity][0], row[velocity][1], input.z];
@@ -96,7 +94,7 @@ export const spawn64 = System.create({}, ({ commands }, input: { readonly count:
 
 /** `integrate` over f64 components. */
 export const integrate64 = System.create({
-    components: { query: Query.create({ with: [velocity64, position64, mass64] }) },
+    components: { with: [velocity64, position64, mass64] },
 }, (row, _context, input: { readonly delta: number }) => {
     const [px, py, pz] = row[position64];
     const [vx, vy, vz] = row[velocity64];

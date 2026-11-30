@@ -2,7 +2,6 @@
 import type { F32, I32, Vec2 } from "../../interface/math/index.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 
 /** Kernels reading shared components on workers, each call its archetype's values, over archetypes of several values. */
@@ -29,23 +28,23 @@ const spawn = System.create(({ commands }) => {
     }
 });
 // Tried as a kernel, as written, and rounding each step of f32 arithmetic: JS kernels give the body's results, WASM the stepped ones.
-const compute = System.create({ components: { query: Query.create({ with: [scale, cell, value, out, steps] }) } }, row => {
+const compute = System.create({ components: { with: [scale, cell, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = row[value] * row[scale] + x / 3;
     row[steps] = x * 1000 + y;
 });
-const written = System.create({ kernel: false, components: { query: Query.create({ with: [scale, cell, value, out, steps] }) } }, row => {
+const written = System.create({ kernel: false, components: { with: [scale, cell, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = row[value] * row[scale] + x / 3;
     row[steps] = x * 1000 + y;
 });
-const stepped = System.create({ kernel: false, components: { query: Query.create({ with: [scale, cell, value, out, steps] }) } }, row => {
+const stepped = System.create({ kernel: false, components: { with: [scale, cell, value, out, steps] } }, row => {
     const [x, y] = row[cell];
     row[out] = Math.fround(row[value] * row[scale]) + Math.fround(x / 3);
     row[steps] = x * 1000 + y;
 });
 const read: [number, string][] = [];
-const results = System.create({ readonly: true, components: { query: Query.create({ with: [value, out, steps] }) } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); });
+const results = System.create({ readonly: true, components: { with: [value, out, steps] } }, row => { read.push([row[value], `${row[out]} ${row[steps]}`]); });
 
 const outcome = async (system: typeof compute, wasm: boolean): Promise<readonly string[]> => {
     await using world = createWorld({ [workers]: 2 }, { minimumChunk: 2, wasm });
@@ -61,7 +60,7 @@ export const computedOnWorkers = async (wasm: boolean): Promise<{ readonly kerne
     ({ kernel: await outcome(compute, wasm), written: await outcome(wasm ? stepped : written, wasm) });
 
 // With `where`, workers only ever run the archetypes that pass.
-const negative = System.create({ components: { query: Query.create({ with: [value, out] }), filter: { [scale]: value => value < 0 } } }, row => {
+const negative = System.create({ components: { with: [value, out], filter: { [scale]: value => value < 0 } } }, row => {
     row[out] = row[value] * 2;
 });
 
@@ -72,7 +71,7 @@ export const whereOnWorkers = async (wasm: boolean): Promise<{ readonly written:
     await world.run(negative);
     let written = 0;
     let left = 0;
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [value, out] }) } }, row => {
+    await world.run(System.create({ readonly: true, components: { with: [value, out] } }, row => {
         if (row[out] === 0 && row[value] !== 0) left++;
         else written++;
     }));

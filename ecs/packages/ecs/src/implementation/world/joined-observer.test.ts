@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { definitionOf, idOfItem } from "../../interface/registry/index.js";
 import { isLeaf } from "../../interface/registry/schedule.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createBuffer } from "./buffer.js";
 import { createCommands } from "./commands.js";
 import { cancelled, createJoinedObserverRunner, createObserverTarget, postObserver, settleObserverKeys, settlePosts } from "./joined-observer.js";
@@ -23,7 +22,7 @@ declare module "@adobe/ecs" {
 
 /** What the observer system read, were it run: this test stands for the thread, so it never runs. */
 const seen: number[] = [];
-const watch = System.create({ readonly: true, components: { query: Query.create({ with: [amount] }) } }, row => { seen.push(row[amount]); });
+const watch = System.create({ readonly: true, components: { with: [amount] } }, row => { seen.push(row[amount]); });
 
 describe("an observer system on a joined thread", () => {
     it("is waited for, not cancelled, by a sync point after a writer copied the rest of a post the thread claimed partway", async () => {

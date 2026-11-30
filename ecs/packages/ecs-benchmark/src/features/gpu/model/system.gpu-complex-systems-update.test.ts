@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { complexSystemsUpdate, createMixedUpdateEntities, createUpdateEntities, systemsUpdate } from "../../cpu/model/index.js";
 import { damage } from "../../../model/component.damage.js";
@@ -19,15 +19,15 @@ const stateOf = async (world: World, entities: readonly Entity[]) => {
     const row = (entity: Entity) => rows.get(entity) ?? rows.set(entity, {}).get(entity) ?? {};
     const copy = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
     for (const [name, key] of [["position", position], ["velocity", velocity], ["player", player], ["health", health], ["damage", damage], ["sprite", sprite]] as const) {
-        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [key] }) } }, values => { row(values.entity)[name] = copy(values[key]); }));
+        await world.run(System.create({ readonly: true, components: { with: [key] } }, values => { row(values.entity)[name] = copy(values[key]); }));
     }
     const dingies = new Map<Entity, number>();
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [data] }) } }, values => {
+    await world.run(System.create({ readonly: true, components: { with: [data] } }, values => {
         const { dingy, ...rest } = values[data];
         row(values.entity)["data"] = copy(rest);
         dingies.set(values.entity, dingy);
     }));
-    await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [gpuData] }) } }, values => {
+    await world.run(System.create({ readonly: true, components: { with: [gpuData] } }, values => {
         const { dingy, ...rest } = values[gpuData];
         row(values.entity)["data"] = copy(rest);
         dingies.set(values.entity, dingy);

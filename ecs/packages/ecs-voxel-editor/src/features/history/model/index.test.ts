@@ -6,7 +6,7 @@ import { deleteSelection, extrudeSelection } from "../../edit/model/index.js";
 import { seedMaterials } from "../../materials/model/index.js";
 import { faceCell, faces, faceSide, pressSelect, releaseSelect } from "../../selection/model/index.js";
 import { newDocument, position, voxels } from "../../voxels/model/index.js";
-import { recordHistory } from "./plugin.history-model/system.record-history.js";
+import { recordHistory } from "./plugin/system.record-history.js";
 import { redo, undo } from "./index.js";
 
 const readState = System.create({ readonly: true, lookup: { voxels: { index: voxels }, faces: { index: faces } } }, ({ lookup }) => {

@@ -26,14 +26,14 @@ const kernelOf = async (source: string): Promise<string> => {
 
 describe("command values of literals", () => {
     test("are made once per call, before the rows", async () => {
-        const kernel = await kernelOf(`export const add = System.create({ kernel: true, components: { query: Query.create({ with: [amount] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: 0, y: [1, 2] }); });`);
+        const kernel = await kernelOf(`export const add = System.create({ kernel: true, components: { with: [amount] } }, (row, { commands }) => { commands.add(row.entity, point, { x: 0, y: [1, 2] }); });`);
         const made = kernel.indexOf(`"x": 0`);
         expect(made).toBeGreaterThan(0);
         expect(made).toBeLessThan(kernel.indexOf("rows: for"));
     });
 
     test("that read the row are made in it", async () => {
-        const kernel = await kernelOf(`export const add = System.create({ kernel: true, components: { query: Query.create({ with: [amount] }) } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: 0 }); });`);
+        const kernel = await kernelOf(`export const add = System.create({ kernel: true, components: { with: [amount] } }, (row, { commands }) => { commands.add(row.entity, point, { x: row[amount], y: 0 }); });`);
         expect(kernel.indexOf(`"x":`)).toBeGreaterThan(kernel.indexOf("rows: for"));
     });
 });

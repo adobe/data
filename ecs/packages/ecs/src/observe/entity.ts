@@ -28,14 +28,13 @@ type EntityShape = Shape & {
 const shapes = new WeakMap<WorldState, Map<string, EntityShape>>();
 
 /** Indexes of the entities with a query's lists, by their id: one per lists in the program. */
-const memberIndexes = new Map<string, Index<{ readonly key: readonly []; readonly query: Query }>>();
+const memberIndexes = new Map<string, Index<{ readonly key: readonly []; readonly with: readonly Component.Key[]; readonly not: readonly Component.Key[] }>>();
 
 /** An index of the entities with `required` and none of `excluded`, whatever their shared values, whose changes start a pass. */
 const membersOf = (lists: string, required: readonly Component.Key[], excluded: readonly Component.Key[]) => {
     let index = memberIndexes.get(lists);
     if (index === undefined) {
-        const query = Query.and(Query.create({ with: required }), Query.create({ not: excluded }));
-        memberIndexes.set(lists, index = Index.create(labelled({ key: [], query }, `Observe.entity(${labelOf(required)})`)));
+        memberIndexes.set(lists, index = Index.create(labelled({ key: [], with: required, not: excluded }, `Observe.entity(${labelOf(required)})`)));
     }
     return index;
 };
@@ -133,7 +132,7 @@ const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: s
     let finders: Finders | null = null;
     let source: object | null = null;
     const system = optional.length === 0
-        ? System.create(labelled({ readonly: true, lookup: { presence: { query, changed: required }, values: { query }, members: { index: membersOf(lists, required, excluded), changed: required } } }, name, { lookup: { values: required } }), ({ lookup }) => {
+        ? System.create(labelled({ readonly: true, lookup: { presence: { ...query, changed: required }, values: { ...query }, members: { index: membersOf(lists, required, excluded), changed: required } } }, name, { lookup: { values: required } }), ({ lookup }) => {
             if (source !== lookup || finders === null) {
                 source = lookup;
                 finders = { presence: lookup.presence, values: lookup.values, optional: noOptional };
@@ -177,19 +176,20 @@ const createShape = (state: WorldState, byShape: Map<string, EntityShape>, id: s
 
 const noOptional = (): null => null;
 
-type Watched = { readonly query: Query; readonly changed: readonly Component.Key[] };
+/** A lookup by entity watching `changed`: a query, spread, or `with` alone. */
+type Watched = Pick<Query, "with"> & Partial<Pick<Query, "not" | "where">> & { readonly changed: readonly Component.Key[] };
 
 /** Lookups of whether the query matches an entity and its required values, and one of each optional one, by its position. */
 const optionalLookups = (query: Query, required: readonly Component.Key[], optional: readonly Component.Key[]): {
     readonly presence: Watched;
-    readonly values: { readonly query: Query };
+    readonly values: Query;
     readonly [index: number]: Watched;
 } => {
-    const lookups: { presence: Watched; values: { readonly query: Query }; [index: number]: Watched } = {
-        presence: { query, changed: required },
-        values: { query },
+    const lookups: { presence: Watched; values: Query; [index: number]: Watched } = {
+        presence: { ...query, changed: required },
+        values: query,
     };
-    for (let i = 0; i < optional.length; i++) lookups[i] = { query: Query.create({ with: [optional[i]] }), changed: [optional[i]] };
+    for (let i = 0; i < optional.length; i++) lookups[i] = { with: [optional[i]], changed: [optional[i]] };
     return lookups;
 };
 
@@ -209,7 +209,8 @@ const observedQueries = new WeakMap<Query, Observed>();
 const observedOf = (query: Query): Observed => {
     let observed = observedQueries.get(query);
     if (observed === undefined) {
-        if (query.kind !== "archetype") throw new Error("Observe.entity takes an archetype query, whose where gives only shared components whole values.");
+        // Only `Query.create` and `Query.and` make queries, whose kind their types leave out.
+        if (Reflect.get(query, "kind") !== "archetype") throw new Error("Observe.entity takes an archetype query, whose where gives only shared components whole values.");
         const required = requiredOf(query);
         const where = Object.getOwnPropertySymbols(query.where).filter(isKey).sort(byNumber);
         const lists = `${keysId(required)}!${keysId(query.not)}`;

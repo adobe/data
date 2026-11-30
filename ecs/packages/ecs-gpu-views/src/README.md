@@ -16,7 +16,7 @@ The two threads' entry points are in the feature `features/main`, its `view` lay
   `Surface.attach`, and `Surface.observe` sends each canvas's size in device pixels whenever it changes. It spawns the
   views and the points, and adds `show`, a readonly system writing the frame count into the overlay.
 - **The world's worker** (`features/main/view/entry.world-worker.ts`) creates the world, which ticks every
-  frame, starts the points' plugins, `pointsModel` and `pointsView`, keeps it supplied with a device with
+  frame, starts the points' plugins, `PointsModel.plugin` and `PointsView.plugin`, keeps it supplied with a device with
   `Device.keep`, and shares it on the port main sends.
 
 ## The points feature
@@ -24,8 +24,8 @@ The two threads' entry points are in the feature `features/main`, its `view` lay
 `features/points/` holds the data and systems both threads import:
 
 - `model`: `place`, `spin` and `hue` make a point, and `spawnPoints` a ring of rings of them; `turn`, a GPU kernel,
-  turns each point around the vertical axis; `frames` counts frames. `pointsModel` adds `turn` and the frame count.
-- `view`: `camera` on a view says where it looks from, and `spawnViews` adds the three views. `pointsView` adds `aim`,
+  turns each point around the vertical axis; `frames` counts frames. Its `plugin` adds `turn` and the frame count.
+- `view`: `camera` on a view says where it looks from, and `spawnViews` adds the three views. Its `plugin` adds `aim`,
   writing each view's `View.projection`, fitting its shape on its surface, before `Frame.update` writes it to the
   view's uniform, and `draw`, a render system, drawing every point into every view with `View.begin`, its pipeline
   cached per device and per what it depends on of the target: format, samples and depth format.

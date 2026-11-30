@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from "../interface/entity/entity.js";
 import { System } from "../interface/system/system.js";
-import { Query } from "../interface/query/query-type.js";
 import type { F32 } from "../interface/math/index.js";
 
 export const local = Symbol("hierarchy/local");
@@ -18,7 +17,6 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 const root = [local, world] as const;
 const child = [local, world, parent] as const;
 const taggedChild = [local, world, parent, leaf] as const;
@@ -26,7 +24,7 @@ const taggedChild = [local, world, parent, leaf] as const;
 /** Each row's world value is its parent's plus its own. */
 export const propagate = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }) },
+    components: { with: [local, world] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local];
@@ -35,7 +33,7 @@ export const propagate = System.create({
 /** The same, only for rows whose own or parent's values changed since it last ran. */
 export const propagateChanged = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }), changed: [local] },
+    components: { with: [local, world], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local];
@@ -53,7 +51,7 @@ export const forest = System.create({
 const target = { type: "object", properties: { entity: Entity.schema } } as const;
 
 /** Changes one row's own value. */
-export const nudge = System.create({ kernel: false, components: { query: Query.create({ with: [local] }) } }, (row, _context, input: { readonly entity: Entity }) => {
+export const nudge = System.create({ kernel: false, components: { with: [local] } }, (row, _context, input: { readonly entity: Entity }) => {
     if (row.entity === input.entity) row[local] += 1;
 });
 
@@ -93,14 +91,13 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 const gpuRoot = [offset, placed] as const;
 const gpuChild = [offset, placed, parent] as const;
 
 /** `propagate` in 4-byte values, on the GPU. */
 export const place = System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [offset, placed] }) },
+    components: { with: [offset, placed] },
     up: { through: parent },
 }, (row, { up }) => {
     row[placed] = (up === null ? 0 : up[placed]) + row[offset];

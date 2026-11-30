@@ -2,7 +2,6 @@
 import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { definitionOf } from "../../interface/registry/index.js";
 import { kernelOf } from "./attach-kernel.js";
 import { createWorld } from "./create.js";
@@ -31,24 +30,23 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 const ran: string[] = [];
 const propagate = System.create({
-    components: { query: Query.create({ with: [local, label, world] }) },
+    components: { with: [local, label, world] },
     up: { through: parent },
 }, (row, { up }) => {
     ran.push(row[label]);
     row[world] = (up === null ? 0 : up[world]) + row[local];
 });
 const propagateChanged = System.create({
-    components: { query: Query.create({ with: [local, label, world] }), changed: [local] },
+    components: { with: [local, label, world], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     ran.push(row[label]);
     row[world] = (up === null ? 0 : up[world]) + row[local];
 });
 const propagateAdded = System.create({
-    components: { query: Query.create({ with: [local, label, world] }), added: [local] },
+    components: { with: [local, label, world], added: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     ran.push(row[label]);
@@ -56,14 +54,14 @@ const propagateAdded = System.create({
 });
 const propagateChangedKernel = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }), changed: [local] },
+    components: { with: [local, world], changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local];
 });
 const propagateKernel = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }) },
+    components: { with: [local, world] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local];
@@ -101,7 +99,7 @@ const worlds = async (value: (entity: Entity) => Promise<number | null>): Promis
 
 const show = System.create({
     kernel: true,
-    components: { query: Query.create({ with: [visible, shown] }) },
+    components: { with: [visible, shown] },
     up: { through: parent },
 }, (row, { up }) => {
     row[shown] = up === null ? row[visible] : up[shown] && row[visible];
@@ -122,7 +120,7 @@ const spawnMixed = System.create({}, ({ commands }) => {
 const growParents = System.create({}, ({ commands }) => {
     for (let i = 0; i < 100; i++) commands.spawn([local, world, anchor])({ [local]: 0, [world]: 0, [anchor]: true });
 });
-const shift = System.create({ components: { query: Query.create({ with: [local, anchor] }) } }, row => { row[local] += 1; });
+const shift = System.create({ components: { with: [local, anchor] } }, row => { row[local] += 1; });
 
 describe("up", () => {
     for (const [kind, system] of [["main-thread", propagate], ["kernel", propagateKernel]] as const) {
@@ -306,6 +304,6 @@ describe("up", () => {
 
     it("rejects a through that isn't a reference, for untyped declarations", async () => {
         // @ts-expect-error through is a reference component
-        expect(() => System.create({ components: { query: Query.create({ with: [world] }) }, up: { through: local } }, row => { row[world] = 0; })).toThrow('up.through "upTest/local" isn\'t a reference component.');
+        expect(() => System.create({ components: { with: [world] }, up: { through: local } }, row => { row[world] = 0; })).toThrow('up.through "upTest/local" isn\'t a reference component.');
     });
 });

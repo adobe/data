@@ -2,8 +2,6 @@
 import { Component } from '../component/component.js';
 import { Entity } from '../entity/entity.js';
 import { System } from './system.js';
-import { Query } from '../query/query-type.js';
-
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
 const check = <_T extends true>() => { };
 
@@ -25,7 +23,7 @@ declare module '@adobe/ecs' {
 // writes. What the body reads of it the build infers.
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [local, world] }) },
+    components: { with: [local, world] },
     up: { through: parent },
 }, (row, { up }) => {
     if (up !== null) check<Equal<typeof up[typeof world], number>>();
@@ -35,24 +33,23 @@ System.create({
 });
 
 // Without `up`, the context has none.
-System.create({ components: { query: Query.create({ with: [local] }) } }, (row, context) => {
+System.create({ components: { with: [local] } }, (row, context) => {
     void row[local];
     // @ts-expect-error no up declared
     void context.up;
 });
 
 System.create({
-    components: { query: Query.create({ with: [world] }) },
+    components: { with: [world] },
     // @ts-expect-error through is a reference component
     up: { through: local },
 }, () => {});
 
 
-
 // A GPU kernel reads up too.
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [local, world] }) },
+    components: { with: [local, world] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = up === null ? row[local] : up[world] + row[local];
@@ -65,4 +62,4 @@ System.create({
 
 // A readonly system reads what a sync point left, in no order.
 // @ts-expect-error a readonly system has no up
-System.create({ readonly: true, components: { query: Query.create({ with: [local] }) }, up: { through: parent } }, () => {});
+System.create({ readonly: true, components: { with: [local] }, up: { through: parent } }, () => {});

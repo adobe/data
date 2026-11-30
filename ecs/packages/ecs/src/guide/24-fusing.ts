@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type I32, Query, System, World } from "../index.js";
+import { type I32, System, World } from "../index.js";
 
 const health = Symbol();
 const armor = Symbol();
@@ -15,20 +15,20 @@ declare module "@adobe/ecs" {
     }
 }
 
-const regenerate = System.create({ kernel: true, components: { query: Query.create({ with: [health] }) } }, row => {
+const regenerate = System.create({ kernel: true, components: { with: [health] } }, row => {
     row[health] = row[health] < 10 ? row[health] + 2 : row[health] - 1;
 });
 
-const hurt = System.create({ kernel: true, components: { query: Query.create({ with: [health, armor] }) }, after: [regenerate] }, row => {
+const hurt = System.create({ kernel: true, components: { with: [health, armor] }, after: [regenerate] }, row => {
     if (row[health] > row[armor]) row[health] = row[health] - row[armor];
 });
 
-const show = System.create({ kernel: true, components: { query: Query.create({ with: [health, shown] }) }, after: [hurt] }, row => {
+const show = System.create({ kernel: true, components: { with: [health, shown] }, after: [hurt] }, row => {
     row[shown] = row[health] * 10;
 });
 
 // Shares nothing with the others, so runs on its own.
-const tally = System.create({ kernel: true, components: { query: Query.create({ with: [score] }) } }, row => {
+const tally = System.create({ kernel: true, components: { with: [score] } }, row => {
     row[score] += 1;
 });
 
@@ -41,11 +41,11 @@ const spawn = System.create(({ commands }) => {
 });
 
 const rows: string[] = [];
-const read = System.create({ readonly: true, components: { query: Query.create({ with: [health] }), optional: [shown] } }, row => {
+const read = System.create({ readonly: true, components: { with: [health], optional: [shown] } }, row => {
     rows.push(`health ${row[health]}${row[shown] === undefined ? "" : `, shown ${row[shown]}`}`);
 });
 let total = 0;
-const tallied = System.create({ readonly: true, components: { query: Query.create({ with: [score] }) } }, row => {
+const tallied = System.create({ readonly: true, components: { with: [score] } }, row => {
     total += row[score];
 });
 

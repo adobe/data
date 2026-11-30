@@ -1,14 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AccessOf, Used } from './access.js';
-
-/*
- * A prototype: this reads the build's own inference from `@adobe/ecs`'s compiled internals by path, so the map shows
- * exactly what the build sees. It works only beside a workspace copy of `@adobe/ecs`; the map moves to a public
- * `Compiler.describe` before it's published.
- */
+import { ecsFolder, hasCompilerModule, isFunction, loadCompilerModule as load } from './build-internals.js';
 
 type Node = { readonly type: string };
 type Access = { readonly read: ReadonlySet<string>; readonly write: ReadonlySet<string>; readonly mutate?: ReadonlySet<string>; readonly reduce?: ReadonlySet<string> };
@@ -26,33 +18,13 @@ type Internals = {
     readonly functionOf: (binding: unknown) => Node | undefined;
 };
 
-/** The folder of the installed `@adobe/ecs`. */
-const ecsFolder = (): string | undefined => {
-    let resolved: string;
-    try {
-        resolved = fileURLToPath(import.meta.resolve('@adobe/ecs'));
-    } catch {
-        return undefined;
-    }
-    for (let dir = dirname(resolved); dirname(dir) !== dir; dir = dirname(dir)) {
-        const manifest = join(dir, 'package.json');
-        if (existsSync(manifest) && /"name":\s*"@adobe\/ecs"/.test(readFileSync(manifest, 'utf8'))) return dir;
-    }
-    return undefined;
-};
-
-const load = async (folder: string, name: string): Promise<Record<string, unknown>> =>
-    import(pathToFileURL(join(folder, 'dist', 'implementation', 'compiler', `${name}.js`)).href);
-
 /** The declaration of a system created from its body alone. */
 const empty = { type: 'ObjectExpression', properties: [] };
-
-const isFunction = <F>(value: unknown): value is F => typeof value === 'function';
 
 /** The build's inference of what systems use, or undefined where `@adobe/ecs`'s internals aren't there to read. */
 export const loadBuildAccess = async (): Promise<AccessOf | undefined> => {
     const folder = ecsFolder();
-    if (folder === undefined || !existsSync(join(folder, 'dist', 'implementation', 'compiler', 'body-access.js'))) return undefined;
+    if (folder === undefined || !hasCompilerModule(folder, 'body-access')) return undefined;
     const [access, scope, transform] = await Promise.all([load(folder, 'body-access'), load(folder, 'module-scope'), load(folder, 'transform')]);
     const { usedBy } = access;
     const { moduleScope } = scope;

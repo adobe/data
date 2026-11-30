@@ -54,9 +54,9 @@ const spawn = System.create({}, ({ commands }, input: { readonly x: number }) =>
 const spawnPlaced = System.create({}, ({ commands }, input: { readonly x: number }) => {
     commands.spawn([place, caption, widget, kept])({ [place]: input.x, [widget]: null, [kept]: `k${input.x}` });
 });
-const nullCaptions = System.create({ components: { query: Query.create({ with: [caption, place] }) } }, (row, { commands }) => { commands.add(row.entity, caption, null); });
-const restartCaptions = System.create({ components: { query: Query.create({ with: [caption, place] }) } }, (row, { commands }) => { commands.add(row.entity, caption, none); });
-const dropCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => { commands.remove(row.entity, caption); });
+const nullCaptions = System.create({ components: { with: [caption, place] } }, (row, { commands }) => { commands.add(row.entity, caption, null); });
+const restartCaptions = System.create({ components: { with: [caption, place] } }, (row, { commands }) => { commands.add(row.entity, caption, none); });
+const dropCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => { commands.remove(row.entity, caption); });
 
 /** A world shared with a thread joined through a channel claiming `threads`, and the joined world, once it joined. */
 const joined = async (threads: readonly "observeJoinedTest"[] = []): Promise<{ readonly world: CreatedWorld; readonly remote: World }> => {

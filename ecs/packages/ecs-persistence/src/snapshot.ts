@@ -15,8 +15,8 @@ export type Snapshot = { readonly failure?: undefined; readonly [contents]: Cont
  * A snapshot of some of `world`'s entities, read on its thread, by the trait `by`: a trait of the application's own,
  * whose value on a component's or resource's declaration is the name it's saved under. Of each entity it takes, it
  * takes the components the trait covers. By default it takes every entity holding one of them, and the resources the
- * trait covers; with `with` and `not`, those a query matches, and the resources unless `resources` is false; with
- * `where`, those of the archetypes holding its values of shared components, as a system's `where` of values keeps it to
+ * trait covers; with `entities`, those of the archetypes with its `with` and none of its `not`, and the resources unless
+ * `resources` is false; with its `where`, those of the archetypes holding its values of shared components, as a system's `where` of values keeps it to
  * them, read whole, so a snapshot of one value's entities costs what they hold, not the world; with `root`, it and every
  * entity it owns, through owner references the trait covers, without resources. Fails, as data, when `by` isn't a
  * symbol, what the trait covers can't be saved, `where` names what isn't a shared component or gives one a value not

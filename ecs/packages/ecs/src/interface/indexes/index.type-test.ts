@@ -42,33 +42,38 @@ declare module '@adobe/ecs' {
 }
 
 // An index is typed by its declaration, as written.
-const grid = Index.create({ key: [cell], query: Query.create({ with: [position] }) });
-check<Equal<typeof grid, Index<{ readonly key: readonly [typeof cell]; readonly query: Query<{ readonly with: readonly [typeof position] }> }>>>();
-const byServerId = Index.create({ key: [serverId], unique: true, query: Query.create({ with: [health] }) });
-const clips = Index.create({ key: [track, start], sorted: true, query: Query.create({ with: [clip] }) });
-const tasksOf = Index.create({ key: [owner], query: Query.create({ not: [archived] }) });
+const grid = Index.create({ key: [cell], with: [position] });
+check<Equal<typeof grid, Index<{ readonly key: readonly [typeof cell]; readonly with: readonly [typeof position] }>>>();
+// A query spread gives its with and not, and its empty where.
+const positioned = Query.create({ with: [position], not: [archived] });
+export const placed = Index.create({ key: [cell], ...positioned });
+// @ts-expect-error an index takes no where
+Index.create({ key: [cell], where: { [tier]: 1 } });
+const byServerId = Index.create({ key: [serverId], unique: true, with: [health] });
+const clips = Index.create({ key: [track, start], sorted: true, with: [clip] });
+const tasksOf = Index.create({ key: [owner], not: [archived] });
 const named = Index.create({ key: [label, serverId], sorted: true, unique: true });
 // With an empty key, an index holds the entities with every `with` component and no `not` one; with neither, every entity.
-const living = Index.create({ key: [], query: Query.create({ with: [health], not: [archived] }) });
-check<Equal<typeof living, Index<{ readonly key: readonly []; readonly query: Query<{ readonly with: readonly [typeof health]; readonly not: readonly [typeof archived] }> }>>>();
+const living = Index.create({ key: [], with: [health], not: [archived] });
+check<Equal<typeof living, Index<{ readonly key: readonly []; readonly with: readonly [typeof health]; readonly not: readonly [typeof archived] }>>>();
 const everything = Index.create({ key: [] });
-const inOrder = Index.create({ key: [], sorted: true, query: Query.create({ with: [start] }) });
+const inOrder = Index.create({ key: [], sorted: true, with: [start] });
 // @ts-expect-error a key is a list of components
 Index.create({ key: [health, 3] });
 // @ts-expect-error an index without a key holds no key once
 Index.create({ key: [], unique: true });
 // @ts-expect-error `not` excludes `has`
-Index.create({ key: [], query: Query.create({ with: [archived], not: [archived] }) });
+Index.create({ key: [], with: [archived], not: [archived] });
 // @ts-expect-error the query's `not` excludes no key part
-Index.create({ key: [owner], query: Query.create({ not: [owner] }) });
+Index.create({ key: [owner], not: [owner] });
 // @ts-expect-error an index's query takes no where
-Index.create({ key: [health], query: Query.create({ where: { [tier]: 1 } }) });
+Index.create({ key: [health], where: { [tier]: 1 } });
 // @ts-expect-error an index's query is an archetype query
-Index.create({ key: [health], query: Query.create({ where: { [tier]: { ">": 1 } } }) });
+Index.create({ key: [health], where: { [tier]: { ">": 1 } } });
 // @ts-expect-error a field an index doesn't declare
 Index.create({ key: [health], components: { with: [archived] } });
 // An index's rows hold what its query requires.
-const healthy = Index.create({ key: [serverId], query: Query.create({ with: [health], not: [archived] }) });
+const healthy = Index.create({ key: [serverId], with: [health], not: [archived] });
 export const readsHealth = System.create({ lookup: { byId: { index: healthy } } }, ({ lookup }) => {
     const found = lookup.byId(1);
     const row = found.at(0);
@@ -87,7 +92,7 @@ sortedOnly(anyIndex);
 
 // A hash lookup takes the whole key and gives the bucket's rows, with `length`, `changed` and `at`.
 export const separate = System.create({
-    components: { query: Query.create({ with: [position, cell, velocity] }) },
+    components: { with: [position, cell, velocity] },
     lookup: { near: { index: grid } },
 }, (row, { lookup }) => {
     const near = lookup.near(row[cell]);
@@ -121,7 +126,7 @@ export const applyDelta = System.create({
 
 // A sorted lookup takes a prefix of the key, whose last part may be a comparison.
 export const cue = System.create({
-    components: { query: Query.create({ with: [track, playhead] }) },
+    components: { with: [track, playhead] },
     lookup: { due: { index: clips, changed: [clip] } },
 }, (row, { lookup }) => {
     const t = row[playhead];
@@ -161,22 +166,22 @@ export const census = System.create({
 });
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
     lookup: { living: { index: living } },
 }, () => {});
-System.create({ components: { query: Query.create({ with: [start, playhead] }) }, order: inOrder }, row => {
+System.create({ components: { with: [start, playhead] }, order: inOrder }, row => {
     row[playhead] = row[start];
 });
 
 // Sync systems look up through indexes too.
-System.exited({ query: Query.create({ with: [owner] }), lookup: { tasks: { index: tasksOf } } }, (row, { lookup }) => {
+System.exited({ with: [owner], lookup: { tasks: { index: tasksOf } } }, (row, { lookup }) => {
     const tasks = lookup.tasks(row[owner]);
     void tasks.at(0).entity;
 });
 
 
 System.create({
-    components: { query: Query.create({ with: [cell] }) },
+    components: { with: [cell] },
     // @ts-expect-error an index lookup watches only what every entity the index holds has
     lookup: { near: { index: grid, changed: [velocity] } },
 }, () => {});
@@ -184,50 +189,50 @@ System.create({
 
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [cell, velocity] }) },
+    components: { with: [cell, velocity] },
     lookup: { near: { index: grid } },
 }, () => {});
 
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [cell, velocity] }) },
+    components: { with: [cell, velocity] },
     lookup: { near: { index: grid, changed: [position] } },
 }, () => {});
 
 
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
     // @ts-expect-error GPU kernels can't use lookups
     lookup: { near: { index: grid } },
 }, () => {});
 
 // `order` runs a system's rows in a sorted index's order.
-System.create({ components: { query: Query.create({ with: [start, playhead] }) }, order: clips }, row => {
+System.create({ components: { with: [start, playhead] }, order: clips }, row => {
     row[playhead] = row[start];
 });
-System.create({ kernel: true, components: { query: Query.create({ with: [start, playhead] }) }, order: clips }, row => {
+System.create({ kernel: true, components: { with: [start, playhead] }, order: clips }, row => {
     row[playhead] = row[start];
 });
 // A sorted index typed by its declaration is one of `Index<{ readonly sorted: true }>`.
 const ordering: Index<{ readonly sorted: true }> = clips;
 void ordering;
 // @ts-expect-error a hash index has no order
-System.create({ components: { query: Query.create({ with: [velocity] }) }, order: grid }, () => {});
+System.create({ components: { with: [velocity] }, order: grid }, () => {});
 // @ts-expect-error a hash index isn't one of `Index<{ readonly sorted: true }>`
 const unordered: Index<{ readonly sorted: true }> = grid;
 void unordered;
 // @ts-expect-error a system without components runs once, in no order
 System.create({ order: clips }, () => {});
 System.create({
-    components: { query: Query.create({ with: [clip, playhead] }) },
+    components: { with: [clip, playhead] },
     up: { through: owner },
     // @ts-expect-error `up` orders rows too
     order: clips,
 }, () => {});
 System.create({
     kernel: "gpu",
-    components: { query: Query.create({ with: [velocity] }) },
+    components: { with: [velocity] },
     // @ts-expect-error GPU kernels have no order yet
     order: clips,
 }, () => {});
@@ -239,21 +244,21 @@ System.create({ readonly: true, lookup: { living: { index: living, changed: true
     check<Equal<typeof rows.changed, boolean>>();
     check<Equal<typeof rows.length, number>>();
 });
-System.create({ components: { query: Query.create({ with: [cell] }) }, lookup: { near: { index: grid, changed: true } } }, (row, { lookup }) => {
+System.create({ components: { with: [cell] }, lookup: { near: { index: grid, changed: true } } }, (row, { lookup }) => {
     void lookup.near(row[cell]).at(0)[position];
 });
 System.create({
     kernel: true,
-    components: { query: Query.create({ with: [cell, velocity] }) },
+    components: { with: [cell, velocity] },
     lookup: { near: { index: grid, changed: true } },
 }, () => {});
 System.create({
     // @ts-expect-error only an index lookup's `changed` may be true
-    lookup: { player: { query: Query.create({ with: [health] }), changed: true } },
+    lookup: { player: { with: [health], changed: true } },
 }, () => {});
 System.create({
     // @ts-expect-error `changed` is true or a list of components
     lookup: { living: { index: living, changed: false } },
 }, () => {});
 // @ts-expect-error a sync system runs on each entity that stops matching, so its lookups' `changed` is never true
-System.exited({ query: Query.create({ with: [owner] }), lookup: { tasks: { index: tasksOf, changed: true } } }, () => {});
+System.exited({ with: [owner], lookup: { tasks: { index: tasksOf, changed: true } } }, () => {});

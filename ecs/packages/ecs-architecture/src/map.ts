@@ -51,8 +51,8 @@ export type DeclarationNode = Common & {
 };
 
 /**
- * An index a module declares by `Index.create`: the components it's keyed by, in order, and those its query matches
- * with and without: one its public files export, or one its internals or a plugin's parts declare, found by the
+ * An index a module declares by `Index.create`: the components it's keyed by, in order, and those of its `with` and
+ * `not`: one its public files export, or one its internals or a plugin's parts declare, found by the
  * systems looking it up.
  */
 export type IndexNode = Common & {
@@ -82,7 +82,7 @@ export type ArchetypeNode = Common & {
 export type SystemNode = Common & {
     readonly kind: 'system';
     readonly runs: SystemSummary['runs'];
-    /** What its query matches, each part as written. */
+    /** What it matches, each part as written, a query it spreads by its name. */
     readonly query?: SystemSummary['query'];
     /** The indexes its lookups look up, each with whether it runs only when the index's entries change. */
     readonly lookups?: readonly { readonly index: NodeId; readonly changed: boolean }[];
@@ -102,7 +102,33 @@ export type SystemNode = Common & {
     readonly adds?: readonly NodeId[];
     readonly removes?: readonly NodeId[];
     readonly deletes?: readonly NodeId[];
+    /** What the build compiles it to, where it compiles to anything. */
+    readonly compiled?: CompiledSystem;
 };
+
+/**
+ * A form the build compiles a system to: `compiled`, the code it compiles to; `eligible`, the code it would compile to
+ * if declared so, and how; `registration`, code the world generates when it registers the system, from what the build
+ * can't see in the system's module, and why.
+ */
+export type CompiledForm =
+    | { readonly state: 'compiled'; readonly code: string }
+    | { readonly state: 'eligible'; readonly code: string; readonly reason: string }
+    | { readonly state: 'registration'; readonly reason: string };
+
+/**
+ * What the build compiles a system to: what runs it by default, in the build's words, and each form it has: its JS
+ * kernel, its WASM kernel as WAT, and its WGSL compute shader.
+ */
+export type CompiledSystem = {
+    readonly runsOn: string;
+    readonly js?: CompiledForm;
+    readonly wasm?: CompiledForm;
+    readonly wgsl?: CompiledForm;
+};
+
+/** What the build compiles each system a file of the source folder declares to, by the name it's bound to. */
+export type CompiledOf = (file: string) => Promise<ReadonlyMap<string, CompiledSystem>>;
 
 /** A custom element a module exports. */
 export type ElementNode = Common & {
@@ -129,7 +155,7 @@ export type EventNode = Common & {
 /** A field of a system's input or an event's detail, by its type as written, without `readonly`, and its expansion where it names an object type of the app. */
 export type FieldNode = Common & { readonly kind: 'field'; readonly type: string; readonly expanded?: string };
 
-/** A plugin a module exports; its systems and `connect` name it as their parent. */
+/** A plugin a module exports, named `plugin` as each layer's one is, its file telling its feature and layer; its systems and `connect` name it as their parent. */
 export type PluginNode = Common & { readonly kind: 'plugin' };
 
 /** A plugin's `connect`: the elements constants it defines elements by, and the plugins it connects. */
@@ -173,13 +199,26 @@ export type ArchitectureDocument = {
 /**
  * The architecture of an application's source: `files` is every `.ts` and `.md` file of its source folder, by its path
  * in that folder, posix, to its text; `name` names the root. `accessOf` gives what each system uses, as the build
- * infers it.
+ * infers it, and `compiledOf` what each compiles to, as the build describes it.
  */
-export const architectureOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf): Promise<ArchitectureDocument> =>
-    documentOf(await foldersOf(files, name, config, accessOf), name);
+export const architectureOf = async (files: Readonly<Record<string, string>>, name: string, config?: Config, accessOf?: AccessOf, compiledOf?: CompiledOf): Promise<ArchitectureDocument> => {
+    const root = await foldersOf(files, name, config, accessOf);
+    const compiled = new Map<string, CompiledSystem>();
+    if (compiledOf !== undefined) {
+        const systemFiles = new Set<string>();
+        const visit = (folder: Folder): void => {
+            for (const system of [...folder.systems, ...folder.plugins.flatMap(plugin => plugin.systems)]) systemFiles.add(system.file);
+            folder.folders.forEach(visit);
+        };
+        visit(root);
+        // One file at a time, as the build's compiler keeps what it last compiled.
+        for (const file of systemFiles) for (const [binding, system] of await compiledOf(file)) compiled.set(`${file}#${binding}`, system);
+    }
+    return documentOf(root, name, compiled);
+};
 
-/** The flat document of an application's folders, from its root. */
-const documentOf = (root: Folder, name: string): ArchitectureDocument => {
+/** The flat document of an application's folders, from its root, with what each system compiles to by `file#name`. */
+const documentOf = (root: Folder, name: string, compiled: ReadonlyMap<string, CompiledSystem>): ArchitectureDocument => {
     const nodes: Record<NodeId, ArchitectureNode> = {};
     const folders: Folder[] = [];
     const visit = (folder: Folder): void => { folders.push(folder); folder.folders.forEach(visit); };
@@ -223,6 +262,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
         const input = system.fields === undefined ? undefined : fieldNodes(key, system.fields, id);
         if (system.fields !== undefined) inputs.set(id, new Map(system.fields.map(field => [field.name, `field:${key}.${field.name}`])));
         const access = system.access;
+        const compiledTo = compiled.get(key);
         nodes[id] = {
             kind: 'system', name: system.name, parent, runs: system.runs, doc: system.doc, source: system.source, file: system.file, line: system.line,
             ...(system.query === undefined ? {} : { query: system.query }),
@@ -235,6 +275,7 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
                 reads: access.read.flatMap(referenceOf), writes: access.write.flatMap(referenceOf), adds: access.add.flatMap(referenceOf), removes: access.remove.flatMap(referenceOf),
                 deletes: access.delete.flatMap(referenceOf),
             }),
+            ...(compiledTo === undefined ? {} : { compiled: compiledTo }),
         };
     };
     const addElement = (element: ElementSummary, parent: NodeId): void => {

@@ -5,18 +5,26 @@ import type { Contents } from "../program/contents.js";
 import type { Program } from "../program/program.js";
 
 /**
- * Which entities a snapshot takes: those `query` matches, an archetype query, every one holding a component its trait
- * covers by default; or `root` and every entity it owns, directly or through others, by owner references its trait
- * covers.
+ * The entities of the archetypes with every component in `with`, none in `not`, and each shared component's value
+ * `where` gives. A query spread into it gives its `with`, `not` and `where`.
+ */
+export type Entities = {
+    readonly with?: readonly Component.Key[];
+    readonly not?: readonly Component.Key[];
+    readonly where?: Query["where"];
+};
+
+/**
+ * Which entities a snapshot takes: those `entities` matches, every one holding a component its trait covers by
+ * default; or `root` and every entity it owns, directly or through others, by owner references its trait covers.
  */
 export type Selection =
-    | { readonly query?: Query; readonly resources?: boolean }
+    | { readonly entities?: Entities; readonly resources?: boolean }
     | { readonly root: Entity };
 
-/** Which tables a snapshot reads: those of the components its trait covers, of the archetypes `query` matches, and its resources. */
-type Reading = {
+/** Which tables a snapshot reads: those of the components its trait covers, of the archetypes it matches, and its resources. */
+type Reading = Entities & {
     readonly components: readonly Component.Key[];
-    readonly query?: Query;
     readonly resources?: readonly Resource.Key[];
 };
 
@@ -83,14 +91,14 @@ export const select = async (world: World, program: Program, selection: Selectio
     const resources = subtree || selection.resources === false ? [] : [...program.resources.values()];
     const declaration: Reading = subtree
         ? { components: keys }
-        : { components: keys, query: selection.query, resources: resources.map(persisted => persisted.key) };
+        : { ...selection.entities, components: keys, resources: resources.map(persisted => persisted.key) };
     const failed = (error: unknown): Failure => ({ failure: error instanceof Error ? error.message : String(error) });
     let system: ReturnType<typeof tablesSystemOf>;
     try {
         system = tablesSystemOf(declaration);
     }
     catch (error) {
-        // A query that isn't an archetype query.
+        // A where that isn't of shared components' values.
         return failed(error);
     }
     const read = await world.run(system).catch(failed);

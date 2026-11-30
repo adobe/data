@@ -151,7 +151,7 @@ export const exportsOf = (module: Module): string[] => {
 export type Import = { readonly spec: string; readonly typeOnly: boolean; readonly names: readonly string[]; readonly values: readonly string[] };
 
 /** The members a module reads of a namespace it binds: `systems` of `view.systems`. */
-const membersRead = (module: Module, namespace: string): string[] => {
+export const membersRead = (module: Module, namespace: string): string[] => {
     const names = new Set<string>();
     walk(module, node => {
         if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.object.name === namespace

@@ -2,8 +2,6 @@
 import { Resource } from '../resource/resource.js';
 import { Component } from '../component/component.js';
 import { System } from './system.js';
-import { Query } from '../query/query-type.js';
-
 type Equal<X, Y> = (<T>() => T extends X ? 1 : 2) extends (<T>() => T extends Y ? 1 : 2) ? true : false;
 const check = <_T extends true>() => { };
 
@@ -39,7 +37,7 @@ System.create({ resources: { is: [paused] } }, ({ resources }) => {
 });
 
 // `not`: runs while each is null or false.
-System.create({ components: { query: Query.create({ with: [position] }) }, resources: { not: [paused] } }, row => {
+System.create({ components: { with: [position] }, resources: { not: [paused] } }, row => {
     row[position] += 1;
 });
 
@@ -54,5 +52,5 @@ System.create({ resources: { not: [handle] } }, () => {});
 System.create({ resources: { is: [paused], not: [paused] } }, () => {});
 
 // Kernels and render systems take conditions too.
-System.create({ kernel: true, components: { query: Query.create({ with: [position] }) }, resources: { not: [paused] } }, row => { row[position] += 1; });
+System.create({ kernel: true, components: { with: [position] }, resources: { not: [paused] } }, row => { row[position] += 1; });
 System.render({ resources: { is: [level] }, shader: { accessors: { place: position } } }, () => {});

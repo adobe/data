@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { identify } from "../../interface/registry/ids.test-helper.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import { runReported } from "./outcomes.test-helper.js";
 import { ownId } from "./package-id.test-helper.js";
@@ -18,11 +17,10 @@ declare module "@adobe/ecs" {
     }
 }
 
-
 // Two libraries, written apart, each declare a sync system and a system labeled "linked".
 const library = (syncSystem: (row: { readonly [value]: number }) => void) => {
     // Its body is written in place, so the build reads it, and calls what it's given with the row.
-    return System.exited({ query: Query.create({ with: [value] }) }, row => syncSystem(row));
+    return System.exited({ with: [value] }, row => syncSystem(row));
 };
 const released: string[] = [];
 let failing = false;
@@ -33,12 +31,12 @@ const libraries = [
 
 const ran: string[] = [];
 const spawn = System.create({}, ({ commands }) => { commands.spawn([value])({ [value]: 1 }); });
-const despawn = System.create({ components: { query: Query.create({ with: [value] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
+const despawn = System.create({ components: { with: [value] } }, (row, { commands }) => { commands.despawn(row.entity); });
 const failOnce = System.create(() => { throw new Error("unnamed"); });
 
 describe("systems and sync systems of one label", () => {
     it("are distinct in schedules, both run, and are told apart in reports by their ids", async () => {
-        const linked = (after: readonly System[], body: (row: { [value]: number }) => void): System => System.create({ components: { query: Query.create({ with: [value] }), whole: true }, after }, row => body(row));
+        const linked = (after: readonly System[], body: (row: { [value]: number }) => void): System => System.create({ components: { with: [value], whole: true }, after }, row => body(row));
         const a = linked([], row => { ran.push("a"); row[value] += 1; });
         const b = linked([a], row => { ran.push("b"); row[value] += 1; throw new Error("b failed"); });
         const c = linked([b], row => { ran.push(`c${row[value]}`); });
@@ -61,7 +59,7 @@ describe("systems and sync systems of one label", () => {
         expect(report.failures.map(({ kind, name }) => ({ kind, name }))).toEqual([{ kind: "sync system", name: "library" }]);
     });
     it("are labeled by the bindings of their ids, which reports give beside them", async () => {
-        const [one, two] = ["one.ts#library", "two.ts#library"].map(id => System.create(identify({ components: { query: Query.create({ with: [other] }) } }, id), row => { row[other] = 1; throw new Error(id); }));
+        const [one, two] = ["one.ts#library", "two.ts#library"].map(id => System.create(identify({ components: { with: [other] } }, id), row => { row[other] = 1; throw new Error(id); }));
         await using world = createWorld({ [workers]: 0 });
         await world.run(System.create({}, ({ commands }) => { commands.spawn([other])({ [other]: 0 }); }));
         const labels = async (system: System | undefined) => system === undefined ? [] : (await runReported(world, system)).failures.map(failure => [failure.name, failure.id]);

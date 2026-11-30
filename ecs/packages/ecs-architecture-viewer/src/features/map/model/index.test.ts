@@ -31,10 +31,10 @@ describe("subtreeOf and outsideOf", () => {
         // them and look up byDone.
         expect(outsideOf(nodes, model)).toEqual({
             before: [
-                `listener:${app}/view/plugin.todos-view.ts#todosView.todo-add`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
+                `listener:${app}/view/plugin.ts#plugin.todo-add`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
                 `system:${app}/features/generate/ports/system.fetch-todos.ts#fetchTodos`,
             ],
-            after: [`system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`, `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`],
+            after: [`system:${app}/view/plugin/system.render-rows.ts#renderRows`, `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`],
         });
         // The view reads the model's data, looks up its index, writes a row's label, and hears an entry's and a row's events.
         expect(outsideOf(nodes, subtreeOf(nodes, `folder:${app}/view`))).toEqual({
@@ -75,13 +75,13 @@ describe("shownPlacesOf", () => {
     const todos = `folder:${app}`, sub = `folder:${app}/features`;
     const ids = {
         toggleAll: `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
-        bindCompletion: `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`,
+        bindCompletion: `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`,
         checked: `property:${app}/features/completion/elements/element.todo-toggle-all.ts#TodoToggleAll.checked`,
-        listener: `listener:${app}/features/completion/view/plugin.completion-view.ts#completionView.todo-toggle-all`,
+        listener: `listener:${app}/features/completion/view/plugin.ts#plugin.todo-toggle-all`,
         filter: `resource:${app}/features/filter/model/resource.filter.ts#filter`,
         fetchTodos: `system:${app}/features/generate/ports/system.fetch-todos.ts#fetchTodos`,
         done: `component:${app}/model/component.done.ts#done`,
-        renderRows: `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
+        renderRows: `system:${app}/view/plugin/system.render-rows.ts#renderRows`,
     };
     const placeOf = (places: ReturnType<typeof shownPlacesOf>, id: string) => places.get(id);
 

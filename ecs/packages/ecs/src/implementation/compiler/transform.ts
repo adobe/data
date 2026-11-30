@@ -9,7 +9,7 @@ import { isPending, type Link, type Linker } from './link.js';
 import { createModule, locateIn, type Module, type ModuleBinding } from './module-scope.js';
 import type { PackageCopies, PackageCopy } from './package-copies.js';
 import { archetypeFunction } from './archetypes.js';
-import { listSites, spawnSites } from './spawns.js';
+import { despawnSites, listSites, spawnSites } from './spawns.js';
 import { kernelOf, type KernelRequest } from './signature.js';
 import { usedBy, type Used } from './body-access.js';
 import { checkPredicate, predicatesOf } from './predicates.js';
@@ -373,6 +373,12 @@ export const transformKernels = async (
                 indexing = true;
                 made.set(site.start, { end: site.end, text: `(${name} ??= ${archetypeName}([${site.names.join(", ")}]))` });
             }
+            // Literal declarations its commands despawn by are made once too, so each is read once.
+            for (const site of despawnSites(body, module.bindings, positions.context, shadowed)) {
+                const name = `${listName}${prepared.length}`;
+                prepared.push(`var ${name};`);
+                made.set(site.start, { end: site.end, text: `(${name} ??= ${code.slice(site.start, site.end)})` });
+            }
             for (const site of lookups) {
                 if (spawned.some(other => other.start < site.end && site.start < other.end)) continue;
                 const name = `${lookupName}${prepared.length}`;
@@ -473,8 +479,12 @@ export const transformKernels = async (
 const packageSpecifiersOf = (program: Program, locals: ReadonlyMap<string, "System">): ReadonlySet<string> => new Set(program.body.flatMap(statement =>
     statement.type === "ImportDeclaration" && typeof statement.source.value === "string" && statement.specifiers.some(specifier => locals.has(specifier.local.name)) ? [statement.source.value] : []));
 
-/** A declaration's query nodes, each with what it's named in failures: its row's, each lookup's, and a render system's. */
-const queryNodesOf = (declaration: ObjectExpression): readonly { readonly node: Expression; readonly what: string }[] => {
+/**
+ * The declarations in a constructor's declaration that say which entities something matches, by `with`, `not` and
+ * `where` and the queries they spread: an exited, entered or render system's own, its row's `components`, and each
+ * lookup by entity's.
+ */
+const querySitesOf = (created: Created, declaration: ObjectExpression): readonly Expression[] => {
     const named = (node: ObjectExpression | Expression | undefined, name: string): Expression | undefined => {
         if (node?.type !== "ObjectExpression") return undefined;
         for (const property of node.properties) {
@@ -482,17 +492,15 @@ const queryNodesOf = (declaration: ObjectExpression): readonly { readonly node: 
         }
         return undefined;
     };
-    const found: { readonly node: Expression; readonly what: string }[] = [];
-    const own = named(declaration, "query");
-    if (own !== undefined) found.push({ node: own, what: "query" });
-    const row = named(named(declaration, "components"), "query");
-    if (row !== undefined) found.push({ node: row, what: "components.query" });
+    const found: Expression[] = [];
+    if (created === "exited" || created === "entered" || created === "render") found.push(declaration);
+    const row = named(declaration, "components");
+    if (row !== undefined) found.push(row);
     const lookups = named(declaration, "lookup");
     if (lookups?.type === "ObjectExpression") {
         for (const property of lookups.properties) {
             if (property.type !== "Property" || property.computed || property.key.type !== "Identifier" || !isExpression(property.value)) continue;
-            const query = named(property.value, "query");
-            if (query !== undefined) found.push({ node: query, what: `lookup.${property.key.name}.query` });
+            if (named(property.value, "index") === undefined) found.push(property.value);
         }
     }
     return found;
@@ -516,25 +524,27 @@ const writtenName = (node: Node): string | null => node.type === "Identifier" ? 
     : node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && node.property.type === "Identifier" ? `${node.object.name}.${node.property.name}` : null;
 
 /**
- * Reads the query of each declaration a constructor is called with in place, its row's, its lookups' and a render
- * system's, through the constants and imports holding it (`queries.ts`), failing the build for one it can't read.
- * Records what each requires as the body names those keys, or null where it can't name them, by the query's node.
+ * Reads what each declaration a constructor is called with in place matches, its row's, its lookups' and an exited,
+ * entered or render system's own, through the queries it spreads and the constants and imports holding them
+ * (`queries.ts`). Records what each requires as the body names those keys, or null where it can't name them, by the
+ * declaration's node.
  * Loads what they import as reading reaches it.
  */
 const readQueries = async (program: Program, module: Module, locals: ReadonlyMap<string, "System">, link: Link | null): Promise<ReadonlyMap<Node, readonly string[] | null>> => {
     const required = new Map<Node, readonly string[] | null>();
-    const sites: { readonly declaration: ObjectExpression; readonly body: Node | undefined }[] = [];
+    const sites: { readonly created: Created; readonly declaration: ObjectExpression; readonly body: Node | undefined }[] = [];
     const collect = (node: Node): void => {
-        if (node.type === "CallExpression" && createdBy(node, locals) !== null) {
+        const created = node.type === "CallExpression" ? createdBy(node, locals) : null;
+        if (node.type === "CallExpression" && created !== null) {
             const declaration = literalOf(node.arguments[0]);
             const body = node.arguments[1];
-            if (declaration !== undefined) sites.push({ declaration, body: body?.type === "SpreadElement" ? undefined : body });
+            if (declaration !== undefined) sites.push({ created, declaration, body: body?.type === "SpreadElement" ? undefined : body });
         }
         for (const child of children(node)) collect(child);
     };
     collect(program);
-    for (const { declaration, body } of sites) {
-        for (const { node, what } of queryNodesOf(declaration)) {
+    for (const { created, declaration, body } of sites) {
+        for (const node of querySitesOf(created, declaration)) {
             for (;;) {
                 try {
                     const followed = followQuery(node, module, link);

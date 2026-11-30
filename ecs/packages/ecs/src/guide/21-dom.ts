@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { always, cadence, clock, Query, System, Vec2, World } from "../index.js";
+import { always, cadence, clock, System, Vec2, World } from "../index.js";
 
 const position = Symbol();
 const velocity = Symbol();
@@ -36,7 +36,7 @@ const spawn = System.create(({ commands }) => {
 });
 
 // Each tick moves every particle by its velocity, turning it back from the walls.
-const move = System.create({ components: { query: Query.create({ with: [position, velocity] }) } }, row => {
+const move = System.create({ components: { with: [position, velocity] } }, row => {
     const [x, y] = Vec2.add(row[position], row[velocity]);
     const [vx, vy] = row[velocity];
     row[velocity] = [x < 0 || x > 100 ? -vx : vx, y < 0 || y > 100 ? -vy : vy];
@@ -44,7 +44,7 @@ const move = System.create({ components: { query: Query.create({ with: [position
 });
 
 // Gives each particle a dot: not an observer, since it issues commands.
-const create = System.create({ components: { query: Query.create({ with: [position], not: [dot] }) }, resources: { is: [stage] } }, (row, { resources, commands }) => {
+const create = System.create({ components: { with: [position], not: [dot] }, resources: { is: [stage] } }, (row, { resources, commands }) => {
     const element = resources[stage].add();
     element.style.background = `hsl(${row.entity * 47 % 360} 80% 60%)`;
     commands.add(row.entity, dot, element);
@@ -52,17 +52,17 @@ const create = System.create({ components: { query: Query.create({ with: [positi
 // Moves each dot whose particle moved, by a transform, which the page doesn't lay out again.
 const draw = System.create({
     readonly: true,
-    components: { query: Query.create({ with: [position, dot] }), optional: [traced], changed: [position] },
+    components: { with: [position, dot], optional: [traced], changed: [position] },
 }, (row, { resources }) => {
     const [x, y] = row[position];
     row[dot].style.translate = `${x}cqw ${y}cqh`;
     if (row[traced] !== undefined) resources[tracing]?.(resources[clock].tick + 1, row[dot]);
 });
-const remove = System.exited({ query: Query.create({ with: [dot] }) }, row => {
+const remove = System.exited({ with: [dot] }, row => {
     row[dot].remove();
 });
 
-const despawnTraced = System.create({ components: { query: Query.create({ with: [traced] }) } }, (row, { commands }) => {
+const despawnTraced = System.create({ components: { with: [traced] } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 

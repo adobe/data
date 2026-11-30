@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Index } from "../../interface/indexes/index-type.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import type { Entity } from "../../interface/entity/entity.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import type { F32, Vec3 } from "../../interface/math/index.js";
@@ -85,7 +84,7 @@ export const wordOf = (value: number): string => `${"·".repeat(value % 37)}${va
 export const count = System.create({}, ({ resources }) => {
     resources[counter] += 1;
 });
-export const advance = System.create({ components: { query: Query.create({ with: [stamp, spot, word] }) }, after: [count] }, (row, { resources }) => {
+export const advance = System.create({ components: { with: [stamp, spot, word] }, after: [count] }, (row, { resources }) => {
     const value = resources[counter];
     row[stamp] = value;
     row[spot] = [value, -value, value];
@@ -104,7 +103,7 @@ export type Seen = { counter: number; rows: number; wrong: number };
 export const seen: Seen[] = [];
 
 /** Reads every row, which must all be of one tick, pausing at the end of its first chunk while `stall` says so. */
-export const watchRows = System.create({ readonly: true, components: { query: Query.create({ with: [stamp, spot, word] }) } }, (row, { resources }) => {
+export const watchRows = System.create({ readonly: true, components: { with: [stamp, spot, word] } }, (row, { resources }) => {
     const value = resources[counter];
     let last = seen.at(-1);
     if (last === undefined || last.counter !== value || last.rows === 1000) seen.push(last = { counter: value, rows: 0, wrong: 0 });
@@ -118,7 +117,7 @@ export const watchRows = System.create({ readonly: true, components: { query: Qu
 export const looked: Entity[] = [];
 
 /** Looks up every row by entity, which must all be of one tick, spinning halfway while `stall` says so. */
-export const lookRows = System.create({ readonly: true, lookup: { found: { query: Query.create({ with: [stamp, spot] }) } } }, ({ resources, lookup }) => {
+export const lookRows = System.create({ readonly: true, lookup: { found: { with: [stamp, spot] } } }, ({ resources, lookup }) => {
     const value = resources[counter];
     const run: Seen = { counter: value, rows: 0, wrong: 0 };
     seen.push(run);
@@ -136,7 +135,7 @@ export const lookRows = System.create({ readonly: true, lookup: { found: { query
 export const spawnHeated = System.create({}, ({ commands }) => {
     for (let i = 0; i < 100; i++) commands.spawn([heat, rate])({ [heat]: i, [rate]: 1 });
 });
-export const warm = System.create({ kernel: "gpu", components: { query: Query.create({ with: [rate, heat] }) } }, row => {
+export const warm = System.create({ kernel: "gpu", components: { with: [rate, heat] } }, row => {
     row[heat] = row[heat] + row[rate] * 100;
 });
 export const nextPhase = System.create({}, ({ resources }) => {

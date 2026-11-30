@@ -13,13 +13,13 @@ describe('loadBuildAccess', () => {
     it('says which systems despawn, as the build infers it, so the document lists what they delete', async () => {
         const accessOf = await loadBuildAccess();
         expect(accessOf).toBeDefined();
-        const matching = '{ components: { query: Query.create({ with: [todo] }) } }';
+        const matching = '{ components: { with: [todo] } }';
         const document = await architectureOf({
             'model/index.ts': "export * from './component.todo.js';\nexport * from './system.remove-todo.js';\nexport * from './system.keep-todo.js';\nexport * from './system.clear.js';\n",
             'model/component.todo.ts': component('todo'),
             'model/system.remove-todo.ts': system('removeTodo', matching, '(row, { commands }) => { commands.despawn(row.entity); }'),
             'model/system.keep-todo.ts': system('keepTodo', matching, 'row => { void row[todo]; }'),
-            'model/system.clear.ts': system('clear', '{}', '({ commands }) => { commands.despawnWhere(Query.create({ with: [todo] })); }'),
+            'model/system.clear.ts': system('clear', '{}', '({ commands }) => { commands.despawnWhere({ with: [todo] }); }'),
         }, 'app', undefined, accessOf);
         const todo = 'component:model/component.todo.ts#todo';
         expect(document.nodes['system:model/system.remove-todo.ts#removeTodo']).toMatchObject({ deletes: [todo] });

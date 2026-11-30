@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { type Entity, Quat, Query, System, workers, World } from "@adobe/ecs";
+import { type Entity, Quat, System, workers, World } from "@adobe/ecs";
 import { frameWorld, viewCamera } from "../../camera/model/index.js";
 import { extrudeSelection } from "../../edit/model/index.js";
-import { recordHistory } from "../../history/model/plugin.history-model/system.record-history.js";
+import { recordHistory } from "../../history/model/plugin/system.record-history.js";
 import { undo } from "../../history/model/index.js";
 import { seedMaterials, selectedMaterial } from "../../materials/model/index.js";
 import { clearSelection, faceCell, faces, faceSide, SelectedFace } from "../../selection/model/index.js";
@@ -29,7 +29,7 @@ const selectFace = System.create({}, ({ commands, resources }, input: { readonly
 });
 
 const read = System.create({
-    lookup: { voxels: { index: voxels }, models: { query: Query.create({ with: [model, size] }) }, placed: { query: Query.create({ with: [...Instance] }) }, faces: { index: faces } },
+    lookup: { voxels: { index: voxels }, models: { with: [model, size] }, placed: { with: [...Instance] }, faces: { index: faces } },
 }, ({ lookup, resources }, input: { readonly model: Entity; readonly instance: Entity | null }) => {
     const cells = (held: Entity): string[] => {
         const list = lookup.voxels(held);

@@ -7,7 +7,8 @@ import { readCell } from './cells.js';
 import { resourceCell } from './resources.js';
 import { idOf, type Key, type State } from './state.js';
 import { holdsValuesOf } from './where.js';
-import { requireArchetypeQuery, requiredBy } from '../../interface/query/declaration.js';
+import { requiredBy } from '../../interface/query/declaration.js';
+import { archetypeQueryIn } from '../../interface/query/create.js';
 
 // Reading tables, apart from spawning them: rows' contexts import it, and what spawning imports would make a cycle.
 
@@ -43,12 +44,12 @@ const gatheredColumn = (state: State, key: Key, id: number, entities: Float64Arr
 };
 
 /**
- * A readonly system's `tables`, read by the function this returns, once per read: of each archetype its query matches
+ * A readonly system's `tables`, read by the function this returns, once per read: of each archetype it matches
  * holding any of `components`, its entities and a copy of the column of each of them it holds; and the value of each
- * resource of `resources`. Its query's `where` holds its values as a system's does.
+ * resource of `resources`. Its `where` holds its values as a system's does.
  */
 export const tablesReader = (state: State, declaration: TablesDeclaration): (() => Tables) => {
-    const query = declaration.query === undefined ? undefined : requireArchetypeQuery("Tables", declaration.query);
+    const query = archetypeQueryIn("Tables", declaration);
     const where = query === undefined || Object.getOwnPropertySymbols(query.where).length === 0 ? undefined : query.where;
     const holds = where === undefined ? null : holdsValuesOf(state, where, true);
     if (typeof holds === "symbol") throw new Error(`Tables' where names "${labelOf(holds)}", which isn't a shared component.`);

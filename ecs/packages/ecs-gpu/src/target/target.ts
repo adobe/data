@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, Query, System, type Vec2, type Vec4 } from "@adobe/ecs";
+import { type Entity, System, type Vec2, type Vec4 } from "@adobe/ecs";
 
 /**
  * What a render target draws into: its color format, null for the platform's preferred canvas format; its samples per
@@ -117,7 +117,7 @@ export const recordClears = (encoder: GPUCommandEncoder, targets: ReadonlyMap<En
 };
 
 /** Destroys a render target's textures when it stops being one. */
-export const release = System.exited({ query: Query.create({ with: [options, size] }) }, (target, { resources }) => {
+export const release = System.exited({ with: [options, size] }, (target, { resources }) => {
     const current = resources[states];
     const state = current?.get(target.entity);
     if (current === null || state === undefined) return;
@@ -128,6 +128,6 @@ export const release = System.exited({ query: Query.create({ with: [options, siz
 });
 
 /** Sets a render target's size in pixels, at least one by one. */
-export const resize = System.create({ components: { query: Query.create({ with: [size] }) }, target: "target" }, (row, _context, input: { readonly target: Entity; readonly width: number; readonly height: number }) => {
+export const resize = System.create({ components: { with: [size] }, target: "target" }, (row, _context, input: { readonly target: Entity; readonly width: number; readonly height: number }) => {
     row[size] = [Math.max(1, Math.floor(input.width)), Math.max(1, Math.floor(input.height))];
 });

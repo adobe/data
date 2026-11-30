@@ -1,6 +1,6 @@
 # view
 
-The map on the page: `mapView` finds the page's `<architecture-map>`, its `surface`, and draws the document held on it
+The map on the page: its `plugin` finds the page's `<architecture-map>`, its `surface`, and draws the document held on it
 as it's loaded and as `focus` or `shownPlaces` changes, leaving out what's hidden in collapsed sub-features, a
 feature's button expanding them. Each folder opens or folds as `folds` shows, a heading with nothing inside having no
 caret; the map's layer toggles fold every folder of a layer. Folders flow left to right in their order, a feature's layers stacked top to

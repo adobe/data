@@ -3,7 +3,6 @@ import { Resource } from '../resource/resource.js';
 import { Component } from '../component/component.js';
 import { Entity } from '../entity/entity.js';
 import { System } from './system.js';
-import { Query } from '../query/query-type.js';
 import type { Create } from '../world/create.js';
 import type { World } from '../world/world.js';
 import type { Plugin } from '../plugin/plugin.js';
@@ -41,7 +40,7 @@ declare module '@adobe/ecs' {
 }
 
 // An exited system's context holds every resource, the lookups it declares, and its commands.
-const other = System.exited({ query: Query.create({ with: [source] }) }, (_, context) => {
+const other = System.exited({ with: [source] }, (_, context) => {
     void context.resources;
     // @ts-expect-error no lookups declared
     void context.lookup;
@@ -49,21 +48,21 @@ const other = System.exited({ query: Query.create({ with: [source] }) }, (_, con
 });
 
 // An exited system's query may have a where of shared components' whole values, which its row reads.
-System.exited({ query: Query.create({ where: { [region]: 1 } }) }, row => {
+System.exited({ where: { [region]: 1 } }, row => {
     const read: number = row[region];
     void read;
 });
 // @ts-expect-error not a row query
-System.exited({ query: Query.create({ where: { [source]: { ">": 1 } } }) }, () => {});
+System.exited({ where: { [source]: { ">": 1 } } }, () => {});
 // @ts-expect-error a field an exited system doesn't declare
 System.exited({ components: { with: [source] } }, () => {});
 
 // An entered system is declared as an exited one: its row, read-only, as it is after the sync point, and a context
 // with every resource, the lookups it declares, and its commands.
 const arrived = System.entered({
-    query: Query.create({ with: [source], not: [hidden], where: { [region]: 2 } }),
+    with: [source], not: [hidden], where: { [region]: 2 },
     optional: [kept],
-    lookup: { parents: { query: Query.create({ with: [parent] }) } },
+    lookup: { parents: { with: [parent] } },
     after: [other],
 }, (row, { resources, commands, lookup }) => {
     check<Equal<typeof row.entity, Entity>>();
@@ -81,33 +80,31 @@ const arrived = System.entered({
 });
 check<Equal<typeof arrived, System<never>>>();
 // @ts-expect-error no lookups declared
-System.entered({ query: Query.create({ with: [source] }) }, (_, context) => { void context.lookup; });
+System.entered({ with: [source] }, (_, context) => { void context.lookup; });
 // @ts-expect-error not a row query
-System.entered({ query: Query.create({ where: { [source]: { ">": 1 } } }) }, () => {});
+System.entered({ where: { [source]: { ">": 1 } } }, () => {});
 // @ts-expect-error a field an entered system doesn't declare
 System.entered({ components: { with: [source] } }, () => {});
-// @ts-expect-error a query is required
-System.entered({}, () => {});
 // @ts-expect-error what the body reads is inferred, never declared
-System.entered({ query: Query.create({ with: [source] }), read: [source] }, () => {});
+System.entered({ with: [source], read: [source] }, () => {});
 // @ts-expect-error nor for an exited system
-System.exited({ query: Query.create({ with: [source] }), read: [source] }, () => {});
+System.exited({ with: [source], read: [source] }, () => {});
 // Ordered with other sync systems, and they with it.
-System.exited({ query: Query.create({ with: [source] }), before: [arrived] }, () => {});
+System.exited({ with: [source], before: [arrived] }, () => {});
 // @ts-expect-error not with a tick system
-System.entered({ query: Query.create({ with: [source] }), after: [System.create({}, () => {})] }, () => {});
+System.entered({ with: [source], after: [System.create({}, () => {})] }, () => {});
 declare const arrivedWorld: World;
 // @ts-expect-error run doesn't take an entered system
 void arrivedWorld.run(arrived);
 // Optional components beside the query, read where the entity had them.
-System.exited({ query: Query.create({ with: [source] }), optional: [slot] }, row => {
+System.exited({ with: [source], optional: [slot] }, row => {
     const read: number | undefined = row[slot];
     void read;
 });
 
 // Exited systems read the stopping row; it's read-only.
 System.exited({
-    query: Query.create({ with: [slot, parent], not: [hidden] }),
+    with: [slot, parent], not: [hidden],
     after: [other],
 }, (row, { resources, commands }) => {
     const value: number = row[slot];
@@ -120,7 +117,7 @@ System.exited({
     void row[source];
     void value; void now;
 });
-System.exited({ query: Query.create({}) }, () => {});
+System.exited({  }, () => {});
 
 // Changes systems see only the components they watch.
 System.changes({ watch: [source, parent] }, (changes, { commands }) => {
@@ -190,9 +187,9 @@ const plugin: Plugin = { systems: [tick, other, paired] };
 void plugin;
 
 // Changes and exited systems are ordered only with each other.
-System.exited({ query: Query.create({ with: [source] }), before: [other], after: [unnamedChanges] }, () => {});
+System.exited({ with: [source], before: [other], after: [unnamedChanges] }, () => {});
 // @ts-expect-error an exited system isn't ordered with a tick system
-System.exited({ query: Query.create({ with: [source] }), after: [tick] }, () => {});
+System.exited({ with: [source], after: [tick] }, () => {});
 // @ts-expect-error nor a changes system
 System.changes({ watch: [source], before: [tick] }, () => {});
 // @ts-expect-error nor a tick system with an exited system
@@ -207,4 +204,4 @@ System.create({ readonly: true, changed: [kept] }, () => {});
 // @ts-expect-error a trait filter is a readonly system's
 System.create({ changed: [inDocument] }, () => {});
 // @ts-expect-error a trait filter runs a system without components once
-System.create({ readonly: true, changed: [inDocument], components: { query: Query.create({ with: [kept] }) } }, () => {});
+System.create({ readonly: true, changed: [inDocument], components: { with: [kept] } }, () => {});

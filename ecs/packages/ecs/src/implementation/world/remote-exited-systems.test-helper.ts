@@ -1,7 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
-import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import type { Vec3 } from "../../interface/math/index.js";
@@ -77,7 +76,7 @@ export const ranStops: Entity[] = [];
 export const throwing = new Set<number>();
 
 /** On the exited systems' thread: what each stop held there, its structs before the sync point applied. */
-export const release = System.exited({ query: Query.create({ with: [serial, place, marked, widget, label] }) }, (row, { resources }) => {
+export const release = System.exited({ with: [serial, place, marked, widget, label] }, (row, { resources }) => {
     ranStops.push(row.entity);
     released.push({ serial: row[serial], place: [...row[place]], marked: row[marked], widget: row[widget]?.tag ?? null, label: row[label]?.text ?? null, tone: resources[tone].text });
     if (throwing.has(row[serial])) throw new Error(`remoteExitedSystemsTest: ${row[serial]} throws`);
@@ -87,7 +86,7 @@ export const release = System.exited({ query: Query.create({ with: [serial, plac
 export const entitled: { readonly serial: number; readonly title: string }[] = [];
 
 /** On the exited systems' thread: what each titled stop's title was before its sync point applied. */
-export const entitle = System.exited({ query: Query.create({ with: [serial, title, widget] }) }, row => {
+export const entitle = System.exited({ with: [serial, title, widget] }, row => {
     // Reading its widget places it on the widget's thread.
     void row[widget];
     entitled.push({ serial: row[serial], title: row[title] });
@@ -97,7 +96,7 @@ export const entitle = System.exited({ query: Query.create({ with: [serial, titl
 export const headlined: { readonly serial: number; readonly heading: string }[] = [];
 
 /** On the exited systems' thread: the heading as it was before each headed stop's sync point applied. */
-export const headline = System.exited({ query: Query.create({ with: [serial, widget, headed] }) }, (row, { resources }) => {
+export const headline = System.exited({ with: [serial, widget, headed] }, (row, { resources }) => {
     void row[widget];
     headlined.push({ serial: row[serial], heading: resources[heading] });
 });
@@ -106,7 +105,7 @@ export const headline = System.exited({ query: Query.create({ with: [serial, wid
 export const headlinedBoth: { readonly serial: number; readonly heading: string; readonly subheading: string }[] = [];
 
 /** On the exited systems' thread: two string resources as they were before each headed stop's sync point applied. */
-export const headlines = System.exited({ query: Query.create({ with: [serial, widget, headed] }) }, (row, { resources }) => {
+export const headlines = System.exited({ with: [serial, widget, headed] }, (row, { resources }) => {
     void row[widget];
     headlinedBoth.push({ serial: row[serial], heading: resources[heading], subheading: resources[subheading] });
 });
@@ -115,7 +114,7 @@ export const headlines = System.exited({ query: Query.create({ with: [serial, wi
 export const gauged: { readonly serial: number; readonly level: number; readonly origin: readonly number[] }[] = [];
 
 /** On the exited systems' thread: a number and a struct resource as they were before each headed stop's sync point applied. */
-export const gauge = System.exited({ query: Query.create({ with: [serial, widget, headed] }) }, (row, { resources }) => {
+export const gauge = System.exited({ with: [serial, widget, headed] }, (row, { resources }) => {
     void row[widget];
     gauged.push({ serial: row[serial], level: resources[level], origin: [...resources[origin]] });
 });
@@ -125,7 +124,7 @@ export type Surveyed = { readonly serial: number; readonly caption: string; read
 export const surveyed: Surveyed[] = [];
 
 /** On the exited systems' thread: resources of mixed widths as they were before each headed stop's sync point applied. */
-export const survey = System.exited({ query: Query.create({ with: [serial, widget, headed] }) }, (row, { resources }) => {
+export const survey = System.exited({ with: [serial, widget, headed] }, (row, { resources }) => {
     void row[widget];
     const { alpha, color, glossy } = resources[material];
     surveyed.push({
@@ -171,7 +170,7 @@ export const spawnTitled = System.create({}, ({ commands }, input: { readonly fr
     for (let k = input.from; k < input.from + input.count; k++) commands.spawn([serial, title, widget])({ [serial]: k, [title]: `t${k}`, [widget]: null });
 });
 /** From the world's thread: every title as another of the same size, so the records of titles let go are reused. */
-export const retitle = System.create({ components: { query: Query.create({ with: [title] }) } }, (row, _context, input: { readonly round: number }) => {
+export const retitle = System.create({ components: { with: [title] } }, (row, _context, input: { readonly round: number }) => {
     row[title] = `r${input.round}`;
 });
 
@@ -180,12 +179,12 @@ export const spawn = System.create({}, ({ commands }, input: { readonly from: nu
     for (let k = input.from; k < input.from + input.count; k++) commands.spawn([serial, place, marked, widget, label])({ [serial]: k, [place]: [k, -k], [widget]: null });
 });
 /** On the thread: widgets written in place. */
-export const attach = System.create({ components: { query: Query.create({ with: [serial, widget] }) } }, row => {
+export const attach = System.create({ components: { with: [serial, widget] } }, row => {
     const tag = `w${row[serial]}`;
     row[widget] = { tag, draw: () => tag };
 });
 /** On the thread: labels given by command, staged there, for odd serials. */
-export const relabel = System.create({ components: { query: Query.create({ with: [serial, label] }) } }, (row, { commands }) => {
+export const relabel = System.create({ components: { with: [serial, label] } }, (row, { commands }) => {
     const relabelled = { text: `l${row[serial]}${row[label]?.text === "none" ? "" : "+"}` };
     if (row[serial] % 2 === 1) commands.add(row.entity, label, relabelled);
 });
@@ -194,22 +193,22 @@ export const retone = System.create({}, ({ resources }, input: { readonly tone: 
     resources[tone] = { text: input.tone };
 });
 /** From the world's thread: places move, so a stop's values are those before the sync point applies. */
-export const shift = System.create({ components: { query: Query.create({ with: [place] }) } }, row => {
+export const shift = System.create({ components: { with: [place] } }, row => {
     row[place] = [row[place][0] + 100, row[place][1]];
 });
 /** From the world's thread: despawns these serials. */
-export const despawn = System.create({ components: { query: Query.create({ with: [serial] }) } }, (row, { commands }, input: { readonly serials: readonly number[] }) => {
+export const despawn = System.create({ components: { with: [serial] } }, (row, { commands }, input: { readonly serials: readonly number[] }) => {
     if (input.serials.includes(row[serial])) commands.despawn(row.entity);
 });
 /** From the world's thread: removes widgets of these serials, a stop that despawns nothing. */
-export const strip = System.create({ components: { query: Query.create({ with: [serial, widget] }) } }, (row, { commands }, input: { readonly serials: readonly number[] }) => {
+export const strip = System.create({ components: { with: [serial, widget] } }, (row, { commands }, input: { readonly serials: readonly number[] }) => {
     if (input.serials.includes(row[serial])) commands.remove(row.entity, widget);
 });
 /** From the world's thread: every row moves archetype, flagged on one run and not on the next. */
-export const flag = System.create({ components: { query: Query.create({ with: [serial], not: [flagged] }) } }, (row, { commands }) => {
+export const flag = System.create({ components: { with: [serial], not: [flagged] } }, (row, { commands }) => {
     commands.add(row.entity, flagged);
 });
-export const unflag = System.create({ components: { query: Query.create({ with: [serial, flagged] }) } }, (row, { commands }) => {
+export const unflag = System.create({ components: { with: [serial, flagged] } }, (row, { commands }) => {
     commands.remove(row.entity, flagged);
 });
 

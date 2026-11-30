@@ -60,7 +60,13 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
     // A state is a node and the move reaching it; past them, `finish`, reached from the end by the turn on into the input.
     const states = cells * 4, finish = states;
     const best = new Float64Array(states + 1), came = new Int32Array(states + 1), stamp = new Uint32Array(states + 1), closed = new Uint32Array(states + 1);
-    const queue = new Queue();
+    const queue = new Queue(), lineXs = Float64Array.from(xs), lineYs = Float64Array.from(ys);
+    // Each node's column and row, looked up rather than divided out in the search's hot loop.
+    const columnOf = new Int32Array(cells), rowOf = new Int32Array(cells);
+    for (let cell = 0; cell < cells; cell++) {
+        columnOf[cell] = cell % nx;
+        rowOf[cell] = (cell - columnOf[cell]) / nx;
+    }
     let generation = 0;
 
     function block(box: Box): void {
@@ -126,29 +132,33 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
                 break;
             }
             const cell = state >> 2, move = state & 3, spent = best[state];
-            const i = cell % nx, j = (cell - i) / nx;
+            const i = columnOf[cell], j = rowOf[cell];
             for (let next = 0; next < 4; next++) {
                 if (next === (move ^ 1)) continue;
-                let target: number, length: number;
+                let target: number, length: number, ti = i, tj = j;
                 if (next === 0) {
                     if (i + 1 >= nx) continue;
                     target = cell + 1;
                     length = costH[cell];
+                    ti++;
                 }
                 else if (next === 1) {
                     if (i === 0) continue;
                     target = cell - 1;
                     length = costH[cell - 1];
+                    ti--;
                 }
                 else if (next === 2) {
                     if (j + 1 >= ny) continue;
                     target = cell + nx;
                     length = costV[cell];
+                    tj++;
                 }
                 else {
                     if (j === 0) continue;
                     target = cell - nx;
                     length = costV[cell - nx];
+                    tj--;
                 }
                 if (length === Infinity) continue;
                 const total = spent + length + (next === move ? 0 : bend);
@@ -167,7 +177,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
                         queue.push(done, 0, finish);
                     }
                 }
-                const ti = target % nx, tj = (target - ti) / nx, dx = goalX - xs[ti], dy = goalY - ys[tj];
+                const dx = goalX - lineXs[ti], dy = goalY - lineYs[tj];
                 let bends = bendsTo(next, dx, dy);
                 // Straight on to the end, or a turn onto its line, only where that's open; else two bends more at least.
                 if (bends === 0 && !rowOpen(tj, ti, gi)) bends = 4;

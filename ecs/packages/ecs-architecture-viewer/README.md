@@ -151,7 +151,10 @@ test/             documents/model, a small document; maps/view, a world showing 
   it, half again the step between nested folders' borders; a layer's borders are walls: a segment within a layer stays
   in it, running beside what it holds only on the midlines, and one between layers stays out of them, running no
   nearer a layer than those 20 pixels but straight across to or from its ports, and 4 pixels off the groups' dashed
-  borders, so between them, not on them. It runs straight out of its end to the line just outside the boxes holding
+  borders, so between them, not on them. `clearancesOf` sets how far each run keeps off the borders it runs alongside,
+  across as well as down: 6 pixels off the group boxes in a layer, plugins and connects too, and where two group boxes
+  or two layers face each other closer than both their clearances and two margins more, on the gap's midline. The
+  area the links are drawn on reaches 24 pixels past the farthest, so the page scrolls to each. It runs straight out of its end to the line just outside the boxes holding
   it, `exitOf`, on to the layer's midline where nothing is between; it leaves going right, up or down, and arrives
   going right, up or down, a bend more where it then turns right into its end. It takes the fewest bends, then the
   shortest: a bend costs more than any path's length, and the estimate, the fewest bends and the distance left with the
@@ -165,11 +168,11 @@ hover outlines what's related and brings its links forward. Links count every fe
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 56 | 107 | 20 | 0.5 |
+| ecs-todo-vanillajs | 133 | 56 | 107 | 27 | 0.5 |
 | ecs-particles-webgpu | 24 | 4 | 89 | 16 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 280 | 173 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 320 | 205 | 0.4 |
 
-Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends.
+Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends on a grid with a line at each clearance kept off a border.
 
 ## Next
 

@@ -181,6 +181,65 @@ const straightClear = (from: Point, to: Point, layout: ReturnType<typeof layoutO
     return lines.some(x => x >= from.x + margin && x <= to.x - margin && clearPath([from, { x, y: from.y }, { x, y: to.y }, to], layout));
 };
 
+/** A border a link may run alongside: a line down or across, from `from` to `to`, the clearance links keep off it, and whether they keep to the midline of a narrow gap between it and another. */
+type Border = { readonly vertical: boolean; readonly line: number; readonly from: number; readonly to: number; readonly clearance: number; readonly pairs: boolean; readonly name: string };
+
+/**
+ * Every border links run alongside, as the map shows them: the group boxes' in a layer, `margin` off; the modules', `margin`
+ * off inside and `wallClearance` off outside; and the dashed borders', `borderClearance` off.
+ */
+const bordersOf = (): { readonly box: Box; readonly inside: number; readonly outside: number; readonly pairs: boolean; readonly name: string }[] => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const boxOf = (element: Element): Box => {
+        const rect = element.getBoundingClientRect();
+        return { left: Math.round(rect.left - origin.left), right: Math.round(rect.right - origin.left), top: Math.round(rect.top - origin.top), bottom: Math.round(rect.bottom - origin.top) };
+    };
+    const found: ReturnType<typeof bordersOf>[number][] = [];
+    for (const box of document.querySelectorAll("map-box")) if (box instanceof MapBox && box.checkVisibility()) found.push({ box: boxOf(box), inside: margin, outside: margin, pairs: true, name: `${box.variant} box` });
+    for (const folder of document.querySelectorAll("map-folder")) {
+        if (!(folder instanceof MapFolder) || !folder.summary.checkVisibility()) continue;
+        const name = folder.summary.textContent?.trim() ?? "";
+        if (folder.variant === "module") found.push({ box: boxOf(folder.firstElementChild ?? folder), inside: margin, outside: wallClearance, pairs: true, name: `module ${name}` });
+        else if (folder.open) found.push({ box: boxOf(folder.firstElementChild ?? folder), inside: borderClearance, outside: borderClearance, pairs: false, name: `dashed ${name}` });
+    }
+    return found;
+};
+
+/**
+ * The runs of each link, but its first and last, which leave and enter its rows' sides, nearer a border alongside them,
+ * overlapping it by more than a pixel, than the clearance kept off it; and those between two group boxes or modules closer than both their
+ * clearances and two margins more, the nearest borders above and below or either side, off their gap's midline.
+ */
+const crampedOf = (): string[] => {
+    const borders = bordersOf(), found: string[] = [];
+    for (const link of document.querySelector("map-links")?.links ?? []) {
+        const runs = runsOf(link.points);
+        for (const run of runs.slice(1, -1)) {
+            const vertical = run.from.x === run.to.x, at = vertical ? run.from.x : run.from.y;
+            const low = Math.min(vertical ? run.from.y : run.from.x, vertical ? run.to.y : run.to.x), high = Math.max(vertical ? run.from.y : run.from.x, vertical ? run.to.y : run.to.x);
+            const near: { readonly distance: number; readonly side: -1 | 1; readonly clearance: number; readonly pairs: boolean; readonly name: string }[] = [];
+            for (const { box, inside, outside, pairs, name } of borders) {
+                const from = vertical ? box.top : box.left, to = vertical ? box.bottom : box.right;
+                if (Math.min(high, to) - Math.max(low, from) <= 1) continue;
+                const lines = vertical ? [box.left, box.right] : [box.top, box.bottom];
+                const within = lines[0] !== undefined && lines[1] !== undefined && lines[0] <= at && at <= lines[1];
+                lines.forEach((line, index) => {
+                    const clearance = within ? inside : outside, distance = Math.abs(at - line);
+                    if (distance < clearance) found.push(`${link.labels[0]}: ${vertical ? "down" : "across"} at ${at} is ${distance} off the ${name}'s ${vertical ? ["left", "right"][index] : ["top", "bottom"][index]}`);
+                    near.push({ distance, side: line < at ? -1 : 1, clearance, pairs: pairs && (within ? name.endsWith("box") : true), name });
+                });
+            }
+            const [before] = near.filter(border => border.side === -1).sort((a, b) => a.distance - b.distance);
+            const [after] = near.filter(border => border.side === 1).sort((a, b) => a.distance - b.distance);
+            if (before === undefined || after === undefined || !before.pairs || !after.pairs) continue;
+            if (before.distance + after.distance < before.clearance + after.clearance + 2 * margin && Math.abs(before.distance - after.distance) > 1) {
+                found.push(`${link.labels[0]}: ${vertical ? "down" : "across"} at ${at} runs ${before.distance} and ${after.distance} off the ${before.name} and the ${after.name}, off their gap's midline`);
+            }
+        }
+    }
+    return found;
+};
+
 const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 
 const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNodeId } } }, ({ lookup }) => (id: string): Entity | undefined => lookup.byId(id)?.entity);
@@ -233,6 +292,27 @@ describe("drawLinks", () => {
                 && layout.gutters.some(gutter => (offGutter(run.from, run.to, gutter) ?? 0) > 2 && [run.from, run.to].every(point =>
                     gutter.border.left < point.x && point.x < gutter.border.right && gutter.border.top < point.y && point.y < gutter.border.bottom)));
             expect(offMidline).toEqual([]);
+        });
+
+        it(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, and lets the page scroll to each`, async () => {
+            const text = inject("documents")[view.app];
+            if (text === undefined) throw new Error(`No document of ${view.app}.`);
+            // The document `ecs-architecture map --json` wrote.
+            const document: ArchitectureDocument = JSON.parse(text);
+            await using map = await mapWith(document, plugins);
+            await frame();
+            if (view.change !== undefined) {
+                await view.change(map.world);
+                await frame();
+            }
+            expect(crampedOf()).toEqual([]);
+            const origin = globalThis.document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+            const points = (globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => link.points);
+            const page = globalThis.document.scrollingElement ?? globalThis.document.documentElement;
+            const right = points.reduce((most, point) => Math.max(most, point.x), 0) + origin.left + scrollX;
+            const bottom = points.reduce((most, point) => Math.max(most, point.y), 0) + origin.top + scrollY;
+            expect(page.scrollWidth).toBeGreaterThanOrEqual(right + 24);
+            expect(page.scrollHeight).toBeGreaterThanOrEqual(bottom + 24);
         });
     }
 });

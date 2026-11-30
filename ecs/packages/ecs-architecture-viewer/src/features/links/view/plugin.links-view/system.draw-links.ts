@@ -5,6 +5,7 @@ import { MapBox, MapFolder, MapRow } from "../../../map/elements/index.js";
 import { indexedBy, shownPlaces } from "../../../map/model/index.js";
 import { layout, places, surface } from "../../../map/view/index.js";
 import { linkLayer } from "./resource.link-layer.js";
+import { clearancesOf } from "./system.draw-links/function.clearances-of.js";
 import { createRouter } from "./system.draw-links/function.create-router.js";
 import { exitOf } from "./system.draw-links/function.exit-of.js";
 import { lanesOf } from "./system.draw-links/function.lanes-of.js";
@@ -55,7 +56,7 @@ export const drawLinks: System = System.create({
         const folder = (placed.get(at.place) ?? []).find(element => element instanceof MapFolder);
         return folder instanceof MapFolder ? { element: folder, place: at.place, box: at.box, hidden: true } : null;
     };
-    const obstacles: Box[] = [], walls = new Map<string, Wall>(), borders: Box[] = [];
+    const obstacles: Box[] = [], walls = new Map<string, Wall>(), borders: Box[] = [], frames: Box[] = [];
     /** A module's wall: its border, what its body shows, and its heading's bottom. */
     const moduleWall = (folder: MapFolder): Wall => {
         const shown = folder.open ? [...folder.body.children].filter(visible).map(boxOf) : [];
@@ -65,7 +66,9 @@ export const drawLinks: System = System.create({
         };
         return wallOf(boxOf(folder.firstElementChild ?? folder), content, boxOf(folder.summary).bottom);
     };
-    for (const box of map.content.querySelectorAll("map-box")) if (box instanceof MapBox && blocking.has(box.variant) && visible(box)) obstacles.push(boxOf(box));
+    for (const box of map.content.querySelectorAll("map-box")) {
+        if (box instanceof MapBox && visible(box)) (blocking.has(box.variant) ? obstacles : frames).push(boxOf(box));
+    }
     for (const folder of map.content.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
         obstacles.push(boxOf(folder.summary));
@@ -105,9 +108,7 @@ export const drawLinks: System = System.create({
         const shownRow = shownOf(element);
         const point = sideOf(shownRow === element ? element.portAt(side) : shownRow, side);
         const style: PortStyle = { variant: element.parentElement instanceof MapBox ? element.parentElement.variant : "module", closed: element[side] === "closed" };
-        const border = box === null ? undefined : boxes.get(box)?.rect;
-        const lanes = border === undefined ? [] : lanesOf(obstacles, point, side, border);
-        return { point, box, bundled: folder !== null && (!folder.open || !folder.contains(shownRow)), lanes, style };
+        return { point, box, bundled: folder !== null && (!folder.open || !folder.contains(shownRow)), lanes: [], style };
     };
     const folderOf = (id: string | undefined): string => {
         for (let at = id; at !== undefined; at = lookup.byId(at)?.[node].parent) if (at.startsWith("folder:")) return at;
@@ -187,16 +188,22 @@ export const drawLinks: System = System.create({
             }
         }
     }
-    const drawn = [...links.values()];
-    for (const [key, box] of boxes) {
+    for (const [key] of boxes) {
         const folder = folders.get(key);
         if (folder?.open === true && folder.variant === "module") walls.set(key, moduleWall(folder));
     }
-    const leave = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "right"), y: point.y });
-    const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left"), y: point.y });
+    const clearances = clearancesOf(obstacles, [...walls.values()], borders, frames);
+    /** An end with the heights at which a link from it on a side reaches its box's border. */
+    const lanedOf = (end: LayoutEnd<PortStyle>, side: "left" | "right"): LayoutEnd<PortStyle> => {
+        const border = end.box === null || end.bundled ? undefined : boxes.get(end.box)?.rect;
+        return border === undefined ? end : { ...end, lanes: lanesOf(obstacles, end.point, side, border, clearances) };
+    };
+    const drawn = [...links.values()].map(link => ({ ...link, from: lanedOf(link.from, "right"), to: lanedOf(link.to, "left") }));
+    const leave = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "right", clearances), y: point.y });
+    const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left", clearances), y: point.y });
     // Ports are placed on the ways a router through every height they may take finds; links are routed through them,
     // by another router where a port lies off its lines.
-    const placing = createRouter(obstacles, [...walls.values()], borders, drawn.flatMap(link => [link.from, link.to].flatMap(end => {
+    const placing = createRouter(obstacles, [...walls.values()], clearances, drawn.flatMap(link => [link.from, link.to].flatMap(end => {
         const rect = end.box === null ? undefined : boxes.get(end.box);
         const heights = [end.point.y, ...end.lanes, ...rect === undefined ? [] : [rect.heading]];
         const xs = [end.point, ...rect === undefined ? [] : [{ x: rect.rect.left, y: 0 }, { x: rect.rect.right, y: 0 }]].flatMap(point => [leave(point).x, enter(point).x]);
@@ -207,7 +214,7 @@ export const drawLinks: System = System.create({
     let more: Router | null = null;
     const route = (from: Point, to: Point): readonly Point[] => {
         if (placing.covers(leave(from)) && placing.covers(enter(to))) return through(placing)(from, to);
-        more ??= createRouter(obstacles, [...walls.values()], borders, chains.flatMap(chain => (chain ?? []).flatMap(segment => [leave(segment.from), enter(segment.to)])));
+        more ??= createRouter(obstacles, [...walls.values()], clearances, chains.flatMap(chain => (chain ?? []).flatMap(segment => [leave(segment.from), enter(segment.to)])));
         return through(more)(from, to);
     };
     const kept = new Map<number, number>();
@@ -218,14 +225,25 @@ export const drawLinks: System = System.create({
         const points = chain.flatMap(segment => route(segment.from, segment.to));
         return [{ points, kind: link.kind, violation: link.violation, groups: [...link.groups], labels: [...link.labels] }];
     });
-    layer.width = map.content.scrollWidth;
-    layer.height = map.content.scrollHeight;
+    // The area drawn on reaches past every link, so the page scrolls to each.
+    let width = map.content.scrollWidth, height = map.content.scrollHeight;
+    for (const link of routed) {
+        for (const point of link.points) {
+            width = Math.max(width, point.x + scrollPadding);
+            height = Math.max(height, point.y + scrollPadding);
+        }
+    }
+    layer.width = width;
+    layer.height = height;
     layer.links = routed;
     layer.ports = ports.map(port => ({
         x: port.x, y: port.y, side: port.side, variant: port.style?.variant ?? "module", closed: port.style?.closed ?? false,
         links: port.links.flatMap(index => kept.get(index) ?? []),
     }));
 });
+
+/** How far past the farthest link the area drawn on reaches. */
+const scrollPadding = 24;
 
 /** What a system does to what it uses, in a link's tip. */
 const verbs = { read: "reads", write: "writes", add: "adds", remove: "removes", delete: "deletes" } as const;

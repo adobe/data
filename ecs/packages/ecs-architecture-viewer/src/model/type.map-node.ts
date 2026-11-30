@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { CompiledSystem } from "@adobe/ecs-architecture";
 
 /**
  * A node of a document as the world holds it: its id, kind, name, its parent's id, where the source declares it, and
@@ -47,6 +48,8 @@ export type MapNode = {
     readonly adds?: readonly string[];
     readonly removes?: readonly string[];
     readonly deletes?: readonly string[];
+    /** What the build compiles a system to, where it compiles to anything. */
+    readonly compiled?: CompiledSystem;
     /** An element's tag and the element it extends. */
     readonly tag?: string;
     readonly extends?: string;

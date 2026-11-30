@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import "../../main/view/viewer.css";
 import { describe, expect, it } from "vitest";
+import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
 import * as MapModel from "../../map/model/index.js";
@@ -98,5 +99,34 @@ describe("notesView", () => {
         expect(Math.round(box?.bottom ?? 0)).toBe(innerHeight - 12);
         expect(note()?.querySelector(".matches")?.textContent).toBe("matches: label, done");
         expect(note()?.querySelector(".matches")?.nextElementSibling?.tagName).toBe("PRE");
+    });
+
+    it("shows a compiled system's forms after its code, and a badge on its row for each, its tooltip saying what runs it", async () => {
+        const id = "system:features/todos/model/system.count-shown.ts#countShown";
+        const system = todosDocument.nodes[id];
+        if (system?.kind !== "system") throw new Error("No countShown.");
+        const compiled: ArchitectureDocument = {
+            ...todosDocument,
+            nodes: {
+                ...todosDocument.nodes,
+                [id]: {
+                    ...system,
+                    compiled: {
+                        runsOn: "WASM on the kernel pool's workers",
+                        js: { state: "compiled", code: "export const create = () => {};" },
+                        wasm: { state: "compiled", code: "(module)" },
+                        wgsl: { state: "eligible", code: "@compute fn main() {}", reason: "With `kernel: \"gpu\"`, it would run as this compute shader" },
+                    },
+                },
+            },
+        };
+        await using _map = await mapWith(compiled, [MapModel.plugin, MapView.plugin, RelatedView.plugin, plugin]);
+        const badges = [...row("countShown")?.querySelectorAll(".badge") ?? []];
+        expect(badges.map(badge => badge.textContent)).toEqual(["JS", "WASM"]);
+        expect(badges[1]?.getAttribute("title")).toBe("Compiles to a WASM kernel. Runs as: WASM on the kernel pool's workers.");
+        row("countShown")?.click();
+        await settle();
+        expect([...note()?.querySelectorAll(".compiled") ?? []].map(heading => heading.textContent)).toEqual(["JavaScript", "WebAssembly (WAT)", "WGSL, if declared so"]);
+        expect([...note()?.querySelectorAll("pre") ?? []].slice(1).map(code => code.textContent)).toEqual(["export const create = () => {};", "(module)", "@compute fn main() {}"]);
     });
 });

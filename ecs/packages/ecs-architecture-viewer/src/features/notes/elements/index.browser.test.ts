@@ -48,7 +48,7 @@ describe("map-note", () => {
     it("shows a note's file, linked, its doc, what it matches above its code highlighted, and keeps clicks inside", () => {
         const note = document.body.appendChild(style(document.createElement("map-note")));
         expect(note.hidden).toBe(true);
-        note.note = { file: "model/system.add.ts", line: 7, href: "vscode://file/src/model/system.add.ts:7", doc: "Adds one.", matches: "matches: todo, not: done", code: "export const add = 1;" };
+        note.note = { file: "model/system.add.ts", line: 7, href: "vscode://file/src/model/system.add.ts:7", doc: "Adds one.", matches: "matches: todo, not: done", code: "export const add = 1;", compiled: [] };
         expect(note.hidden).toBe(false);
         expect(note.querySelector(".file a")?.getAttribute("href")).toBe("vscode://file/src/model/system.add.ts:7");
         expect(note.querySelector(".file a")?.getAttribute("target")).toBe("_top");
@@ -64,10 +64,30 @@ describe("map-note", () => {
         expect(reached).toBe(false);
     });
 
+    it("shows each compiled form after the code under its heading, JavaScript highlighted, with why where it says", () => {
+        const note = document.body.appendChild(style(document.createElement("map-note")));
+        note.note = {
+            file: "a.ts", line: 1, href: null, doc: "", matches: "", code: "a",
+            compiled: [
+                { heading: "JavaScript", reason: "", code: "export const create = 1;", highlight: true },
+                { heading: "WebAssembly (WAT), made when the world registers it", reason: "it reads a key declared elsewhere", code: "", highlight: false },
+                { heading: "WGSL, if declared so", reason: "With `kernel: \"gpu\"`, it would run as this", code: "@compute fn main() {}", highlight: false },
+            ],
+        };
+        expect([...note.querySelectorAll(".compiled")].map(heading => heading.textContent)).toEqual([
+            "JavaScript", "WebAssembly (WAT), made when the world registers it", "WGSL, if declared so",
+        ]);
+        expect([...note.querySelectorAll(".reason")].map(reason => reason.textContent)).toEqual(["it reads a key declared elsewhere", "With `kernel: \"gpu\"`, it would run as this"]);
+        const codes = [...note.querySelectorAll("pre")];
+        expect(codes.map(code => code.textContent)).toEqual(["a", "export const create = 1;", "@compute fn main() {}"]);
+        expect(codes[1]?.querySelector(".keyword")?.textContent).toBe("export");
+        expect(codes[2]?.querySelector("span")).toBe(null);
+    });
+
     it("sits in the window's bottom right corner while corner, else beside its anchor; a note without a link, doc or query shows none", () => {
         const note = document.body.appendChild(style(document.createElement("map-note")));
         note.anchor = new DOMRect(100, 50, 80, 20);
-        note.note = { file: "a.ts", line: 1, href: null, doc: "", matches: "", code: "a" };
+        note.note = { file: "a.ts", line: 1, href: null, doc: "", matches: "", code: "a", compiled: [] };
         expect(note.style.left).toBe("192px");
         expect(note.querySelector(".file a")).toBe(null);
         expect(note.querySelector(".doc")).toBe(null);

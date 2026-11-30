@@ -165,3 +165,6 @@ map-note .keyword { color: #d73a49; }
 map-note .type { color: #6f42c1; }
 map-note .key { color: #005cc5; }
 map-note .name { color: #24292e; }
+map-row .badge { margin-left: 4px; padding: 0 3px; border: 1px solid #d8b98a; border-radius: 3px; font: 600 9px/13px system-ui, sans-serif; color: #9a6a1f; vertical-align: 1px; cursor: help; }
+map-note .compiled { margin: 10px 0 2px; padding-top: 6px; border-top: 1px solid #e5e5e5; font: 600 11px system-ui, sans-serif; color: #555; }
+map-note .reason { margin: 2px 0; font: 11.5px/1.4 system-ui, sans-serif; color: #777; }

@@ -51,7 +51,8 @@ of links to the source, `{file}` and `{line}` standing for a node's, `root`, the
 `not`, `sorted`, `unique` and `exported`; `archetype`, with its components, `members`, in order, the systems
 spawning it, `spawnedBy`, and `exported`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
 watches it), `group`, `inputType`,
-`input` (its fields) and the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them; `element`, with its `property` and `event`
+`input` (its fields), the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them, and what it
+`compiled` to; `element`, with its `property` and `event`
 nodes; `field`, of a system's input or an event's detail; `plugin`; `connect`, with what it `defines` and `connects`;
 `definitions`; and `listener`, with the systems it `runs`. A type naming an object type of the app has its
 expansion, `expanded`.
@@ -85,7 +86,8 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
   its key, `sorted` or `unique`, and what its query matches; an archetype's, `Todo : todo, label, done, order`, its
   components in order, without ports, as no link reaches it; a system's, `name(input)`, a named input type by its
-  name, `addRange(Range)`, else its fields, `addTodo({ label: string })`; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
+  name, `addRange(Range)`, else its fields, `addTodo({ label: string })`, then a small badge for each form the build compiles it to, `JS`, `WASM`
+  and `GPU` (a JS kernel, a WASM kernel, a WGSL compute shader), its tooltip saying what runs it; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
   they may be set and read, and its events. A plugin, headed by its feature and layer, `todos view plugin`, holds a box of its systems and its `connect`: the elements constants it
@@ -111,8 +113,9 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   faintly tinted too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
 - **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
-  `matches: todo, label, done`, above its code, in the
-  window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
+  `matches: todo, label, done`, above its code, then each form it compiles to under its heading, JavaScript (highlighted),
+  WebAssembly (WAT) and WGSL, one it would compile to if declared so, or the world makes only when it registers it, saying
+  why, in the window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
   folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown
   alone has its sub-features collapsed until expanded.

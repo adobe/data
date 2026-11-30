@@ -7,7 +7,7 @@ import type { RowPart } from "./type.row-part.js";
 export const row = (drawing: Drawing, variant: MapRow["variant"], parts: readonly RowPart[], ports: { readonly left?: MapRow["left"]; readonly right?: MapRow["right"] } = {}, id?: string): MapRow => {
     const element = document.createElement("map-row");
     element.variant = variant;
-    element.parts = parts.map(part => ({ text: part.text, ...(part.style === undefined ? {} : { style: part.style }), ...(part.id === undefined ? {} : { place: true }) }));
+    element.parts = parts.map(part => ({ text: part.text, ...(part.style === undefined ? {} : { style: part.style }), ...(part.id === undefined ? {} : { place: true }), ...(part.title === undefined ? {} : { title: part.title }) }));
     element.left = ports.left ?? "none";
     element.right = ports.right ?? "none";
     if (id !== undefined) drawing.place(element, id);

@@ -40,13 +40,15 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
         crossings.set(key, found);
         return found;
     };
-    /** The crossings of the items with each item's track at its place in `ranks`. */
-    const costOf = (ranks: readonly number[]): number => {
+    /** The crossings of item `a` with the others, each item's track at its place in `ranks`. */
+    const costWith = (ranks: readonly number[], a: number): number => {
         let cost = 0;
-        for (let a = 0; a < items.length; a++) {
-            for (let b = 0; b < items.length; b++) {
-                if (a !== b && track[a] !== track[b] && (ranks[track[a] ?? 0] ?? 0) < (ranks[track[b] ?? 0] ?? 0)) cost += crossingsOf(a, b);
-            }
+        const own = ranks[track[a] ?? 0] ?? 0;
+        for (let b = 0; b < items.length; b++) {
+            if (a === b || track[a] === track[b]) continue;
+            const other = ranks[track[b] ?? 0] ?? 0;
+            if (own < other) cost += crossingsOf(a, b);
+            else if (other < own) cost += crossingsOf(b, a);
         }
         return cost;
     };
@@ -68,10 +70,12 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
         };
         let best = ranks.map((_, index) => index), bestCost = costOfOrder(best);
         if (count <= 7) {
-            for (const sequence of permutationsOf(best)) {
+            // Every order, in lexicographic order, the first cheapest kept.
+            const sequence = [...best];
+            while (nextPermutation(sequence)) {
                 const cost = costOfOrder(sequence);
                 if (cost < bestCost) {
-                    best = sequence;
+                    best = [...sequence];
                     bestCost = cost;
                 }
             }
@@ -113,16 +117,15 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
     // Then each item onto another track where it fits, while that crosses fewer.
     for (let round = 0, improved = true; improved && round < 4; round++) {
         improved = false;
-        let cost = costOf(ranks);
         for (let index = 0; index < items.length; index++) {
             const own = track[index] ?? 0;
+            // Only its own crossings change as an item moves.
+            const cost = costWith(ranks, index);
             for (let other = 0; other < count; other++) {
                 if (other === own || items.some((_, each) => each !== index && track[each] === other && overlaps(each, index))) continue;
                 if (!track.some((each, at) => at !== index && each === own)) continue;
                 track[index] = other;
-                const moved = costOf(ranks);
-                if (moved < cost) {
-                    cost = moved;
+                if (costWith(ranks, index) < cost) {
                     improved = true;
                     break;
                 }
@@ -134,13 +137,14 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
     return { tracks: track.map(each => ranks[each] ?? 0), count };
 };
 
-function* permutationsOf(values: readonly number[]): Generator<number[]> {
-    if (values.length <= 1) {
-        yield [...values];
-        return;
-    }
-    for (let at = 0; at < values.length; at++) {
-        const rest = [...values.slice(0, at), ...values.slice(at + 1)];
-        for (const tail of permutationsOf(rest)) yield [values[at] ?? 0, ...tail];
-    }
-}
+/** Rearranges `values` into the next order of them, lexicographically; false, leaving them, where they're the last. */
+const nextPermutation = (values: number[]): boolean => {
+    let pivot = values.length - 2;
+    while (pivot >= 0 && (values[pivot] ?? 0) >= (values[pivot + 1] ?? 0)) pivot--;
+    if (pivot < 0) return false;
+    let swap = values.length - 1;
+    while ((values[swap] ?? 0) <= (values[pivot] ?? 0)) swap--;
+    [values[pivot], values[swap]] = [values[swap] ?? 0, values[pivot] ?? 0];
+    for (let low = pivot + 1, high = values.length - 1; low < high; low++, high--) [values[low], values[high]] = [values[high] ?? 0, values[low] ?? 0];
+    return true;
+};

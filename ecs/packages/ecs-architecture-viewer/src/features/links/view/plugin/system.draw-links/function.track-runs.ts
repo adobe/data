@@ -44,20 +44,22 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
         return true;
     };
     const alongOverlap = (a: Run, b: Run, gap: number): boolean => a.vertical === b.vertical && a.low < b.high + gap && b.low < a.high + gap;
-    for (let a = 0; a < runs.length; a++) {
-        for (let b = a + 1; b < runs.length; b++) {
-            const first = runs[a], second = runs[b];
-            if (first === undefined || second === undefined || !pairs(a, b)) continue;
-            if (Math.abs(first.at - second.at) < pitch && alongOverlap(first, second, first.net === second.net ? 0 : pitch)) join(a, b);
-        }
-    }
+    // Each two runs nearer across than `pitch`, found in order across; joined in any order, a corridor is the same.
+    forNear(runs.map(run => run.at), pitch, (a, b) => {
+        const first = runs[a], second = runs[b];
+        if (first === undefined || second === undefined || !pairs(a, b)) return;
+        if (Math.abs(first.at - second.at) < pitch && alongOverlap(first, second, first.net === second.net ? 0 : pitch)) join(a, b);
+    });
     const positions = runs.map(run => run.at);
     let corridors: TrackedCorridor[] = [];
     for (let round = 0; round < 20; round++) {
         corridors = [];
         const groups = new Map<number, number[]>();
         runs.forEach((_, index) => {
-            if (placed[index]) groups.set(rootOf(index), [...groups.get(rootOf(index)) ?? [], index]);
+            if (!placed[index]) return;
+            const group = groups.get(rootOf(index));
+            if (group === undefined) groups.set(rootOf(index), [index]);
+            else group.push(index);
         });
         for (const members of groups.values()) {
             const moving = members.filter(member => movable[member]);
@@ -66,7 +68,9 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
             const nets = new Map<string, number[]>();
             for (const member of moving) {
                 const net = runs[member]?.net ?? "";
-                nets.set(net, [...nets.get(net) ?? [], member]);
+                const own = nets.get(net);
+                if (own === undefined) nets.set(net, [member]);
+                else own.push(member);
             }
             const items = [...nets.values()].map(indexes => {
                 const own = indexes.flatMap(index => runs[index] ?? []);
@@ -95,16 +99,29 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
             corridors.push({ corridor, count, widening: wideningOf(corridor, count + inside + lost, pitch), tracks: ranked, places });
         }
         let merged = false;
-        for (let a = 0; a < runs.length; a++) {
-            for (let b = a + 1; b < runs.length; b++) {
-                const first = runs[a], second = runs[b];
-                if (first === undefined || second === undefined || !pairs(a, b) || first.net === second.net || rootOf(a) === rootOf(b)) continue;
-                if (alongOverlap(first, second, 0) && Math.abs((positions[a] ?? 0) - (positions[b] ?? 0)) < pitch - 0.5) merged = join(a, b) || merged;
-            }
-        }
+        forNear(positions, pitch - 0.5, (a, b) => {
+            const first = runs[a], second = runs[b];
+            if (first === undefined || second === undefined || !pairs(a, b) || first.net === second.net || rootOf(a) === rootOf(b)) return;
+            if (alongOverlap(first, second, 0) && Math.abs((positions[a] ?? 0) - (positions[b] ?? 0)) < pitch - 0.5) merged = join(a, b) || merged;
+        });
         if (!merged) break;
     }
     return { positions, corridors };
+};
+
+/**
+ * Calls `each` with every two indexes, the lower first, of `lines` nearer than `distance`, and maybe some farther, in
+ * no particular order.
+ */
+const forNear = (lines: readonly number[], distance: number, each: (a: number, b: number) => void): void => {
+    const order = lines.map((_, index) => index).sort((a, b) => (lines[a] ?? 0) - (lines[b] ?? 0));
+    for (let from = 0; from < order.length; from++) {
+        const a = order[from] ?? 0, line = lines[a] ?? 0;
+        for (let to = from + 1; to < order.length && (lines[order[to] ?? 0] ?? 0) - line < distance; to++) {
+            const b = order[to] ?? 0;
+            each(Math.min(a, b), Math.max(a, b));
+        }
+    }
 };
 
 /** The corridor of runs `members`: the free span they all have, and their preferred line. */

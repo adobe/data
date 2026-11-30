@@ -271,6 +271,20 @@ it("opens a sample's map at the view its address names", async () => {
     }
 }, 90000);
 
+it("follows a link in a sample to another's map, its tab, switch and address following the frame", async () => {
+    const { page, frame, errors } = await sample("#ecs-guide/27-architecture-maps");
+    try {
+        await frame.locator('a[href="../../ecs-todo-vanillajs/architecture/"]').first().click();
+        await page.waitForFunction(() => location.hash === "#ecs-todo-vanillajs/architecture");
+        expect(await page.locator('a[href="#ecs-todo-vanillajs"]').first().getAttribute("aria-current")).toBe("page");
+        expect(await page.evaluate(() => document.querySelector<HTMLElement>("#view")?.hidden)).toBe(false);
+        expect(await page.locator("#map").getAttribute("aria-current")).toBe("page");
+        expect(errors).toEqual([]);
+    } finally {
+        await page.close();
+    }
+}, 90000);
+
 it("has no App / Architecture switch for the guide, which has no map", async () => {
     const { page } = await sample("#ecs-guide");
     try {

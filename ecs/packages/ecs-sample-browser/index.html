@@ -31,13 +31,13 @@
     <!-- The system's color scheme, read before the first paint; the page follows it from then on (browser.ts). -->
     <script>document.currentScript.parentElement.setAttribute("color", matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");</script>
     <nav>
-        <!-- One tab per sample package beside this one, by its folder's name; browser.test.ts checks the list. -->
+        <!-- One tab per sample package beside this one, by its folder's name, `data-map` on those publishing an architecture map; browser.test.ts checks the list. -->
         <a href="#ecs-guide">Guide</a>
-        <a href="#ecs-gpu-views">GPU Views</a>
-        <a href="#ecs-particles-webgpu">GPU Particles</a>
-        <a href="#ecs-todo-vanillajs">Todos</a>
-        <a href="#ecs-transfers-canvas">Transferred Sprites</a>
-        <a href="#ecs-voxel-editor">Voxel Editor</a>
+        <a href="#ecs-gpu-views" data-map>GPU Views</a>
+        <a href="#ecs-particles-webgpu" data-map>GPU Particles</a>
+        <a href="#ecs-todo-vanillajs" data-map>Todos</a>
+        <a href="#ecs-transfers-canvas" data-map>Transferred Sprites</a>
+        <a href="#ecs-voxel-editor" data-map>Voxel Editor</a>
         <span id="end">
             <!-- The sample's app or its architecture map, for a sample that has one (browser.ts). -->
             <span id="view" hidden>

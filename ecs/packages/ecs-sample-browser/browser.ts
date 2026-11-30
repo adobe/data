@@ -57,9 +57,13 @@ const leave = (): Promise<void> => {
 /** What follows a package in the hash to show its architecture map, before the map's own query. */
 const architecture = "architecture";
 
-/** Whether each sample has a map, by its package's name, published beside its page; the dev server serves its build's. */
+/**
+ * Whether a sample has a map, published beside its page, as its tab says (`data-map`): where it isn't built, as in the
+ * dev server before the sample's build, it's looked for once, so the switch shows only for one there.
+ */
 const maps = new Map<string, Promise<boolean>>();
 const hasMap = (name: string): Promise<boolean> => {
+    if (tabs.find(tab => tab.hash === `#${name}`)?.hasAttribute("data-map") !== true) return Promise.resolve(false);
     const found = maps.get(name) ?? fetch(`../${name}/architecture/map.js`, { method: "HEAD" }).then(response => response.ok, () => false);
     maps.set(name, found);
     return found;
@@ -83,6 +87,25 @@ const mapLink = document.querySelector<HTMLAnchorElement>("#map");
 /** Counts the pages chosen, so only the latest is shown once the sample before it has left. */
 let chosenCount = 0;
 
+/**
+ * Marks `chosen` as the sample shown, its app or, with `mapShown`, its map at `page`: the tab, the App / Architecture
+ * switch, once it's known whether the sample has a map while `current` holds, "Open alone" and the title.
+ */
+const mark = (chosen: HTMLAnchorElement, mapShown: boolean, page: string, current: () => boolean): void => {
+    const name = chosen.hash.slice(1);
+    for (const tab of tabs) if (tab === chosen) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
+    if (view !== null) view.hidden = !mapShown;
+    void hasMap(name).then(found => { if (view !== null && current()) view.hidden = !found; });
+    if (appLink !== null && mapLink !== null) {
+        appLink.href = chosen.hash;
+        mapLink.href = `${chosen.hash}/${architecture}`;
+        (mapShown ? appLink : mapLink).removeAttribute("aria-current");
+        (mapShown ? mapLink : appLink).setAttribute("aria-current", "page");
+    }
+    if (alone !== null) alone.href = page;
+    document.title = `${chosen.textContent ?? ""}${mapShown ? " Architecture" : ""} · ECS Samples`;
+};
+
 const show = async (): Promise<void> => {
     const { chosen, map, rest } = named();
     if (chosen === undefined || frame === null) return;
@@ -92,36 +115,32 @@ const show = async (): Promise<void> => {
     const mapShown = map && await hasMap(name);
     if (count !== chosenCount) return;
     const page = mapShown ? `../${name}/${architecture}/${rest}` : `../${name}/src/${rest === "" ? "" : `#${rest}`}`;
-    for (const tab of tabs) if (tab === chosen) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
-    if (view !== null) view.hidden = !mapShown;
-    void hasMap(name).then(found => { if (view !== null && count === chosenCount) view.hidden = !found; });
-    if (appLink !== null && mapLink !== null) {
-        appLink.href = chosen.hash;
-        mapLink.href = `${chosen.hash}/${architecture}`;
-        (mapShown ? appLink : mapLink).removeAttribute("aria-current");
-        (mapShown ? mapLink : appLink).setAttribute("aria-current", "page");
-    }
-    if (alone !== null) alone.href = page;
-    document.title = `${chosen.textContent ?? ""}${mapShown ? " Architecture" : ""} · ECS Samples`;
+    mark(chosen, mapShown, page, () => count === chosenCount);
     if (frame.getAttribute("src") === page) return;
     await leave();
     if (count === chosenCount) frame.setAttribute("src", page);
 };
 
 /**
- * Keeps this page's address naming the sample's own hash, or its map's query, as the sample or map changes it, while
- * the frame shows the sample the address names.
+ * Keeps this page's address, tab and switch naming what the frame shows: a sample's app with its own hash, or its map
+ * with the map's query, as the sample or map changes it, or as a link in it leads to another sample or map, such as the
+ * guide's to the maps.
  */
 const followSample = (): void => {
     const shown = frame?.contentWindow?.location;
-    const { chosen, map } = named();
-    if (shown === undefined || chosen === undefined) return;
-    const name = chosen.hash.slice(1);
-    const mapShown = map && shown.pathname.endsWith(`/${name}/${architecture}/`);
-    if (!mapShown && !shown.pathname.endsWith(`/${name}/src/`)) return;
+    if (shown === undefined) return;
+    const [, name = "", part] = /\/([^/]+)\/(src|architecture)\/$/.exec(shown.pathname) ?? [];
+    const chosen = tabs.find(tab => tab.hash === `#${name}`);
+    if (chosen === undefined) return;
+    const mapShown = part === architecture;
     const own = mapShown ? shown.search : shown.hash;
     const address = mapShown ? `${chosen.hash}/${architecture}${own}` : own.length > 1 ? `${chosen.hash}/${own.slice(1)}` : chosen.hash;
     if (location.hash === address) return;
+    // A link the frame followed leaves the address naming the page it left: the tab and switch follow the frame.
+    if (named().chosen !== chosen || named().map !== mapShown) {
+        const count = ++chosenCount;
+        mark(chosen, mapShown, shown.href, () => count === chosenCount);
+    }
     history.replaceState(history.state, "", address);
     if (alone !== null) alone.href = shown.href;
 };

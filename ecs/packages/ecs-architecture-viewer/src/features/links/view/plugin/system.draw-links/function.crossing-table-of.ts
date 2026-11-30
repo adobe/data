@@ -23,16 +23,28 @@ export const crossingTableOf = (shapes: Shape[], nets: readonly string[]) => {
         }
         totals[link] = total;
     };
+    // Each shape's bounds, so those far from a shape are passed over at once.
+    const lefts = new Float64Array(count), rights = new Float64Array(count), tops = new Float64Array(count), bottoms = new Float64Array(count);
+    const bound = (link: number): void => {
+        const shape = shapes[link];
+        lefts[link] = shape?.left ?? Infinity;
+        rights[link] = shape?.right ?? -Infinity;
+        tops[link] = shape?.top ?? Infinity;
+        bottoms[link] = shape?.bottom ?? -Infinity;
+    };
     /** A link's crossings with each other, of another net, by their shapes now. */
     const rowOf = (link: number): Int32Array => {
         const row = new Int32Array(count), shape = shapes[link], net = nets[link];
         if (shape === undefined) return row;
+        const { left, right, top, bottom } = shape;
         for (let other = 0; other < count; other++) {
+            if ((lefts[other] ?? 0) > right || left > (rights[other] ?? 0) || (tops[other] ?? 0) > bottom || top > (bottoms[other] ?? 0)) continue;
             const second = shapes[other];
             if (other !== link && second !== undefined && nets[other] !== net) row[other] = crossingsBetween(shape, second);
         }
         return row;
     };
+    for (let link = 0; link < count; link++) bound(link);
     for (let a = 0; a < count; a++) {
         const first = shapes[a];
         if (first === undefined) continue;
@@ -57,11 +69,13 @@ export const crossingTableOf = (shapes: Shape[], nets: readonly string[]) => {
     const reshape = (link: number, shape: Shape): { readonly shape: Shape; readonly row: Int32Array } => {
         const before = { shape: shapes[link] ?? shape, row: table.slice(link * count, (link + 1) * count) };
         shapes[link] = shape;
+        bound(link);
         assign(link, rowOf(link));
         return before;
     };
     const restore = (link: number, before: { readonly shape: Shape; readonly row: Int32Array }): void => {
         shapes[link] = before.shape;
+        bound(link);
         assign(link, before.row);
     };
     return { among, reshape, restore };

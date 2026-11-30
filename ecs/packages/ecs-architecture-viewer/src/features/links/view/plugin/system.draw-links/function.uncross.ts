@@ -54,11 +54,15 @@ export const uncross = (
             if (run !== undefined) byNet.set(run.net, [...byNet.get(run.net) ?? [], index]);
         }
         const groups = [...byNet.values()];
+        // Each link's runs as they now are, found once however many of its runs the corridor holds.
+        const linkRuns = new Map<number, readonly Run[]>();
         const items = groups.map(indexes => {
             const now = indexes.flatMap(index => {
                 const run = runs[index], own = run === undefined ? undefined : points[run.link];
                 if (run === undefined || own === undefined) return [];
-                return runsOf(own, run.vertical, run.link, run.net).filter(each => each.start === run.start);
+                const found = linkRuns.get(run.link) ?? runsOf(own, run.vertical, run.link, run.net);
+                linkRuns.set(run.link, found);
+                return found.filter(each => each.start === run.start);
             });
             return { low: Math.min(...now.map(run => run.low)), high: Math.max(...now.map(run => run.high)), runs: now };
         });

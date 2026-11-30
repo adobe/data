@@ -30,7 +30,7 @@
     "typecheck": "tsc",
     "architecture": "ecs-architecture map",
     "test": "pnpm exec playwright install chromium && vitest --run",
-    "bench": "BENCH=1 vitest --run --project browser --silent=false system.draw-links.bench"
+    "bench": "BENCH=1 vitest --run --project browser --silent=false src/bench.browser"
   },
   "dependencies": {
     "@adobe/ecs": "workspace:*"

@@ -1,16 +1,16 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import "../../../main/view/viewer.css";
+import "./features/main/view/viewer.css";
 import { describe, inject, it } from "vitest";
 import { type Entity, type Plugin, System, type World } from "@adobe/ecs";
 import type { ArchitectureDocument } from "@adobe/ecs-architecture";
-import { byNodeId } from "../../../../model/index.js";
-import { mapWith } from "../../../../test/maps/view/index.js";
-import type { root } from "../../../../view/index.js";
-import { MapFolder } from "../../../map/elements/index.js";
-import { toggleFeature } from "../../../map/model/index.js";
-import * as MapModel from "../../../map/model/index.js";
-import * as MapView from "../../../map/view/index.js";
-import * as LinksView from "../index.js";
+import { byNodeId } from "./model/index.js";
+import { mapWith } from "./test/maps/view/index.js";
+import type { root } from "./view/index.js";
+import { MapFolder } from "./features/map/elements/index.js";
+import { toggleFeature } from "./features/map/model/index.js";
+import * as MapModel from "./features/map/model/index.js";
+import * as MapView from "./features/map/view/index.js";
+import * as LinksView from "./features/links/view/index.js";
 
 const plugins: readonly Plugin<typeof root>[] = [MapModel.plugin, MapView.plugin, LinksView.plugin];
 

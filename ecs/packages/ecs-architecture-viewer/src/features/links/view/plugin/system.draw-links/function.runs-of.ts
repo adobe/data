@@ -9,27 +9,35 @@ import type { Run } from "./type.run.js";
  */
 export const runsOf = (points: readonly Point[], vertical: boolean, link: number, net: string, fixed: ReadonlySet<string> = new Set()): Run[] => {
     const along = (point: Point): number => vertical ? point.y : point.x, across = (point: Point): number => vertical ? point.x : point.y;
-    const runs: Run[] = [];
+    const runs: Run[] = [], count = points.length;
     let start = 0;
-    while (start < points.length) {
-        let end = start;
+    while (start < count) {
         const first = points[start];
         if (first === undefined) break;
-        while (end + 1 < points.length && Math.abs(across(points[end + 1] ?? first) - across(first)) < tolerance) end++;
-        const before = points[start - 1], after = points[end + 1];
-        const stretch = points.slice(start, end + 1), along0 = stretch.map(along);
-        const low = Math.min(...along0), high = Math.max(...along0);
+        const at = across(first);
+        let end = start, low = along(first), high = low;
+        for (let next = points[end + 1]; next !== undefined && Math.abs(across(next) - at) < tolerance; next = points[end + 1]) {
+            end++;
+            const position = along(next);
+            if (position < low) low = position;
+            if (position > high) high = position;
+        }
         if (high > low) {
-            const pinned = before === undefined || after === undefined || stretch.some(point => fixed.has(`${point.x},${point.y}`));
-            const farOf = (from: number, step: -1 | 1): number => {
-                let at = from;
+            const before = start > 0, after = end + 1 < count;
+            let pinned = !before || !after;
+            for (let index = start; !pinned && index <= end && fixed.size > 0; index++) {
+                const point = points[index];
+                if (point !== undefined && fixed.has(`${point.x},${point.y}`)) pinned = true;
+            }
+            /** The run joining it at `from`, going on by `step`: where it joins, and where it goes on to. */
+            const joinOf = (from: number, step: -1 | 1): Run["ends"][number] => {
+                let index = from;
                 const level = along(points[from] ?? first);
-                while (points[at + step] !== undefined && Math.abs(along(points[at + step] ?? first) - level) < tolerance) at += step;
-                return across(points[at] ?? first);
+                for (let next = points[index + step]; next !== undefined && Math.abs(along(next) - level) < tolerance; next = points[index + step]) index += step;
+                const far = across(points[index] ?? first);
+                return { at: level, far, toward: far > at ? 1 : -1 };
             };
-            const at = across(first);
-            const joined = [...before === undefined ? [] : [{ index: start, far: farOf(start, -1) }], ...after === undefined ? [] : [{ index: end, far: farOf(end, 1) }]];
-            const ends = joined.map(({ index, far }) => ({ at: along(points[index] ?? first), far, toward: far > at ? 1 as const : -1 as const }));
+            const ends = [...before ? [joinOf(start, -1)] : [], ...after ? [joinOf(end, 1)] : []];
             runs.push({ vertical, link, start, end, at, low, high, net, pinned, ends });
         }
         start = end + 1;

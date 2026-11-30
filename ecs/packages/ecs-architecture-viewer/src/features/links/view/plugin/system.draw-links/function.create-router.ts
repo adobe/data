@@ -60,7 +60,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
     // A state is a node and the move reaching it; past them, `finish`, reached from the end by the turn on into the input.
     const states = cells * 4, finish = states;
     const best = new Float64Array(states + 1), came = new Int32Array(states + 1), stamp = new Uint32Array(states + 1), closed = new Uint32Array(states + 1);
-    const heap = createHeap();
+    const heap = new Heap();
     let generation = 0;
 
     function block(box: Box): void {
@@ -110,14 +110,14 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
         // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
         generation++;
-        heap.clear();
+        heap.size = 0;
         const first = (si + sj * nx) * 4;
         stamp[first] = generation;
         best[first] = 0;
         came[first] = -1;
         heap.push(0, 0, first);
         let found = -1;
-        while (heap.size() > 0) {
+        while (heap.size > 0) {
             const state = heap.pop();
             if (closed[state] === generation) continue;
             closed[state] = generation;
@@ -238,59 +238,65 @@ const upper = (values: readonly number[], value: number): number => {
 
 /**
  * A binary heap of states by priority, the least first, and of equal priority the least `tie`, reusing its memory from
- * one search to the next.
+ * one search to the next. A class, so its fields keep one shape in the search's hot loop.
  */
-const createHeap = () => {
-    let priorities = new Float64Array(1024), ties = new Float64Array(1024), states = new Int32Array(1024), size = 0;
-    const earlier = (at: number, priority: number, tie: number): boolean => priorities[at] < priority || (priorities[at] === priority && ties[at] <= tie);
-    const move = (to: number, from: number): void => {
-        priorities[to] = priorities[from];
-        ties[to] = ties[from];
-        states[to] = states[from];
-    };
-    return {
-        size: (): number => size,
-        clear: (): void => {
-            size = 0;
-        },
-        push: (priority: number, tie: number, state: number): void => {
-            if (size === priorities.length) {
-                const morePriorities = new Float64Array(size * 2), moreTies = new Float64Array(size * 2), moreStates = new Int32Array(size * 2);
-                morePriorities.set(priorities);
-                moreTies.set(ties);
-                moreStates.set(states);
-                priorities = morePriorities;
-                ties = moreTies;
-                states = moreStates;
+class Heap {
+    priorities = new Float64Array(1024);
+    ties = new Float64Array(1024);
+    states = new Int32Array(1024);
+    size = 0;
+
+    push(priority: number, tie: number, state: number): void {
+        if (this.size === this.priorities.length) this.grow();
+        const priorities = this.priorities, ties = this.ties, states = this.states;
+        let at = this.size++;
+        while (at > 0) {
+            const above = (at - 1) >> 1, abovePriority = priorities[above];
+            if (abovePriority < priority || (abovePriority === priority && ties[above] <= tie)) break;
+            priorities[at] = abovePriority;
+            ties[at] = ties[above];
+            states[at] = states[above];
+            at = above;
+        }
+        priorities[at] = priority;
+        ties[at] = tie;
+        states[at] = state;
+    }
+
+    pop(): number {
+        const priorities = this.priorities, ties = this.ties, states = this.states;
+        const top = states[0], size = --this.size;
+        const priority = priorities[size], tie = ties[size], state = states[size];
+        let at = 0;
+        for (;;) {
+            const left = at * 2 + 1;
+            if (left >= size) break;
+            let least = left;
+            const right = left + 1;
+            if (right < size) {
+                const leftPriority = priorities[left], rightPriority = priorities[right];
+                if (!(leftPriority < rightPriority || (leftPriority === rightPriority && ties[left] <= ties[right]))) least = right;
             }
-            let at = size++;
-            while (at > 0) {
-                const above = (at - 1) >> 1;
-                if (earlier(above, priority, tie)) break;
-                move(at, above);
-                at = above;
-            }
-            priorities[at] = priority;
-            ties[at] = tie;
-            states[at] = state;
-        },
-        pop: (): number => {
-            const top = states[0];
-            size--;
-            const priority = priorities[size], tie = ties[size], state = states[size];
-            let at = 0;
-            for (;;) {
-                const left = at * 2 + 1;
-                if (left >= size) break;
-                const least = left + 1 < size && !earlier(left, priorities[left + 1], ties[left + 1]) ? left + 1 : left;
-                if (priorities[least] > priority || (priorities[least] === priority && ties[least] >= tie)) break;
-                move(at, least);
-                at = least;
-            }
-            priorities[at] = priority;
-            ties[at] = tie;
-            states[at] = state;
-            return top;
-        },
-    };
-};
+            const leastPriority = priorities[least];
+            if (leastPriority > priority || (leastPriority === priority && ties[least] >= tie)) break;
+            priorities[at] = leastPriority;
+            ties[at] = ties[least];
+            states[at] = states[least];
+            at = least;
+        }
+        priorities[at] = priority;
+        ties[at] = tie;
+        states[at] = state;
+        return top;
+    }
+
+    private grow(): void {
+        const priorities = new Float64Array(this.size * 2), ties = new Float64Array(this.size * 2), states = new Int32Array(this.size * 2);
+        priorities.set(this.priorities);
+        ties.set(this.ties);
+        states.set(this.states);
+        this.priorities = priorities;
+        this.ties = ties;
+        this.states = states;
+    }
+}

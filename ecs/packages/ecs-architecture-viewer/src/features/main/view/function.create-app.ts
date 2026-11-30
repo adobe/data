@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Plugin, World, workers } from "@adobe/ecs";
 import { root } from "../../../view/index.js";
-import { linksView } from "../../links/view/index.js";
-import { mapModel } from "../../map/model/index.js";
-import { mapPorts } from "../../map/ports/index.js";
-import { mapView } from "../../map/view/index.js";
-import { notesView } from "../../notes/view/index.js";
-import { relatedView } from "../../related/view/index.js";
+import * as LinksView from "../../links/view/index.js";
+import * as MapModel from "../../map/model/index.js";
+import * as MapPorts from "../../map/ports/index.js";
+import * as MapView from "../../map/view/index.js";
+import * as NotesView from "../../notes/view/index.js";
+import * as RelatedView from "../../related/view/index.js";
 import type { App } from "./function.create-app/type.app.js";
 
 /**
@@ -17,7 +17,7 @@ import type { App } from "./function.create-app/type.app.js";
  */
 export const createApp = (element: HTMLElement): App => {
     const world = World.create({ [workers]: 0, [root]: element });
-    const plugins = Plugin.start(world, [mapModel, mapView, linksView, relatedView, notesView, mapPorts], { [root]: element });
+    const plugins = Plugin.start(world, [MapModel.plugin, MapView.plugin, LinksView.plugin, RelatedView.plugin, NotesView.plugin, MapPorts.plugin], { [root]: element });
     return {
         world,
         dispose: async () => {

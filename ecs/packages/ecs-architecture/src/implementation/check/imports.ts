@@ -121,9 +121,9 @@ export const checkImports = ({ graph, settings, violate }: Context): Imports => 
                 violate(file, 'imports-main', `imports \`${to}\`, in \`${mainFeature}\`, which starts the app.`,
                     `Nothing outside ${mainFeature} imports it: it depends on every feature, so importing it closes a cycle. Move what this file needs out of main into the lowest feature both build on.`);
             }
-            if (fromFeature !== toFeature && isWithin(toFeature, fromFeature) && owner === undefined && !composing && !(basename(file).startsWith('plugin.') && dirname(file) === from)) {
+            if (fromFeature !== toFeature && isWithin(toFeature, fromFeature) && owner === undefined && !composing && !(basename(file) === 'plugin.ts' && dirname(file) === from)) {
                 violate(file, 'parent-imports-sub-feature', `imports \`${to}\`, a layer of \`${toFeature}\`, a sub-feature of this file's feature${fromFeature === '.' ? ', the source root' : ` \`${fromFeature}\``}.`,
-                    'A parent uses its sub-features only to aggregate them, in its plugin (plugin.<feature>-<layer>.ts) or its index.ts. Move the logic into the sub-feature, or into the parent\'s layers for the sub-feature to import.');
+                    'A parent uses its sub-features only to aggregate them, in its plugin (plugin.ts) or its index.ts. Move the logic into the sub-feature, or into the parent\'s layers for the sub-feature to import.');
             }
             const fromLayer = graph.layerOf(from);
             const toLayer = graph.layerOf(to);

@@ -173,12 +173,13 @@ const exportedNames = (module: Module, declared: readonly string[]): string[] =>
 /** A file declaring an export: named for its kind and export, which it exports alone and first, a system typed as its interface and a query left inferred. */
 const checkDeclarationFile = ({ graph, settings, violate }: Context, file: string, base: string): void => {
     // Any modifiers, then the kind, then the name: `persistent.component.done`. Modifiers are the app's own, for grouping.
-    const match = /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)*([a-z]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(base);
+    // A layer's one plugin is named for its kind alone: `plugin.ts`, exporting `plugin`.
+    const match = base === 'plugin' ? ['plugin', 'plugin', 'plugin'] : /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)*([a-z]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(base);
     const kind = match?.[1];
     const name = match?.[2];
     if (kind === undefined || name === undefined || !settings.kinds.includes(kind)) {
         violate(file, 'file-name', `\`${base}.ts\` isn't named <kind>.<name>.ts with a known kind.`,
-            `Rename it <kind>.<kebab-name>.ts, after any modifiers of the app's own (<modifier>.<kind>.<kebab-name>.ts), with its kind one of: ${settings.kinds.join(', ')}. A file exports one declaration: give each other export a file of its own, in a folder without an index.ts if it's private.`);
+            `Rename it <kind>.<kebab-name>.ts, after any modifiers of the app's own (<modifier>.<kind>.<kebab-name>.ts), with its kind one of: ${settings.kinds.join(', ')}; a layer's plugin is plugin.ts. A file exports one declaration: give each other export a file of its own, in a folder without an index.ts if it's private.`);
         return;
     }
     const exported = camel(name);

@@ -5,8 +5,9 @@ import { Entity, System } from "@adobe/ecs";
 import { byNodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
-import { focusFolder, mapModel, toggleFeature } from "../model/index.js";
-import { mapView, places } from "./index.js";
+import { focusFolder, toggleFeature } from "../model/index.js";
+import * as MapModel from "../model/index.js";
+import { plugin, places } from "./index.js";
 
 const app = "features/todos";
 
@@ -28,7 +29,7 @@ const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(
 
 describe("mapView", () => {
     it("draws the root's folders in order, a feature's layers stacked, groups open and modules open where they show anything", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         expect(document.querySelector("h1")?.textContent).toBe("todos-app");
         const top = document.querySelector(".map-content > .folders");
         expect([...top?.children ?? []].map(child => child.localName === "map-folder" ? child.querySelector(".folder-name")?.textContent : child.className)).toEqual(["features", "test"]);
@@ -42,7 +43,7 @@ describe("mapView", () => {
     });
 
     it("stacks a module's groups, each headed and by name: components, archetypes, resources, indexes, then its systems", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const model = folderNamed("model");
         expect(model.querySelector(".interface > .column")).toBe(null);
         const groups = [...model.querySelectorAll(".interface > map-box")].map(box => [box.className, ...[...box.querySelectorAll("map-row")].map(row => row.textContent)]);
@@ -74,7 +75,7 @@ describe("mapView", () => {
     });
 
     it("shows data its module doesn't export in its module's data, its name muted and its ports faint", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const at = await map.world.run(entityOf);
         await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
         await frame();
@@ -86,7 +87,7 @@ describe("mapView", () => {
     });
 
     it("draws elements, plugins, their connects and listeners, each field in an event or input a place of its own", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         expect(texts("map-box.element > map-row")).toEqual([
             "<todo-entry>", "todo-add : CustomEvent<{ label: string }>",
             "<todo-row>", "label : string", "todo-delete : CustomEvent",
@@ -107,7 +108,7 @@ describe("mapView", () => {
     });
 
     it("shows a folder alone, with what its links reach outside it on either side, and a trail back", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const at = await map.world.run(entityOf);
         await map.world.run(focusFolder, { entity: at(`folder:${app}/model`) });
         await frame();
@@ -131,7 +132,7 @@ describe("mapView", () => {
     });
 
     it("shows a feature's layers, its sub-features only once its button expands them", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const headings = (): string[] => [...document.querySelectorAll("map-folder")].map(folder => folder.heading);
         expect(headings()).toEqual(["features", "todos", "model", "elements", "view", "test", "todos", "model"]);
         const todos = folderNamed("todos");
@@ -160,7 +161,7 @@ describe("mapView", () => {
     });
 
     it("shows a caret only on what has something inside, as what's shown changes", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const caret = (folder: HTMLElementTagNameMap["map-folder"]): boolean => getComputedStyle(folder.summary).display === "list-item" && getComputedStyle(folder.summary).listStyleType !== "none";
         // The test feature's module holds nothing: it has no caret, and its heading doesn't open it.
         const testModel = folderNamed("model", 1);
@@ -178,7 +179,7 @@ describe("mapView", () => {
     });
 
     it("opens or folds every folder of a layer from its toggle, a folder's own fold still working after", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const toggles = (): string[] => [...document.querySelectorAll(".map-layer")].map(toggle => `${toggle.textContent}:${toggle.getAttribute("aria-pressed")}`);
         expect(toggles()).toEqual(["model:true", "ports:true", "elements:true", "view:true"]);
         document.querySelector<HTMLElement>(".map-layer[data-layer=view]")?.click();

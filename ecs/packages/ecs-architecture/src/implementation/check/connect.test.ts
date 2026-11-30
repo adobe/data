@@ -12,31 +12,31 @@ describe('connect-layer and run-in-connect', () => {
         expect(await rules({
             'features/thing/model/index.ts': "export * from './system.add.js';\n",
             'features/thing/model/system.add.ts': system,
-            'features/thing/view/index.ts': "export * from './plugin.thing-view.js';\n",
-            'features/thing/view/plugin.thing-view.ts':
+            'features/thing/view/index.ts': "export * from './plugin.js';\n",
+            'features/thing/view/plugin.ts':
                 "import { add } from '../model/index.js';\n\n/** Things. */\nexport const thingView = { systems: [], connect: (world: { run: (system: unknown) => void }) => { document.addEventListener('thing-add', () => world.run(add)); return () => {}; } };\n",
         })).toEqual([]);
     });
     it('rejects a model plugin with a connect, and a handler running a system outside one', async () => {
         expect(await rules({
-            'features/thing/model/index.ts': "export * from './system.add.js';\nexport * from './plugin.thing-model.js';\n",
+            'features/thing/model/index.ts': "export * from './system.add.js';\nexport * from './plugin.js';\n",
             'features/thing/model/system.add.ts': system,
-            'features/thing/model/plugin.thing-model.ts': "import { add } from './system.add.js';\n\n/** Things. */\nexport const thingModel = { systems: [add], connect: () => () => {} };\n",
+            'features/thing/model/plugin.ts': "import { add } from './system.add.js';\n\n/** Things. */\nexport const thingModel = { systems: [add], connect: () => () => {} };\n",
             'features/main/view/index.ts': 'export {};\n',
             'features/main/view/entry.page.ts':
                 "import { add } from '../../thing/model/index.js';\n\ndeclare const world: { run: (system: unknown) => void };\ndocument.addEventListener('thing-add', () => world.run(add));\nReflect.set(globalThis, 'probe', () => world.run(add));\n",
-        })).toEqual(['connect-layer features/thing/model/plugin.thing-model.ts', 'run-in-connect features/main/view/entry.page.ts']);
+        })).toEqual(['connect-layer features/thing/model/plugin.ts', 'run-in-connect features/main/view/entry.page.ts']);
     });
     it('rejects defining elements by tags written outside their elements layer', async () => {
         const view = (call: string) => ({
             'features/thing/elements/index.ts': "export * from './element.thing-card.js';\n",
             'features/thing/elements/element.thing-card.ts': '/** A card. */\nexport class ThingCard extends HTMLElement {}\n',
-            'features/thing/view/index.ts': "export * from './plugin.thing-view.js';\n",
-            'features/thing/view/plugin.thing-view.ts':
+            'features/thing/view/index.ts': "export * from './plugin.js';\n",
+            'features/thing/view/plugin.ts':
                 `import { ThingCard } from '../elements/index.js';\n\ndeclare const define: (elements: object) => void;\n/** Things. */\nexport const thingView = { systems: [], connect: () => { ${call}; return () => {}; } };\nvoid ThingCard;\n`,
         });
-        expect(await rules(view("define({ 'thing-card': ThingCard })"))).toEqual(['elements-defined features/thing/view/plugin.thing-view.ts']);
-        expect(await rules(view("customElements.define('thing-card', ThingCard)"))).toEqual(['elements-defined features/thing/view/plugin.thing-view.ts']);
+        expect(await rules(view("define({ 'thing-card': ThingCard })"))).toEqual(['elements-defined features/thing/view/plugin.ts']);
+        expect(await rules(view("customElements.define('thing-card', ThingCard)"))).toEqual(['elements-defined features/thing/view/plugin.ts']);
         expect(await rules(view('define(thingElements)'))).toEqual([]);
     });
 });

@@ -1,0 +1,14 @@
+// © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Plugin } from "@adobe/ecs";
+import { generateElements } from "../elements/index.js";
+import { addGenerated } from "../model/index.js";
+import { define, on, root } from "../../../../../view/index.js";
+
+/** Generating on the page within the app's root: its buttons add many todos at once. */
+export const plugin: Plugin<typeof root> = {
+    systems: [],
+    connect: (world, { [root]: page }) => {
+        define(generateElements);
+        return on(page, "todo-generate", event => void world.run(addGenerated, { count: event.detail.count }));
+    },
+};

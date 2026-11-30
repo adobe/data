@@ -3,7 +3,7 @@ import { afterEach, expect, it } from "vitest";
 import { Entity, workers, World } from "@adobe/ecs";
 import { define, entityOfElement, root } from "../../../../../view/index.js";
 import { settled, watchTicks } from "../../../../../test/ticks/model/index.js";
-import * as todos from "../../../view/index.js";
+import * as TodosView from "../../../view/index.js";
 import { TodoList, TodoRow } from "../../../elements/index.js";
 import { addTodo, toggleTodo } from "../../../model/index.js";
 import { TodoFilters } from "../elements/index.js";
@@ -22,7 +22,7 @@ const createDriven = async (buttons: TodoFilters | null = null): Promise<{ reado
     document.body.append(list);
     const world = World.create({ [workers]: 0, [root]: document.body });
     await watchTicks(world);
-    for (const system of todos.todosView.systems) world.add(system);
+    for (const system of TodosView.plugin.systems) world.add(system);
     for (const text of ["a", "b", "c"]) await world.run(addTodo, { label: text });
     await settled(world.run(addTodo, { label: "d" }));
     return { world, list };

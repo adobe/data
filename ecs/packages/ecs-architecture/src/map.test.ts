@@ -196,8 +196,8 @@ describe('architectureOf', () => {
                 '/** The lists. */',
                 "export const lists = { 'todo-list': TodoList };",
             ].join('\n'),
-            'view/index.ts': "export * from './plugin.list-view.js';\n",
-            'view/plugin.list-view.ts': [
+            'view/index.ts': "export * from './plugin.js';\n",
+            'view/plugin.ts': [
                 "import { System } from '@adobe/ecs';",
                 "import { BaseList, lists } from '../elements/index.js';",
                 'const list = (): BaseList => new BaseList();',
@@ -212,7 +212,7 @@ describe('architectureOf', () => {
                 'declare const on: (target: unknown, type: string, handler: (e: CustomEvent) => void) => void;',
             ].join('\n'),
         }, 'app', undefined, accessOf);
-        const base = 'elements/element.base-list.ts#BaseList', todo = 'elements/element.todo-list.ts#TodoList', view = 'view/plugin.list-view.ts#listView';
+        const base = 'elements/element.base-list.ts#BaseList', todo = 'elements/element.todo-list.ts#TodoList', view = 'view/plugin.ts#listView';
         expect(factsOf(document, `element:${base}`)).toEqual({ kind: 'element', name: 'BaseList', parent: 'folder:elements', tag: 'base-list' });
         expect(factsOf(document, `element:${todo}`)).toEqual({ kind: 'element', name: 'TodoList', parent: 'folder:elements', tag: 'todo-list', extends: `element:${base}` });
         expect(factsOf(document, `property:${base}.count`)).toEqual({ kind: 'property', name: 'count', parent: `element:${base}`, type: 'number', get: true, set: true });
@@ -222,7 +222,7 @@ describe('architectureOf', () => {
         expect(factsOf(document, `event:${todo}.todo-add`)).toEqual({ kind: 'event', name: 'todo-add', eventName: 'todo-add', parent: `element:${todo}`, type: 'CustomEvent<Added>', expanded: '{ label: string }', fields: [`field:${todo}.todo-add.label`] });
         expect(factsOf(document, `field:${todo}.todo-clear.all`)).toEqual({ kind: 'field', name: 'all', parent: `event:${todo}.todo-clear`, type: 'boolean' });
         expect(factsOf(document, `plugin:${view}`)).toEqual({ kind: 'plugin', name: 'listView', parent: 'folder:view' });
-        expect(factsOf(document, 'system:view/plugin.list-view.ts#draw')).toMatchObject({
+        expect(factsOf(document, 'system:view/plugin.ts#draw')).toMatchObject({
             parent: `plugin:${view}`, reads: [`property:${base}.range`], writes: [`property:${base}.count`],
         });
         expect(factsOf(document, `connect:${view}`)).toEqual({ kind: 'connect', name: 'connect', parent: `plugin:${view}`, defines: ['definitions:elements/elements.lists.ts#lists'], connects: [] });
@@ -230,11 +230,11 @@ describe('architectureOf', () => {
         expect(document.nodes['definitions:elements/elements.lists.ts#lists']?.doc).toBe('The lists.');
         expect(factsOf(document, `listener:${view}.list-range`)).toEqual({
             kind: 'listener', name: 'list-range', parent: `connect:${view}`, event: 'list-range',
-            events: [`event:${base}.list-range`, `event:${todo}.list-range`], runs: [{ system: 'system:view/plugin.list-view.ts#draw', fields: {} }],
+            events: [`event:${base}.list-range`, `event:${todo}.list-range`], runs: [{ system: 'system:view/plugin.ts#draw', fields: {} }],
         });
         expect(factsOf(document, `listener:${view}.todo-add`)).toMatchObject({
             events: [`event:${todo}.todo-add`],
-            runs: [{ system: 'system:view/plugin.list-view.ts#add', fields: { 'field:view/plugin.list-view.ts#add.label': `field:${todo}.todo-add.label`, 'field:view/plugin.list-view.ts#add.at': 'entityOf(e)' } }],
+            runs: [{ system: 'system:view/plugin.ts#add', fields: { 'field:view/plugin.ts#add.label': `field:${todo}.todo-add.label`, 'field:view/plugin.ts#add.at': 'entityOf(e)' } }],
         });
         const dangling = Object.entries(document.nodes).filter(([, node]) => node.parent !== undefined && document.nodes[node.parent] === undefined);
         expect(dangling).toEqual([]);
@@ -272,10 +272,24 @@ describe('architectureOf', () => {
         expect(factsOf(document, `system:${at}#outside`)).not.toHaveProperty('input');
     });
 
+    it('connects the plugins a connect names through a namespace of their layer\'s index', async () => {
+        const document = await architectureOf({
+            'features/a/view/index.ts': "export * from './plugin.js';\n",
+            'features/a/view/plugin.ts': [
+                "import * as BView from '../../b/view/index.js';",
+                'export const plugin = { systems: [], connect: (world: unknown) => BView.plugin.connect(world) };',
+            ].join('\n'),
+            'features/b/view/index.ts': "export * from './plugin.js';\n",
+            'features/b/view/plugin.ts': 'export const plugin = { systems: [], connect: (world: unknown) => () => world };\n',
+        }, 'app');
+        expect(factsOf(document, 'plugin:features/a/view/plugin.ts#plugin')).toEqual({ kind: 'plugin', name: 'plugin', parent: 'folder:features/a/view' });
+        expect(factsOf(document, 'connect:features/a/view/plugin.ts#plugin')).toMatchObject({ connects: ['plugin:features/b/view/plugin.ts#plugin'] });
+    });
+
     it('names a listener\'s run whose system isn\'t a node', async () => {
         const document = await architectureOf({
-            'view/index.ts': "export * from './plugin.page-view.js';\n",
-            'view/plugin.page-view.ts': [
+            'view/index.ts': "export * from './plugin.js';\n",
+            'view/plugin.ts': [
                 "import { System } from '@adobe/ecs';",
                 'const hidden = System.create(() => {});',
                 'export const pageView = { systems: [], connect: (world: { run: (system: System) => void }) => {',
@@ -284,8 +298,8 @@ describe('architectureOf', () => {
                 'declare const on: (target: unknown, type: string, handler: () => void) => void;',
             ].join('\n'),
         }, 'app');
-        expect(factsOf(document, 'listener:view/plugin.page-view.ts#pageView.page-open')).toMatchObject({
-            runs: [{ system: 'system:view/plugin.page-view.ts#hidden', name: 'hidden', fields: {} }],
+        expect(factsOf(document, 'listener:view/plugin.ts#pageView.page-open')).toMatchObject({
+            runs: [{ system: 'system:view/plugin.ts#hidden', name: 'hidden', fields: {} }],
         });
     });
 

@@ -65,11 +65,12 @@ test/                      the app's test features: dom/elements, ticks/model, t
 ```
 
 The features are `todos`, whose list is the foundation's `<virtual-list>`, and its sub-features `filter`, `completion` and `generate`,
-which build on it; every view builds on the root's `view`. Each feature's view exports its plugin,
-`plugin.<feature>-view.ts`: its systems, private in `plugin.<feature>-view/`, the first finding the view's elements
-within `root`, and its `connect`, which defines its elements and listens for their events on the root. `todosView`
-composes its sub-features' plugins, so the app creates the world with the page's element as `root` and starts the one
-plugin: `Plugin.start(world, [todosView], { [root]: element })`. Registration happens as modules
+which build on it; every view builds on the root's `view`. Each feature's view exports its plugin, `plugin` in
+`plugin.ts`: its systems, private in `plugin/`, the first finding the view's elements within `root`, and its
+`connect`, which defines its elements and listens for their events on the root. Other modules import a view's index
+as a namespace named for its feature and layer, `import * as TodosView from "../../todos/view/index.js"`. The todos'
+plugin composes its sub-features' plugins, so the app creates the world with the page's element as `root` and starts
+the one plugin: `Plugin.start(world, [TodosView.plugin], { [root]: element })`. Registration happens as modules
 load, so a feature's components and indexes exist wherever one of its modules is imported. Elements are
 defined by the plugins rather than as their modules load: the package's `sideEffects: false` lets a bundle drop a
 module imported only for that.

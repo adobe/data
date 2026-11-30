@@ -6,10 +6,11 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { byNodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
-import { mapModel, toggleFeature } from "../../map/model/index.js";
-import { mapView } from "../../map/view/index.js";
+import { toggleFeature } from "../../map/model/index.js";
+import * as MapModel from "../../map/model/index.js";
+import * as MapView from "../../map/view/index.js";
 import { hover } from "../../related/model/index.js";
-import { linksView } from "./index.js";
+import { plugin } from "./index.js";
 
 const app = "features/todos";
 
@@ -22,7 +23,7 @@ const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNode
 
 describe("linksView", () => {
     it("draws each system's reads, writes and adds, and each listener's event and runs", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         // addTodo adds label and done; countShown reads them and writes shown; renderRows reads them and writes a row's
         // label; todo-add and todo-delete reach their listeners, the first running addTodo. Of the collapsed
         // sub-features, from their layers in todos': bindCompletion reads done and writes the toggle's checked;
@@ -37,12 +38,12 @@ describe("linksView", () => {
 
     it("ends a link hidden in a collapsed sub-feature on the layer showing it, drawing links sharing both ends as one", async () => {
         const completion = `${app}/features/completion`;
-        const bindCompletion = `system:${completion}/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`;
+        const bindCompletion = `system:${completion}/view/plugin/system.bind-completion.ts#bindCompletion`;
         const bind = todosDocument.nodes[bindCompletion];
         if (bind?.kind !== "system") throw new Error("No bindCompletion.");
-        const bindToggle = `system:${completion}/view/plugin.completion-view/system.bind-toggle.ts#bindToggle`;
+        const bindToggle = `system:${completion}/view/plugin/system.bind-toggle.ts#bindToggle`;
         const twice: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [bindToggle]: { ...bind, name: "bindToggle", reads: [] } } };
-        await using map = await mapWith(twice, [mapModel, mapView, linksView]);
+        await using map = await mapWith(twice, [MapModel.plugin, MapView.plugin, plugin]);
         const layer = document.querySelector("map-links");
         const at = await map.world.run(entityOf);
         // bindCompletion and bindToggle both write the toggle's checked: one link from todos' view to its elements.
@@ -64,13 +65,13 @@ describe("linksView", () => {
         const toggleAll = at(`system:${completion}/model/system.toggle-all.ts#toggleAll`);
         expect((document.querySelector("map-links")?.links ?? []).filter(link => link.groups.includes(String(toggleAll))).map(link => link.kind).sort()).toEqual(["read", "runs", "write"]);
         // bindCompletion and bindToggle write summary, their plugin's own resource, as they do any other.
-        const summary = at(`resource:${completion}/view/plugin.completion-view/resource.summary.ts#summary`);
+        const summary = at(`resource:${completion}/view/plugin/resource.summary.ts#summary`);
         const written = (document.querySelector("map-links")?.links ?? []).filter(link => link.groups.includes(String(summary)));
         expect(written.map(link => [link.kind, link.violation])).toEqual([["write", false], ["write", false]]);
     });
 
     it("joins a link to its ports at 90 degrees, its ends at the ports' outer sides", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const path = document.querySelector("svg.links:not(.front) > g.event > .line")?.getAttribute("d") ?? "";
         const event = [...document.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("todo-add :"));
         const port = event?.portAt("right").getBoundingClientRect();
@@ -82,17 +83,17 @@ describe("linksView", () => {
     });
 
     it("marks a link from another module that a component's public trait doesn't allow", async () => {
-        const renderRows = `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`;
+        const renderRows = `system:${app}/view/plugin/system.render-rows.ts#renderRows`;
         const node = todosDocument.nodes[renderRows];
         if (node?.kind !== "system") throw new Error("No renderRows.");
         // done may only be read outside its module.
         const writing: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [renderRows]: { ...node, writes: [...node.writes ?? [], `component:${app}/model/component.done.ts#done`] } } };
-        await using _map = await mapWith(writing, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(writing, [MapModel.plugin, MapView.plugin, plugin]);
         expect(kinds().filter(kind => kind.includes("violation"))).toEqual(["write violation"]);
     });
 
     it("draws the hovered node's links in front, and draws them again as a folder folds", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const at = await map.world.run(entityOf);
         await map.world.run(hover, { entity: at(`system:${app}/model/system.add-todo.ts#addTodo`) });
         expect([...document.querySelectorAll("svg.front > g")].map(group => group.getAttribute("class")).sort()).toEqual(["add hot", "add hot", "runs hot"]);
@@ -109,7 +110,7 @@ describe("linksView", () => {
     });
 
     it("puts a port on a module's border for each end inside it a link crosses it to, inputs left and outputs right", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
         const borders = [...document.querySelectorAll("map-folder")].filter(folder => folder.open).map(folder => {
             const box = folder.firstElementChild?.getBoundingClientRect() ?? new DOMRect();
@@ -136,7 +137,7 @@ describe("linksView", () => {
         const system = todosDocument.nodes[moveTodo];
         if (system?.kind !== "system") throw new Error("No moveTodo.");
         const deleting: ArchitectureDocument = { ...todosDocument, nodes: { ...todosDocument.nodes, [moveTodo]: { ...system, deletes: [done] } } };
-        await using _map = await mapWith(deleting, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(deleting, [MapModel.plugin, MapView.plugin, plugin]);
         const layer = document.querySelector("map-links");
         const deleted = (layer?.links ?? []).filter(link => link.kind === "delete");
         expect(deleted.map(link => link.labels)).toEqual([["moveTodo deletes done"]]);
@@ -151,16 +152,16 @@ describe("linksView", () => {
     });
 
     it("says what each link is: what reads, writes, adds, fires and calls what", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const labels = (document.querySelector("map-links")?.links ?? []).flatMap(link => link.labels);
         expect(labels).toEqual(expect.arrayContaining([
             "countShown reads label", "countShown writes shown", "addTodo adds done",
-            "todo-add fires → todosView todo-add listener", "todosView todo-add listener calls addTodo",
+            "todo-add fires → todos view todo-add listener", "todos view todo-add listener calls addTodo",
         ]));
     });
 
     it("draws a port's links in front while the pointer is on it", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const layer = document.querySelector("map-links");
         const circle = document.querySelector("svg.ports circle");
         const port = layer?.ports[Number(circle instanceof SVGElement ? circle.dataset["port"] : -1)];
@@ -171,7 +172,7 @@ describe("linksView", () => {
     });
 
     it("leaves every output going right and enters every input going right, folded or not", async () => {
-        await using map = await mapWith(todosDocument, [mapModel, mapView, linksView]);
+        await using map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         const check = (): void => {
             for (const path of document.querySelectorAll("svg.links:not(.front) > g > .line")) {
                 const numbers = (path.getAttribute("d") ?? "").match(/-?[\d.]+/g)?.map(Number) ?? [];

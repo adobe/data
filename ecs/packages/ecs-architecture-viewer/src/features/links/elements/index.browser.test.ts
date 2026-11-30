@@ -18,7 +18,7 @@ const layer = (): HTMLElementTagNameMap["map-links"] => {
     element.links = [
         { points: [{ x: 0, y: 10 }, { x: 200, y: 10 }], kind: "read", violation: false, groups: ["a", "b"], labels: ["bindRows reads done"] },
         { points: [{ x: 0, y: 14 }, { x: 200, y: 14 }], kind: "write", violation: true, groups: ["a", "c"], labels: ["toggleTodo writes done", "bindRows reads done"] },
-        { points: [{ x: 0, y: 200 }, { x: 100, y: 200 }, { x: 100, y: 250 }], kind: "runs", violation: false, groups: ["d"], labels: ["todosView todo-add listener calls addTodo"] },
+        { points: [{ x: 0, y: 200 }, { x: 100, y: 200 }, { x: 100, y: 250 }], kind: "runs", violation: false, groups: ["d"], labels: ["todos view todo-add listener calls addTodo"] },
     ];
     return element;
 };
@@ -63,7 +63,7 @@ describe("map-links", () => {
         expect(tip?.hidden).toBe(true);
         await wait(150);
         expect(tip?.hidden).toBe(false);
-        expect(tip?.textContent).toBe("todosView todo-add listener calls addTodo");
+        expect(tip?.textContent).toBe("todos view todo-add listener calls addTodo");
         expect(tip?.getBoundingClientRect().left).toBeGreaterThan(box.left + 100);
         const style = getComputedStyle(tip ?? document.body);
         expect(Number(style.opacity)).toBeCloseTo(0.88);

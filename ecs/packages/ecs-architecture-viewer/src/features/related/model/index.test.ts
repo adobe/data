@@ -23,7 +23,7 @@ describe("hover", () => {
         await world.run(loadDocument, { document: mapDocumentOf(todosDocument) });
         const of = await world.run(entities);
         const at = (id: string): Entity => of.get(id) ?? Entity.none;
-        const listener = `listener:${app}/view/plugin.todos-view.ts#todosView.todo-add`;
+        const listener = `listener:${app}/view/plugin.ts#plugin.todo-add`;
         await world.run(hover, { entity: at(listener) });
         expect(await world.run(read)).toEqual({
             hovered: listener,
@@ -37,16 +37,16 @@ describe("hover", () => {
         await world.run(hover, { entity: at(done) });
         expect((await world.run(read)).related).toEqual([
             `archetype:${app}/model/archetype.todo.ts#Todo`, done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
-            `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
-            `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
+            `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
+            `system:${app}/view/plugin/system.render-rows.ts#renderRows`,
         ]);
         // An index, what it's built from and the systems looking it up or watching it.
         const byDone = `index:${app}/model/index.by-done.ts#byDone`;
         await world.run(hover, { entity: at(byDone) });
         expect((await world.run(read)).related).toEqual([
             done, `component:${app}/model/component.label.ts#label`, byDone,
-            `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`,
-            `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
+            `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`,
+            `system:${app}/view/plugin/system.render-rows.ts#renderRows`,
         ]);
         // An archetype, its components and the systems spawning it; a spawning system, the archetype among what it uses.
         const todo = `archetype:${app}/model/archetype.todo.ts#Todo`, addTodo = `system:${app}/model/system.add-todo.ts#addTodo`;

@@ -5,6 +5,7 @@ export * from "./component.node.js";
 export * from "./component.parent.js";
 export * from "./component.sequence.js";
 export * from "./function.map-document-of.js";
+export * from "./function.plugin-label.js";
 export * from "./index.by-node-id.js";
 export * from "./index.all-nodes.js";
 export * from "./resource.loaded.js";

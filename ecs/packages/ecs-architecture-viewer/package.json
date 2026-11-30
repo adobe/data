@@ -1,6 +1,6 @@
 {
   "name": "@adobe/ecs-architecture-viewer",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "A viewer for @adobe/ecs-architecture's documents: an app's folders, data, systems, elements and plugins, and the links between them",
   "license": "MIT",
   "repository": {

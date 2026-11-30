@@ -88,8 +88,8 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   name, `addRange(Range)`, else its fields, `addTodo({ label: string })`; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
-  they may be set and read, and its events. A plugin, headed by its name, holds a box of its systems and its `connect`: the elements constants it
-  defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
+  they may be set and read, and its events. A plugin, headed by its feature and layer, `todos view plugin`, holds a box of its systems and its `connect`: the elements constants it
+  defines elements by, the plugins it connects, each by feature and layer, and each event it listens for and the systems it runs.
 - **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, what an index is built from
   reaching it dashed teal, a system looking up an index teal and one watching it, running as its entries change, thick teal, an event
   reaching a listener dotted orange, a listener running a system dashed orange, and a link a `public` trait doesn't
@@ -104,7 +104,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
   layer is folded, or an end is hidden in it, the end joins the layer's one port on that side, level with its heading.
   The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
-  done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
+  done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todos view todo-add listener`, `todos view todo-add listener calls addTodo`, each once.
 - **Hovering** anything outlines, in glowing hot pink fading in and out, every place showing it or what it's related to: what it refers
   to, what refers to it, an archetype's components and the systems spawning it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front, their dashes marching from source to target to show which way data flows; hovering a link brings forward every link stacked there. A layer hiding a related node is
@@ -141,9 +141,9 @@ test/             documents/model, a small document; maps/view, a world showing 
   (`allNodes`). Resources hold what the views show: `loaded`, `focus`, `expanded`, `closedLayers`, `toggledFolds`,
   `shownPlaces`, `folds`, `hovered`, `related` and `pinned`.
 - **Systems do the work.** `hover`, `pin`, `focusFolder`, `toggleFeature`, `toggleLayer` and `toggleFold` are the
-  model's, run by the views' `connect`s from their elements' events; `placeNodes`, in `mapModel`, keeps `shownPlaces`
+  model's, run by the views' `connect`s from their elements' events; `placeNodes`, in `MapModel.plugin`, keeps `shownPlaces`
   as the document, focus or expansion changes: each node's place, itself or the layer it's hidden in, and the layer
-  holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `mapPorts` runs
+  holding that place; `foldFolders` keeps `folds`, whether each fold has anything inside and is open. `MapPorts.plugin` runs
   `showView` with the view the address names, as the document loads and as the history moves, and its `writeLocation`
   writes the view back to the address.
   `renderMap` draws the map as they change, leaving out what's hidden, attaching each place to its node and

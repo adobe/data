@@ -2,7 +2,8 @@
 import { gpuDevice, Plugin, Query, System, World } from '@adobe/ecs';
 import { Device, Surface, Target } from '@adobe/ecs-gpu';
 import { enabled, move, moveOnCpu, position, spawn, visible } from '../../particles/model/index.js';
-import { drawFrame, particlesView, spawnView } from '../../particles/view/index.js';
+import { drawFrame, spawnView } from '../../particles/view/index.js';
+import * as ParticlesView from '../../particles/view/index.js';
 
 /*
  * Starts the particles sample on the page that loads it. `?mode=gpu` moves particles on the GPU, `cpu` on workers (uploading
@@ -25,7 +26,7 @@ async function start(): Promise<void> {
     const height = Math.floor(canvas.clientHeight * devicePixelRatio);
 
     const world = World.create({ [gpuDevice]: device });
-    Plugin.start(world, [particlesView]);
+    Plugin.start(world, [ParticlesView.plugin]);
     const target = { ...Target.Options.default, depthFormat: null };
     const surface = await world.run(Surface.attach, { canvas: canvas.transferControlToOffscreen(), width, height, target });
     Surface.observe(canvas, world, surface);

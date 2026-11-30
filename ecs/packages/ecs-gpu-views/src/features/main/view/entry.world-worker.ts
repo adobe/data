@@ -1,14 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { always, gpuDevice, Plugin, System, World } from '@adobe/ecs';
 import { Device } from '@adobe/ecs-gpu';
-import { pointsModel } from '../../points/model/index.js';
-import { pointsView } from '../../points/view/index.js';
+import * as PointsModel from '../../points/model/index.js';
+import * as PointsView from '../../points/view/index.js';
 
 // The world's worker: a world with a device of its own, drawing every frame, which the page joins through the port it
 // sends and tells when it's leaving.
 
 const world = World.create({ [always]: true });
-Plugin.start(world, [pointsModel, pointsView]);
+Plugin.start(world, [PointsModel.plugin, PointsView.plugin]);
 const supplied = Device.keep(world);
 
 /** Stops supplying devices, disposes the world, which releases its surfaces and targets, then destroys its device. */

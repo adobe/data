@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
 import { MapFolder } from "../../map/elements/index.js";
-import { mapModel } from "../../map/model/index.js";
-import { mapView } from "../../map/view/index.js";
-import { relatedView } from "./index.js";
+import * as MapModel from "../../map/model/index.js";
+import * as MapView from "../../map/view/index.js";
+import { plugin } from "./index.js";
 
 /** The text of each outlined place, a folder's its heading. */
 const outlined = (): string[] => [...document.querySelectorAll("[related]")].map(element => element instanceof MapFolder ? `folder ${element.heading}` : element.textContent ?? "");
@@ -21,7 +21,7 @@ const row = (text: string): HTMLElementTagNameMap["map-row"] | undefined => [...
 
 describe("relatedView", () => {
     it("outlines every place of what's under the pointer and of what it refers to or what refers to it", async () => {
-        await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView]);
+        await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, plugin]);
         await point(row("todo-add →")?.querySelector(".event"));
         expect(outlined()).toEqual(["addTodo({ label: string })", "todo-add : CustomEvent<{ label: string }>", "todo-add → addTodo({ label })", "addTodo"]);
         // A field a listener gives a system: the system's input field, and the event's field it's given.

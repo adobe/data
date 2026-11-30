@@ -2,7 +2,7 @@
 
 Todos on the page: rows in its list, and runs for its events.
 
-- `todosView`, its plugin, defines the todos' elements and turns their events into runs of the model's systems; an event from a
+- `plugin` defines the todos' elements and turns their events into runs of the model's systems; an event from a
   row names its todo through `entityOf`. When the list's range changes as it scrolls, it runs `renderRows`, and once
   disconnected it empties the list.
 - The list is a `<virtual-list>`: `renderRows` gives it the todos it shows, in list order, in the range it needs,

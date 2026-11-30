@@ -34,9 +34,9 @@ holds its thread's start-up, read top to bottom.
 - `model`: `texture`, a component registered with `transfer: true`, holds a sprite's `ImageBitmap`; `position` and
   velocity are `Vec2`s, in pixels and pixels per second. `surface`, a resource registered with `transfer: true`, holds
   the `OffscreenCanvas`; `stats` counts sprites and frames. `attachSurface` and `addSprite` take what the page and the
-  loader move in their input, and `move`, in `spritesModel`, moves each sprite, bouncing off the edges.
-- `view`: `spritesView` clears the canvas each frame and draws each sprite's texture where it is.
-- `ports`: `spritesPorts` loads the textures on the thread it connects on.
+  loader move in their input, and `move`, in its `plugin`, moves each sprite, bouncing off the edges.
+- `view`: its `plugin` clears the canvas each frame and draws each sprite's texture where it is.
+- `ports`: its `plugin` loads the textures on the thread it connects on.
 
 ## Tests
 

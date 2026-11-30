@@ -8,7 +8,7 @@ import { checkPublic } from './implementation/check/public.js';
 import { checkConnect } from './implementation/check/connect.js';
 import type { AccessOf } from './implementation/map/access.js';
 import { checkComponents, checkFiles, checkFolders, checkPrivateFolders, checkRoot, checkTests } from './implementation/check/layout.js';
-import { checkInternal, checkLength, checkLoadOrder, checkParts, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
+import { checkInternal, checkLength, checkLoadOrder, checkParts, checkPluginImports, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
 import { analyze, settingsOf } from './implementation/graph.js';
 import type { Violation } from './violation.js';
 
@@ -29,6 +29,7 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     const imports = checkImports(context);
     checkSystems(context);
     checkPlugins(context);
+    checkPluginImports(context);
     checkPluginSystems(context);
     checkLoadOrder(context);
     checkSideEffects(context);

@@ -129,7 +129,7 @@ export type EventNode = Common & {
 /** A field of a system's input or an event's detail, by its type as written, without `readonly`, and its expansion where it names an object type of the app. */
 export type FieldNode = Common & { readonly kind: 'field'; readonly type: string; readonly expanded?: string };
 
-/** A plugin a module exports; its systems and `connect` name it as their parent. */
+/** A plugin a module exports, named `plugin` as each layer's one is, its file telling its feature and layer; its systems and `connect` name it as their parent. */
 export type PluginNode = Common & { readonly kind: 'plugin' };
 
 /** A plugin's `connect`: the elements constants it defines elements by, and the plugins it connects. */

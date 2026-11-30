@@ -119,9 +119,9 @@ describe('nested features', () => {
         expect(await rules(viaIndex)).toEqual([]);
         const viaPlugin: Files = {
             ...valid(), ...filter(),
-            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + "export * from './plugin.thing-model.js';\n",
-            'features/thing/model/plugin.thing-model.ts': "import { filter } from '../features/filter/model/index.js';\n\n/** The thing's model. */\nexport const thingModel = { systems: [], filter };\n",
-            'features/main/view/entry.page.ts': page('thingModel'),
+            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + "export * from './plugin.js';\n",
+            'features/thing/model/plugin.ts': "import { filter } from '../features/filter/model/index.js';\n\n/** The thing's model. */\nexport const plugin = { systems: [], filter };\n",
+            'features/main/view/entry.page.ts': "import * as ThingModel from '../../thing/model/index.js';\n" + valid()['features/main/view/entry.page.ts'] + 'void [ThingModel.plugin];\n',
         };
         expect(await rules(viaPlugin)).toEqual([]);
         const elsewhere: Files = {
@@ -140,11 +140,12 @@ describe('nested features', () => {
         expect(await rules(files)).toEqual([]);
     });
 
-    it('names a nested feature\'s plugin for it, and the root\'s for the app', async () => {
-        const plugin = (path: string, name: string, exported: string): Files => layer(path, `plugin.${name}.ts`, `/** The plugin. */\nexport const ${exported} = { systems: [] };\n// component-check: unused-export-ok test\n`);
-        expect(await rules({ ...valid(), ...plugin('features/thing/features/filter/model', 'filter-model', 'filterModel') })).toEqual([]);
-        expect(await rules({ ...valid(), ...plugin('features/thing/features/filter/model', 'thing-model', 'thingModel') })).toEqual(['plugin-name']);
-        expect(await rules({ ...valid(), ...plugin('view', 'app-view', 'appView') })).toEqual([]);
+    it('names every layer\'s plugin plugin.ts, exporting plugin, a nested feature\'s and the root\'s alike', async () => {
+        const plugin = (path: string, file: string, exported: string): Files => layer(path, file, `/** The plugin. */\nexport const ${exported} = { systems: [] };\n// component-check: unused-export-ok test\n`);
+        expect(await rules({ ...valid(), ...plugin('features/thing/features/filter/model', 'plugin.ts', 'plugin') })).toEqual([]);
+        expect(await rules({ ...valid(), ...plugin('view', 'plugin.ts', 'plugin') })).toEqual([]);
+        expect(await rules({ ...valid(), ...plugin('features/thing/features/filter/model', 'plugin.filter-model.ts', 'filterModel') })).toEqual(['plugin-name']);
+        expect(await rules({ ...valid(), ...plugin('view', 'plugin.ts', 'appView') })).toEqual(['file-exports-its-name']);
     });
 
     it('lets a nested test feature be imported only inside its owner', async () => {
@@ -397,32 +398,43 @@ describe('systems', () => {
     });
 
     const shared = (name: string): string => `import { System } from '@adobe/ecs';\n\n/** ${name}. */\nexport const ${name}: System = System.create({}, () => {});\n`;
-    const withPlugin = (name: string, systems = '[]'): Files => {
-        const exported = name.replace(/-(.)/g, (_, c: string) => c.toUpperCase());
-        return {
-            ...valid(),
-            [`features/thing/model/plugin.${name}/system.grow.ts`]: shared('grow'),
-            [`features/thing/model/plugin.${name}/system.shrink.ts`]: shared('shrink'),
-            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + `export * from './plugin.${name}.js';\n`,
-            [`features/thing/model/plugin.${name}.ts`]: `import { grow } from './plugin.${name}/system.grow.js';\nimport { shrink } from './plugin.${name}/system.shrink.js';\n\n/** The thing's model. */\nexport const ${exported} = { systems: ${systems} };\nvoid [grow, shrink];\n`,
-            ...start(`import { ${exported} } from './features/thing/model/index.js';\nworld.add(${exported});\n`),
-        };
-    };
-
-    it('takes the systems a plugin lists as running them', async () => {
-        expect(await rules(withPlugin('thing-model', '[grow, shrink]'))).toEqual([]);
-        expect(await rules(withPlugin('thing-model', '[grow]'))).toEqual(['unlisted-system']);
+    const withPlugin = (systems = '[]', name = 'plugin', exported = 'plugin'): Files => ({
+        ...valid(),
+        [`features/thing/model/${name}/system.grow.ts`]: shared('grow'),
+        [`features/thing/model/${name}/system.shrink.ts`]: shared('shrink'),
+        'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + `export * from './${name}.js';\n`,
+        [`features/thing/model/${name}.ts`]: `import { grow } from './${name}/system.grow.js';\nimport { shrink } from './${name}/system.shrink.js';\n\n/** The thing's model. */\nexport const ${exported} = { systems: ${systems} };\nvoid [grow, shrink];\n`,
+        ...start(`import * as ThingModel from './features/thing/model/index.js';\nworld.add(ThingModel.${exported});\n`),
     });
 
-    it('names a layer\'s one plugin for its feature and layer', async () => {
-        expect(await rules(withPlugin('thing-plugin', '[grow, shrink]'))).toEqual(['plugin-name']);
-        const two = withPlugin('thing-model', '[grow, shrink]');
+    it('takes the systems a plugin lists as running them', async () => {
+        expect(await rules(withPlugin('[grow, shrink]'))).toEqual([]);
+        expect(await rules(withPlugin('[grow]'))).toEqual(['unlisted-system']);
+    });
+
+    it('names a layer\'s one plugin plugin.ts, its parts in plugin/', async () => {
+        expect(await rules(withPlugin('[grow, shrink]', 'plugin.thing-model', 'thingModel'))).toEqual(['plugin-name']);
+        const two = withPlugin('[grow, shrink]');
         expect(await rules({
             ...two,
             'features/thing/model/index.ts': two['features/thing/model/index.ts'] + "export * from './plugin.thing-extra.js';\n",
             'features/thing/model/plugin.thing-extra.ts': '/** Another. */\nexport const thingExtra = { systems: [] };\n',
-            'features/main/view/entry.start.ts': two['features/main/view/entry.start.ts'] + "import { thingExtra } from '../../thing/model/index.js';\nworld.add(thingExtra);\n",
+            'features/main/view/entry.start.ts': two['features/main/view/entry.start.ts'] + "import * as Extra from '../../thing/model/index.js';\nworld.add(Extra.thingExtra);\n",
         })).toContain('plugin-name');
+    });
+
+    it('imports another layer\'s plugin only through a namespace of its index named for its feature and layer', async () => {
+        const startedBy = (source: string): Files => ({ ...withPlugin('[grow, shrink]'), ...start(source) });
+        expect(await rules(startedBy("import { plugin } from './features/thing/model/index.js';\nworld.add(plugin);\n"))).toEqual(['plugin-import']);
+        expect(await rules(startedBy("import * as Thing from './features/thing/model/index.js';\nworld.add(Thing.plugin);\n"))).toEqual(['plugin-import']);
+        const root: Files = {
+            ...valid(),
+            'model/README.md': readme('model'),
+            'model/index.ts': "export * from './plugin.js';\n",
+            'model/plugin.ts': '/** The app\'s model. */\nexport const plugin = { systems: [] };\n',
+        };
+        expect(await rules({ ...root, ...start("import * as AppModel from '../../../model/index.js';\nworld.add(AppModel.plugin);\n") })).toEqual([]);
+        expect(await rules({ ...root, ...start("import * as Model from '../../../model/index.js';\nworld.add(Model.plugin);\n") })).toEqual(['plugin-import']);
     });
 });
 
@@ -851,11 +863,6 @@ describe('main, plugins and private folders', () => {
         expect(await rules(viewImportsPort)).toContain('layer-rank');
     });
 
-    it('rejects two plugins of one name, as features of one name in different places have', async () => {
-        const plugin = (path: string, exported: string): Files => layer(path, `plugin.${path.split('/').slice(-2).join('-')}.ts`, `/** The plugin. */\nexport const ${exported} = { systems: [] };\n// component-check: unused-export-ok test\n`);
-        expect(await rules({ ...valid(), ...plugin('features/thing/features/filter/model', 'filterModel'), ...plugin('features/other/features/filter/model', 'filterModel'), ...layer('features/other/model', 'constant.other.ts', '/** Other. */\nexport const other = 1;\n// component-check: unused-export-ok test\n') })).toEqual(['plugin-name-clash']);
-    });
-
     it('lets a system public for a caller still to come say so', async () => {
         const system = (marked: boolean): Files => ({
             ...valid(),
@@ -903,22 +910,22 @@ describe('main, plugins and private folders', () => {
 
     it('lets a plugin list its own layer\'s systems and spread its sub-features\' plugins of the same layer, and nothing else', async () => {
         const system = (path: string, name: string): Files => ({ [`${path}/system.${name}.ts`]: `import { System } from '@adobe/ecs';\n\n/** ${name}. */\nexport const ${name}: System = System.create({}, () => {});\n` });
-        const plugin = (path: string, name: string, imports: string, systems: string): Files => ({ [`${path}/plugin.${name}.ts`]: `${imports}\n/** The plugin. */\nexport const ${name.replace(/-(.)/g, (_, c: string) => c.toUpperCase())} = { systems: [${systems}] };\n` });
+        const plugin = (path: string, imports: string, systems: string): Files => ({ [`${path}/plugin.ts`]: `${imports}\n/** The plugin. */\nexport const plugin = { systems: [${systems}] };\n` });
         const files = (thingSystems: string, imports: string): Files => ({
             ...valid(),
-            ...system('features/thing/model/plugin.thing-model', 'grow'),
+            ...system('features/thing/model/plugin', 'grow'),
             ...system('features/thing/features/part/model', 'split'),
-            ...plugin('features/thing/features/part/model', 'part-model', "import { split } from './system.split.js';\n", 'split'),
+            ...plugin('features/thing/features/part/model', "import { split } from './system.split.js';\n", 'split'),
             'features/thing/features/part/model/README.md': readme('model'),
-            'features/thing/features/part/model/index.ts': "export * from './plugin.part-model.js';\nexport * from './system.split.js';\n",
+            'features/thing/features/part/model/index.ts': "export * from './plugin.js';\nexport * from './system.split.js';\n",
             ...system('features/other/model', 'shrink'),
             'features/other/model/README.md': readme('model'),
             'features/other/model/index.ts': "export * from './system.shrink.js';\n",
-            ...plugin('features/thing/model', 'thing-model', `import { grow } from './plugin.thing-model/system.grow.js';\n${imports}`, thingSystems),
-            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + "export * from './plugin.thing-model.js';\n",
-            ...start("import { thingModel } from './features/thing/model/index.js';\nimport { shrink } from './features/other/model/index.js';\nimport { split } from './features/thing/features/part/model/index.js';\nworld.add(thingModel);\nworld.run(shrink);\nworld.run(split);\n"),
+            ...plugin('features/thing/model', `import { grow } from './plugin/system.grow.js';\n${imports}`, thingSystems),
+            'features/thing/model/index.ts': valid()['features/thing/model/index.ts'] + "export * from './plugin.js';\n",
+            ...start("import * as ThingModel from './features/thing/model/index.js';\nimport { shrink } from './features/other/model/index.js';\nimport { split } from './features/thing/features/part/model/index.js';\nworld.add(ThingModel.plugin);\nworld.run(shrink);\nworld.run(split);\n"),
         });
-        expect(await rules(files('grow, ...partModel.systems', "import { partModel } from '../features/part/model/index.js';\n"))).toEqual([]);
+        expect(await rules(files('grow, ...PartModel.plugin.systems', "import * as PartModel from '../features/part/model/index.js';\n"))).toEqual([]);
         expect(await rules(files('grow, shrink', "import { shrink } from '../../other/model/index.js';\n"))).toContain('plugin-foreign-systems');
         expect(await rules(files('grow, split', "import { split } from '../features/part/model/index.js';\n"))).toContain('plugin-foreign-systems');
     });

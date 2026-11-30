@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { ConnectSummary } from './folders.js';
-import { bindingOrigin } from '../check/systems.js';
+import { bindingOrigin, referenceOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import { declaratorIn } from './systems.js';
@@ -51,8 +51,8 @@ const fieldsGiven = (module: Module, input: Node | undefined): { readonly name: 
 
 /**
  * What a plugin's `connect` does, in `file`: the events it listens for and the systems each runs, with what input; the
- * elements layers' constants it defines elements by; and the other plugins it connects, by
- * `file#name`, as `isPlugin` tells them.
+ * elements layers' constants it defines elements by; and the other plugins it connects, by name or as a namespace's
+ * member, `TodosView.plugin`, by `file#name`, as `isPlugin` tells them.
  */
 export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (id: string) => boolean, self: string): ConnectSummary => {
     const module = graph.moduleOf(file);
@@ -85,8 +85,8 @@ export const connectOf = (graph: Graph, file: string, connect: Node, isPlugin: (
                 definitions.set(origin.name, { name: origin.name, tags, doc: docOf(declaring, statement), source: textOf(declaring, statement), file: origin.file, line: lineOf(declaring, statement) });
             }
         }
-        if (node.type === 'Identifier') {
-            const origin = bindingOrigin(graph, file, node.name);
+        if (node.type === 'Identifier' || node.type === 'MemberExpression') {
+            const origin = referenceOrigin(graph, file, node);
             const id = origin === undefined ? undefined : `${origin.file}#${origin.name}`;
             if (id !== undefined && id !== self && isPlugin(id)) connects.add(id);
         }

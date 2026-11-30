@@ -1,6 +1,6 @@
 # view
 
-The palette: `paletteView` finds `<palette-panel>` within the app's root and writes its sections as what they show
+The palette: its `plugin` finds `<palette-panel>` within the app's root and writes its sections as what they show
 changes:
 
 - **In this document:** the materials its voxels use and the models its instances place;

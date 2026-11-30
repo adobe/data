@@ -4,7 +4,7 @@ export * from "./function.indexed-by.js";
 export * from "./function.is-feature.js";
 export * from "./function.layers-of.js";
 export * from "./function.outside-of.js";
-export * from "./plugin.map-model.js";
+export * from "./plugin.js";
 export * from "./function.reads-of.js";
 export * from "./function.subtree-of.js";
 export * from "./resource.closed-layers.js";

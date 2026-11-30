@@ -71,14 +71,14 @@ describe("the viewer's imports", () => {
         const at = (...path: string[]): string => join(viewer, ...path);
         const imports = new Map<string, string>([
             [join(packageRoot, "vite.config.ts"), `import { Compiler } from "@adobe/ecs/compiler"; import { sources } from "../ecs/vitest.plugins.ts";`],
-            [at("features", "links", "view", "plugin.links-view.ts"), `import { main } from "../../main/view/index.js"; import { thing } from "@adobe/ecs/dist/implementation/world/create.js";`],
+            [at("features", "links", "view", "plugin.ts"), `import { main } from "../../main/view/index.js"; import { thing } from "@adobe/ecs/dist/implementation/world/create.js";`],
             [at("features", "main", "view", "function.create-app.ts"), `import { Compiler } from "@adobe/ecs/compiler";`],
             [at("features", "main", "view", "function.create-app.test.ts"), `import { create } from "../../../../../ecs/src/implementation/index.js"; import { isolation } from "../../../../isolation.ts";`],
         ]);
         expect(violations([...imports.keys()], file => imports.get(file) ?? "")).toEqual([
             "../vite.config.ts: ../ecs/vitest.plugins.ts: configuration imports what's outside the package by its path",
-            "features/links/view/plugin.links-view.ts: ../../main/view/index.js: imports the app",
-            "features/links/view/plugin.links-view.ts: @adobe/ecs/dist/implementation/world/create.js: imports the package other than by its root",
+            "features/links/view/plugin.ts: ../../main/view/index.js: imports the app",
+            "features/links/view/plugin.ts: @adobe/ecs/dist/implementation/world/create.js: imports the package other than by its root",
             "features/main/view/function.create-app.ts: @adobe/ecs/compiler: imports the build plugin outside the configuration",
             "features/main/view/function.create-app.test.ts: ../../../../../ecs/src/implementation/index.js: imports what's outside the viewer by its path",
             "features/main/view/function.create-app.test.ts: ../../../../isolation.ts: imports what's outside the viewer by its path",

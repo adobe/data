@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Query, System, workers, World } from "@adobe/ecs";
 import { loadDocument, serializeDocument } from "../../document/model/index.js";
-import { recordHistory } from "../../history/model/plugin.history-model/system.record-history.js";
+import { recordHistory } from "../../history/model/plugin/system.record-history.js";
 import { undo } from "../../history/model/index.js";
 import { isPaint, materialNamed, name, seedMaterials, selectedPaint, setLayer } from "../../materials/model/index.js";
 import { faceCell, faceSide, SelectedFace } from "../../selection/model/index.js";

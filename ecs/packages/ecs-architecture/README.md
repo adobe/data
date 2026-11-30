@@ -105,6 +105,13 @@ holds the standard's:
 layers that run headless, and `banned` the modules a layer may not import. `agents` is the folder the agent rules go in, for an app in
 a repository copied into another.
 
+## Upgrading to 0.7.2
+
+A layer's plugin is `plugin` in `plugin.ts`, its parts in `plugin/`: rename each `plugin.<feature>-<layer>.ts` to
+`plugin.ts`, its folder `plugin.<feature>-<layer>/` to `plugin/`, and its export to `plugin`. Other modules import it
+through a namespace of the layer's index named for its feature and layer, `import * as TodosView from
+"../../todos/view/index.js"`, as `TodosView.plugin`; `check` reports each named import of `plugin` with that fix.
+
 ## Upgrading to 0.5
 
 0.5 nests features and replaces systems lists with plugins. For an app that followed 0.4:

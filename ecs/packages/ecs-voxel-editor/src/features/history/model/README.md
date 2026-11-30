@@ -1,6 +1,6 @@
 # model
 
-Undo and redo of the voxels, instances and the selection. It knows nothing of the edits that change them: `historyModel` records,
+Undo and redo of the voxels, instances and the selection. It knows nothing of the edits that change them: its `plugin` records,
 on the tick after a change, the state before it as a step, by comparing snapshots of every model's size, every voxel (its cell, material
 and parent) and every selected face (its cell and side). Changes to the selection alone, one after another, make one
 step, so a drag over many ticks is undone at once; a change to the voxels is always a step of its own. A new change

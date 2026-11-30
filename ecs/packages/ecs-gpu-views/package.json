@@ -3,8 +3,16 @@
   "version": "0.0.0",
   "description": "A world on a worker drawing into two canvases through @adobe/ecs-gpu: one multisampled with two views, one with a view from above",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-gpu-views"
+  },
   "type": "module",
   "private": true,
+  "pages": [
+    { "from": "dist/architecture", "to": "ecs/samples/ecs-gpu-views/architecture" }
+  ],
   "scripts": {
     "build": "tsc && vite build",
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",

@@ -261,28 +261,28 @@ importers:
         specifier: 0.155.0
         version: 0.155.0
       '@spectrum-web-components/badge':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/button':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/progress-circle':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/sidenav':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/split-view':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/status-light':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/tabs':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/theme':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       marked:
         specifier: ^18.1.1
@@ -379,7 +379,7 @@ importers:
         specifier: workspace:*
         version: link:../ecs
       '@spectrum-web-components/theme':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
     devDependencies:
       '@types/node':
@@ -388,6 +388,24 @@ importers:
       '@webgpu/types':
         specifier: 0.1.74
         version: 0.1.74
+      ecs-gpu-views:
+        specifier: workspace:*
+        version: link:../ecs-gpu-views
+      ecs-guide:
+        specifier: workspace:*
+        version: link:../ecs-guide
+      ecs-particles-webgpu:
+        specifier: workspace:*
+        version: link:../ecs-particles-webgpu
+      ecs-todo-vanillajs:
+        specifier: workspace:*
+        version: link:../ecs-todo-vanillajs
+      ecs-transfers-canvas:
+        specifier: workspace:*
+        version: link:../ecs-transfers-canvas
+      ecs-voxel-editor:
+        specifier: workspace:*
+        version: link:../ecs-voxel-editor
       playwright:
         specifier: 1.65.1
         version: 1.65.1
@@ -472,13 +490,13 @@ importers:
         specifier: workspace:*
         version: link:../ecs-gpu
       '@spectrum-web-components/action-button':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/action-group':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
       '@spectrum-web-components/theme':
-        specifier: ^1.12.5
+        specifier: ^1.12.6
         version: 1.12.6
     devDependencies:
       '@adobe/ecs-architecture':

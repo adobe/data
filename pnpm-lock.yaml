@@ -132,6 +132,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -194,6 +197,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -323,6 +329,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -398,6 +407,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -429,6 +441,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -466,6 +481,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9

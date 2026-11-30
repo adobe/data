@@ -3,12 +3,18 @@
   "version": "0.0.0",
   "description": "A todo app on the ECS, its DOM driven by systems, with vanilla custom elements",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-todo-vanillajs"
+  },
   "type": "module",
   "private": true,
   "scripts": {
     "build": "tsc && vite build",
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
     "typecheck": "tsc",
+    "architecture": "ecs-architecture map",
     "test": "pnpm exec playwright install chromium && vitest --run",
     "test:perf": "pnpm exec playwright install chromium && vitest --run --config vitest.perf.config.ts"
   },
@@ -17,6 +23,7 @@
   },
   "devDependencies": {
     "@adobe/ecs-architecture": "workspace:*",
+    "@adobe/ecs-architecture-viewer": "workspace:*",
     "@types/node": "^25.6.0",
     "@vitest/browser-playwright": "^5.0.5",
     "@webgpu/types": "^0.1.61",

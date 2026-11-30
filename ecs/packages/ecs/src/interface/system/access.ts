@@ -5,28 +5,29 @@ import type { Condition } from '../resource/condition.js';
 import type { Index } from '../indexes/index-type.js';
 import type { Shared } from '../component/value.js';
 import type { ReadResources } from './body.js';
+import type { Query } from '../query/query-type.js';
 
 /**
- * The entities a system runs over: those with every component in `with`, `added` and `changed`, and none in `not`.
- * What its body reads and writes of them the build infers from the body.
+ * The entities a system runs over: those its `query` matches with every component in `added` and `changed`. What its
+ * body reads and writes of them the build infers from the body.
  */
 export type ComponentAccess = {
-    readonly with?: readonly Component.Key[];
+    /** The archetypes it runs over; every one without it. Its row holds what the query requires. */
+    readonly query?: Query;
     /** Components its rows hold where an entity has them, `undefined` where it doesn't; they never narrow what it matches. */
     readonly optional?: readonly Component.Key[];
-    readonly not?: readonly Component.Key[];
     /** Passes rows where any of these were added since the system last ran. */
     readonly added?: readonly Component.Key[];
     /** Passes rows where any of these may have changed since the system last ran. */
     readonly changed?: readonly Component.Key[];
     /**
-     * Keeps the system to the archetypes whose shared components' values pass, each one required as `with` requires
-     * it: a value passes the archetypes holding an equal one, a predicate those it returns true for. A predicate reads
-     * its value and the world's resources, never anything else that may change, and runs as written on the thread
-     * that runs the system, once per archetype as it appears and again whenever a resource it reads changed. With
-     * change filters, an archetype it skipped keeps its rows unseen until it passes again.
+     * Keeps the system to the archetypes whose shared components' values each predicate returns true for, each one
+     * required as the query's `with` requires it. A predicate reads its value and the world's resources, never anything
+     * else that may change, and runs as written on the thread that runs the system, once per archetype as it appears and
+     * again whenever a resource it reads changed. With change filters, an archetype it skipped keeps its rows unseen
+     * until it passes again.
      */
-    readonly where?: { readonly [K in Shared]?: Component<K> | ((value: Component<K>, context: { readonly resources: ReadResources }) => boolean) };
+    readonly filter?: { readonly [K in Shared]?: (value: Component<K>, context: { readonly resources: ReadResources }) => boolean };
     /**
      * Takes its row whole, as a body passing it on does, where the build can't follow how it's used: every member counts
      * as written, for order, conflicts and placement, but references and shared components, which change only through
@@ -36,14 +37,15 @@ export type ComponentAccess = {
 };
 
 /**
- * Read-only access to other entities: by entity, matching `with` and `not`, its `optional` components read where an
- * entity has them, or through an index by key, whose rows hold what every entity the index holds has. What the body reads of them the build infers. A lookup by entity's
- * `changed` names components in `with`, whose changes its row's `changed` reports, and an index lookup's those of its
- * rows. Both report as a system's `changed` filter does; its system can't write a key part or what it reads.
+ * Read-only access to other entities: by entity, those its `query` matches, its `optional` components read where an
+ * entity has them, or through an index by key, whose rows hold what every entity the index holds has. What the body
+ * reads of them the build infers. A lookup by entity's `changed` names components its query requires, whose changes
+ * its row's `changed` reports, and an index lookup's those of its rows. Both report as a system's `changed` filter
+ * does; its system can't write a key part or what it reads.
  */
 export type Lookup =
-    | { readonly with?: readonly Component.Key[]; readonly optional?: readonly Component.Key[]; readonly not?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never }
-    | { readonly index: Index; readonly changed?: readonly Component.Key[]; readonly with?: never; readonly optional?: never; readonly not?: never };
+    | { readonly query?: Query; readonly optional?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never }
+    | { readonly index: Index; readonly changed?: readonly Component.Key[]; readonly query?: never; readonly optional?: never };
 
 /**
  * A system's lookup. An index lookup's `changed: true` makes the index a change filter, as a resource in `changed` is:
@@ -97,7 +99,11 @@ export type ComponentLists = {
 
 /** A lookup as the world takes it, with what its body reads of its rows in `read`. */
 export type LookupLists =
-    | { readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly optional?: readonly Key[]; readonly not?: readonly Key[]; readonly changed?: readonly Key[] }
+    | {
+        readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly optional?: readonly Key[]; readonly not?: readonly Key[]; readonly changed?: readonly Key[];
+        /** Whole values of shared components the archetype of an entity it finds holds. */
+        readonly where?: { readonly [key: Key]: unknown };
+    }
     | { readonly index: Index; readonly read?: readonly Key[]; readonly changed?: readonly Key[] };
 
 export type SystemLookupLists = LookupLists | { readonly index: Index; readonly read?: readonly Key[]; readonly changed: true };

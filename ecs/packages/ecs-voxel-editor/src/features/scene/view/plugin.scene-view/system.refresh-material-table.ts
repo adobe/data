@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System } from "@adobe/ecs";
+import { Query, System } from "@adobe/ecs";
 import { baseColor, Material, metallic, roughness } from "../../../materials/model/index.js";
 import { materialTable } from "./resource.material-table.js";
 import { bindMaterialTable } from "./system.bind-material-table.js";
 
 /** Writes a material's new look into the table the GPU reads, as its color, metallic or roughness changes. */
 export const refreshMaterialTable: System = System.create({
-    components: { with: [...Material], changed: [baseColor, metallic, roughness] },
+    components: { query: Query.create({ with: [...Material] }), changed: [baseColor, metallic, roughness] },
     after: [bindMaterialTable],
 }, (row, { resources }) => {
     const table = resources[materialTable];

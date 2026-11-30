@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, Quat, System, type Vec3 } from "@adobe/ecs";
+import { Entity, Quat, Query, System, type Vec3 } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
 import { layer, selectedMaterial, selectedPaint } from "../../materials/model/index.js";
 import { faceCell, faces, faceSide, normalOf } from "../../selection/model/index.js";
@@ -20,15 +20,7 @@ import { paintModel } from "./resource.paint-model.js";
  * has none, painted on every side with the selected paint.
  */
 export const extrudeSelection: System = System.create({
-    lookup: {
-        models: { with: [model, size, scale], optional: [sizeUnlocked] },
-        instances: { with: [...Instance] },
-        placed: { index: instancesIn },
-        placements: { index: instancesOf },
-        voxels: { index: voxels },
-        voxelAt: { index: voxelAt },
-        faces: { index: faces },
-    },
+    lookup: { models: { query: Query.create({ with: [model, size, scale] }), optional: [sizeUnlocked] }, instances: { query: Query.create({ with: [...Instance] }) }, placed: { index: instancesIn }, placements: { index: instancesOf }, voxels: { index: voxels }, voxelAt: { index: voxelAt }, faces: { index: faces } },
 }, ({ lookup, resources, commands }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame === null) return;

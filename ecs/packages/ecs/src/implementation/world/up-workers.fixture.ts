@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
@@ -23,7 +24,7 @@ declare module "@adobe/ecs" {
 
 const propagate = System.create({
     kernel: true,
-    components: { with: [local, world], changed: [local] },
+    components: { query: Query.create({ with: [local, world] }), changed: [local] },
     up: { through: parent },
 }, (row, { up }) => {
     row[world] = (up === null ? 0 : up[world]) + row[local] * 2;
@@ -38,7 +39,7 @@ const grow = System.create({}, ({ commands }) => {
         }
     }
 });
-const nudge = System.create({ components: { with: [local] } }, row => {
+const nudge = System.create({ components: { query: Query.create({ with: [local] }) } }, row => {
     if (row[local] === 7) row[local] = 70;
 });
 
@@ -54,7 +55,7 @@ export const simulate = async (count: number, wasm: boolean): Promise<{ readonly
         await ecs.run(propagate);
         await ecs.run(propagate);
         const windows = counting.posted("window") - before;
-        const values = (await readEach(ecs, await select(ecs, { required: [world] }), world)).sort((a, b) => (a ?? 0) - (b ?? 0));
+        const values = (await readEach(ecs, await select(ecs, Query.create({ with: [world] })), world)).sort((a, b) => (a ?? 0) - (b ?? 0));
         return { values, windows };
     }
     finally {

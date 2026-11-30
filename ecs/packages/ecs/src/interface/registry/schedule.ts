@@ -73,7 +73,7 @@ const graphOf = (root: Definition): Graph => {
         if (known !== undefined) return known;
         const unit = units.push(system) - 1;
         indexOf.set(first, unit);
-        // Changes and removed systems run in sync points, not in tiers.
+        // Changes and exited systems run in sync points, not in tiers.
         members[unit] = membersOf(system).map(visit);
         return unit;
     };
@@ -413,7 +413,7 @@ const structuralOf = (leaf: Leaf): ReadonlySet<Key> | "any" | null => {
 
 /**
  * The components a leaf's rows, lookups, indexes and order name, which commands could change its view of; `any` when
- * one of them matches every entity, `cascaded` when it names a component a derivation derives or `within` removes.
+ * one of them matches every entity, `cascaded` when it names a component `within` removes.
  */
 const touchesOf = (leaf: Leaf): { readonly keys: ReadonlySet<Key>; readonly any: boolean; readonly cascaded: boolean } => {
     const { components, lookup, up, order } = leaf.declaration;
@@ -443,7 +443,7 @@ const touchesOf = (leaf: Leaf): { readonly keys: ReadonlySet<Key>; readonly any:
     }
     if (order !== undefined) indexed(order);
     if (up !== undefined) add([up.through, ...up.read ?? []]);
-    const cascaded = [...keys].some(key => { const declared = declarationOf(key); return declared?.derived === true || declared?.within !== undefined; });
+    const cascaded = [...keys].some(key => { const declared = declarationOf(key); return declared?.within !== undefined; });
     return { keys, any, cascaded };
 };
 

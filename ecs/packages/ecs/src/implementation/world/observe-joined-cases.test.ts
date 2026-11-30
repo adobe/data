@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 import { Observe } from "../../observe/index.js";
@@ -53,9 +54,9 @@ const spawn = System.create({}, ({ commands }, input: { readonly x: number }) =>
 const spawnPlaced = System.create({}, ({ commands }, input: { readonly x: number }) => {
     commands.spawn([place, caption, widget, kept])({ [place]: input.x, [widget]: null, [kept]: `k${input.x}` });
 });
-const nullCaptions = System.create({ components: { with: [caption, place] } }, (row, { commands }) => { commands.add(row.entity, caption, null); });
-const restartCaptions = System.create({ components: { with: [caption, place] } }, (row, { commands }) => { commands.add(row.entity, caption, none); });
-const dropCaptions = System.create({ components: { with: [caption] } }, (row, { commands }) => { commands.remove(row.entity, caption); });
+const nullCaptions = System.create({ components: { query: Query.create({ with: [caption, place] }) } }, (row, { commands }) => { commands.add(row.entity, caption, null); });
+const restartCaptions = System.create({ components: { query: Query.create({ with: [caption, place] }) } }, (row, { commands }) => { commands.add(row.entity, caption, none); });
+const dropCaptions = System.create({ components: { query: Query.create({ with: [caption] }) } }, (row, { commands }) => { commands.remove(row.entity, caption); });
 
 /** A world shared with a thread joined through a channel claiming `threads`, and the joined world, once it joined. */
 const joined = async (threads: readonly "observeJoinedTest"[] = []): Promise<{ readonly world: CreatedWorld; readonly remote: World }> => {
@@ -104,7 +105,7 @@ const catching = async (run: () => Promise<void>): Promise<unknown[]> => {
 /** The entity a run of `spawnPlaced` spawned. */
 const spawnOne = async (world: World, x: number): Promise<Entity> => {
     await world.run(spawnPlaced, { x });
-    const [entity] = await until(Observe.select(world, { required: [place], where: { [place]: x } }), entities => entities.length === 1);
+    const [entity] = await until(Observe.select(world, Query.create({ with: [place], where: { [place]: x } })), entities => entities.length === 1);
     return entity;
 };
 
@@ -112,8 +113,8 @@ describe("observer factories on a joined thread", () => {
     it("read the strings the world's thread writes, which live in shared memory", async () => {
         const { world, remote } = await joined();
         await world.run(spawn, { x: 3 });
-        const [entity] = await until(Observe.select(remote, { required: [point], where: { [point]: [3, -3] } }), entities => entities.length === 1);
-        expect(await until(Observe.entity(remote, entity, { required: [label] }), value => value !== null)).toEqual({ [label]: "p3" });
+        const [entity] = await until(Observe.select(remote, Query.create({ with: [point], where: { [point]: [3, -3] } })), entities => entities.length === 1);
+        expect(await until(Observe.entity(remote, entity, Query.create({ with: [label] })), value => value !== null)).toEqual({ [label]: "p3" });
         await remote.dispose();
         await world.dispose();
     });
@@ -129,9 +130,9 @@ describe("observer factories on a joined thread", () => {
         expect(await until(Observe.resource(remote, total), value => value === 7)).toBe(7);
         await remote.run(spawn, { x: 1 });
         await remote.run(spawn, { x: 2 });
-        const selected = await until(Observe.select(remote, { required: [point], order: { [point]: false } }), entities => entities.length === 2);
-        expect(await until(Observe.count(remote, { required: [point], where: { [point]: [2, -2] } }), count => count === 1)).toBe(1);
-        const listed = await until(Observe.entity(remote, selected[0], { required: [point], optional: [marked] }), value => value !== null);
+        const selected = await until(Observe.select(remote, Query.create({ with: [point] }), { order: { [point]: false } }), entities => entities.length === 2);
+        expect(await until(Observe.count(remote, Query.create({ with: [point], where: { [point]: [2, -2] } })), count => count === 1)).toBe(1);
+        const listed = await until(Observe.entity(remote, selected[0], Query.create({ with: [point] }), { optional: [marked] }), value => value !== null);
         expect(listed).toEqual({ [point]: [2, -2], [marked]: true });
         await remote.dispose();
         await world.dispose();
@@ -170,7 +171,7 @@ describe("observer factories on a joined thread", () => {
         // The factories make nothing until subscribed, so they throw when subscribed.
         const made = <T>(make: () => (notify: (value: T) => void) => () => void) => () => make()(ignore);
         expect(made(() => Observe.resource(remote, names))).toThrow('reads "observeJoinedTest/names", an object, which lives on another thread');
-        expect(made(() => Observe.select(remote, { required: [label], where: { [label]: "a" } }))).toThrow(/"observeJoinedTest\/label"[^.]*a string, which the world's thread keeps keys of/);
+        expect(made(() => Observe.select(remote, Query.create({ with: [label], where: { [label]: "a" } })))).toThrow(/"observeJoinedTest\/label"[^.]*a string, which the world's thread keeps keys of/);
         // What threw holds nothing: observers it could make still work.
         expect(await until(Observe.resource(remote, total), value => value === 0)).toBe(0);
         await remote.dispose();
@@ -180,7 +181,7 @@ describe("observer factories on a joined thread", () => {
     it("read the objects of the threads the thread fills, at their starts or null as the world's commands give them", async () => {
         const { world, remote } = await joined(["observeJoinedTest"]);
         const entity = await spawnOne(world, 1);
-        const listed = Observe.entity(remote, entity, { required: [place, caption], optional: [widget] });
+        const listed = Observe.entity(remote, entity, Query.create({ with: [place, caption] }), { optional: [widget] });
         expect(await until(listed, value => value !== null)).toEqual({ [place]: 1, [caption]: none, [widget]: null });
         await world.run(nullCaptions);
         expect(await until(listed, value => value?.[caption] === null)).toEqual({ [place]: 1, [caption]: null, [widget]: null });
@@ -188,7 +189,7 @@ describe("observer factories on a joined thread", () => {
         expect(await until(listed, value => value?.[caption]?.text === "none")).toEqual({ [place]: 1, [caption]: none, [widget]: null });
         await world.run(dropCaptions);
         expect(await until(listed, value => value === null)).toBeNull();
-        expect(await until(Observe.entity(remote, entity, { required: [place], optional: [caption] }), value => value !== null)).toEqual({ [place]: 1 });
+        expect(await until(Observe.entity(remote, entity, Query.create({ with: [place] }), { optional: [caption] }), value => value !== null)).toEqual({ [place]: 1 });
         await remote.dispose();
         await world.dispose();
     });
@@ -198,8 +199,8 @@ describe("observer factories on a joined thread", () => {
         const entity = await spawnOne(world, 3);
         const values: unknown[] = [];
         const observe = (): void => {
-            Observe.entity(world, entity, { required: [caption] })(value => values.push(value));
-            Observe.select(world, { required: [place, caption], where: { [caption]: none } })(() => {});
+            Observe.entity(world, entity, Query.create({ with: [caption] }))(value => values.push(value));
+            Observe.select(world, Query.create({ with: [place, caption], where: { [caption]: none } }))(() => {});
         };
         using outOfBand = catchOutOfBand();
         const caught = await catching(async () => {

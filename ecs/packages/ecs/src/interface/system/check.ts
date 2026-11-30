@@ -6,6 +6,7 @@ import { reducedBy, scheduleOf } from '../registry/schedule.js';
 import { conditional, matchesSchema } from '../registry/schemas.js';
 import { requireRegistered, threadOf } from '../registry/threads.js';
 import { checkWorldWritten } from '../registry/written.js';
+import { requireArchetypeQuery } from '../query/declaration.js';
 import { checkLookup, indexDefinitionOf, lookupKeysOf, orderKeysOf } from '../registry/indexes.js';
 import type { Schema } from '../schema/schema.js';
 import type { Composite } from './composite.js';
@@ -130,15 +131,15 @@ const checkPlacement = (leaf: Leaf): void => {
 };
 
 /**
- * Throws for a `where` naming what isn't a shared component, giving one a value not of its type, or with `up`, `order`
- * or a target, which run rows across archetypes.
+ * Throws for its query's `where` or its `filter` naming what isn't a shared component, giving one a value not of its
+ * type, or with `up`, `order` or a target, which run rows across archetypes.
  */
 const checkWhere = (leaf: Leaf): void => {
     const { name, declaration } = leaf;
     const where = declaration.components?.where;
     if (where === undefined) return;
-    if (declaration.up !== undefined || declaration.order !== undefined || declaration.target !== undefined) throw new Error(`System "${name}" uses where with up, order or a target, which run rows across archetypes.`);
-    checkWhereValues(`System "${name}"`, "where", "a system", where, true);
+    if (declaration.up !== undefined || declaration.order !== undefined || declaration.target !== undefined) throw new Error(`System "${name}" uses a query's where or a filter with up, order or a target, which run rows across archetypes.`);
+    checkWhereValues(`System "${name}"`, "its query's where or filter", "a system", where, true);
 };
 
 /**
@@ -185,10 +186,8 @@ const checkTables = (leaf: Leaf): void => {
     if (declaration.readonly !== true) throw new Error(`System "${name}" reads tables, which only a readonly system reads.`);
     if (declaration.components !== undefined) throw new Error(`System "${name}" reads tables, so it has no components.`);
     requireRegistered("System", name, "component", tables.components);
-    requireRegistered("System", name, "component", tables.with);
-    requireRegistered("System", name, "component", tables.not);
     requireRegistered("System", name, "resource", tables.resources);
-    if (tables.where !== undefined) checkWhereValues(`System "${name}"`, "tables' where", "tables", tables.where, false);
+    if (tables.query !== undefined) requireArchetypeQuery(`System "${name}"'s tables`, tables.query);
 };
 
 /** Throws for `changed` on a system that isn't readonly or has components, or naming what isn't a registered trait. */
@@ -286,7 +285,7 @@ const checkTarget = (leaf: Leaf): void => {
 };
 
 /**
- * Every leaf under a system, each once, changes and removed systems left out. Throws for a member no System
+ * Every leaf under a system, each once, changes, exited and entered systems left out. Throws for a member no System
  * constructor returned.
  */
 const leavesOf = (system: Definition, leaves: Set<Leaf>): Set<Leaf> => {
@@ -299,12 +298,12 @@ const leavesOf = (system: Definition, leaves: Set<Leaf>): Set<Leaf> => {
     return leaves;
 };
 
-/** Throws for `before`, `after` or `during` naming a changes or removed system, which are ordered only with each other. */
+/** Throws for `before`, `after` or `during` naming a changes, exited or entered system, which are ordered only with each other. */
 const checkOrdered = (system: Definition): void => {
     const { before, after, during } = system.declaration;
     for (const other of [...before ?? [], ...after ?? [], ...during ?? []]) {
         if (typeof other === "object" && syncSystemOf(other) !== undefined) {
-            throw new Error(`System "${system.name}" is ordered with "${other.name}", a changes or removed system; those run in sync points and are ordered only with each other.`);
+            throw new Error(`System "${system.name}" is ordered with "${other.name}", a changes, exited or entered system; those run in sync points and are ordered only with each other.`);
         }
     }
 };
@@ -312,7 +311,7 @@ const checkOrdered = (system: Definition): void => {
 /**
  * Throws for a member no System constructor returned, members ordered in a cycle, two that conflict with no order
  * between them, an input field two members declare with different schemas, or constraints naming a changes or
- * removed system.
+ * exited system.
  */
 export const checkComposite = (composite: Composite): void => {
     checkOrdered(composite);

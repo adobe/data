@@ -11,6 +11,7 @@ import { bumpEach, fillEach, spawnEach } from "./growth.js";
 // Last, so the modules the benchmarks share load in the order they did before it.
 import { Observe } from "../observe/index.js";
 
+import { Query } from "../interface/query/query-type.js";
 /** Benchmarks run on the world's thread alone and on the pool, in chromium and, for some, in node. */
 
 /** Doublings `sync point grow 100 archetypes` times, from archetypes of 16 rows, in each of `rounds` worlds. */
@@ -106,7 +107,7 @@ export const placed = (placements: readonly Placement[]): readonly Benchmark[] =
             run: () => measured(placement, async world => {
                 await seeded(() => world, 1_000_000);
                 const best = await fastest(() => world.run(emit));
-                if (await Observe.toPromise(Observe.count(world, { required: [hits] })) !== 100_000) throw new Error(`emit ${placement.label}: wrong count`);
+                if (await Observe.toPromise(Observe.count(world, Query.create({ with: [hits] }))) !== 100_000) throw new Error(`emit ${placement.label}: wrong count`);
                 return best;
             }),
         },

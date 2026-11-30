@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/index.js";
 import type { Benchmark } from "./benchmark.js";
 import { fastest } from "./suite.js";
@@ -36,13 +37,15 @@ const seed = System.create({}, ({ commands }) => {
     commands.spawn([frameTransient, kind])({ [kind]: 0 });
 });
 
-const clearEvents = System.create({}, ({ commands }) => { commands.despawnWhere({ with: [frameTransient] }); });
+/** This frame's events, which the frame's end despawns. */
+const frameEvents = Query.create({ with: [frameTransient] });
+const clearEvents = System.create({}, ({ commands }) => { commands.despawnWhere(frameEvents); });
 
 /** The frame's work: a system reading a value of each of 100 rows. */
-const input = System.create({ components: { with: [kind] } }, row => { read += row[kind]; });
+const input = System.create({ components: { query: Query.create({ with: [kind] }) } }, row => { read += row[kind]; });
 
-const batched = System.create([input, System.create({ after: [input] }, ({ commands }) => { commands.despawnWhere({ with: [frameTransient] }); })]);
-const perRow = System.create([input, System.create({ after: [input], components: { with: [frameTransient] } }, (row, { commands }) => { commands.despawn(row.entity); })]);
+const batched = System.create([input, System.create({ after: [input] }, ({ commands }) => { commands.despawnWhere(frameEvents); })]);
+const perRow = System.create([input, System.create({ after: [input], components: { query: Query.create({ with: [frameTransient] }) } }, (row, { commands }) => { commands.despawn(row.entity); })]);
 
 const runBest = { bytes: 64, basis: "A run reads at least one cache line of its system's state." };
 

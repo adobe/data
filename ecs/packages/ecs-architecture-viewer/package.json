@@ -1,0 +1,41 @@
+{
+  "name": "@adobe/ecs-architecture-viewer",
+  "version": "0.1.0",
+  "description": "A viewer for @adobe/ecs-architecture's documents: an app's folders, data, systems, elements and plugins, and the links between them",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "private": false,
+  "independentVersion": true,
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "cp ../../LICENSE . && tsc && vite build",
+    "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
+    "typecheck": "tsc",
+    "architecture": "ecs-architecture map",
+    "test": "pnpm exec playwright install chromium && vitest --run"
+  },
+  "dependencies": {
+    "@adobe/ecs": "workspace:*"
+  },
+  "devDependencies": {
+    "@adobe/ecs-architecture": "workspace:*",
+    "@types/node": "^25.6.0",
+    "@vitest/browser-playwright": "^5.0.5",
+    "@webgpu/types": "^0.1.61",
+    "playwright": "^1.64.1",
+    "typescript": "^5.8.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.5"
+  },
+  "ecsArchitecture": {
+    "agents": "../.."
+  }
+}

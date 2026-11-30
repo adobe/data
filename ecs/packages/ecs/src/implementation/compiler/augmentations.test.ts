@@ -50,6 +50,16 @@ describe("augmentationInsertions", () => {
         expect(await passed(`${keys("frame")}declare module "@adobe/ecs" {\n    interface Components { [frame]: { type: Uint8Array; length: 4 } }\n}`)).toMatch(/only a resource is a typed array/);
     });
 
+    test("leaves public out of what it registers: meta the architecture's checks read", async () => {
+        expect(await registrations(`${keys("done", "request")}declare module "@adobe/ecs" {
+    interface Components { [done]: { type: boolean; public: "read" } }
+    interface Resources { [request]: { type: number; default: 0; public: false } }
+}`)).toEqual([
+            `declare$(done, "component", { type: {"type":"boolean"} });`,
+            `declare$(request, "resource", { type: {"type":"number"}, default: 0 });`,
+        ]);
+    });
+
     test("registers each component and resource with the schema of its type", async () => {
         expect(await registrations(`${keys("position", "done", "label", "speed", "count")}declare module "@adobe/ecs" {
     interface Components { [position]: { type: Vec3 }; [done]: { type: boolean }; [label]: { type: string } }
@@ -92,11 +102,9 @@ describe("augmentationInsertions", () => {
             `declare$(origin, "resource", { type: {"type":"array","items":{"type":"number","precision":1},"minItems":3,"maxItems":3}, default: [1,2,3] });`,
         ]);
     });
-    test("derives a resource's or derived component's default from its type: its namespace's, null, a zero value, or a fresh ReadonlyMap or ReadonlySet", async () => {
-        expect(await registrations(`${keys("layer", "drawn", "speed", "count", "on", "text", "at", "stats", "focus", "frame", "list", "maybe", "names", "tags", "cache", "audio")}declare module "@adobe/ecs" {
+    test("derives a resource's default from its type: its namespace's, null, a zero value, or a fresh ReadonlyMap or ReadonlySet", async () => {
+        expect(await registrations(`${keys("speed", "count", "on", "text", "at", "stats", "focus", "frame", "list", "maybe", "names", "tags", "cache", "audio")}declare module "@adobe/ecs" {
     interface Components {
-        [layer]: { type: number; derived: true };
-        [drawn]: { type: true; derived: true };
         [speed]: { type: number };
     }
     interface Resources {
@@ -115,8 +123,6 @@ describe("augmentationInsertions", () => {
         [audio]: { type: AudioContext | null };
     }
 }`)).toEqual([
-            `declare$(layer, "component", { type: {"type":"number"}, default: 0, derived: true });`,
-            `declare$(drawn, "component", { type: {"const":true}, derived: true });`,
             `declare$(speed, "component", { type: {"type":"number"} });`,
             // U32 and Vec3 are imported as types, so their namespaces' defaults are written in; Entity is a value.
             `declare$(count, "resource", { type: {"type":"integer","minimum":0,"maximum":4294967295}, default: 0 });`,
@@ -277,13 +283,12 @@ type Named = ReadonlyMap<unique symbol, string>;`, files)).toEqual([
         ]);
     });
     test("gives traits as declared, a trait of your own by its key, and registers traits `Traits` declares", async () => {
-        expect(await registrations(`${keys("instanced", "host", "outline", "owner", "drawn", "total")}declare module "@adobe/ecs" {
+        expect(await registrations(`${keys("instanced", "host", "outline", "owner", "total")}declare module "@adobe/ecs" {
     interface Traits<N> { readonly [instanced]: true }
     interface Components {
         [host]: { type: true };
         [outline]: { type: number; within: typeof host; [instanced]: true };
         [owner]: { type: Entity; reference: "owner" };
-        [drawn]: { type: true; derived: true };
     }
     interface Resources { [total]: { type: F32; default: 0; reduce: "+" } }
 }`)).toEqual([
@@ -291,7 +296,6 @@ type Named = ReadonlyMap<unique symbol, string>;`, files)).toEqual([
             `declare$(host, "component", { type: {"const":true} });`,
             `declare$(outline, "component", { type: {"type":"number"}, within: host, [instanced]: true });`,
             `declare$(owner, "component", { type: {"type":"integer","format":"entity"}, reference: "owner" });`,
-            `declare$(drawn, "component", { type: {"const":true}, derived: true });`,
             `declare$(total, "resource", { type: {"type":"number","precision":1}, default: 0, reduce: "+" });`,
         ]);
     });
@@ -343,8 +347,6 @@ const mark = Symbol();`);
     test("checks the built-in traits' values, as far as their literals and types tell", async () => {
         const block = (body: string, more = "") => `${keys("key", "other")}const notKey = 1;\n${more}declare module "@adobe/ecs" { ${body} }`;
         const components = (traits: string) => block(`interface Components { [key]: { ${traits} }; [other]: { type: true } }`);
-        expect(await passed(components(`type: true; derived: false`))).toContain("derived is `true`");
-        expect(await passed(block(`interface Resources { [key]: { type: number; default: 0; derived: true } }`))).toContain("only a component is derived");
         expect(await passed(components(`type: Entity; reference: "strong"`))).toContain(`reference is "owner" or "weak"`);
         expect(await passed(components(`type: number; reference: "owner"`))).toContain("a reference's type is Entity");
         expect(await passed(components(`type: true; within: "other"`))).toContain("within is `typeof` a component's key");
@@ -359,7 +361,6 @@ const mark = Symbol();`);
         expect(await passed(components(`type: ReadonlyMap<string, number>; shared: true`))).toContain("its value is comparable data");
         expect(await passed(components(`type: number | null; shared: true`))).toContain("its value is comparable data");
         expect(await passed(components(`type: readonly string[]; shared: true; thread: "main"`))).toContain("a shared value lives in shared memory, so it has no thread");
-        expect(await passed(components(`type: number; default: 0; shared: true; derived: true`))).toContain("it isn't derived");
         expect(await passed(components(`type: Entity; shared: true; reference: "weak"`))).toContain("it isn't a reference");
         expect(await registrations(components(`type: "red" | "blue"; shared: true`))).toContain(`declare$(key, "component", { type: {"anyOf":[{"const":"red"},{"const":"blue"}]}, shared: true });`);
         // A Transferable class, through an alias and with null.
@@ -437,7 +438,7 @@ const mark = Symbol();`);
         expect(await passed(`${keys("key")}${block(`interface Resources { [key]: { type: U32; default: -1 } }`)}`)).toContain("isn't of its declared type");
         expect(await passed(`${keys("key")}${block(`interface Components { [key]: { type: HTMLDivElement } }`)}`)).toContain(`thread: "main"`);
         expect(await passed(`${keys("key")}${block(`interface Components { [key]: { type: Pick<{ a: number }, "a"> } }`)}`)).toContain("type arguments");
-        expect(await passed(`${keys("key")}${block(`interface Components { [key]: { derived: true } }`)}`)).toContain("declares its type");
+        expect(await passed(`${keys("key")}${block(`interface Components { [key]: { shared: true } }`)}`)).toContain("declares its type");
         expect(await passed(block(`interface Traits<N> { readonly layer: true }`))).toContain("keyed by a `Symbol()` constant");
         expect(await passed(`enum Mode { On, Off }\n${keys("key")}${block(`interface Components { [key]: { type: Mode } }`)}`)).toContain("an enum");
         expect(await passed(`import { Mode } from "./mode.js";\n${keys("key")}${block(`interface Components { [key]: { type: Mode } }`)}`, { "/src/mode.ts": `export enum Mode { On, Off }` })).toContain("an enum");

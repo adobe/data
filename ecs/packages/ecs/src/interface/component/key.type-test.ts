@@ -17,11 +17,11 @@ declare module "@adobe/ecs" {
     }
 }
 
-// Components, resources and traits are named by keys; systems, derivations and sync systems by names.
+// Components, resources and traits are named by keys; systems and sync systems by names.
 export const component: Component.Key = position;
 export const resource: Resource.Key = scale;
 export const trait: TraitKey = mark;
-export const builtIn: TraitKey = "derived";
+export const builtIn: TraitKey = "within";
 // @ts-expect-error a resource isn't a component
 export const resourceAsComponent: Component.Key = scale;
 // @ts-expect-error a component isn't a resource

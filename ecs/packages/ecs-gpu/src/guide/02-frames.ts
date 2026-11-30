@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { gpuDevice, Mat4x4, System, World } from "@adobe/ecs";
+import { gpuDevice, Mat4x4, Query, System, World } from "@adobe/ecs";
 import { Device, Frame, Surface, Target, View } from "../index.js";
 
 // Draws each view: a pass loading what its target holds, limited to the view's rectangle.
@@ -9,7 +9,7 @@ const draw = System.render({ shader: { accessors: {} }, after: [Frame.update], b
 
 const frame = System.create({ systems: [Frame.update, draw, Frame.present] });
 
-const spawnView = System.create({ components: { with: [Target.size] } }, (row, { commands }) => {
+const spawnView = System.create({ components: { query: Query.create({ with: [Target.size] }) } }, (row, { commands }) => {
     commands.spawn([View.target, View.viewport, View.projection])({ [View.target]: row.entity, [View.viewport]: [0, 0, 1, 1], [View.projection]: Mat4x4.identity });
 });
 

@@ -8,6 +8,7 @@ import { countHot, gate, hold, hot, lookRows, looked, mottos, nextPhase, seen, s
 import { tailSnapshots } from "./thread-systems.js";
 import { Observe } from "../../observe/index.js";
 
+import { Query } from "../../interface/query/query-type.js";
 /**
  * A thread joining a world through the port it's sent, claiming nothing, which adds one of its own observer systems
  * when asked, with the gate its runs wait on; holds its event loop when asked, until the gate releases it; and tells
@@ -42,7 +43,7 @@ const timer = (): void => {
 /** The entities the world holds, once it holds `count`. */
 const entities = (world: World, count: number): Promise<readonly Entity[]> => new Promise(resolve => {
     let done = false;
-    const stop = Observe.select(world, { required: [stamp] })(found => {
+    const stop = Observe.select(world, Query.create({ with: [stamp] }))(found => {
         if (done || found.length < count) return;
         done = true;
         queueMicrotask(() => stop());

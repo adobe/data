@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Component } from "../../interface/component/component.js";
 import { describe, expect, it } from "vitest";
 import { Entity } from "../../interface/entity/entity.js";
 import type { Commands } from "../../interface/system/commands.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { workers } from "../../interface/resources/workers.js";
 import { Observe } from "../../observe/index.js";
@@ -16,7 +16,6 @@ const kept = Symbol("despawnWhereTest/kept");
 const value = Symbol("despawnWhereTest/value");
 const extra = Symbol("despawnWhereTest/extra");
 const host = Symbol("despawnWhereTest/host");
-const derivedFrom = Symbol("despawnWhereTest/derivedFrom");
 const slot = Symbol("despawnWhereTest/slot");
 const parent = Symbol("despawnWhereTest/parent");
 const tracked = Symbol("despawnWhereTest/tracked");
@@ -42,8 +41,7 @@ declare module "@adobe/ecs" {
         [value]: { type: number };
         [extra]: { type: true };
         [host]: { type: true };
-        [derivedFrom]: { type: true };
-        [slot]: { type: number; derived: true };
+        [slot]: { type: number; within: typeof host };
         [parent]: { type: Entity; reference: "owner" };
         [tracked]: { type: number };
         [watched]: { type: number };
@@ -63,10 +61,8 @@ declare module "@adobe/ecs" {
     }
 }
 
-Component.derive(slot, { from: [host, derivedFrom] });
-
 const seen: number[] = [];
-const release = System.removed({ components: { with: [tracked] } }, row => { seen.push(row[tracked]); });
+const release = System.exited({ query: Query.create({ with: [tracked] }) }, row => { seen.push(row[tracked]); });
 
 const record = System.changes({ watch: [watched, mark] }, (changes, { resources }) => {
     const lines = changes.groups.map(group => `${group.entities.map(entity => changes.previous(entity, watched)).join(",")}: +${group.added.length} -${group.removed.length}`);
@@ -88,7 +84,7 @@ const withCommands = () => {
 };
 
 const alive = async (world: World, entity: Entity): Promise<boolean> =>
-    (await Observe.toPromise(Observe.entity(world, entity, { optional: [mark] }))) !== null;
+    (await Observe.toPromise(Observe.entity(world, entity, Query.create({}), { optional: [mark] }))) !== null;
 
 const aliveEach = (world: World, entities: readonly Entity[]): Promise<boolean[]> => Promise.all(entities.map(entity => alive(world, entity)));
 
@@ -105,10 +101,10 @@ describe("despawnWhere", () => {
                 spawned.push(commands.spawn([mark, kept])());
             }
         });
-        await run(commands => commands.despawnWhere({ with: [mark], not: [kept] }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], not: [kept] })));
         expect(await aliveEach(world, spawned)).toEqual([0, 1, 2].flatMap(() => [false, false, false, true, true]));
-        await run(commands => commands.despawnWhere({ with: [value, mark] }));
-        expect(await count(world, { required: [value] })).toBe(3);
+        await run(commands => commands.despawnWhere(Query.create({ with: [value, mark] })));
+        expect(await count(world, Query.create({ with: [value] }))).toBe(3);
         await world.dispose();
     });
 
@@ -124,7 +120,7 @@ describe("despawnWhere", () => {
         await run(commands => {
             commands.add(gains, mark);
             commands.remove(loses, mark);
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
             commands.add(gainsAfter, mark);
             commands.add(changedAfter, extra);
         });
@@ -143,7 +139,7 @@ describe("despawnWhere", () => {
             const tagged = commands.spawn([value])({ [value]: 2 });
             commands.add(tagged, mark);
             spawned.push(tagged);
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
             spawned.push(commands.spawn([mark, value])({ [value]: 3 }));
         });
         expect([await aliveEach(world, [alive]), await aliveEach(world, spawned)]).toEqual([[false], [true, true, true]]);
@@ -154,33 +150,32 @@ describe("despawnWhere", () => {
         const { world, run } = withCommands();
         let first = Entity.none, second = Entity.none;
         await run(commands => {
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
             first = commands.spawn([mark, value])({ [value]: 1 });
         });
         expect(await aliveEach(world, [first])).toEqual([true]);
         await run(commands => {
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
             second = commands.spawn([mark, value])({ [value]: 2 });
         });
         expect(await aliveEach(world, [first, second])).toEqual([false, true]);
         await world.dispose();
     });
 
-    it("matches derived components, by where earlier commands leave an entity once derived", async () => {
+    it("matches components within a host, by where earlier commands leave an entity once its host is gone", async () => {
         const { world, run } = withCommands();
-        let derived = Entity.none, deriving = Entity.none, underived = Entity.none;
+        let slotted = Entity.none, slotting = Entity.none, unhosted = Entity.none;
         await run(commands => {
-            derived = commands.spawn([host, derivedFrom])();
-            deriving = commands.spawn([host])();
-            underived = commands.spawn([host, derivedFrom])();
+            slotted = commands.spawn([host, slot])({ [slot]: 1 });
+            slotting = commands.spawn([host])();
+            unhosted = commands.spawn([host, slot])({ [slot]: 2 });
         });
-        expect(await read(world, derived, slot)).not.toBeNull();
         await run(commands => {
-            commands.add(deriving, derivedFrom);
-            commands.remove(underived, derivedFrom);
-            commands.despawnWhere({ with: [slot] });
+            commands.add(slotting, slot, 3);
+            commands.remove(unhosted, host);
+            commands.despawnWhere(Query.create({ with: [slot] }));
         });
-        expect(await aliveEach(world, [derived, deriving, underived])).toEqual([false, false, true]);
+        expect(await aliveEach(world, [slotted, slotting, unhosted])).toEqual([false, false, true]);
         await world.dispose();
     });
 
@@ -190,7 +185,7 @@ describe("despawnWhere", () => {
         await run(commands => {
             for (let i = 0; i < 4; i++) commands.spawn(i % 2 === 0 ? [tracked, mark] : [tracked])({ [tracked]: i });
         });
-        await run(commands => commands.despawnWhere({ with: [mark, tracked] }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark, tracked] })));
         expect(seen.sort()).toEqual([0, 2]);
         await world.dispose();
         seen.length = 0;
@@ -200,7 +195,7 @@ describe("despawnWhere", () => {
         const journals: (readonly string[])[] = [];
         for (const despawn of [
             (commands: Commands, entities: readonly Entity[]) => { for (const entity of entities) commands.despawn(entity); },
-            (commands: Commands) => commands.despawnWhere({ with: [mark] }),
+            (commands: Commands) => commands.despawnWhere(Query.create({ with: [mark] })),
         ]) {
             const { world, run } = withCommands();
             const entities: Entity[] = [];
@@ -225,7 +220,7 @@ describe("despawnWhere", () => {
             child = commands.spawn([parent, value])({ [parent]: root, [value]: 1 });
             other = commands.spawn([value])({ [value]: 2 });
         });
-        await run(commands => commands.despawnWhere({ with: [mark] }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark] })));
         expect(await aliveEach(world, [root, child, other])).toEqual([false, false, true]);
         await world.dispose();
     });
@@ -235,12 +230,12 @@ describe("despawnWhere", () => {
         const set = System.create({}, ({ resources, commands }) => {
             resources[level] = 3;
             commands.spawn([mark])();
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
         });
         await world.run(set);
-        await run(commands => commands.despawnWhere({ with: [mark] }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark] })));
         expect(await readResource(world, level)).toBe(3);
-        expect(await count(world, { required: [mark] })).toBe(0);
+        expect(await count(world, Query.create({ with: [mark] }))).toBe(0);
         await world.dispose();
     });
 
@@ -248,20 +243,22 @@ describe("despawnWhere", () => {
         const { world, run } = withCommands();
         let entity = Entity.none;
         await run(commands => { entity = commands.spawn([mark])(); });
-        // @ts-expect-error `with` names at least one component
-        await expect(run(commands => commands.despawnWhere({ with: [] }))).rejects.toThrow("names at least one component");
+        // @ts-expect-error the query requires at least one component
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [] })))).rejects.toThrow("commands.despawnWhere's query requires at least one component, in with or where.");
+        // @ts-expect-error a query, which Query.create makes
+        await expect(run(commands => commands.despawnWhere({ with: [mark] }))).rejects.toThrow("commands.despawnWhere takes a query, a value Query.create or Query.and returned.");
         // @ts-expect-error never registered
-        await expect(run(commands => commands.despawnWhere({ with: [mark], not: [unregistered] }))).rejects.toThrow("no registered schema");
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], not: [unregistered] })))).rejects.toThrow(`Query excludes "despawnWhereTest/unregistered", which isn't a registered component`);
         // @ts-expect-error a resource
-        await expect(run(commands => commands.despawnWhere({ with: [level] }))).rejects.toThrow("is a resource");
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [level] })))).rejects.toThrow(`Query has "despawnWhereTest/level", which isn't a registered component`);
         expect(await alive(world, entity)).toBe(true);
         await world.dispose();
     });
 
     it("runs in a system over rows, which isn't a kernel", async () => {
         const { world, run } = withCommands();
-        const clear = System.create({ components: { with: [trigger] } }, (_row, { commands }) => {
-            commands.despawnWhere({ with: [mark] });
+        const clear = System.create({ components: { query: Query.create({ with: [trigger] }) } }, (_row, { commands }) => {
+            commands.despawnWhere(Query.create({ with: [mark] }));
         });
         await run(commands => {
             for (let i = 0; i < 5; i++) commands.spawn([mark, value])({ [value]: i });
@@ -270,8 +267,8 @@ describe("despawnWhere", () => {
         });
         const { failures } = await runReported(world, clear);
         expect(failures).toEqual([]);
-        expect(await count(world, { required: [mark] })).toBe(0);
-        expect(await count(world, { required: [trigger] })).toBe(2);
+        expect(await count(world, Query.create({ with: [mark] }))).toBe(0);
+        expect(await count(world, Query.create({ with: [trigger] }))).toBe(2);
         await world.dispose();
     });
 
@@ -285,7 +282,7 @@ describe("despawnWhere", () => {
             spawned.push(commands.spawn([mark])());
             spawned.push(commands.spawn([value, chunk], { [chunk]: 1 })({ [value]: 2 }));
         });
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [chunk]: 1 } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [chunk]: 1 } })));
         expect(await aliveEach(world, spawned)).toEqual([false, false, true, true, true]);
         await world.dispose();
     });
@@ -299,11 +296,11 @@ describe("despawnWhere", () => {
         });
         await run(commands => {
             spawned.push(commands.spawn([mark, chunk], { [chunk]: 1 })());
-            commands.despawnWhere({ with: [mark], where: { [chunk]: 1 } });
-            commands.despawnWhere({ with: [mark], where: { [chunk]: 3 } });
+            commands.despawnWhere(Query.create({ with: [mark], where: { [chunk]: 1 } }));
+            commands.despawnWhere(Query.create({ with: [mark], where: { [chunk]: 3 } }));
         });
         expect(await aliveEach(world, spawned)).toEqual([false, true, true]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: {} }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: {} })));
         expect(await aliveEach(world, spawned)).toEqual([false, false, false]);
         await world.dispose();
     });
@@ -314,16 +311,49 @@ describe("despawnWhere", () => {
         await run(commands => {
             for (let i = 0; i < 6; i++) spawned.push(commands.spawn([mark, value, stats, pair, name])({ [value]: i, [stats]: { hp: i - 2, alive: i % 2 === 0 }, [pair]: [i, 10 - i], [name]: `n${i}` }));
         });
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [value]: 5 } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [value]: 5 } })));
         expect(await aliveEach(world, spawned)).toEqual([true, true, true, true, true, false]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [stats]: { hp: { "<=": -1 }, alive: true } } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [stats]: { hp: { "<=": -1 }, alive: true } } })));
         expect(await aliveEach(world, spawned)).toEqual([false, true, true, true, true, false]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [pair]: { 1: { "<": 8, "!==": 6 } }, [name]: "n3" } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [pair]: { 1: { "<": 8, "!=": 6 } }, [name]: "n3" } })));
         expect(await aliveEach(world, spawned)).toEqual([false, true, true, false, true, false]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [value]: { ">": 0, "<": 3 }, [chunk]: 1 } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [value]: { ">": 0, "<": 3 }, [chunk]: 1 } })));
         expect(await aliveEach(world, spawned)).toEqual([false, true, true, false, true, false]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [stats]: { hp: 0, alive: true }, [pair]: [2, 8] } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [stats]: { hp: 0, alive: true }, [pair]: [2, 8] } })));
         expect(await aliveEach(world, spawned)).toEqual([false, true, false, false, true, false]);
+        await world.dispose();
+    });
+
+    it("compares numbers, strings and booleans with == and !=, and orders strings by code point and booleans false first", async () => {
+        const { world, run } = withCommands();
+        const spawned: Entity[] = [];
+        await run(commands => {
+            for (let i = 0; i < 6; i++) spawned.push(commands.spawn([mark, value, stats, name])({ [value]: i, [stats]: { hp: i, alive: i % 2 === 0 }, [name]: ["b", "a", "ab", "\u{1F600}", "\uFFFF", "c"][i] }));
+        });
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [value]: { "==": 0 } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, true, true, true, true, true]);
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [name]: { ">=": "a", "<": "b" }, [value]: { "!=": 2 } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, false, true, true, true, true]);
+        // A code point above U+FFFF orders after every unit below it, as sorted indexes order strings.
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [name]: { ">": "\uFFFF" } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, false, true, false, true, true]);
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [name]: { "!=": "c", "==": "\uFFFF" } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, false, true, false, false, true]);
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [stats]: { alive: { "<": true } } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, false, true, false, false, false]);
+        await world.dispose();
+    });
+
+    it("takes a query whose where alone names what it requires", async () => {
+        const { world, run } = withCommands();
+        const spawned: Entity[] = [];
+        await run(commands => {
+            spawned.push(commands.spawn([mark, value])({ [value]: 1 }));
+            spawned.push(commands.spawn([value])({ [value]: 2 }));
+            spawned.push(commands.spawn([mark])());
+        });
+        await run(commands => commands.despawnWhere(Query.create({ where: { [value]: { ">": 0 } } })));
+        expect(await aliveEach(world, spawned)).toEqual([false, false, true]);
         await world.dispose();
     });
 
@@ -334,7 +364,7 @@ describe("despawnWhere", () => {
             spawned.push(commands.spawn([mark, region, chunk], { [region]: { x: 1, y: 2 }, [chunk]: 1 })());
             spawned.push(commands.spawn([mark, region, chunk], { [region]: { x: 1 }, [chunk]: 1 })());
         });
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [region]: { x: 1 }, [chunk]: { ">": 0 } } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [region]: { x: 1 }, [chunk]: { ">": 0 } } })));
         expect(await aliveEach(world, spawned)).toEqual([true, false]);
         await world.dispose();
     });
@@ -345,11 +375,11 @@ describe("despawnWhere", () => {
         await run(commands => {
             for (const items of [[], [1], [1, 2], [2, 2]]) spawned.push(commands.spawn([mark, path])({ [path]: items }));
         });
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [path]: [1] } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [path]: [1] } })));
         expect(await aliveEach(world, spawned)).toEqual([true, false, true, true]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [path]: [] } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [path]: [] } })));
         expect(await aliveEach(world, spawned)).toEqual([false, false, true, true]);
-        await run(commands => commands.despawnWhere({ with: [mark], where: { [path]: { 1: 2 } } }));
+        await run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [path]: { 1: 2 } } })));
         expect(await aliveEach(world, spawned)).toEqual([false, false, false, false]);
         await world.dispose();
     });
@@ -360,7 +390,7 @@ describe("despawnWhere", () => {
         await run(commands => { entity = commands.spawn([mark, path])({ [path]: [3] }); });
         await run(commands => {
             commands.add(entity, path, [1, 2]);
-            commands.despawnWhere({ with: [mark], where: { [path]: [1] } });
+            commands.despawnWhere(Query.create({ with: [mark], where: { [path]: [1] } }));
         });
         expect(await alive(world, entity)).toBe(true);
         await world.dispose();
@@ -377,7 +407,7 @@ describe("despawnWhere", () => {
         await run(commands => {
             commands.add(lowered, value, 1);
             commands.add(raised, value, 5);
-            commands.despawnWhere({ with: [mark], where: { [value]: { "<": 2 } } });
+            commands.despawnWhere(Query.create({ with: [mark], where: { [value]: { "<": 2 } } }));
             commands.add(after, value, 1);
         });
         expect(await aliveEach(world, [lowered, raised, after])).toEqual([false, true, true]);
@@ -389,13 +419,15 @@ describe("despawnWhere", () => {
         let entity = Entity.none;
         await run(commands => { entity = commands.spawn([mark, chunk, stats], { [chunk]: 1 })({ [stats]: { hp: 1, alive: true } }); });
         // @ts-expect-error where names components
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [level]: 1 } }))).rejects.toThrow(/where names "despawnWhereTest\/level", which isn't a component/);
-        // @ts-expect-error where takes values and bounds, not predicates
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [chunk]: (given: number) => given === 1 } }))).rejects.toThrow(/gives "despawnWhereTest\/chunk" a predicate/);
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [level]: 1 } })))).rejects.toThrow(/Query filters by "despawnWhereTest\/level", which isn't a registered component/);
+        // @ts-expect-error where takes values and comparisons, not predicates
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [chunk]: (given: number) => given === 1 } })))).rejects.toThrow(/gives "despawnWhereTest\/chunk" a predicate/);
         // @ts-expect-error a value of the component's type
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [chunk]: "1" } }))).rejects.toThrow(/which none of its type's values match/);
-        // @ts-expect-error bounds only on numbers
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [stats]: { alive: { "<": 1 } } } }))).rejects.toThrow(/which none of its type's values match/);
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [chunk]: "1" } })))).rejects.toThrow(/which isn't one of its type's values/);
+        // @ts-expect-error a comparison's operands are of the compared type
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [stats]: { alive: { "<": 1 } } } })))).rejects.toThrow(/which isn't one of its type's values/);
+        // @ts-expect-error "!==" isn't an operator: "!=" is
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [value]: { "!==": 1 } } })))).rejects.toThrow(/which isn't one of its type's values/);
         expect(await alive(world, entity)).toBe(true);
         await world.dispose();
     });
@@ -404,8 +436,8 @@ describe("despawnWhere", () => {
         const { world, run } = withCommands();
         let entity = Entity.none;
         await run(commands => { entity = commands.spawn([mark, tags, scores])({ [tags]: new Set([2]), [scores]: { best: new Map([["a", 2]]) } }); });
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [tags]: new Set([1]) } }))).rejects.toThrow(/gives "despawnWhereTest\/tags" a Set or Map/);
-        await expect(run(commands => commands.despawnWhere({ with: [mark], where: { [scores]: { best: new Map([["a", 1]]) } } }))).rejects.toThrow(/gives "despawnWhereTest\/scores" a Set or Map/);
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [tags]: new Set([1]) } })))).rejects.toThrow(/gives "despawnWhereTest\/tags" a Set or Map/);
+        await expect(run(commands => commands.despawnWhere(Query.create({ with: [mark], where: { [scores]: { best: new Map([["a", 1]]) } } })))).rejects.toThrow(/gives "despawnWhereTest\/scores" a Set or Map/);
         expect(await alive(world, entity)).toBe(true);
         await world.dispose();
     });
@@ -414,8 +446,8 @@ describe("despawnWhere", () => {
         const world = createWorld({ [workers]: 0 });
         let issuing = false;
         let reads = 0;
-        const clear = System.create({}, ({ commands }) => { if (issuing) commands.despawnWhere({ with: [mark], not: [kept] }); });
-        const after = System.create({ after: [clear], components: { with: [mark] } }, () => { reads++; });
+        const clear = System.create({}, ({ commands }) => { if (issuing) commands.despawnWhere(Query.create({ with: [mark], not: [kept] })); });
+        const after = System.create({ after: [clear], components: { query: Query.create({ with: [mark] }) } }, () => { reads++; });
         const both = System.create([clear, after]);
         let keeper = Entity.none;
         await world.run(System.create({}, ({ commands }) => { keeper = commands.spawn([mark, kept])(); }));
@@ -445,11 +477,11 @@ describe("despawnWhere", () => {
         await run(commands => {
             commands.add(first, mark);
             born = commands.spawn([mark])();
-            commands.despawnWhere({ with: [mark] });
+            commands.despawnWhere(Query.create({ with: [mark] }));
         });
         expect(await aliveEach(world, [first, second, born])).toEqual([false, true, true]);
         const adds = System.create({}, ({ commands }) => { commands.add(second, mark); });
-        const clears = System.create({ after: [adds] }, ({ commands }) => { commands.despawnWhere({ with: [mark], not: [kept] }); });
+        const clears = System.create({ after: [adds] }, ({ commands }) => { commands.despawnWhere(Query.create({ with: [mark], not: [kept] })); });
         await world.run(System.create([adds, clears]));
         expect(await aliveEach(world, [second, born])).toEqual([false, false]);
         await world.dispose();

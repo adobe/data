@@ -9,6 +9,7 @@
     "build": "tsc && vite build",
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
     "typecheck": "tsc",
+    "architecture": "ecs-architecture map",
     "test": "vitest --run"
   },
   "dependencies": {
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "@adobe/ecs-architecture": "workspace:*",
+    "@adobe/ecs-architecture-viewer": "workspace:*",
     "@types/node": "^25.6.0",
     "@webgpu/types": "^0.1.61",
     "typescript": "^5.8.3",

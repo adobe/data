@@ -9,7 +9,7 @@ import type { Imports } from './imports.js';
 /** The comment a root file holds to keep an export nothing outside its component uses. */
 export const keepUnused = 'component-check: unused-export-ok';
 
-/** Every public export is used outside its component. */
+/** Every public export is used outside its component, or named by a public export that is, as a constant names classes. */
 export const checkExports = ({ graph, violate }: Context, { uses }: Imports): void => {
     /** The names a component's index re-exports by name from its parts, each with the part and its name there. */
     const partExports = (component: string): Map<string, { readonly part: string; readonly name: string }> => {
@@ -53,8 +53,11 @@ export const checkExports = ({ graph, violate }: Context, { uses }: Imports): vo
             if (graph.files.has(file)) for (const name of graph.exportsOf(file)) declared.push({ name, file });
         }
         for (const name of partExports(component).keys()) declared.push({ name, file: `${component}/index.ts` });
+        /** Whether another of the component's public declarations, one used outside it, imports `name`: its interface names it. */
+        const namedByUsed = (name: string, file: string): boolean => declared.some(other => other.file !== file && usedOutside(component, other.name)
+            && graph.importsOf(other.file).some(use => use.names.includes(name) && graph.resolve(other.file, use.spec) === file));
         for (const { name, file } of declared) {
-            if (usedOutside(component, name) || enteredFiles.has(file) || graph.textOf(file).includes(keepUnused)) continue;
+            if (usedOutside(component, name) || enteredFiles.has(file) || namedByUsed(name, file) || graph.textOf(file).includes(keepUnused)) continue;
             violate(file, 'unused-export', `\`${name}\` is exported by \`${component}\` but nothing outside the component imports it.`,
                 `Make it private and drop it from index.ts: move it into the folder of the one declaration using it, named for that declaration (system.<name>/), or into ${component}/internal/ when several use it. If it must stay public (a type for outside implementers), write "// ${keepUnused} <reason>" in its file.`);
         }

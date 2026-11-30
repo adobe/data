@@ -15,7 +15,7 @@ type Resources<D> = Property<D, "resources">;
 
 /**
  * The components that place a declaration, as far as its type shows: those it filters on by change, and the keys it
- * looks up and orders by. A member of `with` places it only where its body uses one, which the build infers and
+ * looks up and orders by. A component its query requires places it only where its body uses one, which the build infers and
  * registration checks, so types can't tell it from one only required.
  */
 type Placing<D> = Listed<Components<D>, "added"> | Listed<Components<D>, "changed"> | LookupKeys<D> | OrderKeys<D>;

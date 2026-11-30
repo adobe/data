@@ -13,4 +13,5 @@ This app follows the `@adobe/ecs` architecture standard (`node_modules/@adobe/ec
   every program; it may import any layer, and nothing imports it.
 - A test sits beside what it tests and exports nothing; what tests share is a test feature, at the lowest feature
   whose tests share it.
-- After adding, moving or exporting anything, run `pnpm exec ecs-architecture check` and fix what it reports.
+- After adding, moving or exporting anything, run `pnpm exec ecs-architecture check`, fix what it reports; dev
+  serves the map at `/architecture/`.

@@ -4,16 +4,20 @@ import type { Config } from './config.js';
 import { createContext } from './implementation/check/context.js';
 import { checkExports } from './implementation/check/exports.js';
 import { checkImports } from './implementation/check/imports.js';
+import { checkPublic } from './implementation/check/public.js';
+import { checkConnect } from './implementation/check/connect.js';
+import type { AccessOf } from './implementation/map/access.js';
 import { checkComponents, checkFiles, checkFolders, checkPrivateFolders, checkRoot, checkTests } from './implementation/check/layout.js';
-import { checkDerivations, checkInternal, checkLength, checkLoadOrder, checkParts, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
+import { checkInternal, checkLength, checkLoadOrder, checkParts, checkPlugins, checkPluginSystems, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
 import { analyze, settingsOf } from './implementation/graph.js';
 import type { Violation } from './violation.js';
 
 /**
  * The violations of the standard in an application's source: `files` is every `.ts` and `.md` file of its source
- * folder, by its path in that folder, posix, to its text.
+ * folder, by its path in that folder, posix, to its text. `accessOf` gives what each system reads and writes, as the
+ * build infers it, for checking the `public` trait.
  */
-export const check = async (files: Readonly<Record<string, string>>, config?: Config): Promise<readonly Violation[]> => {
+export const check = async (files: Readonly<Record<string, string>>, config?: Config, accessOf?: AccessOf): Promise<readonly Violation[]> => {
     const settings = settingsOf(config);
     const { context, violations } = createContext(analyze(files, settings, await loadParser()), settings);
     checkRoot(context);
@@ -24,7 +28,6 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     checkTests(context);
     const imports = checkImports(context);
     checkSystems(context);
-    checkDerivations(context);
     checkPlugins(context);
     checkPluginSystems(context);
     checkLoadOrder(context);
@@ -34,5 +37,7 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     checkLength(context);
     checkTestFiles(context);
     checkExports(context, imports);
+    checkPublic(context, accessOf);
+    checkConnect(context);
     return violations;
 };

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, System, World } from "../index.js";
+import { Entity, Query, System, World } from "../index.js";
 
 const ship = Symbol();
 const parent = Symbol();
@@ -25,16 +25,16 @@ const spawn = System.create(({ commands }) => {
     commands.spawn([parent])({ [parent]: mothership });
     commands.spawn([target])({ [target]: mothership });
 });
-const deselect = System.create({ components: { with: [selected] } }, (row, { commands }) => {
+const deselect = System.create({ components: { query: Query.create({ with: [selected] }) } }, (row, { commands }) => {
     commands.remove(row.entity, selected);
 });
-const destroy = System.create({ components: { with: [ship] } }, (row, { commands }) => {
+const destroy = System.create({ components: { query: Query.create({ with: [ship] }) } }, (row, { commands }) => {
     commands.despawn(row.entity);
 });
 
 const counts = { outlined: 0, targeting: 0, entities: 0 };
-const countOutlined = System.create({ readonly: true, components: { with: [outline] } }, () => { counts.outlined += 1; });
-const countTargeting = System.create({ readonly: true, components: { with: [target] } }, () => { counts.targeting += 1; });
+const countOutlined = System.create({ readonly: true, components: { query: Query.create({ with: [outline] }) } }, () => { counts.outlined += 1; });
+const countTargeting = System.create({ readonly: true, components: { query: Query.create({ with: [target] }) } }, () => { counts.targeting += 1; });
 const countAll = System.create({ readonly: true, components: {} }, () => { counts.entities += 1; });
 const count = System.create([countOutlined, countTargeting, countAll]);
 

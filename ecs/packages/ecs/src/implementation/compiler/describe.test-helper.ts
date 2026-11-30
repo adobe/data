@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Entity, type F32, System, Vec2, Vec3 } from '../../index.js';
+import { Entity, type F32, Query, System, Vec2, Vec3 } from '../../index.js';
 
 /** Systems of each kind the descriptions tell apart (`describe.test.ts`), compiled by the plugin and described from this source. */
 
@@ -35,15 +35,15 @@ declare module "@adobe/ecs" {
     }
 }
 
-export const automatic = System.create({ components: { with: [velocity, position] } }, (row, { resources }) => {
+export const automatic = System.create({ components: { query: Query.create({ with: [velocity, position] }) } }, (row, { resources }) => {
     row[position] = Vec3.add(row[position], Vec3.scale(row[velocity], resources[delta]));
 });
 
-export const asserted = System.create({ kernel: true, components: { with: [velocity, position] } }, row => {
+export const asserted = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, row => {
     row[position] = Vec3.add(row[position], row[velocity]);
 });
 
-export const shaded = System.create({ kernel: "gpu", components: { with: [drift, spot] } }, row => {
+export const shaded = System.create({ kernel: "gpu", components: { query: Query.create({ with: [drift, spot] }) } }, row => {
     row[spot] = Vec2.add(row[spot], row[drift]);
 });
 
@@ -51,19 +51,19 @@ export const spawn = System.create(({ commands }) => {
     commands.spawn([position, velocity])({ [position]: [0, 0, 0], [velocity]: [1, 0, 0] });
 });
 
-export const observe = System.create({ readonly: true, components: { with: [position] } }, row => {
+export const observe = System.create({ readonly: true, components: { query: Query.create({ with: [position] }) } }, row => {
     console.log(row[position]);
 });
 
-export const named = System.create({ components: { with: [label, score] } }, row => {
+export const named = System.create({ components: { query: Query.create({ with: [label, score] }) } }, row => {
     row[score] = row[label].length;
 });
 
-export const optional = System.create({ components: { with: [score], optional: [bonus] } }, row => {
+export const optional = System.create({ components: { query: Query.create({ with: [score] }), optional: [bonus] } }, row => {
     row[score] = row[score] + (row[bonus] ?? 1);
 });
 
-export const unflagged = System.create({ kernel: false, components: { with: [velocity] } }, row => {
+export const unflagged = System.create({ kernel: false, components: { query: Query.create({ with: [velocity] }) } }, row => {
     row[velocity] = Vec3.scale(row[velocity], 0.5);
 });
 
@@ -71,27 +71,27 @@ export const draw = System.render({ shader: { accessors: { dotPosition: spot } }
     console.log(tables.length);
 });
 
-export const filtered = System.create({ components: { with: [score], changed: [score] } }, row => {
+export const filtered = System.create({ components: { query: Query.create({ with: [score] }), changed: [score] } }, row => {
     row[score] = Math.max(row[score], 0) % 7;
 });
 
-export const looked = System.create({ components: { with: [target, aim] }, lookup: { other: { with: [score, flag], changed: [score] } } }, (row, { lookup }) => {
+export const looked = System.create({ components: { query: Query.create({ with: [target, aim] }) }, lookup: { other: { query: Query.create({ with: [score, flag] }), changed: [score] } } }, (row, { lookup }) => {
     const found = lookup.other(row[target]);
     row[aim] = found === null ? 0 : found[flag] ? found[score] : -found[score];
 });
 
-export const summed = System.create({ components: { with: [score] } }, (row, { reduce }) => {
+export const summed = System.create({ components: { query: Query.create({ with: [score] }) } }, (row, { reduce }) => {
     reduce[total](row[score]);
 });
 
-export const inputs = System.create({ components: { with: [score] } }, (row, _context, input: { readonly by: number; readonly negate: boolean }) => {
+export const inputs = System.create({ components: { query: Query.create({ with: [score] }) } }, (row, _context, input: { readonly by: number; readonly negate: boolean }) => {
     row[score] = input.negate ? -row[score] * input.by : row[score] * input.by;
 });
 
-export const hypotenuse = System.create({ components: { with: [score] } }, row => {
+export const hypotenuse = System.create({ components: { query: Query.create({ with: [score] }) } }, row => {
     row[score] = Math.hypot(row[score], 1, 2);
 });
 
-export const nested = (): unknown => System.create({ components: { with: [score] } }, row => {
+export const nested = (): unknown => System.create({ components: { query: Query.create({ with: [score] }) } }, row => {
     row[score] = 1;
 });

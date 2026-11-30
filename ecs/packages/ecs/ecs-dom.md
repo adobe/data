@@ -11,7 +11,8 @@ hasn't settled is under Open.
 - **A binding system writes the model to the element** when the components that drive it change:
 
   ```ts
-  System.create({ readonly: true, components: { with: [label, done, row], changed: [label, done, row] } }, entry => {
+  const Bound = Query.create({ with: [label, done, row] });
+  System.create({ readonly: true, components: { query: Bound, changed: [label, done, row] } }, entry => {
       entry[row].label = entry[label];
       entry[row].done = entry[done];
   });
@@ -34,7 +35,7 @@ hasn't settled is under Open.
   - **Bound** by a readonly system with the element and what it shows in `changed`.
   - **Placed** by a readonly system that runs rows whose element or order changed, in list order through a sorted
     index, putting each after the one before it; `moveBefore` keeps focus where the browser has it.
-  - **Removed** by a removed system on the element component, listed beside the system creating it, which runs whatever
+  - **Removed** by an exited system on the element component, listed beside the system creating it, which runs whatever
     ends the entity, `dispose` included, so no node leaks.
 - **Fixed elements are resources:** each feature finds its own within the page's root as the app starts, and every
   system that uses one declares it in `resources.is`, so it's skipped in a world without it.

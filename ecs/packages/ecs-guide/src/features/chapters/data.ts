@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index } from "@adobe/ecs";
+import { Index, Query } from "@adobe/ecs";
 
 /** A chapter of the guide. */
 export const chapter = Symbol();
@@ -36,4 +36,4 @@ declare module "@adobe/ecs" {
 export const Chapter = [chapter, chapterNumber, chapterOrder, slug, title, part, owner, prose] as const;
 
 /** Every chapter, in the guide's order. */
-export const inOrder = Index.create({ key: [chapterOrder], sorted: true, components: { with: [chapter, chapterNumber, slug, title, part] } });
+export const inOrder = Index.create({ key: [chapterOrder], sorted: true, query: Query.create({ with: [chapter, chapterNumber, slug, title, part] }) });

@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System } from "@adobe/ecs";
+import { Query, System } from "@adobe/ecs";
 import { owner, shown } from "../chapters/data.js";
 import { fileShown, revision, sources } from "../examples/data.js";
 import { editor } from "../examples/dom.js";
@@ -37,7 +37,7 @@ declare module "@adobe/ecs" {
 /** Sends each revision of a chapter's files to be checked and compiled. */
 export const requestBuilds = System.create({
     readonly: true,
-    components: { with: [revision, sources, owner], changed: [revision] },
+    components: { query: Query.create({ with: [revision, sources, owner] }), changed: [revision] },
     resources: { is: [builds] },
 }, (row, { resources }) => {
     if (row[revision] > 0 && row[sources].length > 0) resources[builds].request(row.entity, row[revision], row[sources], row[owner]);
@@ -46,7 +46,7 @@ export const requestBuilds = System.create({
 /** Lists the shown chapter's problems, and marks the shown file's in the editor. */
 export const bindProblems = System.create({
     readonly: true,
-    components: { with: [shown, typeProblems, buildProblems, sources, fileShown], changed: [shown, typeProblems, buildProblems, fileShown] },
+    components: { query: Query.create({ with: [shown, typeProblems, buildProblems, sources, fileShown] }), changed: [shown, typeProblems, buildProblems, fileShown] },
     resources: { is: [problemsElement, editor] },
 }, (row, { resources }) => {
     const all = [...row[buildProblems], ...row[typeProblems]];
@@ -58,7 +58,7 @@ export const bindProblems = System.create({
 /** Shows where the shown chapter's run is. */
 export const bindStatus = System.create({
     readonly: true,
-    components: { with: [shown, runState], changed: [shown, runState] },
+    components: { query: Query.create({ with: [shown, runState] }), changed: [shown, runState] },
     resources: { is: [statusElement] },
 }, (row, { resources }) => {
     resources[statusElement].state = row[runState];
@@ -67,7 +67,7 @@ export const bindStatus = System.create({
 /** Shows what the shown chapter's run logged. */
 export const bindConsole = System.create({
     readonly: true,
-    components: { with: [shown, logged], changed: [shown, logged] },
+    components: { query: Query.create({ with: [shown, logged] }), changed: [shown, logged] },
     resources: { is: [consoleElement] },
 }, (row, { resources }) => {
     resources[consoleElement].logged = row[logged];
@@ -79,7 +79,7 @@ export const bindConsole = System.create({
  */
 export const bindTabs = System.create({
     readonly: true,
-    components: { with: [shown, tab, logged, consoleSeen, typeProblems, buildProblems], changed: [shown, tab, logged, consoleSeen, typeProblems, buildProblems] },
+    components: { query: Query.create({ with: [shown, tab, logged, consoleSeen, typeProblems, buildProblems] }), changed: [shown, tab, logged, consoleSeen, typeProblems, buildProblems] },
     resources: { is: [tabsElement] },
 }, (row, { resources }) => {
     const log = row[logged];
@@ -97,7 +97,7 @@ export const bindTabs = System.create({
 /** Lists what the shown chapter's systems compile to, and opens the one the reader chose. */
 export const bindCompiled = System.create({
     readonly: true,
-    components: { with: [shown, described, systemOpened], changed: [shown, described, systemOpened] },
+    components: { query: Query.create({ with: [shown, described, systemOpened] }), changed: [shown, described, systemOpened] },
     resources: { is: [compiledElement] },
 }, (row, { resources }) => {
     resources[compiledElement].systems = row[described].systems;
@@ -108,7 +108,7 @@ export const bindCompiled = System.create({
 /** Lets the editor ask TypeScript what's at a place in the shown chapter's files. */
 export const bindQuickInfo = System.create({
     readonly: true,
-    components: { with: [shown], changed: [shown] },
+    components: { query: Query.create({ with: [shown] }), changed: [shown] },
     resources: { is: [editor, builds] },
 }, (row, { resources }) => {
     const { entity } = row;
@@ -119,7 +119,7 @@ export const bindQuickInfo = System.create({
 /** Marks the shown file's systems in the editor at their calls. */
 export const bindSystemMarks = System.create({
     readonly: true,
-    components: { with: [shown, described, sources, fileShown], changed: [shown, described, fileShown] },
+    components: { query: Query.create({ with: [shown, described, sources, fileShown] }), changed: [shown, described, fileShown] },
     resources: { is: [editor] },
 }, (row, { resources }) => {
     const name = row[sources][row[fileShown]]?.name;
@@ -130,7 +130,7 @@ export const bindSystemMarks = System.create({
 /** Frames the shown chapter's latest run. */
 export const bindOutput = System.create({
     readonly: true,
-    components: { with: [shown, page], changed: [shown, page] },
+    components: { query: Query.create({ with: [shown, page] }), changed: [shown, page] },
     resources: { is: [outputElement] },
 }, (row, { resources }) => {
     resources[outputElement].page = row[page];

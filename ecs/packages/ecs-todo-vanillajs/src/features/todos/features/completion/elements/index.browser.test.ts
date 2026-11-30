@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { afterEach, describe, expect, it } from "vitest";
 import { part, record } from "../../../../../test/dom/elements/index.js";
-import { TodoSummary, TodoToggleAll } from "./index.js";
+import { completionElements } from "./index.js";
 import { define } from "../../../../../view/index.js";
 
-define({ "todo-summary": TodoSummary, "todo-toggle-all": TodoToggleAll });
+define(completionElements);
 
 afterEach(() => {
     document.body.replaceChildren();

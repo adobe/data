@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Entity } from "../../interface/entity/entity.js";
 import type { Schema } from "../../interface/schema/schema.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -34,17 +35,17 @@ describe("accessor rows", () => {
         const seen: { entity: Entity; position: Vec3; count: number; flag: boolean }[] = [];
         const kept: Vec3[] = [];
         // Both run over two archetypes (with and without the tag), with a system using a different row between them.
-        const first = System.create({ components: { with: [position, flag, count] } }, row => {
+        const first = System.create({ components: { query: Query.create({ with: [position, flag, count] }) } }, row => {
             const value = row[position];
             kept.push(value);
             seen.push({ entity: row.entity, position: value, count: row[count], flag: row[flag] });
             row[count] = row[count] + 10;
         });
-        const other = System.create({ components: { with: [position] }, after: [first] }, row => {
+        const other = System.create({ components: { query: Query.create({ with: [position] }) }, after: [first] }, row => {
             const [x, y, z] = row[position];
             row[position] = [x + 100, y, z];
         });
-        const second = System.create({ components: { with: [position, flag, count] }, after: [other] }, row => {
+        const second = System.create({ components: { query: Query.create({ with: [position, flag, count] }) }, after: [other] }, row => {
             seen.push({ entity: row.entity, position: row[position], count: row[count], flag: row[flag] });
             row[count] = row[count] + 1;
         });
@@ -53,7 +54,7 @@ describe("accessor rows", () => {
         await world.run(first);
         await world.run(other);
         await world.run(second);
-        const entities = await select(world, { required: [count] });
+        const entities = await select(world, Query.create({ with: [count] }));
         const values = await readEach(world, entities, count);
         const byEntity = new Map(entities.map((entity, i) => [entity, values[i] ?? -1]));
         expect([...byEntity.values()].sort()).toEqual([11, 12, 13, 14]);

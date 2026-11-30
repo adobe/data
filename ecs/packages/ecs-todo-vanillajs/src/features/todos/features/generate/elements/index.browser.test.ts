@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { part, record } from "../../../../../test/dom/elements/index.js";
-import { TodoGenerate } from "./index.js";
+import { generateElements } from "./index.js";
 import { define } from "../../../../../view/index.js";
 
-define({ "todo-generate": TodoGenerate });
+define(generateElements);
 
 describe("todo-generate", () => {
     it("dispatches todo-generate with each button's count", () => {

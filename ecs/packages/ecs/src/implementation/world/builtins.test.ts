@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Mat4x4, Quat, Vec3 } from "../../interface/math/index.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -31,7 +32,7 @@ const rotation = Quat.fromAxisAngle([0, 1, 0], 0.5);
 const matrix = Mat4x4.multiply(Mat4x4.translation(1, 2, 3), Mat4x4.scaling(2, 2, 2));
 
 /** Rotates, transforms and offsets each position, with functions from three math namespaces inlined. */
-const transform = System.create({ kernel: true, components: { with: [velocity, position] } }, row => {
+const transform = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, row => {
     const q = Quat.fromAxisAngle([0, 1, 0], 0.5);
     const m = Mat4x4.multiply(Mat4x4.translation(1, 2, 3), Mat4x4.scaling(2, 2, 2));
     row[position] = Vec3.add(Mat4x4.multiplyVec3(m, Quat.rotateVec3(q, row[position])), Vec3.normalize(row[velocity]));
@@ -52,7 +53,7 @@ const integerResults = (b: Vec3.U32, s: Vec3.I32): { readonly counts: Vec3.U32; 
     sums: Vec3.I32.add(Vec3.I32.multiply(s, [65536, 3, 65536]), Vec3.I32.abs(Vec3.I32.negate(s))),
 });
 
-const integers = System.create({ kernel: true, components: { with: [bits, counts, sums] } }, row => {
+const integers = System.create({ kernel: true, components: { query: Query.create({ with: [bits, counts, sums] }) } }, row => {
     const b = row[bits];
     const s = row[sums];
     row[counts] = Vec3.U32.add(Vec3.U32.countOneBits(b), Vec3.U32.add(Vec3.U32.countTrailingZeros(b), Vec3.U32.multiply(Vec3.U32.reverseBits(b), b)));
@@ -65,7 +66,7 @@ describe("math in kernels", () => {
             const world = createWorld({ [workers]: 0 }, { wasm });
             await world.run(spawn);
             await world.run(transform);
-            const read = await readEach(world, await select(world, { required: [position] }), position);
+            const read = await readEach(world, await select(world, Query.create({ with: [position] })), position);
             const want = Array.from({ length: 64 }, (_, i) => expected([i, i % 5, -i], [1, 0.5 * (i % 3), 0.25]));
             // Stored as f32, so compared at f32 precision; WASM's f32 lanes also round each step.
             if (!wasm) expect(read.map(value => value?.map(Math.fround))).toEqual(want.map(value => value.map(Math.fround)));
@@ -78,7 +79,7 @@ describe("math in kernels", () => {
             const world = createWorld({ [workers]: 0 }, { wasm });
             await world.run(spawnBits);
             await world.run(integers);
-            const entities = await select(world, { required: [bits] });
+            const entities = await select(world, Query.create({ with: [bits] }));
             const want = Array.from({ length: 64 }, (_, i) => integerResults(bitsAt(i), sumsAt(i)));
             expect(await readEach(world, entities, counts)).toEqual(want.map(value => value.counts));
             expect(await readEach(world, entities, sums)).toEqual(want.map(value => value.sums));

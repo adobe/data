@@ -4,6 +4,7 @@ import { Index } from "../interface/indexes/index-type.js";
 import { gpuDevice } from "../interface/resources/gpu-device.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/world/create.js";
 import type { Benchmark } from "./benchmark.js";
 import type { F32 } from "../interface/math/index.js";
@@ -34,7 +35,7 @@ const spawn = System.create({}, ({ commands }) => {
 });
 /** Moves one item to a new depth, as reordering it does. */
 const restack = System.create({
-    components: { with: [paintDepth] },
+    components: { query: Query.create({ with: [paintDepth] }) },
     target: "item",
 }, (row, _context, input: { readonly item: Entity; readonly depth: number }) => {
     row[paintDepth] = input.depth;

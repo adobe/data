@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import type { F32 } from "../interface/math/index.js";
 
 // A hundred archetypes, each grown at once: what a sync point costs where every archetype it touches grows.
@@ -42,6 +43,6 @@ export const spawnEach = System.create({}, ({ commands }) => {
 });
 
 /** A kernel over every row of the hundred archetypes. */
-export const bumpEach = System.create({ kernel: true, components: { with: [value] } }, row => {
+export const bumpEach = System.create({ kernel: true, components: { query: Query.create({ with: [value] }) } }, row => {
     row[value] = row[value] + 1;
 });

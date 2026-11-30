@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Plugin } from "@adobe/ecs";
-import { LibraryBar } from "../elements/index.js";
+import { libraryElements } from "../elements/index.js";
 import { libraryAccess } from "../model/index.js";
 import { define, on, root } from "../../../view/index.js";
 import { bindLibraryBar } from "./plugin.library-view/system.bind-library-bar.js";
@@ -14,7 +14,7 @@ import { libraryState } from "./plugin.library-view/system.library-state.js";
 export const libraryView: Plugin<typeof root | typeof libraryAccess> = {
     systems: [findLibraryBar, bindLibraryBar],
     connect: (world, { [root]: page, [libraryAccess]: access }) => {
-        define({ "library-bar": LibraryBar });
+        define(libraryElements);
         return on(page, "library-folder", () => void world.run(libraryState).then(state => state === "permission" ? access.reconnect() : access.choose()));
     },
 };

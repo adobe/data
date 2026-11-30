@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Schema } from "../../interface/schema/schema.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { readEach, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { workers } from "../../interface/resources/workers.js";
@@ -42,17 +43,17 @@ const scatter = System.create({}, ({ commands }) => {
 const seed = System.create({}, ({ commands }) => {
     for (let i = 0; i < 4096; i++) commands.spawn([position, velocity, offset])({ [position]: [i, 0], [velocity]: [1, i % 5], [offset]: 0 });
 });
-const fastA = System.create({ kernel: true, components: { with: [velocity, position] } }, row => {
+const fastA = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, position] }) } }, row => {
     const [x, y] = row[position];
     const [vx, vy] = row[velocity];
     row[position] = [x + vx, y + vy];
 });
 // Commands make it a JS kernel, dispatched by message.
-const slowB = System.create({ kernel: true, components: { with: [velocity] } }, (row, { commands }) => {
+const slowB = System.create({ kernel: true, components: { query: Query.create({ with: [velocity] }) } }, (row, { commands }) => {
     const [vx] = row[velocity];
     if (vx > 100) commands.despawn(row.entity);
 });
-const fastC = System.create({ kernel: true, components: { with: [velocity, offset] } }, row => {
+const fastC = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, offset] }) } }, row => {
     const [vx, vy] = row[velocity];
     row[offset] = vx + vy;
 });
@@ -64,11 +65,11 @@ const grow = System.create({}, ({ commands }) => {
     for (let i = 0; i < 3000; i++) commands.spawn([position, velocity, offset])({ [position]: [i, 1], [velocity]: [2, i % 3], [offset]: 0 });
 });
 let observedRows = 0;
-const bump = System.create({ kernel: true, components: { with: [offset] } }, row => {
+const bump = System.create({ kernel: true, components: { query: Query.create({ with: [offset] }) } }, row => {
     row[offset] = row[offset] + 1;
 });
 const watch = System.create({ components: { changed: [offset] } }, () => { observedRows++; });
-const later = System.create({ kernel: true, components: { with: [velocity, offset] }, after: [watch] }, row => {
+const later = System.create({ kernel: true, components: { query: Query.create({ with: [velocity, offset] }) }, after: [watch] }, row => {
     const [vx, vy] = row[velocity];
     row[offset] = vx + vy;
 });
@@ -123,7 +124,7 @@ const backToBackRun = (count: number, wasm = true, delay = false): Promise<reado
         const r = await withTimeout((async () => { await world.run(grow); if (delay) await new Promise(r => setTimeout(r, 30)); await world.run(fastA); })(), 20000);
         if (r === "timeout") return "timeout";
     }
-    return (await readEach(world, await select(world, { required: [position] }), position)).map(each => JSON.stringify(each)).sort();
+    return (await readEach(world, await select(world, Query.create({ with: [position] })), position)).map(each => JSON.stringify(each)).sort();
 });
 
 /** Positions that differ from the main thread alone's, or "timeout", for workers with JS and WASM kernels, with and without a delay. */

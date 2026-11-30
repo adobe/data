@@ -6,6 +6,7 @@ import { System } from "../../interface/system/system.js";
 import type { World } from "../../interface/world/world.js";
 import { createWorld, join, type CreatedWorld } from "./create.js";
 
+import { Query } from "../../interface/query/query-type.js";
 // A world and a thread joining it through a MessageChannel, both on this thread: the protocol without workers.
 
 const point = Symbol("joinTest/point");
@@ -65,7 +66,7 @@ const mix = System.create({}, ({ resources }, input: { readonly level: number })
 /** Runs on the thread claiming joinTestAudio, as `mix` does, and despawns by a query, which only the world's thread does. */
 const mixAndClear = System.create({}, ({ resources, commands }) => {
     resources[levels] = [...resources[levels], 0];
-    commands.despawnWhere({ with: [marked] });
+    commands.despawnWhere(Query.create({ with: [marked] }));
 });
 /** An observer system recording each total it reads into `into`. */
 const totalsInto = (into: number[]) => System.create({ readonly: true }, ({ resources }) => { into.push(resources[total]); });
@@ -126,7 +127,7 @@ describe("joining", () => {
         expect(await Observe.toPromise(Observe.resource(world, total))).toBe(123);
         expect(await Observe.toPromise(Observe.resource(world, names))).toEqual(["a", "b"]);
         await remote.run(spawn, { x: 4 });
-        expect(await Observe.toPromise(Observe.count(world, { required: [point] }))).toBe(1);
+        expect(await Observe.toPromise(Observe.count(world, Query.create({ with: [point] })))).toBe(1);
         await remote.dispose();
         await world.dispose();
     });
@@ -136,8 +137,8 @@ describe("joining", () => {
         await remote.run(tally, { words: new Set(["a", "b"]) });
         await remote.run(tally, { words: new Set(["b"]) });
         expect(await Observe.toPromise(Observe.resource(world, counts))).toEqual(new Map([["a", 1], ["b", 2]]));
-        const held = await Observe.toPromise(Observe.select(world, { required: [words] }));
-        const values = await Promise.all(held.map(async entity => (await Observe.toPromise(Observe.entity(world, entity, { required: [words] })))?.[words]));
+        const held = await Observe.toPromise(Observe.select(world, Query.create({ with: [words] })));
+        const values = await Promise.all(held.map(async entity => (await Observe.toPromise(Observe.entity(world, entity, Query.create({ with: [words] }))))?.[words]));
         expect(values).toEqual([new Set(["a", "b"]), new Set(["b"])]);
         expect(values.every(value => value instanceof Set)).toBe(true);
         await remote.dispose();

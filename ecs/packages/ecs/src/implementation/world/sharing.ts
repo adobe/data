@@ -15,6 +15,7 @@ import {
 import { createObserverTarget, droppedObserver, endTarget, joinedRun, ranThere, type ObserverTarget } from './joined-observer.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import { Index } from '../../interface/indexes/index-type.js';
+import { Query } from '../../interface/query/query-type.js';
 import { createMoveLog, freeMoveLog, type Gathered, type MoveLog } from './move-log.js';
 import { lineWords } from './protocol.js';
 import { claimThreads, releaseThreads } from './remote.js';
@@ -623,7 +624,7 @@ export const createSharing = (host: SharingHost) => {
         let index = madeIndexes.get(identity);
         if (index === undefined) {
             // `Index.create` checks the declaration as the joined thread's was checked.
-            index = indexDefinitionOf(Reflect.apply(Index.create, undefined, [{ name: declared.name, key, sorted: declared.sorted, unique: declared.unique, components: { with: has, not } }]));
+            index = indexDefinitionOf(Reflect.apply(Index.create, undefined, [{ name: declared.name, key, sorted: declared.sorted, unique: declared.unique, query: Reflect.apply(Query.create, undefined, [{ with: has, not }]) }]));
             madeIndexes.set(identity, index);
         }
         return index;

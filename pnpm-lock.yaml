@@ -92,6 +92,37 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@25.9.9)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.1.0)(happy-dom@20.14.0)(jsdom@24.1.0(supports-color@7.2.0))(vite@8.3.8(@types/node@25.9.9)(yaml@2.9.1))
 
+  ecs/packages/ecs-architecture-viewer:
+    dependencies:
+      '@adobe/ecs':
+        specifier: workspace:*
+        version: link:../ecs
+    devDependencies:
+      '@adobe/ecs-architecture':
+        specifier: workspace:*
+        version: link:../ecs-architecture
+      '@types/node':
+        specifier: 25.9.9
+        version: 25.9.9
+      '@vitest/browser-playwright':
+        specifier: 5.1.0
+        version: 5.1.0(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.1.0)(jsdom@24.1.0(supports-color@7.2.0))(playwright@1.65.1)(vite@8.3.8(@types/node@25.9.9)(yaml@2.9.1))(vitest@5.1.0)
+      '@webgpu/types':
+        specifier: 0.1.74
+        version: 0.1.74
+      playwright:
+        specifier: 1.65.1
+        version: 1.65.1
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
+      vite:
+        specifier: 8.3.8
+        version: 8.3.8(@types/node@25.9.9)(yaml@2.9.1)
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@types/node@25.9.9)(@vitest/browser-playwright@5.1.0)(@vitest/coverage-v8@5.0.5)(@vitest/ui@5.1.0)(happy-dom@20.14.0)(jsdom@24.1.0(supports-color@7.2.0))(vite@8.3.8(@types/node@25.9.9)(yaml@2.9.1))
+
   ecs/packages/ecs-benchmark:
     dependencies:
       '@adobe/ecs':
@@ -101,6 +132,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -163,6 +197,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -292,6 +329,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -367,6 +407,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -398,6 +441,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9
@@ -435,6 +481,9 @@ importers:
       '@adobe/ecs-architecture':
         specifier: workspace:*
         version: link:../ecs-architecture
+      '@adobe/ecs-architecture-viewer':
+        specifier: workspace:*
+        version: link:../ecs-architecture-viewer
       '@types/node':
         specifier: 25.9.9
         version: 25.9.9

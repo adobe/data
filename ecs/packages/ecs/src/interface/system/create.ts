@@ -19,17 +19,20 @@ import type { System } from './system.js';
 import type { OneThread, ThreadedBy, ThreadsOf } from './threads.js';
 import type { HeldBy } from './values.js';
 import type { SharedOnly } from './shared-only.js';
-import type { Shared } from '../component/value.js';
+import type { Known } from './known.js';
+import type { ComponentAccess, SystemLookup } from './access.js';
+import type { TablesDeclaration } from './tables.js';
+import type { RequiredBy, WhereKeysOf } from '../query/required.js';
 import { accessOf, commandListsOf, compact, componentLists, lookupsLists, resourceUses, upReads, whereReadsOf } from './resolve.js';
 
 type Lookups<D> = Property<D, "lookup">;
 
-/** A lookup's `changed` names what it requires: a lookup by entity's `with`, an index lookup's what its index holds. */
+/** A lookup's `changed` names what it requires: what a lookup by entity's query requires, an index lookup's what its index holds. */
 type LookupChanges<D> = {
     readonly lookup?: {
         readonly [N in keyof Lookups<D>]?: Lookups<D>[N] extends { readonly index: Index<infer I> }
             ? { readonly changed?: readonly HeldBy<I>[] | true }
-            : { readonly changed?: readonly Listed<Lookups<D>[N], "with">[] }
+            : { readonly changed?: readonly RequiredBy<Property<Lookups<D>[N], "query">>[] } & Known<Lookups<D>[N], SystemLookup>
     };
 };
 
@@ -72,22 +75,28 @@ type Targeted = {
 };
 
 
-/** `where` names only shared components, and keeps rows unordered across archetypes, so it's without `up`, `order` and a target. */
-type Where<D> = D extends { readonly components: { readonly where: infer W } }
-    ? { readonly components?: { readonly where?: SharedOnly<W> } }
-        & (D extends { readonly up: object } | { readonly order: object } | { readonly target: string }
-            ? { readonly components?: { readonly where?: { readonly "error: where can't be used with up, order or a target, which run rows across archetypes": true } } } : {})
-    : {};
+/**
+ * `filter` names only shared components; it and the query's `where` keep rows unordered across archetypes, so they're
+ * without `up`, `order` and a target.
+ */
+type Filter<D> = { readonly components?: Known<Property<D, "components">, ComponentAccess> }
+    & (D extends { readonly components: { readonly filter: infer W } } ? { readonly components?: { readonly filter?: SharedOnly<W> } } : {})
+    & (D extends { readonly up: object } | { readonly order: object } | { readonly target: string }
+        ? (D extends { readonly components: { readonly filter: object } }
+            ? { readonly components?: { readonly filter?: { readonly "error: filter can't be used with up, order or a target, which run rows across archetypes": true } } } : {})
+        & ([WhereKeysOf<Property<Property<D, "components">, "query">>] extends [never] ? {}
+            : { readonly components?: { readonly query?: { readonly "error: a query's where can't be used with up, order or a target, which run rows across archetypes": true } } })
+        : {});
 
 /**
  * Whether the threads a declaration's objects live on hold, once its type is known: never checked against the
- * constraint itself, which TypeScript instantiates the parameter with while a predicate in `where` waits for its type.
+ * constraint itself, which TypeScript instantiates the parameter with while a predicate in `filter` waits for its type.
  */
 type Placed<D extends Declaration> = Declaration extends D ? {} : OneThread<ThreadsOf<D>, ThreadedBy<D>>;
 
 type Validate<D extends Declaration> =
     LookupChanges<D>
-    & Where<D>
+    & Filter<D>
     & Conditions<D>
     & Inferred
     & (D extends { readonly kernel: "gpu" } ? GpuKernel : {})
@@ -103,7 +112,7 @@ type Validate<D extends Declaration> =
         ? { readonly kernel?: boolean | { readonly "error: a GPU kernel can't have optional components yet": true } } : {})
     & (D extends { readonly readonly: true } ? Readonly : {})
     // Tables are copies a readonly system without components reads.
-    & (D extends { readonly tables: { readonly where: infer W } } ? { readonly tables?: { readonly where?: SharedOnly<W> } } : {})
+    & (D extends { readonly tables: object } ? { readonly tables?: Known<Property<D, "tables">, TablesDeclaration> } : {})
     & (D extends { readonly tables: object }
         ? (D extends { readonly readonly: true } ? {} : { readonly tables?: { readonly "error: tables are read by a readonly system": true } })
         & (Property<D, "components"> extends undefined ? {} : { readonly tables?: { readonly "error: a system reading tables has no components": true } })
@@ -140,10 +149,10 @@ type Checks<D, I> = [I] extends [never] ? unknown :
 /** The body of a system that declares nothing, which runs once per run with its resources and commands. */
 type Alone = (context: Context<{}>) => void;
 
-/** Constraints naming a changes or removed system, which run in sync points and are ordered only with each other, are errors. */
+/** Constraints naming a changes, exited or entered system, which run in sync points and are ordered only with each other, are errors. */
 type Ordered<D> = {
     readonly [K in "before" | "after" | "during"]?: D extends { readonly [P in K]: readonly (infer S)[] }
-        ? [Extract<S, System<never>>] extends [never] ? unknown : { readonly "error: changes and removed systems are ordered only with each other": true }
+        ? [Extract<S, System<never>>] extends [never] ? unknown : { readonly "error: changes, exited and entered systems are ordered only with each other": true }
         : unknown
 };
 
@@ -156,7 +165,7 @@ type MembersOf<C> = C extends CompositeDeclaration ? C["systems"] : C;
 /** A member whose input has a field of a different type than another member's becomes the error saying so. */
 type Checked<C> = C extends Alone ? ReturnsNoPromise<C> : C extends CompositeDeclaration ? { readonly systems: CheckMembers<C["systems"]> } & Ordered<C> : CheckMembers<C>;
 
-/** A composite's system: one `run` doesn't take once it holds a changes or removed system. */
+/** A composite's system: one `run` doesn't take once it holds a changes, exited or entered system. */
 type CompositeOf<C> = HoldsSyncSystem<MembersOf<C>> extends true ? System<never> : System<CompositeInputOf<MembersOf<C>>>;
 
 /**
@@ -166,7 +175,7 @@ type CompositeOf<C> = HoldsSyncSystem<MembersOf<C>> extends true ? System<never>
  * - `create([move, collide])`: a composite of the systems listed, which may live on different threads.
  * - `create({ systems: [move, collide], after: [input] })`: a composite with constraints.
  *
- * A composite may hold changes and removed systems, as `[createBuffers, releaseBuffers]` pairs a resource's release
+ * A composite may hold changes, exited and entered systems, as `[createBuffers, releaseBuffers]` pairs a resource's release
  * with what creates it: adding it adds them, and `run` doesn't take it. Its constraints don't apply to them.
  *
  * What a body reads, writes and reduces into the build infers from it. Each run passes a composite's members one
@@ -225,8 +234,8 @@ const resolve = (what: string, declared: Declaration, access: ReturnType<typeof 
     for (const key of [...whereReads, ...tableReads]) if (!uses.read.includes(key) && !uses.write.includes(key) && !conditions.includes(key)) uses.read.push(key);
     const resolved: Resolved = {
         ...rest,
-        ...components === undefined ? {} : { components: componentLists(components, components.whole === true ? null : access.components, reading, whereReads) },
-        ...lookup === undefined ? {} : { lookup: lookupsLists(lookup, access) },
+        ...components === undefined ? {} : { components: componentLists(what, components, components.whole === true ? null : access.components, reading, whereReads) },
+        ...lookup === undefined ? {} : { lookup: lookupsLists(what, lookup, access) },
         ...up === undefined ? {} : { up: { through: up.through, read: upReads(what, access) } },
     };
     const lists = compact({ read: uses.read, write: uses.write, reduce: uses.reduce, changed: resources?.changed, is: resources?.is, not: resources?.not });

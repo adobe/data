@@ -3,8 +3,8 @@
 Saved data names each component and resource by a name of its own, the same across versions and moves of its module.
 A trait of the application's own gives it: [`file`](01-saving.ts#L5-L6), a `Symbol()`
 [declared as a trait](01-saving.ts#L14-L16) whose value is a string, names a key on its declaration,
-[`[file]: "position"`](01-saving.ts#L18), as it's saved in a file. Only data is saved, a value with a schema, and never
-a derived component; `selected` here has no name, so it isn't saved.
+[`[file]: "position"`](01-saving.ts#L18), as it's saved in a file. Only data is saved, a value with a schema;
+`selected` here has no name, so it isn't saved.
 
 - `snapshot({ world, by: file })` takes every entity holding a component the trait covers, those components alone,
   and the resources it covers, as columns.

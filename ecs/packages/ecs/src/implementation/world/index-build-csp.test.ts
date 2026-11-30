@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { Index } from "../../interface/indexes/index-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { createWorld } from "./create.js";
 import type { Vec2 } from "../../interface/math/index.js";
 import type { Schema } from "../../interface/schema/schema.js";
@@ -19,7 +20,7 @@ declare module "@adobe/ecs" {
 }
 
 /** A key of a pair of i32s and an f64, so the steps encode three kinds of leaf. */
-const bySpot = Index.create({ key: [spot, bulk], components: { with: [size] } });
+const bySpot = Index.create({ key: [spot, bulk], query: Query.create({ with: [size] }) });
 const count = 70_000;
 
 describe("index builds in phases where code can't be generated", () => {
@@ -33,7 +34,7 @@ describe("index builds in phases where code can't be generated", () => {
                 for (let k = 0; k < count; k++) commands.spawn([spot, size, bulk])({ [spot]: [k % 37 - 18, k % 11], [size]: k, [bulk]: (k % 3) / 4 });
             }));
             const expected = new Map<string, number[]>();
-            await world.run(System.create({ components: { with: [spot, size, bulk] } }, row => {
+            await world.run(System.create({ components: { query: Query.create({ with: [spot, size, bulk] }) } }, row => {
                 const text = `${row[spot][0]},${row[spot][1]},${row[bulk]}`;
                 const held = expected.get(text) ?? [];
                 held.push(row[size]);

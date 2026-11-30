@@ -6,6 +6,7 @@ import type { Resource } from '../resource/resource.js';
 import type { ReadonlyArrays } from '../resource/readonly-typed-array.js';
 import type { Comparison } from '../world/filter.js';
 import type { Listed, Property } from './property.js';
+import type { RequiredBy } from '../query/required.js';
 
 export type ComponentValues = { readonly [K in Component.Key]: Component<K> };
 export type ResourceValues = { readonly [K in Resource.Key]: Resource<K> };
@@ -20,8 +21,8 @@ export type Values<Read, Write, Keys extends PropertyKey, Types> =
 /** An index declaration's key. */
 export type KeyOf<D> = D extends { readonly key: infer K extends readonly Component.Key[] } ? K : readonly Component.Key[];
 
-/** The components every entity an index holds has: its key parts and its `with`. */
-export type HeldBy<D> = KeyOf<D>[number] | Listed<Property<D, "components">, "with">;
+/** The components every entity an index holds has: its key parts and what its query requires. */
+export type HeldBy<D> = KeyOf<D>[number] | (D extends { readonly query: infer Q } ? RequiredBy<Q> : never);
 
 /** The key's values, in key order. */
 type KeyValues<K extends readonly Component.Key[]> = { readonly [I in keyof K]: Component<K[I] & Component.Key> };
@@ -60,15 +61,18 @@ type IndexLookup<D> =
             ? (...key: Prefix<KeyValues<KeyOf<D>>>) => Rows<IndexRow<D>>
             : (...key: KeyValues<KeyOf<D>>) => Rows<IndexRow<D>>;
 
+/** The components a lookup by entity requires: those its query does. */
+type LookupRequired<L> = RequiredBy<Property<L, "query">>;
+
 /**
- * The row a lookup by entity gives: the values of its `with`, read-only, and with `changed` declared, whether a
+ * The row a lookup by entity gives: the values of what its query requires, read-only, and with `changed` declared, whether a
  * component it names may have changed in the entity since its system last ran: conservative, as `changed` filters are,
  * and true on a system's first run and in sync systems. With `changed`, valid until the lookup is called again.
  */
 type EntityRow<L> = {
-    readonly [K in (Listed<L, "with"> & Component.Key) | (Exclude<Listed<L, "optional">, Listed<L, "with">> & Component.Key) | (L extends { readonly changed: readonly Component.Key[] } ? "changed" : never)]:
+    readonly [K in (LookupRequired<L> & Component.Key) | (Exclude<Listed<L, "optional">, LookupRequired<L>> & Component.Key) | (L extends { readonly changed: readonly Component.Key[] } ? "changed" : never)]:
         // Its `optional` components are their values where the entity has them, `undefined` where it doesn't.
-        K extends Component.Key ? K extends Listed<L, "with"> ? Component<K> : Component<K> | undefined : boolean
+        K extends Component.Key ? K extends LookupRequired<L> ? Component<K> : Component<K> | undefined : boolean
 };
 
 export type LookupFunction<L> = L extends { readonly index: Index<infer D> }

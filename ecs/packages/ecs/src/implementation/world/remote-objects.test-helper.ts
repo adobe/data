@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Entity } from "../../interface/entity/entity.js";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import type { World } from "../../interface/world/world.js";
 import { Observe } from "../../observe/index.js";
 
@@ -41,7 +42,7 @@ export const seed = System.create({}, ({ commands }) => {
  * flagged when it's odd, so it moves archetype every tick; the other entities despawn, and four more spawn into its
  * archetypes, so rows swap into the holes they leave.
  */
-export const churn = System.create({ components: { with: [serial, phase] } }, (row, { commands }) => {
+export const churn = System.create({ components: { query: Query.create({ with: [serial, phase] }) } }, (row, { commands }) => {
     if (row[serial] !== 0) {
         commands.despawn(row.entity);
         return;
@@ -72,7 +73,7 @@ export type Observers = "factory" | "observer";
 const observer: { entity: Entity | null; seen: ((odd: boolean, held: boolean, text: string | null | undefined) => void) | null } = { entity: null, seen: null };
 
 /** After each sync point, on the joined thread: the watched entity's phase and caption, and whether it's flagged. */
-export const observerWatch = System.create({ readonly: true, lookup: { values: { with: [phase, caption] }, flagged: { with: [flag] } } }, ({ lookup }) => {
+export const observerWatch = System.create({ readonly: true, lookup: { values: { query: Query.create({ with: [phase, caption] }) }, flagged: { query: Query.create({ with: [flag] }) } } }, ({ lookup }) => {
     if (observer.entity === null) return;
     const row = lookup.values(observer.entity);
     if (row === null) return;
@@ -100,7 +101,7 @@ export const watch = (remote: World, entity: Entity, count: number, observers: O
         stops.push(() => remote.remove(observerWatch));
         return;
     }
-    stops.push(Observe.entity(remote, entity, { required: [phase, caption], optional: [flag] })(value => {
+    stops.push(Observe.entity(remote, entity, Query.create({ with: [phase, caption] }), { optional: [flag] })(value => {
         if (value !== null && values < count) seen(value[phase] % 2 === 1, value[flag] === true, textOf(value[caption]));
     }));
 });

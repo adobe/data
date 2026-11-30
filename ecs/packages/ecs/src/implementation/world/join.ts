@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Component } from '../../interface/component/component.js';
 import { asksForChanges, takesInput } from './run-changes.js';
 import type { ChangeSet } from '../../interface/system/sync-system-body.js';
-import type { Essential } from '../../interface/component/value.js';
 import type { Resource } from '../../interface/resource/resource.js';
 import type { Thread } from '../../interface/thread/thread.js';
 import type { World } from '../../interface/world/world.js';
@@ -226,7 +226,7 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
     /** Observer systems placed on this thread, once it joined. */
     let observer: ReturnType<typeof createThreadObserver> | null = null;
     const setups: SystemSetup[] = [];
-    const removedSetups: SystemSetup[] = [];
+    const exitedSetups: SystemSetup[] = [];
 
     let memory: WebAssembly.Memory | null = null;
     let control: Int32Array | null = null;
@@ -507,8 +507,8 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
                         post: (sent, transfer) => channel.post(sent, transfer), keyNumber, numbered: () => numbers.size,
                     });
                     systems.setup(setups);
-                    systems.setupRemovedSystems(removedSetups);
-                    setups.length = removedSetups.length = 0;
+                    systems.setupExitedSystems(exitedSetups);
+                    setups.length = exitedSetups.length = 0;
                 }
                 writeWaiting();
                 void listen();
@@ -572,8 +572,8 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
                 return post({ protocol: protocolName, kind: "unplaced", indexes: message.indexes });
             }
             case "sync systems": {
-                if (systems === null) removedSetups.push(...message.syncSystems);
-                else systems.setupRemovedSystems(message.syncSystems);
+                if (systems === null) exitedSetups.push(...message.syncSystems);
+                else systems.setupExitedSystems(message.syncSystems);
                 answerGathers();
                 // What waited for them goes on: stops, a task, observer systems.
                 systems?.runStops();
@@ -584,10 +584,10 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
             case "release sync system": {
                 if (systems === null) {
                     // Never set up here, so it ran for no stop.
-                    for (let k = removedSetups.length - 1; k >= 0; k--) if (removedSetups[k].index === message.index) removedSetups.splice(k, 1);
+                    for (let k = exitedSetups.length - 1; k >= 0; k--) if (exitedSetups[k].index === message.index) exitedSetups.splice(k, 1);
                     return;
                 }
-                return systems.releaseRemovedSystem(message.index);
+                return systems.releaseExitedSystem(message.index);
             }
             case "observer": {
                 observer?.setup(message.systems);
@@ -627,7 +627,7 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
     let release: (() => void) | null = null;
     const joinMessage = (lock: string | null): ToWorld => ({
         protocol: protocolName, kind: "join", threads: options.threads ?? [], waits: hasWaitAsync(), lock,
-        imported: claims.size === 0 ? [] : [...identifiedItems("system"), ...identifiedItems("removed")],
+        imported: claims.size === 0 ? [] : [...identifiedItems("system"), ...identifiedItems("exited")],
     });
     const sendHeld = (lock: string | null): void => {
         const messages = held ?? [];
@@ -758,7 +758,7 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
     };
 
     function run<I, R>(system: System<I, R>, ...input: Input<NoInfer<I>>): Promise<R>;
-    function run<I, R>(system: System<I, R>, ...input: [...Input<NoInfer<I>>, options: { readonly changes: true }]): Promise<ChangeSet<Essential, Resource.Key>>;
+    function run<I, R>(system: System<I, R>, ...input: [...Input<NoInfer<I>>, options: { readonly changes: true }]): Promise<ChangeSet<Component.Key, Resource.Key>>;
     function run(system: System<unknown, unknown>, ...args: readonly unknown[]): Promise<unknown> {
         const definition = definitionOf(system);
         // A system taking input whose input is all it was given runs with it.
@@ -772,7 +772,9 @@ export const joinWorld = (port: Parameters<World["share"]>[0], options: { readon
         run,
         add: system => {
             const held = syncSystemsOf(system);
-            if (held.length > 0) throw new Error(`"${held[0].name}" is a changes or removed system, which a joined thread doesn't add: add it on the world's thread, which runs a removed system here by its id when its objects live here.`);
+            const entered = held.find(syncSystem => syncSystem.kind === "entered");
+            if (entered !== undefined) throw new Error(`"${entered.name}" is an entered system, which runs only on the world's thread: add it there; joined threads don't run entered systems yet.`);
+            if (held.length > 0) throw new Error(`"${held[0].name}" is a changes, exited or entered system, which a joined thread doesn't add: add it on the world's thread, which runs an exited system here by its id when its objects live here.`);
             const definition = requireDefinition(system);
             const leaves = observerLeavesOf(definition);
             if (leaves === null) throw new Error(`System "${definition.name}" isn't readonly, and a joined thread adds only readonly systems: declare it readonly: true to read the world from this thread, or add it on the world's thread.`);

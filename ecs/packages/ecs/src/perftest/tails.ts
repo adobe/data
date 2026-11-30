@@ -4,6 +4,7 @@ import { always } from "../interface/resources/always.js";
 import { eachTick, ticksAfter } from "./observer.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import type { World } from "../interface/world/world.js";
 import { backToBack, createWorld, type CreatedWorld } from "../implementation/index.js";
 import { tailWriters } from "../implementation/world/tails.js";
@@ -60,7 +61,7 @@ const spawnPoses = System.create({}, ({ commands }) => {
 
 const here = System.create({}, () => {});
 /** On the joined thread, terminal: reads every row's place, as a DOM-writing system reads positions. */
-const draw = System.create({ components: { with: [place] } }, (row, { resources }) => {
+const draw = System.create({ components: { query: Query.create({ with: [place] }) } }, (row, { resources }) => {
     if (resources[surface] === surfaceStart) drawn.sum += row[place][0];
 });
 /** A tick of a world system and a 1,000-row tail that finishes before the next tick needs it. */
@@ -72,7 +73,7 @@ const busy = System.create({}, ({ resources }) => {
     while (performance.now() < until && resources[surface] === surfaceStart);
 });
 /** On the joined thread, terminal, after `busy`: reads every row's place and pose, and the resource `poke` writes. */
-const copied = System.create({ components: { with: [place, pose] }, after: [busy] }, (row, { resources }) => {
+const copied = System.create({ components: { query: Query.create({ with: [place, pose] }) }, after: [busy] }, (row, { resources }) => {
     if (resources[surface] === surfaceStart) drawn.sum += row[place][0] + row[pose][15] + resources[poked];
 });
 export const lateTick = System.create({ systems: [busy, copied] });
@@ -89,7 +90,7 @@ export const overlapWorldMilliseconds = 2;
 export const overlapTicks = 100;
 
 /** On the world's thread: writes every row's place, which the last tick's tail still reads. */
-const overlapWrite = System.create({ kernel: false, components: { with: [place] } }, row => {
+const overlapWrite = System.create({ kernel: false, components: { query: Query.create({ with: [place] }) } }, row => {
     row[place] = [row[place][0], 1, 0];
 });
 /** On the world's thread, after the writer: the rest of the tick's work, as systems reading what it wrote do. */
@@ -98,7 +99,7 @@ const overlapSimulate = System.create({ after: [overlapWrite] }, ({ resources })
     while (performance.now() < until);
 });
 /** On the joined thread, terminal: works on every row's place and pose, as a DOM-writing system on main does. */
-const overlapDraw = System.create({ components: { with: [place, pose] }, after: [overlapWrite] }, (row, { resources }) => {
+const overlapDraw = System.create({ components: { query: Query.create({ with: [place, pose] }) }, after: [overlapWrite] }, (row, { resources }) => {
     if (resources[surface] !== surfaceStart) return;
     let sum = row[place][0] + row[pose][15];
     for (let k = resources[rowWork]; k > 0; k--) sum = Math.sqrt(sum + k);

@@ -60,6 +60,22 @@ const startOf = (module: Module, node: Node): number => {
 /** A node's source text. */
 export const textOf = (module: Module, node: Node): string => module.text.slice(startOf(module, node), node.end);
 
+/** The doc comment just before a node, without its opening and closing marks or each line's leading `*`: '' without one. */
+export const docOf = (module: Module, node: Node): string => {
+    const found = /\/\*\*([\s\S]*?)\*\/\s*$/.exec(module.text.slice(0, startOf(module, node)));
+    return found?.[1] === undefined ? '' : found[1].split('\n').map(line => line.replace(/^\s*\* ?/, '')).join('\n').trim();
+};
+
+/** The statement of a module's body holding a node: its declaration and `export` included. */
+export const statementOf = (module: Module, node: Node): Node => {
+    let at = node;
+    for (let parent = module.parents.get(at); parent !== undefined && parent !== module.program; parent = module.parents.get(at)) at = parent;
+    return at;
+};
+
+/** The line a node starts on, counted from 1. */
+export const lineOf = (module: Module, node: Node): number => module.text.slice(0, startOf(module, node)).split('\n').length;
+
 /** The first line of a node's text. */
 export const firstLine = (module: Module, node: Node): string => textOf(module, node).split('\n')[0] ?? '';
 

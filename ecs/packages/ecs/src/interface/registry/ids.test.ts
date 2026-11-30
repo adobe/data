@@ -1,17 +1,15 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { System } from "../system/system.js";
-import { Component } from "../component/component.js";
+import { Query } from "../query/query-type.js";
 import { registerComponent, registerResource } from "./declarations.js";
 import { addTrait } from "./traits.js";
 import { giveAccess, identify } from "./ids.test-helper.js";
-import { declarationOf, kindOf, labelOf, syncSystemOf, programDerivations, requireDefinition, sameItem, scheduleOf } from "./index.js";
+import { declarationOf, kindOf, labelOf, syncSystemOf, requireDefinition, sameItem, scheduleOf } from "./index.js";
 
 // Each pair is one module's key and the key that module makes when evaluated again: one id, two symbols.
 const score = Symbol("score");
 const scoreAgain = Symbol("score");
-const shown = Symbol("shown");
-const shownAgain = Symbol("shown");
 const level = Symbol("level");
 const levelAgain = Symbol("level");
 const changed = Symbol("changed");
@@ -25,8 +23,6 @@ const taggedAgain = Symbol("tagged");
 
 identify(score, "idsTest/keys.ts#score");
 identify(scoreAgain, "idsTest/keys.ts#score");
-identify(shown, "idsTest/keys.ts#shown");
-identify(shownAgain, "idsTest/keys.ts#shown");
 identify(level, "idsTest/keys.ts#level");
 identify(levelAgain, "idsTest/keys.ts#level");
 identify(changed, "idsTest/keys.ts#changed");
@@ -39,7 +35,6 @@ identify(taggedAgain, "idsTest/keys.ts#tagged");
 // The keys' ids are given by hand, after the keys are made, so they're registered here rather than declared, which
 // registers a key as soon as it's made.
 registerComponent(score, { type: { type: "number" } });
-registerComponent(shown, { type: { const: true }, derived: true });
 registerResource(level, { type: { type: "number" }, default: 0 });
 registerComponent(changed, { type: { type: "number" } });
 registerComponent(crossed, { type: { type: "number" } });
@@ -48,10 +43,12 @@ addTrait(tagged);
 /** Calls a constructor as an untyped caller would, naming keys no declaration types. */
 const untyped = <F extends (...parameters: never[]) => unknown>(create: F) => (...parameters: unknown[]): ReturnType<F> => Reflect.apply(create, undefined, parameters);
 const system = untyped(System.create);
-const derive = untyped(Component.derive);
-const syncSystem = untyped(System.removed);
+const syncSystem = untyped(System.exited);
 type Row = { [key: symbol]: number };
 
+
+/** A query of keys registered at runtime, which types don't know as components. */
+const holding = (keys: readonly symbol[]): unknown => Reflect.apply(Query.create, undefined, [{ with: keys }]);
 describe("keys with ids", () => {
     it("labels a key by its description, however many keys share it", () => {
         expect(labelOf(score)).toBe("score");
@@ -61,7 +58,6 @@ describe("keys with ids", () => {
     });
     it("accepts another symbol under a registered key's id with the same declaration, as the same key", () => {
         registerComponent(scoreAgain, { type: { type: "number" } });
-        registerComponent(shownAgain, { type: { const: true }, derived: true });
         registerResource(levelAgain, { type: { type: "number" }, default: 0 });
         addTrait(taggedAgain);
         expect([kindOf(scoreAgain), kindOf(levelAgain), kindOf(taggedAgain)]).toEqual(["component", "resource", "trait"]);
@@ -77,34 +73,28 @@ describe("keys with ids", () => {
     });
     it("keeps keys of different ids apart, though their descriptions match", () => {
         registerComponent(unnamed, { type: { type: "number" } });
-        system(giveAccess(identify({ components: { with: [score] } }, "idsTest/systems.ts#unnamed"), { write: [score] }), (row: Row) => { row[score] = 1; });
-        expect(() => system(giveAccess(identify({ components: { with: [unnamed] } }, "idsTest/systems.ts#unnamed"), { write: [unnamed] }), (row: Row) => { row[unnamed] = 1; })).toThrow("reload the page");
+        system(giveAccess(identify({ components: { query: holding([score]) } }, "idsTest/systems.ts#unnamed"), { write: [score] }), (row: Row) => { row[score] = 1; });
+        expect(() => system(giveAccess(identify({ components: { query: holding([unnamed]) } }, "idsTest/systems.ts#unnamed"), { write: [unnamed] }), (row: Row) => { row[unnamed] = 1; })).toThrow("reload the page");
     });
 });
 
 describe("declarations evaluated again", () => {
     it("accept a system whose keys match by id, as a new system", () => {
-        const first = system(giveAccess(identify({ components: { with: [score] } }, "idsTest/systems.ts#system"), { write: [score], resources: { read: [level] } }), (row: Row, { resources }: { resources: Row }) => { row[score] = resources[level] ?? 0; });
-        const again = system(giveAccess(identify({ components: { with: [scoreAgain] } }, "idsTest/systems.ts#system"), { write: [scoreAgain], resources: { read: [levelAgain] } }), (row: Row, { resources }: { resources: Row }) => { row[scoreAgain] = resources[levelAgain] ?? 0; });
+        const first = system(giveAccess(identify({ components: { query: holding([score]) } }, "idsTest/systems.ts#system"), { write: [score], resources: { read: [level] } }), (row: Row, { resources }: { resources: Row }) => { row[score] = resources[level] ?? 0; });
+        const again = system(giveAccess(identify({ components: { query: holding([scoreAgain]) } }, "idsTest/systems.ts#system"), { write: [scoreAgain], resources: { read: [levelAgain] } }), (row: Row, { resources }: { resources: Row }) => { row[scoreAgain] = resources[levelAgain] ?? 0; });
         expect(again).not.toBe(first);
         expect(sameItem(again, first)).toBe(true);
     });
-    it("accept a derivation whose keys match by id, which is already recorded", () => {
-        derive(shown, identify({ from: [score] }, "idsTest/keys.ts#derive(shown)"));
-        const derivations = programDerivations().length;
-        derive(shownAgain, identify({ from: [scoreAgain] }, "idsTest/keys.ts#derive(shown)"));
-        expect(programDerivations()).toHaveLength(derivations);
-    });
-    it("accept a removed system whose keys match by id, which keeps the new body", () => {
-        const first = syncSystem(giveAccess(identify({ components: { with: [score] } }, "idsTest/systems.ts#sync system")), () => {});
+    it("accept an exited system whose keys match by id, which keeps the new body", () => {
+        const first = syncSystem(giveAccess(identify({ query: Reflect.apply(Query.create, undefined, [{ with: [score] }]) }, "idsTest/systems.ts#sync system")), () => {});
         const body = (): void => {};
-        expect(syncSystem(giveAccess(identify({ components: { with: [scoreAgain] } }, "idsTest/systems.ts#sync system")), body)).toBe(first);
+        expect(syncSystem(giveAccess(identify({ query: Reflect.apply(Query.create, undefined, [{ with: [scoreAgain] }]) }, "idsTest/systems.ts#sync system")), body)).toBe(first);
         const found = syncSystemOf(first);
-        expect(found?.kind === "removed" ? found.body : null).toBe(body);
+        expect(found?.kind === "exited" ? found.body : null).toBe(body);
     });
     it("schedule symbols of one id as one key", () => {
-        const write = system(giveAccess({ components: { with: [score] } }, { write: [score] }), (row: Row) => { row[score] = 1; });
-        const read = system(giveAccess({ components: { with: [scoreAgain] } }, { read: [scoreAgain] }), (row: Row) => { void row[scoreAgain]; });
+        const write = system(giveAccess({ components: { query: holding([score]) } }, { write: [score] }), (row: Row) => { row[score] = 1; });
+        const read = system(giveAccess({ components: { query: holding([scoreAgain]) } }, { read: [scoreAgain] }), (row: Row) => { void row[scoreAgain]; });
         expect(() => scheduleOf(requireDefinition(system({ systems: [write, read] })))).toThrow("both access");
     });
 });

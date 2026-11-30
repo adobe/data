@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { Component, Entity, Index, System, workers } from "../../index.js";
+import { Entity, Index, Query, System, workers } from "../../index.js";
 import type { F32, Vec2 } from "../../interface/math/index.js";
 import { registerComponent } from "../../interface/registry/declarations.js";
 import type { Commands } from "../../interface/system/commands.js";
@@ -12,7 +12,6 @@ const cell = Symbol("sharedTest/cell");
 const weight = Symbol("sharedTest/weight");
 const style = Symbol("sharedTest/style");
 const health = Symbol("sharedTest/health");
-const armed = Symbol("sharedTest/armed");
 const banner = Symbol("sharedTest/banner");
 const marker = Symbol("sharedTest/marker");
 const place = Symbol("sharedTest/place");
@@ -26,46 +25,43 @@ declare module "@adobe/ecs" {
         [weight]: { type: F32; shared: true };
         [style]: { type: { readonly color: string; readonly sizes: readonly number[] }; shared: true };
         [health]: { type: number };
-        [armed]: { type: true; derived: true };
         [banner]: { type: { readonly text: string } | null; thread: "sharedTest" };
         [marker]: { type: number };
         [place]: { type: readonly [number, number] };
     }
 }
 
-export const arming = Component.derive(armed, { from: [team, health] });
-
 const inline = () => createWorld({ [workers]: 0 });
 
 // Systems a joined thread runs, which it names by the ids the build gives them at the top level.
 const heard: string[] = [];
-export const listen = System.create({ readonly: true, components: { with: [team, health] } }, row => { heard.push(`${row[team]} ${row[health]}`); });
+export const listen = System.create({ readonly: true, components: { query: Query.create({ with: [team, health] }) } }, row => { heard.push(`${row[team]} ${row[health]}`); });
 export const spawnBanners = System.create(({ commands }) => {
     commands.spawn([team, health, banner], { [team]: "red" })({ [health]: 1 });
     commands.spawn([team, health, banner], { [team]: "blue" })({ [health]: 2 });
 });
 // Placed there by writing its objects.
-export const writeBanners = System.create({ components: { with: [team, health, banner] } }, row => {
+export const writeBanners = System.create({ components: { query: Query.create({ with: [team, health, banner] }) } }, row => {
     row[banner] = { text: `${row[team]} ${row[health]}` };
 });
 const banners: string[] = [];
-// A removed system reading the joined thread's objects runs there, reading each stop's shared value as of before it applied.
+// An exited system reading the joined thread's objects runs there, reading each stop's shared value as of before it applied.
 const removedRows: string[] = [];
-export const removeBanners = System.removed({ components: { with: [team, health, banner] } }, row => { removedRows.push(`${row[team]} ${row[health]} ${row[banner]?.text ?? "none"}`); });
-export const despawnBanners = System.create({ components: { with: [banner] } }, (row, { commands }) => { commands.despawn(row.entity); });
+export const removeBanners = System.exited({ query: Query.create({ with: [team, health, banner] }) }, row => { removedRows.push(`${row[team]} ${row[health]} ${row[banner]?.text ?? "none"}`); });
+export const despawnBanners = System.create({ components: { query: Query.create({ with: [banner] }) } }, (row, { commands }) => { commands.despawn(row.entity); });
 // On the joined thread: two lists spawned with one constants object, each spawner its own list's.
 const base = { [health]: 7 } as const;
-export const spawnThere = System.create({ components: { with: [banner] } }, (row, { commands }) => {
+export const spawnThere = System.create({ components: { query: Query.create({ with: [banner] }) } }, (row, { commands }) => {
     if (row[banner] === null) return;
     commands.spawn([health, marker], base)({ [marker]: 1 });
     commands.spawn([health], base)({});
 });
-export const readBanners = System.create({ readonly: true, components: { with: [banner] } }, row => { banners.push(row[banner]?.text ?? "none"); });
+export const readBanners = System.create({ readonly: true, components: { query: Query.create({ with: [banner] }) } }, row => { banners.push(row[banner]?.text ?? "none"); });
 
-/** Every entity's team and health, and whether it's armed, sorted by health. */
+/** Every entity's team and health, sorted by health. */
 const rowsOf = async (world: ReturnType<typeof inline>): Promise<readonly string[]> => {
-    const read = System.create({ readonly: true, components: { with: [team, health], optional: [armed] } }, (row) => {
-        found.push(`${row[team]} ${row[health]}${row[armed] === true ? " armed" : ""}`);
+    const read = System.create({ readonly: true, components: { query: Query.create({ with: [team, health] }) } }, (row) => {
+        found.push(`${row[team]} ${row[health]}`);
     });
     const found: string[] = [];
     await world.run(read);
@@ -73,7 +69,7 @@ const rowsOf = async (world: ReturnType<typeof inline>): Promise<readonly string
 };
 
 describe("a shared component", () => {
-    it("is registered only on comparable data, never with a thread, as derived or as a reference", () => {
+    it("is registered only on comparable data, never with a thread or as a reference", () => {
         expect(() => registerComponent(Symbol("sharedTest/map"), { type: { type: "map", keys: { type: "string" }, values: { type: "number" } }, shared: true }))
             .toThrow("a shared component's value is comparable data: numbers, booleans, strings, and arrays and objects of those");
         expect(() => registerComponent(Symbol("sharedTest/nullable"), { type: { anyOf: [{ type: "number" }, { type: "null" }] }, shared: true }))
@@ -81,8 +77,6 @@ describe("a shared component", () => {
         expect(() => registerComponent(Symbol("sharedTest/opaque"), { shared: true })).toThrow("a shared component's value is comparable data");
         expect(() => registerComponent(Symbol("sharedTest/placed"), { type: { type: "array", items: { type: "string" } }, shared: true, thread: "main" }))
             .toThrow("a shared value lives in shared memory, so it has no thread");
-        expect(() => registerComponent(Symbol("sharedTest/derived"), { type: { type: "number" }, default: 0, derived: true, shared: true }))
-            .toThrow("a derived component isn't shared: its derivation adds it with its default");
         expect(() => registerComponent(Symbol("sharedTest/reference"), { type: Entity.schema, reference: "owner", shared: true }))
             .toThrow("a reference isn't shared");
         expect(() => registerComponent(Symbol("sharedTest/flag"), { type: { type: "number" }, shared: false })).toThrow("shared is true");
@@ -91,7 +85,7 @@ describe("a shared component", () => {
 
     it("keeps no index key part: where filters by it", () => {
         // Typed, a shared key part is an error already.
-        expect(() => Reflect.apply(Index.create, undefined, [{ key: [weight] }])).toThrow(`has key part "sharedTest/weight", a shared component: filter by it with where`);
+        expect(() => Reflect.apply(Index.create, undefined, [{ key: [weight] }])).toThrow(`has key part "sharedTest/weight", a shared component, which a key part can't be: a key part is a value each entity holds`);
     });
 
     it("chooses the archetype by its value, interned by structure, each value read as stored", async () => {
@@ -116,7 +110,7 @@ describe("a shared component", () => {
         // Three cells' worth of [1, 2] and [2, 1], three weights and one style.
         expect((await world.tables()).archetypes - before).toBe(2 + 3 + 1);
         const read: string[] = [];
-        await world.run(System.create({ readonly: true, components: { with: [health], optional: [cell, weight, style] } }, row => {
+        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [health] }), optional: [cell, weight, style] } }, row => {
             if (row[health] === 0) return;
             read.push(`${row[health]}: ${JSON.stringify(row[cell] ?? row[style] ?? null)} ${String(row[weight])}`);
         }));
@@ -141,7 +135,7 @@ describe("a shared component", () => {
         expect(spawners[0]).not.toBe(spawners[2]);
         expect(spawners[3]).toBe(spawners[4]);
         expect(spawners[3]).not.toBe(spawners[5]);
-        expect(await rowsOf(world)).toEqual(["blue 7 armed", "blue 7 armed"]);
+        expect(await rowsOf(world)).toEqual(["blue 7", "blue 7"]);
     });
 
     it("keeps -0 and 0 apart in constants not shared, whole or in a tuple", async () => {
@@ -153,8 +147,8 @@ describe("a shared component", () => {
             commands.spawn([team, place], { [team]: "red", [place]: [0, 1] })({});
             commands.spawn([team, place], { [team]: "red", [place]: [-0, 1] })({});
         }));
-        await world.run(System.create({ components: { with: [team, health] } }, row => { spawned.push(`health ${Object.is(row[health], -0) ? "-0" : row[health]}`); }));
-        await world.run(System.create({ components: { with: [team, place] } }, row => { spawned.push(`place ${Object.is(row[place][0], -0) ? "-0" : row[place][0]}`); }));
+        await world.run(System.create({ components: { query: Query.create({ with: [team, health] }) } }, row => { spawned.push(`health ${Object.is(row[health], -0) ? "-0" : row[health]}`); }));
+        await world.run(System.create({ components: { query: Query.create({ with: [team, place] }) } }, row => { spawned.push(`place ${Object.is(row[place][0], -0) ? "-0" : row[place][0]}`); }));
         expect(spawned).toEqual(["health 0", "health -0", "place 0", "place -0"]);
     });
 
@@ -190,19 +184,19 @@ describe("a shared component", () => {
             commands.spawn([team, health], { [team]: "blue" })({ [health]: 2 });
         }));
         const looked: string[] = [];
-        await world.run(System.create({ components: { with: [health] }, lookup: { other: { with: [team] } } }, (row, { lookup }) => {
+        await world.run(System.create({ components: { query: Query.create({ with: [health] }) }, lookup: { other: { query: Query.create({ with: [team] }) } } }, (row, { lookup }) => {
             looked.push(`${row[health]} sees ${lookup.other(red)?.[team] ?? "none"}`);
         }));
         expect(looked.sort()).toEqual(["1 sees red", "2 sees red"]);
         const assign: (row: object) => void = row => { Reflect.set(row, team, "blue"); };
         // Taken whole, the row is written: every member but shared ones and references.
-        const assigning = System.create({ kernel: false, components: { with: [team, health], whole: true } }, row => {
+        const assigning = System.create({ kernel: false, components: { query: Query.create({ with: [team, health] }), whole: true } }, row => {
             if (row[health] === 1) assign(row);
         });
         expect((await runReported(world, assigning)).failures.map(failure => failure.message)).toEqual([
             expect.stringContaining(`"sharedTest/team" is shared: its value is its archetype's, so give it another with commands.add rather than assigning it`),
         ]);
-        expect(() => System.create({ components: { with: [team, health] } }, row => {
+        expect(() => System.create({ components: { query: Query.create({ with: [team, health] }) } }, row => {
             // @ts-expect-error a shared component's value is its archetype's
             row[team] = "blue";
         })).toThrow(`writes "sharedTest/team", a shared component, whose value is its archetype's: give it another with commands.add`);
@@ -216,25 +210,25 @@ describe("a shared component", () => {
             commands.spawn([team, health], { [team]: "red" })({ [health]: 2 });
         }));
         const changes: string[] = [];
-        const watch = System.create({ readonly: true, components: { with: [health], changed: [team] } }, row => { changes.push(`changed ${row[health]}`); });
-        const adds = System.create({ readonly: true, components: { with: [health], added: [team] } }, row => { changes.push(`added ${row[health]}`); });
+        const watch = System.create({ readonly: true, components: { query: Query.create({ with: [health] }), changed: [team] } }, row => { changes.push(`changed ${row[health]}`); });
+        const adds = System.create({ readonly: true, components: { query: Query.create({ with: [health] }), added: [team] } }, row => { changes.push(`added ${row[health]}`); });
         world.add(watch);
         world.add(adds);
         await world.run(System.create(() => {}));
         changes.length = 0;
         await world.run(System.create(({ commands }) => { commands.add(entity, team, "blue"); }));
         expect(changes.sort()).toEqual(["changed 1"]);
-        expect(await rowsOf(world)).toEqual(["blue 1 armed", "red 2 armed"]);
+        expect(await rowsOf(world)).toEqual(["blue 1", "red 2"]);
         changes.length = 0;
         // The same value again stays, and is changed as any add is.
         await world.run(System.create(({ commands }) => { commands.add(entity, team, "blue"); }));
         expect(changes).toEqual(["changed 1"]);
         await world.run(System.create(({ commands }) => { commands.remove(entity, team); }));
-        expect(await rowsOf(world)).toEqual(["red 2 armed"]);
+        expect(await rowsOf(world)).toEqual(["red 2"]);
         changes.length = 0;
         await world.run(System.create(({ commands }) => { commands.add(entity, [team, health], { [team]: "red", [health]: 3 }); }));
         expect(changes.sort()).toEqual(["added 3", "changed 3"]);
-        expect(await rowsOf(world)).toEqual(["red 2 armed", "red 3 armed"]);
+        expect(await rowsOf(world)).toEqual(["red 2", "red 3"]);
     });
 
     it("gives a change's previous and next values, its archetypes told apart by value", async () => {
@@ -248,7 +242,7 @@ describe("a shared component", () => {
             }
         });
         const stops: string[] = [];
-        const stopped = System.removed({ components: { with: [team, health] } }, row => { stops.push(`${row[team]} ${row[health]}`); });
+        const stopped = System.exited({ query: Query.create({ with: [team, health] }) }, row => { stops.push(`${row[team]} ${row[health]}`); });
         world.add(System.create([changes, stopped]));
         let entity = Entity.none;
         await world.run(System.create(({ commands }) => { entity = commands.spawn([team, health], { [team]: "red" })({ [health]: 1 }); }));
@@ -292,9 +286,9 @@ describe("a shared component", () => {
             commands.spawn([weight, health], { [weight]: 2 })({ [health]: 1 });
             commands.spawn([weight, health], { [weight]: 3 })({ [health]: 1 });
         }));
-        await world.run(System.create({ components: { with: [weight, health] } }, row => { row[health] *= row[weight]; }));
+        await world.run(System.create({ components: { query: Query.create({ with: [weight, health] }) } }, row => { row[health] *= row[weight]; }));
         const read: number[] = [];
-        await world.run(System.create({ readonly: true, components: { with: [health] } }, row => { read.push(row[health]); }));
+        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [health] }) } }, row => { read.push(row[health]); }));
         expect(read.sort()).toEqual([2, 3]);
     });
 
@@ -314,7 +308,7 @@ describe("a shared component", () => {
             ["wrong", `"sharedTest/team", a shared component, isn't given one of its type's values: green.`],
             ["wrongList", expect.stringContaining(`"sharedTest/team", a shared component, isn't given one of its type's values`)],
         ]);
-        expect(await rowsOf(world)).toEqual(["blue 2 armed", "red 5 armed"]);
+        expect(await rowsOf(world)).toEqual(["blue 2", "red 5"]);
     });
 
     it("checks a tuple's every leaf against its type, whatever was interned before", async () => {
@@ -338,7 +332,7 @@ describe("a shared component", () => {
         await world.run(writeBanners);
         await world.run(spawnThere);
         const found: string[] = [];
-        await world.run(System.create({ readonly: true, components: { with: [health], optional: [marker, team] } }, row => {
+        await world.run(System.create({ readonly: true, components: { query: Query.create({ with: [health] }), optional: [marker, team] } }, row => {
             if (row[team] === undefined) found.push(`${row[health]} ${row[marker] ?? "none"}`);
         }));
         expect(found.sort()).toEqual(["7 1", "7 1", "7 none", "7 none"]);

@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { afterEach, describe, expect, it } from "vitest";
 import { mutationsOf, part, record } from "../../../../../test/dom/elements/index.js";
-import { TodoFilters } from "./index.js";
+import { filterElements } from "./index.js";
 import { define } from "../../../../../view/index.js";
 
-define({ "todo-filters": TodoFilters });
+define(filterElements);
 
 afterEach(() => {
     document.body.replaceChildren();

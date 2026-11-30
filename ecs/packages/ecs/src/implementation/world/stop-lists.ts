@@ -6,12 +6,12 @@ import type { Memory } from './memory.js';
 import type { StringStore } from './strings.js';
 import { logRanThroughWord, logStopsWord, type MoveLog } from './move-log.js';
 
-// Stop lists (threads.md, "Removed systems on other threads"): what a joined thread's removed systems need of the entities a sync
+// Stop lists (threads.md, "Exited systems on other threads"): what a joined thread's exited systems need of the entities a sync
 // point stops, written by the world's thread before it applies, one block per sync point with stops, which the thread
 // reads as it replays that sync and acknowledges by the sync it ran its stops through.
 //
 // A block's words: its sync, modulo 2^32; the next block's offset, stored once it's written, 0 until then; its groups;
-// its bytes. Then a group per removed system with stops, in the world's removed system order: its index on the thread, its stops,
+// its bytes. Then a group per exited system with stops, in the world's exited system order: its index on the thread, its stops,
 // its bytes; then as columns, each on 8 bytes, every stop's entity (f64), its archetype and row before apply (u32), the
 // tag of each object it reads (u32), and the value of each linear struct it reads in that component's layout, or for a
 // string, the handle of a copy of its record; then its resources as they were before apply: the handle of a copy of
@@ -57,7 +57,7 @@ export const resourceOffsetsOf = (strings: number, strides: readonly number[]): 
 };
 
 /**
- * Bytes of a group of `count` stops of a removed system reading `objects` objects, linear values of `strides` bytes and
+ * Bytes of a group of `count` stops of an exited system reading `objects` objects, linear values of `strides` bytes and
  * `resources` bytes of resources.
  */
 const groupBytes = (count: number, objects: number, strides: readonly number[], resources: number): number => {
@@ -66,7 +66,7 @@ const groupBytes = (count: number, objects: number, strides: readonly number[], 
     return bytes + resources;
 };
 
-/** One of a joined thread's removed systems, as the world writes its stops. */
+/** One of a joined thread's exited systems, as the world writes its stops. */
 export type StopsOf = {
     readonly syncSystem: SyncSystem;
     /** Its index on the thread. */
@@ -100,7 +100,7 @@ type Written = {
     readonly sync: number;
     /** Indexes of despawned entities, held until the thread acknowledges. */
     readonly held: number[];
-    /** Its removed systems and their stops, reported if the thread is gone before it acknowledges. */
+    /** Its exited systems and their stops, reported if the thread is gone before it acknowledges. */
     readonly stopped: readonly (readonly [SyncSystem, number])[];
     /** The copies of strings' records its stops hold, let go once the thread acknowledges. */
     readonly strings: number[];
@@ -113,7 +113,7 @@ export type StopWriter = {
     readonly log: MoveLog;
     /** The world's records of strings, which stops copy. */
     readonly strings: StringStore | null;
-    /** Removed systems with stops this sync point, in order, whose block is written once every removed system ran. */
+    /** Exited systems with stops this sync point, in order, whose block is written once every exited system ran. */
     readonly staged: StopsOf[];
     readonly written: Written[];
     /** Whether a block was written since the thread was last woken. */
@@ -123,7 +123,7 @@ export type StopWriter = {
 export const createStopWriter = (memory: Memory, log: MoveLog, strings: StringStore | null): StopWriter => ({ memory, log, strings, staged: [], written: [], unwoken: false });
 
 /**
- * Indexes of entities despawned with stops of joined threads' removed systems: by index, how many threads haven't
+ * Indexes of entities despawned with stops of joined threads' exited systems: by index, how many threads haven't
  * acknowledged the stop, so the sync point kills them without releasing them; and how many are held.
  */
 export type Holds = { counts: Int32Array; size: number };
@@ -275,7 +275,7 @@ export const writeStops = (writer: StopWriter, sync: number, source: StopSource)
             const storageById = source.resourceArchetype < 0 ? undefined : archetypes[source.resourceArchetype].storageById;
             for (let k = 0; k < stringResources.length; k++) {
                 const handles = storageById?.[stringResources[k]]?.views.u32;
-                // Without the resource, unreachable while a removed system activates only once its resources exist: its start.
+                // Without the resource, unreachable while an exited system activates only once its resources exist: its start.
                 const start = stops.stringStarts[k];
                 const copy = strings === null ? 0 : handles !== undefined ? strings.copy(handles[resourceRow]) : typeof start === "string" ? strings.write(start) : 0;
                 if (copy !== 0) copied.push(copy);
@@ -286,7 +286,7 @@ export const writeStops = (writer: StopWriter, sync: number, source: StopSource)
                 const stride = resourceStrides[k];
                 const target = column + resourceOffsets[k];
                 if (values === undefined) {
-                    // Unreachable while a removed system activates only once its resources exist: its start.
+                    // Unreachable while an exited system activates only once its resources exist: its start.
                     const layout = stops.resourceLayouts[k];
                     if (layout.kind === "linear") layout.write(viewsOf(buffer, target, stride), 0, stops.linearStarts[k]);
                     continue;
@@ -352,7 +352,7 @@ export const settleStops = (writer: StopWriter, holds: Holds, released: Released
 };
 
 /**
- * Once the thread is gone: every held index returns, and each removed system with stops it never acknowledged is a `"thread"`
+ * Once the thread is gone: every held index returns, and each exited system with stops it never acknowledged is a `"thread"`
  * failure of the next sync point's run.
  */
 export const endStops = (writer: StopWriter, holds: Holds, released: Released, label: string): { readonly syncSystem: SyncSystem; readonly error: Error; readonly kind: "thread" }[] => {
@@ -367,7 +367,7 @@ export const endStops = (writer: StopWriter, holds: Holds, released: Released, l
     }
     return [...missed].map(([syncSystem, count]) => ({
         syncSystem, kind: "thread",
-        error: new Error(`Thread "${label}" is gone, so ${count === 1 ? "a stop" : `${count} stops`} of removed system "${syncSystem.name}" didn't run there.`),
+        error: new Error(`Thread "${label}" is gone, so ${count === 1 ? "a stop" : `${count} stops`} of exited system "${syncSystem.name}" didn't run there.`),
     }));
 };
 

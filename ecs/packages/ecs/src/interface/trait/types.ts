@@ -29,18 +29,16 @@ type Structs = { readonly [K in Component.Key | Resource.Key as K]: IsString<Val
 export interface Traits<N extends Component.Key | Resource.Key> {
     /** The value type: declared as a TypeScript type, registered as a schema for it when it's data. */
     readonly type: unknown;
-    /** Present only while a derivation deriving it matches, so commands never add or remove it. Not on a shared component. */
-    readonly derived: N extends Component.Key ? Components[N] extends { readonly shared: true } ? never : true : never;
-    /** Exists only while its host component does, and is removed with it. Not on a derived component, which its derivation covers. */
+    /** Exists only while its host component does, and is removed with it. */
     readonly within: N extends Component.Key
-        ? Components[N] extends { readonly derived: true } | { readonly within: N } ? never : Component.Key
+        ? Components[N] extends { readonly within: N } ? never : Component.Key
         : never;
     /**
      * On an entity-valued component: when its target despawns, `owner` despawns the holder and `weak` removes the
-     * component. Not on a derived component, whose target only a command could set.
+     * component.
      */
     readonly reference: N extends Component.Key
-        ? Components[N] extends { readonly derived: true } | { readonly shared: true } ? never : [Component<N>] extends [Entity] ? "owner" | "weak" : never
+        ? Components[N] extends { readonly shared: true } ? never : [Component<N>] extends [Entity] ? "owner" | "weak" : never
         : never;
     /**
      * On a resource, the operator systems reduce into it with: each run that a contributor runs in starts it at the
@@ -67,10 +65,16 @@ export interface Traits<N extends Component.Key | Resource.Key> {
     /**
      * On a component of comparable data (numbers, booleans, strings, arrays and plain objects of those): each archetype
      * holds one value of it for every entity it holds, so entities of equal values share an archetype. Rows read it as
-     * their archetype's value; `commands.add` with another value moves the entity. Not on a derived component or a
-     * reference, and it has no thread: every thread reads it.
+     * their archetype's value; `commands.add` with another value moves the entity. Not on a reference, and it
+     * has no thread: every thread reads it.
      */
     readonly shared: N extends Component.Key
-        ? Components[N] extends { readonly derived: true } | { readonly reference: unknown } ? never : IsComparable<Component<N>> extends true ? true : never
+        ? Components[N] extends { readonly reference: unknown } ? never : IsComparable<Component<N>> extends true ? true : never
         : never;
+    /**
+     * What code outside the module declaring it may do with it: `true`, read and write it, as when it's left out;
+     * `"read"`, read it; `"write"`, write it; `false`, nothing, not even match by it. Meta only, which the world
+     * ignores: `@adobe/ecs-architecture` checks it.
+     */
+    readonly public: boolean | "read" | "write";
 }

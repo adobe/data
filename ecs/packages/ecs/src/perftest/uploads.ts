@@ -3,6 +3,7 @@ import { Entity } from "../interface/entity/entity.js";
 import { gpuDevice } from "../interface/resources/gpu-device.js";
 import { workers } from "../interface/resources/workers.js";
 import { System } from "../interface/system/system.js";
+import { Query } from "../interface/query/query-type.js";
 import { createWorld } from "../implementation/world/create.js";
 import type { Benchmark } from "./benchmark.js";
 import type { Vec3 } from "../interface/math/index.js";
@@ -23,7 +24,7 @@ const spawn = System.create({}, ({ commands }) => {
     for (let i = 0; i < shapes; i++) spawned.push(commands.spawn([place])({ [place]: [i, 0, 0] }));
 });
 const drag = System.create({
-    components: { with: [place] },
+    components: { query: Query.create({ with: [place] }) },
     target: "shape",
 }, (row, _context, input: { readonly shape: Entity; readonly x: number }) => {
     row[place] = [input.x, 1, 0];
@@ -31,7 +32,7 @@ const drag = System.create({
 /** Draws nothing: its run uploads what it reads. */
 const draw = System.render({ shader: { accessors: { place } }, after: [drag] }, () => {});
 const frame = System.create({ systems: [drag, draw] });
-const slide = System.create({ kernel: true, components: { with: [place] } }, row => {
+const slide = System.create({ kernel: true, components: { query: Query.create({ with: [place] }) } }, row => {
     const [x, y, z] = row[place];
     row[place] = [x + 1, y, z];
 });

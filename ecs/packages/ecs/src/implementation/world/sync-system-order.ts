@@ -2,11 +2,11 @@
 import type { SyncSystem } from '../../interface/system/sync-system.js';
 import { firstItemOf, firstKeyOf, labelOf, threadOf } from '../../interface/registry/index.js';
 
-/** The thread a sync system runs on: a changes system, and a removed system using no objects, on the world's. */
-const runsOn = (syncSystem: SyncSystem): string => syncSystem.kind === "removed" ? threadOf(syncSystem.declaration, "Removed system", syncSystem.name) ?? "world" : "world";
+/** The thread a sync system runs on: a changes system, and an exited system using no objects, on the world's. */
+const runsOn = (syncSystem: SyncSystem): string => syncSystem.kind === "exited" ? threadOf(syncSystem.declaration, "Exited system", syncSystem.name) ?? "world" : "world";
 
 /**
- * A world's changes and removed systems, `runners` in the order they were added, in run order: `before` and `after`
+ * A world's changes, exited and entered systems, `runners` in the order they were added, in run order: `before` and `after`
  * first, then the order added. Throws for a cycle, for two ordered with each other that run on different threads,
  * and for two that both write a resource, or where one reads what the other writes, with no ordering between them.
  */
@@ -17,7 +17,7 @@ export const orderSyncSystems = (runners: readonly SyncSystem[]): SyncSystem[] =
     /** Throws for two ordered with each other on different threads, which run at different times. */
     const sameThread = (index: number, other: number): void => {
         if (threads[index] === threads[other]) return;
-        throw new Error(`System "${runners[index].name}" runs on thread "${threads[index]}" and is ordered with "${runners[other].name}", which runs on thread "${threads[other]}"; changes and removed systems on different threads run at different times, so neither is ordered before the other.`);
+        throw new Error(`System "${runners[index].name}" runs on thread "${threads[index]}" and is ordered with "${runners[other].name}", which runs on thread "${threads[other]}"; changes, exited and entered systems on different threads run at different times, so neither is ordered before the other.`);
     };
     runners.forEach((runner, index) => {
         const { before, after } = runner.declaration;

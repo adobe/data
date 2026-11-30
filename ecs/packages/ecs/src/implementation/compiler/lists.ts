@@ -3,6 +3,7 @@ import type { ArrayExpression, Expression, Node } from 'estree';
 import { children } from './estree.js';
 import { resolveBinding, resolveExport, type Link, type Resolved } from './link.js';
 import type { Module, ModuleBinding } from './module-scope.js';
+import { followQuery } from './queries.js';
 
 /** The keys a list names, each as an expression of the kernel's module; or why the node isn't a list the compiler can read. */
 export type ListNames = readonly string[] | { readonly error: string };
@@ -34,6 +35,11 @@ export type Lists = {
      * the reason.
      */
     readonly component: (node: Node, module?: Module) => Named;
+    /**
+     * The components a query requires, its `with` and what its `where` names, and those it excludes, its `not`, as
+     * `followQuery` reads it, each named as `names` names keys; or why it can't read them. A `where` is only named.
+     */
+    readonly query: (node: Node, module?: Module) => QueryNames;
     /** The expression the kernel's module names the key `module` binds as `name` with, or why it can't name it. */
     readonly key: (name: string, module: Module) => string | { readonly error: string };
     /** The keys the kernel names that its module doesn't bind, which its compiled module imports. */
@@ -47,6 +53,9 @@ export type Lists = {
      */
     readonly reduction: (name: string) => { readonly operator: string | undefined; readonly file: string } | null;
 };
+
+/** A query's keys by part, or why the compiler can't read them. */
+export type QueryNames = { readonly with: readonly string[]; readonly not: readonly string[]; readonly where: readonly string[] } | { readonly error: string };
 
 /** What a command's component argument names, or why the compiler can't tell. */
 export type Named = { readonly kind: "list" } | { readonly kind: "key"; readonly name: string } | { readonly kind: "error"; readonly error: string };
@@ -290,5 +299,24 @@ export const createLists = (kernel: Module, link: Link | null, nodes: readonly N
         const [file = "", defined = ""] = identity.split("\0");
         return link?.sharedOf?.(file, defined) === true;
     };
-    return { names, component, key, imports: () => [...imported.values()], reduction, shared };
+    const query = (node: Node, scope: Module = kernel): QueryNames => {
+        const found = followQuery(node, scope, link);
+        if ("error" in found) return found;
+        if ("unlinked" in found) return { error: "its query is imported, and this build doesn't link imports" };
+        const result: { with: string[]; not: string[]; where: string[] } = { with: [], not: [], where: [] };
+        for (const part of found.parts) {
+            if (part.kind === "where") {
+                const named = component(part.node, part.module);
+                if (named.kind === "error") return { error: named.error };
+                if (named.kind === "list") return { error: "a query's where names each component by its key, not a list" };
+                result.where.push(named.name);
+                continue;
+            }
+            const listed = names(part.node, part.module);
+            if ("error" in listed) return listed;
+            result[part.kind].push(...listed);
+        }
+        return result;
+    };
+    return { names, component, key, query, imports: () => [...imported.values()], reduction, shared };
 };

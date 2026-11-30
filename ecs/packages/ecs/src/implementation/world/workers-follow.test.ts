@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
 import { System } from "../../interface/system/system.js";
+import { Query } from "../../interface/query/query-type.js";
 import { workers } from "../../interface/resources/workers.js";
 import { createWorld, join } from "./create.js";
 import type { WorkerPlatform } from "./worker-platform.js";
@@ -17,7 +18,7 @@ declare module "@adobe/ecs" {
 const spawnRows = System.create({}, ({ commands }) => {
     for (let i = 0; i < 64; i++) commands.spawn([heat])({ [heat]: i });
 });
-const cool = System.create({ kernel: true, components: { with: [heat] } }, row => {
+const cool = System.create({ kernel: true, components: { query: Query.create({ with: [heat] }) } }, row => {
     row[heat] = row[heat] * 0.5;
 });
 const setWorkers = System.create({}, ({ resources }) => {
@@ -39,7 +40,7 @@ it("follows a change of the workers resource at the next run, though the program
         await world.run(setWorkers);
         expect(starts).toBe(0);
         // A sync system created between runs changes the program, so the next run drains the joined thread first.
-        System.removed({ components: { with: [other] } }, () => {});
+        System.exited({ query: Query.create({ with: [other] }) }, () => {});
         await world.run(cool);
         expect(starts).toBe(1);
     }

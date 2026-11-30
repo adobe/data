@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { Index, System, World, type Vec3 } from "@adobe/ecs";
+import { Index, Query, System, type Vec3, World } from "@adobe/ecs";
 import { decode, encode, snapshot, spawn } from "../index.js";
 
 /** Saved in the document's file, under its name there. */
@@ -35,7 +35,7 @@ declare module "@adobe/ecs" {
 
 const byCamera = Index.create({ key: [camera], unique: true });
 const startView = System.create(({ commands }) => { commands.spawn([camera, orbit])({ [camera]: "main", [orbit]: 10 }); });
-const zoomOut = System.create({ components: { with: [orbit] } }, row => { row[orbit] = 25; });
+const zoomOut = System.create({ components: { query: Query.create({ with: [orbit] }) } }, row => { row[orbit] = 25; });
 
 const edit = System.create(({ commands, resources }) => {
     commands.spawn([voxel, material])({ [voxel]: [0, 0, 0], [material]: "stone" });
@@ -47,9 +47,9 @@ const edit = System.create(({ commands, resources }) => {
 
 const report = System.create({ readonly: true }, ({ resources }) => `size ${resources[size]}, tool ${resources[tool]}, panel ${resources[panelOpen] ? "open" : "closed"}`);
 let voxels = 0;
-const countVoxels = System.create({ readonly: true, components: { with: [voxel] } }, () => { voxels++; });
+const countVoxels = System.create({ readonly: true, components: { query: Query.create({ with: [voxel] }) } }, () => { voxels++; });
 const views: number[] = [];
-const readViews = System.create({ readonly: true, components: { with: [camera, orbit] } }, row => { views.push(row[orbit]); });
+const readViews = System.create({ readonly: true, components: { query: Query.create({ with: [camera, orbit] }) } }, row => { views.push(row[orbit]); });
 
 export const main = async (): Promise<void> => {
     await using world = World.create();

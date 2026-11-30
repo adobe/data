@@ -127,6 +127,8 @@ const show = async (): Promise<void> => {
  * guide's to the maps.
  */
 const followSample = (): void => {
+    // A frame showing another site's page, or the browser's own for one it couldn't show, can't be read: it's left as is.
+    if (frame?.contentDocument === null) return;
     const shown = frame?.contentWindow?.location;
     if (shown === undefined) return;
     const [, name = "", part] = /\/([^/]+)\/(src|architecture)\/$/.exec(shown.pathname) ?? [];
@@ -154,7 +156,7 @@ const followHistory = (history: History): void => {
 frame?.addEventListener("load", () => {
     followSample();
     const shown = frame.contentWindow;
-    if (shown === null) return;
+    if (shown === null || frame.contentDocument === null) return;
     shown.addEventListener("hashchange", followSample);
     shown.addEventListener("popstate", followSample);
     followHistory(shown.history);

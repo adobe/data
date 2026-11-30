@@ -217,7 +217,7 @@ type Port = {
     readonly x: number;
     readonly y: number;
     readonly side: "left" | "right";
-    readonly variant: "components" | "resources" | "indexes" | "systems" | "element" | "system" | "plugin" | "connect" | "outside" | "module";
+    readonly variant: "components" | "resources" | "indexes" | "systems" | "element" | "plugin" | "connect" | "outside" | "module";
     readonly closed: boolean;
     readonly links: readonly number[];
 };

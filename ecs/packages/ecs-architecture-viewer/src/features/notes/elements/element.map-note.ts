@@ -3,7 +3,7 @@ import { tokensOf } from "./element.map-note/function.tokens-of.js";
 
 /**
  * `<map-note>`: what's pinned, in full: its `note`, the file and line it's declared at, linked to `href` where there is
- * one, its doc comment, and its code, highlighted as TypeScript. It's shown beside `anchor`, to its right, or to its
+ * one, its doc comment, what a system's query matches, and its code, highlighted as TypeScript. It's shown beside `anchor`, to its right, or to its
  * left where the window ends, or, while `corner`, in the window's bottom right corner; hidden while `note` is null.
  * Clicks inside it stay inside.
  */
@@ -71,7 +71,7 @@ export class MapNote extends HTMLElement {
 
 const gap = 12;
 
-/** A note's file line, doc comment and highlighted code. */
+/** A note's file line, doc comment, query and highlighted code. */
 const partsOf = (note: Note): Element[] => {
     const file = document.createElement("div");
     file.className = "file";
@@ -94,11 +94,14 @@ const partsOf = (note: Note): Element[] => {
             span.textContent = text;
         }
     }
-    return note.doc === "" ? [file, code] : [file, doc, code];
+    const matches = document.createElement("div");
+    matches.className = "matches";
+    matches.textContent = note.matches;
+    return [file, ...note.doc === "" ? [] : [doc], ...note.matches === "" ? [] : [matches], code];
 };
 
-/** What a note shows. */
-type Note = { readonly file: string; readonly line: number; readonly href: string | null; readonly doc: string; readonly code: string };
+/** What a note shows: `matches` a system's query, `matches: todo, label`, else empty. */
+type Note = { readonly file: string; readonly line: number; readonly href: string | null; readonly doc: string; readonly matches: string; readonly code: string };
 
 declare global {
     interface HTMLElementTagNameMap {

@@ -231,7 +231,7 @@ export const drawLinks: System = System.create({
 const verbs = { read: "reads", write: "writes", add: "adds", remove: "removes", delete: "deletes" } as const;
 
 /** The boxes links go around: the rest, plugins and connects, they run inside. */
-const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "indexes", "element", "system", "outside"]);
+const blocking: ReadonlySet<MapBox["variant"]> = new Set(["components", "resources", "indexes", "systems", "element", "outside"]);
 
 /** Whether a row is a stub of what's outside a folder shown alone. */
 const isStub = (row: MapRow | MapFolder): boolean => row instanceof MapRow && row.parentElement instanceof MapBox && row.parentElement.variant === "outside";

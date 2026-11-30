@@ -1,19 +1,20 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { MapNode } from "../../../../../model/index.js";
 import type { MapBox } from "../../../elements/index.js";
-import { drawSystem } from "./function.draw-system.js";
+import { drawSystems } from "./function.draw-systems.js";
 import { part } from "./function.part.js";
 import { row } from "./function.row.js";
 import type { Drawing } from "./type.drawing.js";
 import type { RowPart } from "./type.row-part.js";
 
-/** A plugin: its systems, each in its own box, and what its `connect` does. */
+/** A plugin, headed by its name: a box of its systems, and what its `connect` does. */
 export const drawPlugin = (drawing: Drawing, plugin: MapNode): MapBox => {
     const box = document.createElement("map-box");
     box.variant = "plugin";
     box.append(row(drawing, "heading", [{ text: plugin.name, style: "tag" }], {}, plugin.id));
     const parts = drawing.childrenOf(plugin.id);
-    for (const system of parts) if (system.kind === "system") box.append(drawSystem(drawing, system));
+    const systems = parts.filter(each => each.kind === "system");
+    if (systems.length > 0) box.append(drawSystems(drawing, systems));
     for (const connect of parts) if (connect.kind === "connect") box.append(drawConnect(drawing, connect));
     return box;
 };

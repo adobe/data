@@ -52,7 +52,7 @@ const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonl
     };
     const obstacles: Box[] = [], walls: Box[] = [], gutters: Wall[] = [], borders: Box[] = [];
     for (const box of document.querySelectorAll("map-box")) {
-        if (box instanceof MapBox && ["components", "resources", "indexes", "element", "system", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
+        if (box instanceof MapBox && ["components", "resources", "indexes", "systems", "element", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
     }
     for (const folder of document.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !folder.summary.checkVisibility()) continue;

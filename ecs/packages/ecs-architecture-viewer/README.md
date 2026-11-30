@@ -76,13 +76,14 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   has no such layer: its links end on that layer's border, a link within the layer isn't drawn, and links that now share
   both ends are drawn as one.
 - **A module's interface:** one column, top to bottom: a box of its components, one of its resources and one of its
-  indexes, its elements, a box of its systems, each in its own box, and its plugins. Each group box has a small muted
+  indexes, its elements, a box of its systems, and its plugins. Each group box has a small muted
   heading naming it, shows only when it holds something, and lists its items by name. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
+  its key, `sorted` or `unique`, and what its query matches; a system's, `name(input)`, a named input type by its
+  name, `addRange(Range)`, else its fields, `addTodo({ label: string })`; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
-  they may be set and read, and its events. A plugin holds its systems and its `connect`: the elements constants it
+  they may be set and read, and its events. A plugin, headed by its name, holds a box of its systems and its `connect`: the elements constants it
   defines elements by, the plugins it connects, and each event it listens for and the systems it runs.
 - **Links** run at 90 degrees around the boxes: reads blue, writes black, adds green, removes and deletes red, what an index is built from
   reaching it dashed teal, a system looking up an index teal and one watching it, running as its entries change, thick teal, an event
@@ -102,7 +103,8 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
   outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.
-- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's in the
+- **Clicking** pins its note: its file, linked to its line in VS Code, its doc comment and its code; a system's, with what its query matches,
+  `matches: todo, label, done`, above its code, in the
   window's bottom right corner. A click elsewhere, Escape or a scroll closes it.
 - **A folder's button** (⤢, on its heading) shows it alone. What its links reach outside it are stubs, `name in
   folder`: what they leave on its left, what they enter on its right. The trail above leads back out. A feature shown
@@ -165,7 +167,7 @@ hover outlines what's related and brings its links forward. Links count every fe
 |---|---:|---:|---:|---:|---:|
 | ecs-todo-vanillajs | 133 | 56 | 107 | 20 | 0.5 |
 | ecs-particles-webgpu | 24 | 4 | 89 | 16 | 0.4 |
-| ecs-voxel-editor | 338 | 299 | 318 | 222 | 0.4 |
+| ecs-voxel-editor | 338 | 299 | 280 | 173 | 0.4 |
 
 Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends.
 

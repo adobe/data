@@ -50,12 +50,15 @@ describe("mapView", () => {
             ["components", "components", "done : boolean", "label : string"],
             ["resources", "resources", "shown : number"],
             ["indexes", "indexes", "byDone : [done] sorted of label"],
-            ["systems", "systems", "addTodo({ label: string })", "countShown [label, done]", "moveTodo(Move)"],
+            ["systems", "systems", "addTodo({ label: string })", "countShown", "moveTodo(Move)"],
         ]);
         const heading = model.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.systems > map-row.heading");
         expect(heading?.querySelector(".group")?.textContent).toBe("systems");
         expect(heading?.left).toBe("none");
-        expect(model.querySelectorAll("map-box.systems > map-box.system")).toHaveLength(3);
+        // A row each system, ports on both sides; what its query matches is in its note.
+        const systems = [...model.querySelectorAll<HTMLElementTagNameMap["map-row"]>("map-box.systems > map-row.system")];
+        expect(systems.map(row => [row.left, row.right])).toEqual([["open", "open"], ["open", "open"], ["open", "open"]]);
+        expect(model.querySelector("map-box.systems map-box")).toBe(null);
         const byDone = [...model.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("byDone"));
         expect([byDone?.left, byDone?.right]).toEqual(["open", "open"]);
         expect(model.querySelector("map-box.components")).not.toBe(null);
@@ -88,7 +91,7 @@ describe("mapView", () => {
         ]);
         // A system the document doesn't hold shows by its name, not a place.
         expect(document.querySelector("map-box.connect > map-row:last-child span.muted:not([place])")?.textContent).toBe("deleteTodo");
-        expect(texts("map-box.plugin > map-box.system > map-row")).toEqual(["renderRows"]);
+        expect(texts("map-box.plugin > map-box.systems > map-row")).toEqual(["systems", "renderRows"]);
         const at = await map.world.run(entityOf);
         const placed = await map.world.run(placesOf) ?? new Map<Entity, readonly Element[]>();
         const shownAs = (id: string): string[] => (placed.get(at(id)) ?? []).map(element => element.textContent ?? "");

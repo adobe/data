@@ -89,12 +89,14 @@ describe("notesView", () => {
         expect(note()?.hidden).toBe(true);
     });
 
-    it("shows a system's note in the window's bottom right corner", async () => {
+    it("shows a system's note in the window's bottom right corner, what its query matches above its code", async () => {
         await using _map = await mapWith(todosDocument, [mapModel, mapView, relatedView, notesView]);
         row("countShown")?.click();
         await settle();
         const box = note()?.getBoundingClientRect();
         expect(Math.round(box?.right ?? 0)).toBe(innerWidth - 12);
         expect(Math.round(box?.bottom ?? 0)).toBe(innerHeight - 12);
+        expect(note()?.querySelector(".matches")?.textContent).toBe("matches: label, done");
+        expect(note()?.querySelector(".matches")?.nextElementSibling?.tagName).toBe("PRE");
     });
 });

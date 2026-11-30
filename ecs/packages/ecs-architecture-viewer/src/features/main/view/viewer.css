@@ -54,8 +54,7 @@ map-box.components { border-color: #3b6fd8; color: #3b6fd8; }
 map-box.resources { border-color: #2e9e6a; color: #2e9e6a; }
 map-box.indexes { border-color: #0f9ab0; color: #0f9ab0; }
 map-box.element { border-color: #8a4fc7; color: #8a4fc7; }
-map-box.system { max-width: 26em; border-color: #d08a2c; color: #d08a2c; padding: 2px 8px; }
-map-box.systems { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 8px 8px; border-color: #e8c08a; background: transparent; color: #d08a2c; }
+map-box.systems { border-color: #d08a2c; color: #d08a2c; }
 map-box.plugin { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 2px 8px 8px; border: 1px dashed #d08a2c; background: transparent; color: #d08a2c; }
 map-box.connect { border-color: #d08a2c; color: #d08a2c; font-size: 11.5px; }
 map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px; font: 12px/1.5 ui-monospace, monospace; }
@@ -63,7 +62,7 @@ map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px; font: 
 map-row { display: block; position: relative; color: #222; }
 map-row[place] { cursor: pointer; }
 /* Every other row of a box listing rows with ports is striped across the box, the first under its heading included, so a short row reads across to its port and the heading stands apart from the rows. */
-map-box:is(.components, .resources, .indexes, .element, .connect, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
+map-box:is(.components, .resources, .indexes, .systems, .element, .connect, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
     background-color: rgba(60, 80, 120, 0.06); box-shadow: -8px 0 0 rgba(60, 80, 120, 0.06), 8px 0 0 rgba(60, 80, 120, 0.06); }
 map-row.heading { font-weight: 600; color: #555; margin-bottom: 2px; }
 map-row.text { color: #666; }
@@ -88,7 +87,7 @@ map-box.components .port, map-box.components { color: #3b6fd8; }
 map-box.resources .port { color: #2e9e6a; }
 map-box.indexes .port { color: #0f9ab0; }
 map-box.element .port { color: #8a4fc7; }
-map-box.system .port, map-box.connect .port { color: #d08a2c; }
+map-box.systems .port, map-box.connect .port { color: #d08a2c; }
 map-box.outside .port { color: #888; }
 
 [related] { outline: none; background-image: linear-gradient(90deg, #ff2d95 50%, transparent 50%), linear-gradient(90deg, #ff2d95 50%, transparent 50%),
@@ -126,7 +125,7 @@ svg.links.ports .components, svg.links.ports .module, svg.links.ports .plugin { 
 svg.links.ports .resources { color: #2e9e6a; }
 svg.links.ports .indexes { color: #0f9ab0; }
 svg.links.ports .element { color: #8a4fc7; }
-svg.links.ports .system, svg.links.ports .connect { color: #d08a2c; }
+svg.links.ports .systems, svg.links.ports .connect { color: #d08a2c; }
 svg.links.ports .outside { color: #888; }
 
 map-tip { position: fixed; z-index: 3; max-width: 420px; padding: 5px 8px; border: 1px solid #bbb; border-radius: 4px; background: #fffef8;
@@ -140,6 +139,7 @@ map-tip:not([hidden]), map-note:not([hidden]) { display: block; }
 map-tip[hidden], map-note[hidden] { display: none; }
 map-note .file { font: 11px system-ui, sans-serif; color: #888; }
 map-note .file a { color: #2563eb; }
+map-note .matches { margin: 4px 0; font: 11.5px ui-monospace, monospace; color: #666; }
 map-note .doc { margin: 4px 0; white-space: pre-wrap; font: 12px/1.45 system-ui, sans-serif; color: #333; }
 map-note pre { margin: 4px 0 0; font: 11.5px/1.45 ui-monospace, monospace; white-space: pre; color: #222; }
 map-note .comment { color: #6a737d; font-style: italic; }

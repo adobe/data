@@ -133,8 +133,8 @@ describe("map-folder", () => {
 describe("map-row and map-box", () => {
     it("show a row's parts in their styles, its places and its ports", () => {
         const box = document.body.appendChild(document.createElement("map-box"));
-        box.variant = "system";
-        expect(box.classList.contains("system")).toBe(true);
+        box.variant = "systems";
+        expect(box.classList.contains("systems")).toBe(true);
         const line = box.appendChild(row([{ text: "addTodo", style: "name" }, { text: "label", style: "input", place: true }, { text: ": string" }], "system"));
         line.left = "open";
         line.right = "closed";
@@ -163,10 +163,11 @@ describe("map-row and map-box", () => {
         // Across the box's padding, to its border: the row's own width, and as far again each side.
         expect(getComputedStyle(lines[1] ?? box).boxShadow).toContain("-8px 0px 0px");
         expect(lines[1]?.getBoundingClientRect().width).toBe(lines[2]?.getBoundingClientRect().width);
-        const system = document.body.appendChild(document.createElement("map-box"));
-        system.variant = "system";
-        const own = system.appendChild(row([{ text: "a" }], "system")), next = system.appendChild(row([{ text: "b" }], "system"));
-        expect([own, next].map(line => getComputedStyle(line).backgroundColor)).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
+        const systems = document.body.appendChild(document.createElement("map-box"));
+        systems.variant = "systems";
+        const rows = [row([{ text: "systems", style: "group" }], "heading"), row([{ text: "a" }], "system"), row([{ text: "b" }], "system")];
+        systems.append(...rows);
+        expect(rows.map(line => getComputedStyle(line).backgroundColor !== "rgba(0, 0, 0, 0)")).toEqual([false, true, false]);
     });
 
     it("stripe a connect's rows as any box listing rows with ports", () => {

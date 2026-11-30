@@ -7,7 +7,7 @@ import { note } from "./resource.note.js";
 
 /**
  * Shows the pinned node in full: its file, linked to its line in VS Code where the document names its source folder,
- * its doc comment and its code; a system's in the window's bottom right corner, anything else beside the place clicked.
+ * its doc comment, what a system's query matches and its code; a system's in the window's bottom right corner, anything else beside the place clicked.
  */
 export const showNote: System = System.create({
     readonly: true,
@@ -25,8 +25,20 @@ export const showNote: System = System.create({
     const href = source === undefined ? null : `vscode://file${encodeURI(`${source.startsWith("/") ? "" : "/"}${source.split("\\").join("/")}/${facts.file}`)}:${line}`;
     shown.corner = facts.kind === "system";
     shown.anchor = resources[surface].pickedPlace?.getBoundingClientRect() ?? null;
-    shown.note = { file: facts.file, line, href, doc: facts.doc ?? "", code: codeOf(facts) };
+    shown.note = { file: facts.file, line, href, doc: facts.doc ?? "", matches: matchesOf(facts), code: codeOf(facts) };
 });
+
+/** What a system's query matches, `matches: todo, label, not: done, where …`; empty for none. */
+const matchesOf = (facts: MapNode): string => {
+    const query = facts.query;
+    if (query === undefined) return "";
+    const parts = [
+        ...query.with.length === 0 ? [] : [query.with.join(", ")],
+        ...query.not.length === 0 ? [] : [`not: ${query.not.join(", ")}`],
+        ...query.where === true ? ["where …"] : [],
+    ];
+    return parts.length === 0 ? "" : `matches: ${parts.join(", ")}`;
+};
 
 /** A node's code: its source, as the document gives it, or what declares it. */
 const codeOf = (facts: MapNode): string => {

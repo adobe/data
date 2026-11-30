@@ -45,14 +45,16 @@ describe("map-tip", () => {
 });
 
 describe("map-note", () => {
-    it("shows a note's file, linked, its doc and its code highlighted, and keeps clicks inside", () => {
+    it("shows a note's file, linked, its doc, what it matches above its code highlighted, and keeps clicks inside", () => {
         const note = document.body.appendChild(style(document.createElement("map-note")));
         expect(note.hidden).toBe(true);
-        note.note = { file: "model/system.add.ts", line: 7, href: "vscode://file/src/model/system.add.ts:7", doc: "Adds one.", code: "export const add = 1;" };
+        note.note = { file: "model/system.add.ts", line: 7, href: "vscode://file/src/model/system.add.ts:7", doc: "Adds one.", matches: "matches: todo, not: done", code: "export const add = 1;" };
         expect(note.hidden).toBe(false);
         expect(note.querySelector(".file a")?.getAttribute("href")).toBe("vscode://file/src/model/system.add.ts:7");
         expect(note.querySelector(".file")?.textContent).toBe("model/system.add.ts:7");
         expect(note.querySelector(".doc")?.textContent).toBe("Adds one.");
+        expect(note.querySelector(".matches")?.textContent).toBe("matches: todo, not: done");
+        expect(note.querySelector(".matches")?.nextElementSibling?.tagName).toBe("PRE");
         expect(note.querySelector("pre")?.textContent).toBe("export const add = 1;");
         expect([...note.querySelectorAll("pre .keyword")].map(span => span.textContent)).toEqual(["export", "const"]);
         let reached = false;
@@ -61,13 +63,14 @@ describe("map-note", () => {
         expect(reached).toBe(false);
     });
 
-    it("sits in the window's bottom right corner while corner, else beside its anchor; a note without a link or doc shows neither", () => {
+    it("sits in the window's bottom right corner while corner, else beside its anchor; a note without a link, doc or query shows none", () => {
         const note = document.body.appendChild(style(document.createElement("map-note")));
         note.anchor = new DOMRect(100, 50, 80, 20);
-        note.note = { file: "a.ts", line: 1, href: null, doc: "", code: "a" };
+        note.note = { file: "a.ts", line: 1, href: null, doc: "", matches: "", code: "a" };
         expect(note.style.left).toBe("192px");
         expect(note.querySelector(".file a")).toBe(null);
         expect(note.querySelector(".doc")).toBe(null);
+        expect(note.querySelector(".matches")).toBe(null);
         note.corner = true;
         expect(parseFloat(note.style.left) + note.offsetWidth).toBe(innerWidth - 12);
     });

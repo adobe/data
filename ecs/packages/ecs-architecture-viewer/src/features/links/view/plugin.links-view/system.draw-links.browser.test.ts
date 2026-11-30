@@ -16,6 +16,8 @@ import { borderClearance } from "./system.draw-links/constant.border-clearance.j
 import { margin } from "./system.draw-links/constant.margin.js";
 import { portSpacing } from "./system.draw-links/constant.port-spacing.js";
 import { trackPitch } from "./system.draw-links/constant.track-pitch.js";
+import { crossingsOf as linkCrossingsOf } from "./system.draw-links/function.crossings-of.js";
+import { netOf } from "./system.draw-links/function.net-of.js";
 import { wallClearance } from "./system.draw-links/constant.wall-clearance.js";
 import { wallOf } from "./system.draw-links/function.wall-of.js";
 import type { Box } from "./system.draw-links/type.box.js";
@@ -246,19 +248,31 @@ const crampedOf = (): string[] => {
 };
 
 /**
- * Where runs down of links in different nets, of different kinds or from different ports, overlap nearer each other
- * than `trackPitch`, less half a pixel: stacked, or too close to tell apart.
+ * Where runs of links in different nets, of different kinds or from different ports, overlap nearer each other than
+ * `trackPitch`, less half a pixel: stacked, or too close to tell apart. Runs across fanning out of or into a port or
+ * an end both share, overlapping from it, are their links' common leg there; legs out of or into rows of different
+ * heights lie where their rows are.
  */
 const stackedOf = (): string[] => {
-    const runs = (document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)
-        .filter(run => run.direction === "up" || run.direction === "down")
-        .map(run => ({ run, label: link.labels[0] ?? "", net: `${link.kind} ${link.points[0]?.x},${link.points[0]?.y}` })));
+    const layer = document.querySelector("map-links");
+    const ends = [...(layer?.ports ?? []), ...(layer?.links ?? []).flatMap(link => [link.points[0], link.points.at(-1)].flatMap(point => point ?? []))];
+    const runs = (layer?.links ?? []).flatMap(link => runsOf(link.points).map((run, at, all) => ({
+        run, label: link.labels[0] ?? "", net: `${link.kind} ${link.points[0]?.x},${link.points[0]?.y}`, vertical: run.direction === "up" || run.direction === "down",
+        leg: at === 0 || at === all.length - 1,
+    })));
     const found: string[] = [];
-    runs.forEach(({ run, label, net }, at) => {
+    runs.forEach(({ run, label, net, vertical, leg }, at) => {
+        const across = (point: Point): number => vertical ? point.x : point.y, along = (point: Point): number => vertical ? point.y : point.x;
         for (const other of runs.slice(at + 1)) {
-            if (other.net === net || Math.abs(other.run.from.x - run.from.x) >= trackPitch - 0.5) continue;
-            const overlap = Math.min(Math.max(run.from.y, run.to.y), Math.max(other.run.from.y, other.run.to.y)) - Math.max(Math.min(run.from.y, run.to.y), Math.min(other.run.from.y, other.run.to.y));
-            if (overlap > 1) found.push(`${label} at ${run.from.x} and ${other.label} at ${other.run.from.x}, overlapping ${overlap}`);
+            // Two legs out of or into rows each at its own row's height, which no track moves.
+            if (other.vertical !== vertical || other.net === net || (leg && other.leg) || Math.abs(across(other.run.from) - across(run.from)) >= trackPitch - 0.5) continue;
+            const low = Math.max(Math.min(along(run.from), along(run.to)), Math.min(along(other.run.from), along(other.run.to)));
+            const high = Math.min(Math.max(along(run.from), along(run.to)), Math.max(along(other.run.from), along(other.run.to)));
+            if (high - low <= 1) continue;
+            const shared = !vertical && across(run.from) === across(other.run.from) && ends.some(end => Math.abs(end.y - run.from.y) < 0.01
+                && [low, high].some(x => Math.abs(end.x - x) < 0.5)
+                && [run, other.run].every(each => [each.from, each.to].some(point => Math.abs(point.x - end.x) < 0.5)));
+            if (!shared) found.push(`${label} ${vertical ? "down" : "across"} at ${across(run.from)} and ${other.label} at ${across(other.run.from)}, overlapping ${high - low}`);
         }
     });
     return found;
@@ -324,19 +338,22 @@ const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(
 
 const entityOf = System.create({ readonly: true, lookup: { byId: { index: byNodeId } } }, ({ lookup }) => (id: string): Entity | undefined => lookup.byId(id)?.entity);
 
-/** The views drawn of each app's document: as it loads, and the todo sample's with its view folded and with todos' sub-features expanded. */
-const views: readonly { readonly name: string; readonly app: string; readonly change?: (world: World) => Promise<void> }[] = [
-    { name: "the todo sample", app: "ecs-todo-vanillajs" },
-    { name: "the todo sample, its view folded", app: "ecs-todo-vanillajs", change: async world => void await world.run(toggleLayer, { layer: "view" }) },
+/**
+ * The views drawn of each app's document: as it loads, and the todo sample's with its view folded and with todos'
+ * sub-features expanded; and how many crossings each has, as its tracks were last ordered.
+ */
+const views: readonly { readonly name: string; readonly app: string; readonly crossings: number; readonly change?: (world: World) => Promise<void> }[] = [
+    { name: "the todo sample", app: "ecs-todo-vanillajs", crossings: 590 },
+    { name: "the todo sample, its view folded", app: "ecs-todo-vanillajs", crossings: 471, change: async world => void await world.run(toggleLayer, { layer: "view" }) },
     {
-        name: "the todo sample, todos' sub-features expanded", app: "ecs-todo-vanillajs", change: async world => {
+        name: "the todo sample, todos' sub-features expanded", app: "ecs-todo-vanillajs", crossings: 683, change: async world => {
             const entity = (await world.run(entityOf))("folder:features/todos");
             if (entity !== undefined) await world.run(toggleFeature, { entity });
         },
     },
-    { name: "the particles sample", app: "ecs-particles-webgpu" },
-    { name: "the voxel editor", app: "ecs-voxel-editor" },
-    { name: "the viewer itself", app: "ecs-architecture-viewer" },
+    { name: "the particles sample", app: "ecs-particles-webgpu", crossings: 9 },
+    { name: "the voxel editor", app: "ecs-voxel-editor", crossings: 18325 },
+    { name: "the viewer itself", app: "ecs-architecture-viewer", crossings: 2198 },
 ];
 
 describe("drawLinks", () => {
@@ -388,6 +405,9 @@ describe("drawLinks", () => {
             expect(crampedOf()).toEqual([]);
             expect(crossingsOf()).toEqual([]);
             expect(stackedOf()).toEqual([]);
+            const drawn = globalThis.document.querySelector("map-links")?.links ?? [];
+            // No more crossings than when its tracks were last ordered.
+            expect(linkCrossingsOf(drawn.map(link => ({ points: link.points, net: netOf(link) })))).toBeLessThanOrEqual(view.crossings);
             const header = headerOf();
             expect((globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)).filter(run =>
                 Math.min(run.from.x, run.to.x) < header.right && header.left < Math.max(run.from.x, run.to.x)
@@ -432,6 +452,36 @@ const zoom = async (factor: number): Promise<void> => {
     await page.viewport(Math.round(1400 / factor), Math.round(900 / factor));
     await cdp().send("Emulation.setDeviceMetricsOverride", { width: Math.round(1400 / factor), height: Math.round(900 / factor), deviceScaleFactor: factor, mobile: false });
 };
+
+describe("drawLinks' crossings", () => {
+    it("nests the todo sample's links out of its components' rows: \`done\`'s cross \`label\`'s only where they must, its leg straight out to its layer's port", async () => {
+        const text = inject("documents")["ecs-todo-vanillajs"];
+        if (text === undefined) throw new Error("No document of ecs-todo-vanillajs.");
+        // The document `ecs-architecture map --json` wrote.
+        const document: ArchitectureDocument = JSON.parse(text);
+        await using _map = await mapWith(document, plugins);
+        await frame();
+        const origin = globalThis.document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+        const rowAt = (name: string): number => {
+            const row = [...globalThis.document.querySelectorAll("map-box.components map-row")].find(each => each.textContent?.trim().startsWith(`${name} `));
+            const rect = row?.getBoundingClientRect() ?? new DOMRect();
+            return (rect.top + rect.bottom) / 2 - origin.top;
+        };
+        const links = globalThis.document.querySelector("map-links")?.links ?? [];
+        /** The links out of a component's row, on its right. */
+        const outOf = (name: string) => links.filter(link => Math.abs((link.points[0]?.y ?? 0) - rowAt(name)) < 1.5);
+        const done = outOf("done"), label = outOf("label");
+        expect(done.length).toBeGreaterThan(1);
+        expect(label.length).toBeGreaterThan(0);
+        for (const one of done) {
+            for (const other of label) {
+                const corner = runsOf(other.points)[0]?.to;
+                const past = other.points.slice(Math.max(0, other.points.findIndex(point => point.x === corner?.x && point.y === corner.y)));
+                expect(linkCrossingsOf([{ points: one.points, net: "done" }, { points: past, net: "label" }])).toBe(0);
+            }
+        }
+    });
+});
 
 describe("drawLinks at a zoom", () => {
     for (const factor of [0.8, 1.25, 1.5, 2]) {

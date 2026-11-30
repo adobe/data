@@ -18,13 +18,10 @@ import type { Point } from "./system.draw-links/type.point.js";
 import type { Router } from "./system.draw-links/type.router.js";
 import type { Wall } from "./system.draw-links/type.wall.js";
 import { wallOf } from "./system.draw-links/function.wall-of.js";
-import { trackPitch } from "./system.draw-links/constant.track-pitch.js";
-import { facesOf } from "./system.draw-links/function.faces-of.js";
-import { netOf } from "./system.draw-links/function.net-of.js";
-import { runsOf } from "./system.draw-links/function.runs-of.js";
-import { trackRuns } from "./system.draw-links/function.track-runs.js";
-import type { Corridor } from "./system.draw-links/type.corridor.js";
-import type { Face } from "./system.draw-links/type.face.js";
+import { trackLinks } from "./system.draw-links/function.track-links.js";
+import { unwiden } from "./system.draw-links/function.unwiden.js";
+import { widen } from "./system.draw-links/function.widen.js";
+import type { Outline } from "./system.draw-links/type.outline.js";
 
 /**
  * Draws the links between the map's places, at 90 degrees around its boxes, as it's drawn and as its layout changes:
@@ -249,12 +246,14 @@ export const drawLinks: System = System.create({
     };
     // From the layout as drawn, gaps too narrow for their tracks are widened, and the links routed again on the wider
     // layout, until they hold them.
-    unwiden(map.content);
-    let routing = routeLinks(), tracked = trackLinks(routing.routed, routing.ports, routing.outlines);
+    unwiden(map);
+    let routing = routeLinks(), tracked = trackLinks(routing.routed, routing.ports, routing.outlines, false);
     for (let pass = 1; pass < passes && widen(tracked.corridors, routing.outlines); pass++) {
         routing = routeLinks();
-        tracked = trackLinks(routing.routed, routing.ports, routing.outlines);
+        tracked = trackLinks(routing.routed, routing.ports, routing.outlines, false);
     }
+    // On the layout that holds every corridor's tracks, the tracks are rearranged to cross less.
+    tracked = trackLinks(routing.routed, routing.ports, routing.outlines, true);
     const { ports, kept } = routing, routed = tracked.links;
     // The area drawn on reaches past every link, so the page scrolls to each.
     let width = map.content.scrollWidth, height = map.content.scrollHeight;
@@ -275,97 +274,6 @@ export const drawLinks: System = System.create({
 
 /** How many times, at most, links are routed in a drawing: once, and again after each widening of the gaps they share. */
 const passes = 4;
-
-/** Which runs are put on tracks, `vertical` or not: those down first, then those across, between them as moved. */
-const axes = [true, false];
-
-/**
- * Puts the runs of `links` sharing a corridor on parallel tracks, `trackRuns`, `trackPitch` apart, between the faces
- * of `outlines`: runs through `ports` stay. Gives the links as moved, and each corridor with how much wider its gap
- * must be to hold its tracks.
- */
-const trackLinks = <Link extends { readonly points: readonly Point[]; readonly kind: string }>(
-    links: readonly Link[], ports: readonly Point[], outlines: readonly Outline[],
-): { readonly links: Link[]; readonly corridors: readonly { readonly corridor: Corridor; readonly widening: number }[] } => {
-    const faces = facesOf(outlines), fixed = new Set(ports.map(port => `${port.x},${port.y}`));
-    let moved = [...links];
-    const corridors: { readonly corridor: Corridor; readonly widening: number }[] = [];
-    for (const vertical of axes) {
-        const runs = moved.flatMap((link, index) => runsOf(link.points, vertical, index, netOf(link), fixed));
-        const tracked = trackRuns(runs, faces, trackPitch);
-        corridors.push(...tracked.corridors);
-        const points = moved.map(link => [...link.points]);
-        runs.forEach((run, index) => {
-            const across = tracked.positions[index] ?? run.at, own = points[run.link];
-            if (own === undefined || across === run.at) return;
-            const low = Math.min(run.at, across), high = Math.max(run.at, across);
-            const move = (at: number): void => {
-                const point = own[at];
-                if (point !== undefined) own[at] = vertical ? { x: across, y: point.y } : { x: point.x, y: across };
-            };
-            for (let at = run.start; at <= run.end; at++) move(at);
-            // The joining runs' points it passes over go with it, so they go on only the way they did.
-            const level = (at: number, from: number): boolean => {
-                const point = own[at], start = own[from];
-                if (point === undefined || start === undefined) return false;
-                const along = vertical ? point.y === start.y : point.x === start.x, side = vertical ? point.x : point.y;
-                return along && low <= side && side <= high;
-            };
-            for (let at = run.start - 1; level(at, run.start); at--) move(at);
-            for (let at = run.end + 1; level(at, run.end); at++) move(at);
-        });
-        moved = moved.map((link, index) => ({ ...link, points: points[index] ?? link.points }));
-    }
-    return { links: moved, corridors };
-};
-
-/** The custom properties widening a gap: a folder's padding inside its left or right border, a folder's margin before or after it. */
-const widenings = ["--widen-left", "--widen-right", "--widen-before", "--widen-after"] as const;
-
-/**
- * Widens each gap down too narrow for its corridor's tracks by as much as they need, in whole pixels: inside a folder
- * whose border bounds it, else after or before the folder in its row of folders bounding it. Says whether any widened.
- */
-const widen = (corridors: readonly { readonly corridor: Corridor; readonly widening: number }[], outlines: readonly Outline[]): boolean => {
-    let widened = false;
-    for (const { corridor: { vertical, before, after }, widening } of corridors) {
-        if (!vertical || before === null || after === null || widening <= 0) continue;
-        const target = wideningTargetOf(before, after, outlines);
-        if (target === null) continue;
-        const current = parseFloat(target.element.style.getPropertyValue(target.property)) || 0;
-        target.element.style.setProperty(target.property, `${Math.ceil(current + widening - 0.01)}px`);
-        widened = true;
-    }
-    return widened;
-};
-
-/** Takes back every widening of the gaps in `content`. */
-const unwiden = (content: HTMLElement): void => {
-    for (const element of content.querySelectorAll<HTMLElement>("[style*='--widen']")) for (const property of widenings) element.style.removeProperty(property);
-};
-
-/** What widens the gap between two faces, and how: the folder inside whose border it is, else the folder in a row before or after it. */
-const wideningTargetOf = (before: Face, after: Face, outlines: readonly Outline[]): { readonly element: HTMLElement; readonly property: string } | null => {
-    const first = outlines[before.owner]?.element ?? null, second = outlines[after.owner]?.element ?? null;
-    const bordered = (element: Element | null): HTMLElement | null => element instanceof MapFolder && element.firstElementChild instanceof HTMLElement ? element.firstElementChild : null;
-    const inside = before.inner ? bordered(first) : null;
-    if (inside !== null) return { element: inside, property: "--widen-left" };
-    const insideAfter = after.inner ? bordered(second) : null;
-    if (insideAfter !== null) return { element: insideAfter, property: "--widen-right" };
-    const inRow = (from: Element | null, other: Element | null): HTMLElement | null => {
-        for (let at = from; at !== null; at = at.parentElement) {
-            if (at instanceof HTMLElement && at.parentElement?.classList.contains("folders") === true && (other === null || !at.contains(other))) return at;
-        }
-        return null;
-    };
-    const afterFirst = inRow(first, second);
-    if (afterFirst !== null) return { element: afterFirst, property: "--widen-after" };
-    const beforeSecond = inRow(second, first);
-    return beforeSecond === null ? null : { element: beforeSecond, property: "--widen-before" };
-};
-
-/** A box's outline links run alongside, what it is, and the element showing it. */
-type Outline = { readonly box: Box; readonly kind: "box" | "wall" | "border"; readonly element: Element | null };
 
 /** How far past the farthest link the area drawn on reaches. */
 const scrollPadding = 24;

@@ -94,7 +94,8 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   and deleted, on the left and read on the right; an index is built on the left and looked up on the right; a system reads, and is run, on the left, and writes on the right; an event leaves on the right;
   a listener hears its event on the left and runs its systems on the right. A link leaves going right and arrives going
   right. A link takes the fewest bends it can, then the shortest way. Links running the same way side by side are 5 pixels
-  apart, crossing each other as little as they can, those of one kind from one port on one line; a gap too narrow for them widens. A link between two things in one layer stays
+  apart, down and across, crossing each other as little as they can, those of one kind from one port on one line; a gap
+  too narrow for them widens. A link between two things in one layer stays
   inside it. One crossing a layer's border passes through a port on it: an input on its left border, an output on its
   right, one per thing inside, level with it where nothing inside is in the way, else on the line just past what is
   that its links run on best, and runs outside every layer between, between the dashed borders around them. Where a
@@ -166,19 +167,26 @@ test/             documents/model, a small document; maps/view, a world showing 
   shortest: a bend costs more than any path's length, and the estimate, the fewest bends and the distance left with the
   way straight on checked, never more than the rest costs, so the path found is the cheapest. Each path is found once
   a drawing.
-- **Tracks.** Once routed, links sharing a corridor are drawn side by side rather than on one line. Each straight run
-  down, then each across, but a link's first and last and any through a port, lies in a corridor: the free span
-  between the nearest borders either side after their clearances, `facesOf` and `spanOf`, or `margin` off each side
-  of a narrow gap. Links of one kind from one port are a net, `netOf`, sharing a track along their common trunk;
-  runs on one line whose spans overlap share a corridor, `trackRuns`, and its nets take its tracks, `tracksOf`: the
-  fewest, by the left-edge algorithm, nets that overlap on different ones, ordered so the runs joining them cross the
-  fewest others. The tracks are `trackPitch`, 5 pixels, apart, spread evenly about the corridor's preferred line, a
-  narrow gap's midline or the router's, moved as little as keeps them in its span. A run moves sideways only, the runs
-  joining it lengthening or shortening, so its bends, its directions and its ports stay. Where a gap down can't hold
-  its tracks, `wideningOf` says by how much, and the folder bounding it widens there, a `--widen-left` or
-  `--widen-right` padding inside its border, else a `--widen-before` or `--widen-after` margin in its row of folders;
-  the links are routed again on the wider layout, from the layout as drawn, until every gap holds its tracks, at most
-  four times. A gap across that can't hold its tracks keeps them inside it, closer.
+- **Tracks.** Once routed, links sharing a corridor are drawn side by side rather than on one line. Each straight run,
+  down and across, lies in a corridor: the free span between the nearest borders either side after their
+  clearances, `facesOf` and `spanOf`, or `margin` off each side of a narrow gap. A link's first and last runs, out of
+  and into its rows, and any through a port are pinned where they are. Links of one kind from one port are a net,
+  `netOf`, sharing a track along their common trunk; runs on one line whose spans overlap share a corridor,
+  `trackRuns`, and its nets take its tracks, `tracksOf`: the fewest, by the left-edge algorithm, nets that overlap on
+  different ones, ordered so the runs joining them cross the fewest others, so a bundle out of a column of rows nests,
+  the higher row on the outer track. The tracks are `trackPitch`, 5 pixels, apart, spread evenly about the corridor's
+  preferred line, a narrow gap's midline or the router's, `pitch` off any pinned run beside them, and moved as little
+  as keeps them in its span. A run moves sideways only, `moveRun`, the runs joining it lengthening or shortening, so
+  its bends, its directions and its ports stay; ports stay level with their rows, as moving one would bend its row's
+  leg. Runs down are placed first, then runs across. Where a gap can't hold its tracks, and its pinned runs, `wideningOf`
+  says by how much, and the folder bounding it widens there: a `--widen-left`, `--widen-right`, `--widen-top` or
+  `--widen-bottom` padding inside its border, else a `--widen-before` or `--widen-after` margin in its row of folders,
+  a `--widen-above` or `--widen-below` margin in its column of folders or boxes, or the header's `--widen-below`; the
+  links are routed again on the wider layout, from the layout as drawn, until every gap holds its tracks, at most four
+  times. Then, on the final layout, `uncross` lessens the crossings of the whole drawing, `crossingsOf`, a run down
+  crossing a run across of another net strictly inside both: corridor by corridor, it orders each one's tracks again
+  by where the runs joining them now are, those across having moved after those down were ordered, and trades
+  neighbouring tracks, keeping each change only where the links on them cross fewer, until none helps.
 
 ## Performance
 
@@ -187,13 +195,13 @@ hover outlines what's related and brings its links forward. Links count the todo
 
 | Document | Nodes | Links | Load ms | Fold ms | Hover ms, median |
 |---|---:|---:|---:|---:|---:|
-| ecs-todo-vanillajs | 133 | 81 | 223 | 107 | 0.5 |
-| ecs-particles-webgpu | 24 | 6 | 112 | 8 | 0.4 |
-| ecs-voxel-editor | 338 | 469 | 1408 | 1263 | 0.4 |
+| ecs-todo-vanillajs | 133 | 81 | 283 | 144 | 0.5 |
+| ecs-particles-webgpu | 24 | 6 | 105 | 10 | 0.4 |
+| ecs-voxel-editor | 338 | 469 | 2304 | 2499 | 0.4 |
 
-Routing takes most of the voxel editor's fold: placing its ports, then finding each link's path of fewest bends on a
-grid with a line at each clearance kept off a border, about 350 ms a time, three times as its gaps widen for their
-tracks; putting the runs on tracks takes about 100 ms a time.
+The voxel editor's fold takes over two seconds: routing, about 350 ms a time, three times as its gaps widen for their
+tracks; putting the runs on tracks, about 100 ms a time; and lessening the crossings once, about 800 ms, counting
+the crossings of the links on each pair of tracks traded against every link near them.
 
 ## Next
 

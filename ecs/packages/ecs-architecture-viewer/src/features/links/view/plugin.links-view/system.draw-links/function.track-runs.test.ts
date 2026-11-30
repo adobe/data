@@ -37,4 +37,14 @@ describe("trackRuns", () => {
         expect(corridor?.count).toBe(12);
         expect(corridor?.widening).toBe(55 + 2 * margin - 60);
     });
+
+    it("keeps tracks `pitch` off a pinned run beside them, and widens the gap for it as one more", () => {
+        const moving = runsOf(zOf({ x: 90, y: 10 }, 130, { x: 170, y: 150 }), true, 0, "write a");
+        // Another link's run through a port on the same line.
+        const pinned = { vertical: true, link: 1, start: 0, end: 1, at: 130, low: 10, high: 150, net: "read b", pinned: true, ends: [] };
+        const { positions, corridors } = trackRuns([...moving, pinned], columns, 5);
+        expect(Math.abs((positions[0] ?? 0) - 130)).toBeGreaterThanOrEqual(5);
+        expect(positions[1]).toBe(130);
+        expect(corridors[0]?.widening).toBe(5 + 2 * margin - 60);
+    });
 });

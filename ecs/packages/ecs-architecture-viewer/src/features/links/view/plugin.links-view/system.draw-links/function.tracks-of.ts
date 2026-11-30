@@ -77,17 +77,31 @@ export const tracksOf = (items: readonly TrackItem[], gap = 0): { readonly track
             }
         }
         else {
-            for (let improved = true; improved;) {
+            // Too many to try every order: those whose being lower costs least first, then moving any one elsewhere
+            // while that crosses fewer.
+            const score = (track: number): number => (between[track] ?? []).reduce((sum, cost, other) => sum + cost - (between[other]?.[track] ?? 0), 0);
+            best = [...best].sort((a, b) => score(a) - score(b) || a - b);
+            for (let improved = true, round = 0; improved && round < 50; round++) {
                 improved = false;
-                for (let at = 0; at + 1 < best.length; at++) {
-                    const swapped = [...best];
-                    [swapped[at], swapped[at + 1]] = [swapped[at + 1] ?? 0, swapped[at] ?? 0];
-                    const cost = costOfOrder(swapped);
-                    if (cost < bestCost) {
-                        best = swapped;
-                        bestCost = cost;
-                        improved = true;
+                for (let from = 0; from < best.length; from++) {
+                    const track = best[from] ?? 0;
+                    // What moving it past each other track, one by one, saves, and where that saves most.
+                    let saving = 0, most = 0, to = from;
+                    for (let at = from + 1; at < best.length; at++) {
+                        const other = best[at] ?? 0;
+                        saving += (between[track]?.[other] ?? 0) - (between[other]?.[track] ?? 0);
+                        if (saving > most) [most, to] = [saving, at];
                     }
+                    saving = 0;
+                    for (let at = from - 1; at >= 0; at--) {
+                        const other = best[at] ?? 0;
+                        saving += (between[other]?.[track] ?? 0) - (between[track]?.[other] ?? 0);
+                        if (saving > most) [most, to] = [saving, at];
+                    }
+                    if (to === from) continue;
+                    best.splice(from, 1);
+                    best.splice(to, 0, track);
+                    improved = true;
                 }
             }
         }

@@ -1,14 +1,13 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check } from '../../check.js';
-import { architectureOf } from '../../map.js';
 import { loadBuildAccess } from '../map/build-access.js';
+import { appAt, documentOfApp, filesOf, viewerFolder, writeMap, type App } from '../map/app.js';
 import type { Config } from '../../config.js';
 import type { Violation } from '../../violation.js';
 import { agentFiles, claudeRules, copilotInstructions, parseRule, type RuleSource } from '../agents.js';
-import { configOf } from './config-of.js';
 
 /** What a command printed and the code it exits with. */
 export type Outcome = { readonly output: string; readonly code: number };
@@ -16,49 +15,29 @@ export type Outcome = { readonly output: string; readonly code: number };
 const usage = `Usage: ecs-architecture <command> [options], in the app's package folder
 
   check [--format text|github|json]   report what breaks the standard, 1 if anything does
-  map [--out <folder>]                write the app's architecture map, to open from disk, as dist/architecture/index.html,
-                                      with the viewer @adobe/ecs-architecture-viewer installed beside it
-  map --json [<file>]                 write its architecture document, dist/architecture.json
+  map [--out <folder>] [--web]        write the app's architecture map, to open from disk, as dist/architecture/index.html,
+                                      with the viewer @adobe/ecs-architecture-viewer installed beside it; its links open
+                                      the source in VS Code, or, with --web or CI set, on GitHub
+  map --json [<file>] [--web]         write its architecture document, dist/architecture.json
   agents [--check]                    write the agent rules at the repository's root, or say which are out of date
 `;
 
-/** Runs a command, as `ecs-architecture` with `args`, for the package in `folder`. */
-export const run = async (args: readonly string[], folder: string): Promise<Outcome> => {
+/**
+ * Runs a command, as `ecs-architecture` with `args`, for the package in `folder`; `environment`'s `CI` makes `map` link
+ * to the web, as `--web` does.
+ */
+export const run = async (args: readonly string[], folder: string, environment: Readonly<Record<string, string | undefined>> = process.env): Promise<Outcome> => {
     const [command, ...options] = args;
-    const read = readConfig(folder);
-    if (typeof read === 'string') return { output: `${read}\n`, code: 2 };
-    const source = join(folder, read.source ?? 'src');
+    const app = appAt(folder);
+    if (typeof app === 'string') return { output: `${app}\n`, code: 2 };
+    const { source, config } = app;
     if ((command === 'check' || command === 'map') && !existsSync(source)) return { output: `No source folder ${source}: set "ecsArchitecture.source" in package.json.\n`, code: 2 };
     switch (command) {
-        case 'check': return runCheck(options, source, read);
-        case 'map': return runMap(options, folder, source, read);
-        case 'agents': return runAgents(options.includes('--check'), read.agents === undefined ? repositoryOf(folder) : join(folder, read.agents));
+        case 'check': return runCheck(options, source, config);
+        case 'map': return runMap(options, app, options.includes('--web') || (environment['CI'] ?? '') !== '');
+        case 'agents': return runAgents(options.includes('--check'), config.agents === undefined ? repositoryOf(folder) : join(folder, config.agents));
         default: return { output: usage, code: command === undefined || command === '--help' ? 0 : 2 };
     }
-};
-
-/** The package's configuration, its package.json's `ecsArchitecture`, or what's wrong with it. */
-const readConfig = (folder: string): Config | string => {
-    const path = join(folder, 'package.json');
-    if (!existsSync(path)) return `No package.json in ${folder}: run ecs-architecture in the app's package folder.`;
-    const manifest: unknown = JSON.parse(readFileSync(path, 'utf8'));
-    const value = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'ecsArchitecture') : undefined;
-    return value === undefined ? {} : configOf(value);
-};
-
-/** Every `.ts` and `.md` file under `folder`, by its posix path there, but those in `node_modules` and dot folders. */
-const filesOf = (folder: string): Record<string, string> => {
-    const files: Record<string, string> = {};
-    const visit = (dir: string): void => {
-        for (const entry of readdirSync(dir, { withFileTypes: true })) {
-            if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
-            const path = join(dir, entry.name);
-            if (entry.isDirectory()) visit(path);
-            else if (entry.isFile() && /\.(ts|md)$/.test(entry.name)) files[relative(folder, path).split(sep).join('/')] = readFileSync(path, 'utf8');
-        }
-    };
-    if (existsSync(folder)) visit(folder);
-    return files;
 };
 
 /** The repository's root: the nearest folder holding `.git`, or `folder` itself outside one. */
@@ -91,16 +70,14 @@ const runCheck = async (options: readonly string[], source: string, config: Conf
     return { output: `${listed}\n${violations.length} violation(s). The standard is node_modules/@adobe/ecs-architecture/standard.md.\n`, code };
 };
 
-const runMap = async (options: readonly string[], folder: string, source: string, config: Config): Promise<Outcome> => {
-    const manifest: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
-    const name = typeof manifest === 'object' && manifest !== null ? Reflect.get(manifest, 'name') : undefined;
-    const title = typeof name === 'string' ? name : basename(folder);
+const runMap = async (options: readonly string[], app: App, web: boolean): Promise<Outcome> => {
+    const { folder } = app;
     const jsonAt = options.indexOf('--json');
-    const viewer = jsonAt < 0 ? viewerFolder(folder, name) : undefined;
+    const viewer = jsonAt < 0 ? viewerFolder(folder, app.name) : undefined;
     if (jsonAt < 0 && viewer === undefined) {
         return { output: 'Can\'t find the built viewer: install @adobe/ecs-architecture-viewer as a devDependency beside @adobe/ecs-architecture. map --json writes the document alone.\n', code: 2 };
     }
-    const document = { ...await architectureOf(filesOf(source), title, config, await loadBuildAccess()), source };
+    const document = await documentOfApp(app, web);
     if (viewer === undefined) {
         const next = options[jsonAt + 1];
         const json = resolve(folder, next === undefined || next.startsWith('--') ? join('dist', 'architecture.json') : next);
@@ -112,26 +89,8 @@ const runMap = async (options: readonly string[], folder: string, source: string
     const named = at < 0 ? join('dist', 'architecture') : options[at + 1];
     if (named === undefined || named.startsWith('--')) return { output: '--out needs the folder to write the map in.\n', code: 2 };
     const out = resolve(folder, named);
-    mkdirSync(out, { recursive: true });
-    for (const entry of readdirSync(viewer, { withFileTypes: true })) if (entry.isFile()) copyFileSync(join(viewer, entry.name), join(out, entry.name));
-    writeFileSync(join(out, 'map.js'), `globalThis.architectureMap = ${JSON.stringify(document)};\n`);
+    writeMap(out, viewer, document);
     return { output: `wrote ${relative(folder, join(out, 'index.html'))}\n`, code: 0 };
-};
-
-/** The name of the viewer package, whose built `dist` the map is drawn by. */
-const viewerPackage = '@adobe/ecs-architecture-viewer';
-
-/**
- * The built `dist` of the `@adobe/ecs-architecture-viewer` an app named `name` at `folder` installs, or the viewer's
- * own, if it's installed and built.
- */
-const viewerFolder = (folder: string, name: unknown): string | undefined => {
-    if (name === viewerPackage) return existsSync(join(folder, 'dist', 'index.html')) ? join(folder, 'dist') : undefined;
-    for (let dir = folder; ; dir = dirname(dir)) {
-        const dist = join(dir, 'node_modules', ...viewerPackage.split('/'), 'dist');
-        if (existsSync(join(dist, 'index.html'))) return dist;
-        if (dirname(dir) === dir) return undefined;
-    }
 };
 
 /** The rule sources in a package's `rules` folder. */

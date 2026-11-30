@@ -6,7 +6,7 @@ import type { MapNode } from "./type.map-node.js";
 /** A document, as `@adobe/ecs-architecture` writes it, as the world takes it: its nodes listed, each with its id. */
 export const mapDocumentOf = (document: ArchitectureDocument): MapDocument => ({
     name: document.name,
-    ...(document.source === undefined ? {} : { source: document.source }),
+    ...(document.links === undefined ? {} : { links: document.links }),
     root: document.root,
     nodes: Object.entries(document.nodes).map(([id, each]) => mapNodeOf(id, each)),
 });

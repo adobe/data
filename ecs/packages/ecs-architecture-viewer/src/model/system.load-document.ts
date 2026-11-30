@@ -14,9 +14,9 @@ import { neighboursOf } from "./system.load-document/function.neighbours-of.js";
  * the nodes of the document held before.
  */
 export const loadDocument: System<{ readonly document: MapDocument }> = System.create({}, ({ commands, resources }, input: { readonly document: MapDocument }) => {
-    const { name, source, root, nodes } = input.document;
+    const { name, links, root, nodes } = input.document;
     commands.despawnWhere(held);
-    resources[loaded] = source === undefined ? { name, root } : { name, source, root };
+    resources[loaded] = links === undefined ? { name, root } : { name, links, root };
     const entities = new Map<string, Entity>();
     nodes.forEach((each, index) => entities.set(each.id, commands.spawn([nodeId, node, sequence])({ [nodeId]: each.id, [node]: each, [sequence]: index })));
     const related = neighboursOf(nodes);

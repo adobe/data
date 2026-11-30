@@ -15,3 +15,8 @@ Open items awaiting a decision or work. Remove an item once it's decided or done
   aren't attributed to the system, so its archetype shows no spawner.
 - **Handlers that chain runs:** a listener that runs systems through `.then(...)` chains or helper functions is followed
   only for the runs written in its handler.
+
+## The Vite plugin
+
+- **Violations in the overlay:** report `ecs-architecture check` violations in the dev server's overlay from
+  `Architecture.plugin()`.

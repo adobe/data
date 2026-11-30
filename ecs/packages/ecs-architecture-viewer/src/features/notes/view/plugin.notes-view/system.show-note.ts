@@ -6,7 +6,7 @@ import { pinned } from "../../model/index.js";
 import { note } from "./resource.note.js";
 
 /**
- * Shows the pinned node in full: its file, linked to its line in VS Code where the document names its source folder,
+ * Shows the pinned node in full: its file, linked to its line by the document's template of links to the source, where it has one,
  * its doc comment, what a system's query matches and its code; a system's in the window's bottom right corner, anything else beside the place clicked.
  */
 export const showNote: System = System.create({
@@ -20,9 +20,9 @@ export const showNote: System = System.create({
         shown.note = null;
         return;
     }
-    const source = resources[loaded]?.source;
+    const template = resources[loaded]?.links?.source;
     const line = facts.line ?? 1;
-    const href = source === undefined ? null : `vscode://file${encodeURI(`${source.startsWith("/") ? "" : "/"}${source.split("\\").join("/")}/${facts.file}`)}:${line}`;
+    const href = template === undefined ? null : template.replaceAll("{file}", encodeURI(facts.file)).replaceAll("{line}", String(line));
     shown.corner = facts.kind === "system";
     shown.anchor = resources[surface].pickedPlace?.getBoundingClientRect() ?? null;
     shown.note = { file: facts.file, line, href, doc: facts.doc ?? "", matches: matchesOf(facts), code: codeOf(facts) };

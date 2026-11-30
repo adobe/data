@@ -94,12 +94,12 @@ describe('ecs-architecture map', () => {
         writeFileSync(join(viewer, 'index.html'), '<html></html>');
         writeFileSync(join(viewer, 'viewer.js'), '');
         const app = join(root, 'app');
-        expect(await run(['map'], app)).toEqual({ output: `wrote ${join('dist', 'architecture', 'index.html')}\n`, code: 0 });
+        expect(await run(['map'], app, {})).toEqual({ output: `wrote ${join('dist', 'architecture', 'index.html')}\n`, code: 0 });
         expect(readFileSync(join(app, 'dist', 'architecture', 'viewer.js'), 'utf8')).toBe('');
         const script = readFileSync(join(app, 'dist', 'architecture', 'map.js'), 'utf8');
         expect(script).toMatch(/^globalThis\.architectureMap = \{"format":1,"name":"app"/);
-        expect(script).toContain(`"source":${JSON.stringify(join(app, 'src'))}`);
-        expect((await run(['map', '--out', 'site'], app)).code).toBe(0);
+        expect(script).toContain(`"links":{"source":${JSON.stringify(`vscode://file${join(app, 'src')}/{file}:{line}`)}}`);
+        expect((await run(['map', '--out', 'site'], app, {})).code).toBe(0);
         expect(existsSync(join(app, 'site', 'map.js'))).toBe(true);
     });
 
@@ -114,6 +114,19 @@ describe('ecs-architecture map', () => {
         const elsewhere = join(root, 'elsewhere', 'map.json');
         expect((await run(['map', '--json', elsewhere], app)).code).toBe(0);
         expect(existsSync(elsewhere)).toBe(true);
+    });
+
+    it('links to the repository on GitHub with --web or CI set, and not at all without a repository', async () => {
+        const root = repository(valid, { repository: { type: 'git', url: 'git+https://github.com/adobe/things.git', directory: 'packages/app' } });
+        const app = join(root, 'app');
+        const linksOf = (): unknown => JSON.parse(readFileSync(join(app, 'dist', 'architecture.json'), 'utf8')).links;
+        await run(['map', '--json', '--web'], app, {});
+        expect(linksOf()).toEqual({ source: 'https://github.com/adobe/things/blob/main/packages/app/src/{file}#L{line}' });
+        await run(['map', '--json'], app, { CI: 'true' });
+        expect(linksOf()).toEqual({ source: 'https://github.com/adobe/things/blob/main/packages/app/src/{file}#L{line}' });
+        const bare = join(repository(valid), 'app');
+        await run(['map', '--json', '--web'], bare, {});
+        expect(JSON.parse(readFileSync(join(bare, 'dist', 'architecture.json'), 'utf8')).links).toBeUndefined();
     });
 });
 

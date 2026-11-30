@@ -15,7 +15,7 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 export const todosDocument: ArchitectureDocument = {
     format: 1,
     name: "todos-app",
-    source: "/work/todos-app/src",
+    links: { source: "vscode://file/work/todos-app/src/{file}:{line}" },
     root: "folder:.",
     nodes: {
         "folder:.": { kind: "folder", name: "todos-app", module: false, layer: false, order: 0 },

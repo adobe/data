@@ -6,8 +6,9 @@ itself, following the architecture standard, so `ecs-architecture map` draws it 
 
 ## Using it
 
-An app installs it as a devDependency beside `@adobe/ecs-architecture`, and runs `ecs-architecture map`, as its
-`architecture` script:
+An app installs it as a devDependency beside `@adobe/ecs-architecture`, whose `Architecture.plugin()` in its Vite config
+shows the map at `/architecture/` on the dev server and writes it in `dist/architecture/` with every build. Without
+Vite, it runs `ecs-architecture map`, as its `architecture` script:
 
 ```json
 "scripts": { "architecture": "ecs-architecture map" },
@@ -18,7 +19,7 @@ That writes `dist/architecture/`: this package's built files, `index.html`, `vie
 `viewer-worker.js` (the ECS's worker script, which the viewer never starts), and `map.js`, giving the app's document:
 
 ```js
-globalThis.architectureMap = { "format": 1, "name": "my-app", "source": "/abs/my-app/src", "root": "folder:.", "nodes": { /* ... */ } };
+globalThis.architectureMap = { "format": 1, "name": "my-app", "links": { "source": "vscode://file/abs/my-app/src/{file}:{line}" }, "root": "folder:.", "nodes": { /* ... */ } };
 ```
 
 The page loads both as classic scripts, so `dist/architecture/index.html` opens from disk. With `?map=<url>` in its
@@ -41,8 +42,8 @@ alone adds an entry to the history, so Back leaves it; every other change replac
 
 ## The document
 
-`@adobe/ecs-architecture`'s `ArchitectureDocument`, format 1: `name`, `source`, the source folder's path for links to
-an editor, `root`, the root folder's id, and `nodes`, every node by its id, `<kind>:<where>`. Every node has its `kind`,
+`@adobe/ecs-architecture`'s `ArchitectureDocument`, format 1: `name`, `links`, whose `source` is the url template
+of links to the source, `{file}` and `{line}` standing for a node's, `root`, the root folder's id, and `nodes`, every node by its id, `<kind>:<where>`. Every node has its `kind`,
 `name`, `parent` (but the root), and where the source declares it: `file`, `line`, `doc`, `source`. Its kinds:
 `folder`; `component` and `resource`, with `type`, `public` and `exported`; `index`, with its `key`, its `query`'s `with` and
 `not`, `sorted`, `unique` and `exported`; `archetype`, with its components, `members`, in order, the systems

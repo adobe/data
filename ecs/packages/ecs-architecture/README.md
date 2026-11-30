@@ -9,6 +9,28 @@ pnpm add -D @adobe/ecs-architecture
 pnpm exec ecs-architecture agents
 ```
 
+## Architecture map
+
+An app draws its architecture map with one plugin in its Vite config, in place of `Compiler.plugin()`, which it
+includes, and `@adobe/ecs-architecture-viewer` installed as a devDependency beside this package:
+
+```ts
+import { Architecture } from "@adobe/ecs-architecture/vite";
+
+export default defineConfig({ plugins: [Architecture.plugin()] });
+```
+
+The dev server shows the map at `/architecture/`. It follows the source: a moment after a file of the source folder
+changes, open maps reload, keeping their view, which their address holds. Every build writes the map to
+`architecture/` in its output folder, `dist/architecture/`, beside the app; publish it with the app.
+`Architecture.plugin({ compiler, map })` takes the compiler's options, as `Compiler.plugin` takes them, and
+`map: { path }`, where the dev server shows the map, or `map: false` for none.
+
+A node's file links to its line: in VS Code in dev, and on GitHub in a build, at the commit built, by the package.json's
+`repository`, `"adobe/data"`, a git url, or `{ "url": ..., "directory": "packages/my-app" }` for a package inside the
+repository. Without a GitHub `repository`, the build's map shows files unlinked. Without Vite, `ecs-architecture map`
+writes the same map.
+
 ## Commands
 
 Run in the app's package folder:
@@ -23,14 +45,15 @@ Run in the app's package folder:
   `@AGENTS.md`, since Claude Code reads `AGENTS.md` only without one. Commit what it writes, so every agent, in the
   cloud and in review too, reads it; run it again after upgrading either package.
 
-- `ecs-architecture map [--out <folder>]` writes the app's architecture map to `dist/architecture/`, or the folder
+- `ecs-architecture map [--out <folder>] [--web]` writes the app's architecture map to `dist/architecture/`, or the folder
   `--out` names: open `dist/architecture/index.html`, from disk, in a browser. It draws the app's folders and modules,
   the components, resources and indexes they declare, their systems, custom elements and plugins, and the links between them,
   with `@adobe/ecs-architecture-viewer`, which the app installs as a devDependency beside this package; the folder holds
   the viewer's built files and `map.js`, setting `globalThis.architectureMap` to the app's architecture document.
-  An app adds `"architecture": "ecs-architecture map"` to its scripts.
-- `ecs-architecture map --json [<file>]` writes the architecture document alone, below, to `dist/architecture.json`
-  when no file follows it, and needs no viewer.
+  An app adds `"architecture": "ecs-architecture map"` to its scripts. Its links open the source in VS Code, or, with
+  `--web` or where `CI` is set, on GitHub, as a build's do.
+- `ecs-architecture map --json [<file>] [--web]` writes the architecture document alone, below, to
+  `dist/architecture.json` when no file follows it, and needs no viewer.
 
 An app's tests can run both, `agents` with `--check`, so CI fails once the source or the rules drift.
 
@@ -38,7 +61,8 @@ An app's tests can run both, `agents` with `--check`, so CI fails once the sourc
 
 `check(files, config?)` takes every `.ts` and `.md` file of the source folder, by its path there, to its text, and
 resolves to the violations the command reports. `architectureOf(files, name, config?)` takes the same files and resolves to
-the app's `ArchitectureDocument`: flat, `{ format: 1, name, root, nodes }`, every node by an id such as
+the app's `ArchitectureDocument`: flat, `{ format: 1, name, links?, root, nodes }`, its `links.source` a url template
+of links to the source, `{file}` and `{line}` standing for a node's, every node by an id such as
 `system:features/todos/model/system.add-todo.ts#addTodo`, each naming its `parent` and the nodes it refers to by id.
 Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
 files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its

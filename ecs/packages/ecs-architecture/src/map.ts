@@ -159,8 +159,13 @@ export type ArchitectureNode =
 export type ArchitectureDocument = {
     readonly format: 1;
     readonly name: string;
-    /** The source folder's absolute path, for links to an editor. */
-    readonly source?: string;
+    /**
+     * Links to the source: `source` is a url template, `{file}` standing for a file's path in the source folder and
+     * `{line}` for a line in it: `vscode://file/<source folder>/{file}:{line}` to open it in VS Code,
+     * `https://github.com/<owner>/<repository>/blob/<commit>/<source folder>/{file}#L{line}` on the web. Without it, the
+     * source isn't linked.
+     */
+    readonly links?: { readonly source: string };
     readonly root: NodeId;
     readonly nodes: Readonly<Record<NodeId, ArchitectureNode>>;
 };

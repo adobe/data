@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { crossingsBetween } from "./function.crossings-between.js";
 import type { Shape } from "./type.shape.js";
+import type { Stretch } from "./type.stretch.js";
 
 /**
  * The crossings of links of different `nets` by their `shapes`, `shapeOf`, kept as shapes change: `among` gives how
@@ -32,15 +33,19 @@ export const crossingTableOf = (shapes: Shape[], nets: readonly string[]) => {
         tops[link] = shape?.top ?? Infinity;
         bottoms[link] = shape?.bottom ?? -Infinity;
     };
+    // Each shape's runs across and down, each its line and where it runs from and to, packed for the count's hot loop.
+    const across = shapes.map(shape => pack(shape.across)), down = shapes.map(shape => pack(shape.down));
     /** A link's crossings with each other, of another net, by their shapes now. */
     const rowOf = (link: number): Int32Array => {
-        const row = new Int32Array(count), shape = shapes[link], net = nets[link];
-        if (shape === undefined) return row;
+        const row = new Int32Array(count), shape = shapes[link], net = nets[link], ownAcross = across[link], ownDown = down[link];
+        if (shape === undefined || ownAcross === undefined || ownDown === undefined) return row;
         const { left, right, top, bottom } = shape;
         for (let other = 0; other < count; other++) {
             if ((lefts[other] ?? 0) > right || left > (rights[other] ?? 0) || (tops[other] ?? 0) > bottom || top > (bottoms[other] ?? 0)) continue;
-            const second = shapes[other];
-            if (other !== link && second !== undefined && nets[other] !== net) row[other] = crossingsBetween(shape, second);
+            const otherAcross = across[other], otherDown = down[other];
+            if (other !== link && otherAcross !== undefined && otherDown !== undefined && nets[other] !== net) {
+                row[other] = packedCrossings(ownAcross, otherDown) + packedCrossings(otherAcross, ownDown);
+            }
         }
         return row;
     };
@@ -69,14 +74,41 @@ export const crossingTableOf = (shapes: Shape[], nets: readonly string[]) => {
     const reshape = (link: number, shape: Shape): { readonly shape: Shape; readonly row: Int32Array } => {
         const before = { shape: shapes[link] ?? shape, row: table.slice(link * count, (link + 1) * count) };
         shapes[link] = shape;
+        across[link] = pack(shape.across);
+        down[link] = pack(shape.down);
         bound(link);
         assign(link, rowOf(link));
         return before;
     };
     const restore = (link: number, before: { readonly shape: Shape; readonly row: Int32Array }): void => {
         shapes[link] = before.shape;
+        across[link] = pack(before.shape.across);
+        down[link] = pack(before.shape.down);
         bound(link);
         assign(link, before.row);
     };
     return { among, reshape, restore };
 };
+
+/** Runs packed three numbers each: the line each is on, and where it runs from and to along it. */
+const pack = (runs: readonly Stretch[]): Float64Array => {
+    const packed = new Float64Array(runs.length * 3);
+    runs.forEach((run, at) => packed.set([run.at, run.low, run.high], at * 3));
+    return packed;
+};
+
+/** How many packed runs across cross packed runs down strictly inside both, as `crossingsBetween` counts. */
+const packedCrossings = (across: Float64Array, down: Float64Array): number => {
+    let count = 0;
+    for (let h = 0; h < across.length; h += 3) {
+        const y = across[h] ?? 0, from = (across[h + 1] ?? 0) + inset, to = (across[h + 2] ?? 0) - inset;
+        for (let v = 0; v < down.length; v += 3) {
+            const x = down[v] ?? 0;
+            if (from < x && x < to && (down[v + 1] ?? 0) + inset < y && y < (down[v + 2] ?? 0) - inset) count++;
+        }
+    }
+    return count;
+};
+
+/** How far inside a run's ends a crossing must be, as `crossingsBetween` takes it. */
+const inset = 0.5;

@@ -2,7 +2,8 @@
 body { font: 13px/1.4 system-ui, sans-serif; margin: 16px; color: #222; background: #fafafa; }
 
 architecture-map { display: block; }
-.map-header { display: flex; align-items: baseline; gap: 16px; margin: 0 0 12px; }
+/* Above everything: lines, folder headings, notes and tips never cover the map's controls. */
+.map-header { position: relative; z-index: 10; display: flex; align-items: baseline; gap: 16px; margin: 0 0 12px; }
 .map-header h1 { font-size: 18px; margin: 0; }
 .map-trail { display: flex; gap: 2px; font-size: 12px; }
 .map-trail[hidden] { display: none; }

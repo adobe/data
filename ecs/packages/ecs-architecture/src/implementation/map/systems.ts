@@ -8,6 +8,7 @@ import type { AccessOf } from './access.js';
 import { bindingOrigin } from '../check/systems.js';
 import { keysIn } from './keys.js';
 import { indexNamed } from './indexes.js';
+import { spawnsIn } from './archetypes.js';
 
 /** The declarations, by `file#name`, that module-scope names of a file's keys and lists of keys stand for. */
 export type KeysOf = (names: readonly string[]) => string[];
@@ -170,6 +171,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
     const sets = setsOf?.(elementUse.set, 'set') ?? [], gets = setsOf?.(elementUse.get, 'get') ?? [];
     const statement = statementOf(module, declarator);
     const lookups = lookupsOf(graph, file, declaration);
+    const spawns = systems === undefined ? spawnsIn(graph, file, module, call) : [];
     return {
         name: declarator.id.name,
         runs: runsOf(property.name, declaration),
@@ -179,6 +181,7 @@ export const systemAt = (graph: Graph, file: string, declarator: ESTree.Variable
         ...(match === undefined ? {} : { query: queryOf(module, match) }),
         ...(systems === undefined ? {} : { systems: elementsOf(module, systems) }),
         ...(lookups.length === 0 ? {} : { lookups }),
+        ...(spawns.length === 0 ? {} : { spawns }),
         ...(input === undefined ? {} : { input: plain(textOf(module, input)) }),
         ...(named === undefined ? {} : { expanded: named.expanded }),
         ...(input?.type === 'TSTypeLiteral' ? { fields: fieldsOf(graph, file, input.members) } : named === undefined ? {} : { fields: named.fields }),

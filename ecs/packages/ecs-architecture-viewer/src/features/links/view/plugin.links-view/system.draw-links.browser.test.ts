@@ -52,7 +52,7 @@ const layoutOf = (): { readonly obstacles: Box[]; readonly walls: Box[]; readonl
     };
     const obstacles: Box[] = [], walls: Box[] = [], gutters: Wall[] = [], borders: Box[] = [];
     for (const box of document.querySelectorAll("map-box")) {
-        if (box instanceof MapBox && ["components", "resources", "indexes", "systems", "element", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
+        if (box instanceof MapBox && ["components", "archetypes", "resources", "indexes", "systems", "element", "outside"].includes(box.variant) && box.checkVisibility()) obstacles.push(boxOf(box));
     }
     for (const folder of document.querySelectorAll("map-folder")) {
         if (!(folder instanceof MapFolder) || !folder.summary.checkVisibility()) continue;
@@ -96,8 +96,8 @@ const keepsOff = (a: Point, b: Point, { walls, gutters, borders }: Pick<ReturnTy
     const near = (line: number, from: number, to: number, start: number, end: number, by: number): boolean =>
         Math.abs((vertical ? a.x : a.y) - line) < by && from < end && start < to;
     return walls.every(wall => vertical
-        ? ![wall.left, wall.right].some(x => near(x, top, bottom, wall.top - wallClearance, wall.bottom + wallClearance, wallClearance) && (x === wall.left ? a.x < x : a.x > x))
-        : ![wall.top, wall.bottom].some(y => near(y, left, right, wall.left - wallClearance, wall.right + wallClearance, wallClearance) && (y === wall.top ? a.y < y : a.y > y)))
+        ? ![wall.left, wall.right].some(x => near(x, top, bottom, wall.top - wallClearance, wall.bottom + wallClearance, wallClearance) && (x === wall.left ? a.x <= x : a.x >= x))
+        : ![wall.top, wall.bottom].some(y => near(y, left, right, wall.left - wallClearance, wall.right + wallClearance, wallClearance) && (y === wall.top ? a.y <= y : a.y >= y)))
         && borders.every(border => vertical
             ? ![border.left, border.right].some(x => near(x, top, bottom, border.top, border.bottom, borderClearance))
             : ![border.top, border.bottom].some(y => near(y, left, right, border.left, border.right, borderClearance)));

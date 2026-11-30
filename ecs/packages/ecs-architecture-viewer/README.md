@@ -45,7 +45,8 @@ alone adds an entry to the history, so Back leaves it; every other change replac
 an editor, `root`, the root folder's id, and `nodes`, every node by its id, `<kind>:<where>`. Every node has its `kind`,
 `name`, `parent` (but the root), and where the source declares it: `file`, `line`, `doc`, `source`. Its kinds:
 `folder`; `component` and `resource`, with `type`, `public` and `exported`; `index`, with its `key`, its `query`'s `with` and
-`not`, `sorted`, `unique` and `exported`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
+`not`, `sorted`, `unique` and `exported`; `archetype`, with its components, `members`, in order, the systems
+spawning it, `spawnedBy`, and `exported`; `system`, with `runs`, `query`, `lookups` (each an index, `changed` where it
 watches it), `group`, `inputType`,
 `input` (its fields) and the nodes it `reads`, `writes`, `adds`, `removes` and `deletes`, despawning them; `element`, with its `property` and `event`
 nodes; `field`, of a system's input or an event's detail; `plugin`; `connect`, with what it `defines` and `connects`;
@@ -75,11 +76,12 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   What's in a collapsed sub-feature shows as the same-named layer of the nearest feature shown, or that feature where it
   has no such layer: its links end on that layer's border, a link within the layer isn't drawn, and links that now share
   both ends are drawn as one.
-- **A module's interface:** one column, top to bottom: a box of its components, one of its resources and one of its
+- **A module's interface:** one column, top to bottom: a box of its components, one of its archetypes, one of its resources and one of its
   indexes, its elements, a box of its systems, and its plugins. Each group box has a small muted
   heading naming it, shows only when it holds something, and lists its items by name. Rows are `name : type`, every other one striped across
   its box, so a short row reads across to its port; an index's, teal, `byDoneInOrder : [done, order] sorted of todo`,
-  its key, `sorted` or `unique`, and what its query matches; a system's, `name(input)`, a named input type by its
+  its key, `sorted` or `unique`, and what its query matches; an archetype's, `Todo : todo, label, done, order`, its
+  components in order, without ports, as no link reaches it; a system's, `name(input)`, a named input type by its
   name, `addRange(Range)`, else its fields, `addTodo({ label: string })`; a component's or resource's ports are faint where its `public` trait closes them to other modules. Data its module
   doesn't export, its internals' or a plugin's own, shows in its module's data like the rest, its name muted and italic and
   its ports faint. An element lists its properties, joined where
@@ -99,7 +101,7 @@ Write a package's document with `pnpm exec ecs-architecture map --json` in it. `
   The pointer on a link shows, a moment after, a small tip beside it saying what each link there is, `toggleTodo writes
   done`, `byDoneInOrder indexes done`, `bindCompletion watches byDoneInOrder — runs when its entries change`, `todo-add fires → todosView todo-add listener`, `todosView todo-add listener calls addTodo`, each once.
 - **Hovering** anything outlines, with glowing hot pink marching dashes, every place showing it or what it's related to: what it refers
-  to, what refers to it, and, for a field a listener gives a system's input, the event's field it's given. Its links
+  to, what refers to it, an archetype's components and the systems spawning it, and, for a field a listener gives a system's input, the event's field it's given. Its links
   are drawn thick, in front; hovering a link brings forward every link stacked there. A layer hiding a related node is
   outlined too. Resting on its name, a moment or at once after another's, shows its doc comment beside it, a
   slightly translucent tip that never takes the pointer.

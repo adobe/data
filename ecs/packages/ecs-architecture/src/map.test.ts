@@ -330,4 +330,27 @@ describe('architectureOf', () => {
             ],
         });
     });
+
+    it('lists archetypes, their components in order through spreads and named lists, and the systems spawning them', async () => {
+        const document = await architectureOf({
+            'model/index.ts': "export * from './component.name.js';\nexport * from './archetype.thing.js';\nexport * from './archetype.big-thing.js';\n",
+            'model/component.name.ts': component('name', 'string'),
+            'model/internal/component.size.ts': component('size', 'number'),
+            'model/internal/component.hidden.ts': component('hidden', 'true'),
+            'model/internal/list.parts.ts': "import { size } from './component.size.js';\nexport const parts = [size];\n",
+            'model/archetype.thing.ts': "import { name } from './component.name.js';\nimport { parts } from './internal/list.parts.js';\n/** A thing. */\nexport const Thing = [name, ...parts] as const;\n",
+            'model/archetype.big-thing.ts': "import { hidden } from './internal/component.hidden.js';\nimport { Thing } from './archetype.thing.js';\nexport const BigThing = [hidden, ...Thing] as const;\n",
+            'act/index.ts': "export * from './system.add.js';\nexport * from './system.grow.js';\n",
+            'act/system.add.ts': "import { System } from '@adobe/ecs';\nimport { Thing } from '../model/index.js';\nexport const add = System.create({}, ({ commands }) => { commands.spawn(Thing)({}); });\n",
+            'act/system.grow.ts': "import { System } from '@adobe/ecs';\nimport { Thing } from '../model/index.js';\nimport { hidden } from '../model/internal/component.hidden.js';\nexport const grow = System.create({}, ({ commands }) => { commands.spawn([...Thing, hidden])({}); });\n",
+        }, 'app');
+        const size = 'component:model/internal/component.size.ts#size', name = 'component:model/component.name.ts#name', hidden = 'component:model/internal/component.hidden.ts#hidden';
+        expect(document.nodes['archetype:model/archetype.thing.ts#Thing']).toEqual({
+            kind: 'archetype', name: 'Thing', parent: 'folder:model', members: [name, size],
+            spawnedBy: ['system:act/system.add.ts#add', 'system:act/system.grow.ts#grow'], exported: true,
+            doc: 'A thing.', source: 'export const Thing = [name, ...parts] as const;', file: 'model/archetype.thing.ts', line: 4,
+        });
+        expect(factsOf(document, 'archetype:model/archetype.big-thing.ts#BigThing')).toMatchObject({ members: [hidden, name, size], spawnedBy: [] });
+        expect(factsOf(document, size)).toMatchObject({ parent: 'folder:model', exported: false });
+    });
 });

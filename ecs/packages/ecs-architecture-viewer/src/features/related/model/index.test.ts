@@ -36,7 +36,7 @@ describe("hover", () => {
         const done = `component:${app}/model/component.done.ts#done`;
         await world.run(hover, { entity: at(done) });
         expect((await world.run(read)).related).toEqual([
-            done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
+            `archetype:${app}/model/archetype.todo.ts#Todo`, done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
             `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
             `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
         ]);
@@ -48,6 +48,12 @@ describe("hover", () => {
             `system:${app}/features/completion/view/plugin.completion-view/system.bind-completion.ts#bindCompletion`,
             `system:${app}/view/plugin.todos-view/system.render-rows.ts#renderRows`,
         ]);
+        // An archetype, its components and the systems spawning it; a spawning system, the archetype among what it uses.
+        const todo = `archetype:${app}/model/archetype.todo.ts#Todo`, addTodo = `system:${app}/model/system.add-todo.ts#addTodo`;
+        await world.run(hover, { entity: at(todo) });
+        expect((await world.run(read)).related).toEqual([todo, done, `component:${app}/model/component.label.ts#label`, addTodo]);
+        await world.run(hover, { entity: at(addTodo) });
+        expect((await world.run(read)).related).toContain(todo);
     });
 
     it("relates nothing for none, or what isn't a node", async () => {

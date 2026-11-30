@@ -43,7 +43,10 @@ the app's `ArchitectureDocument`: flat, `{ format: 1, name, root, nodes }`, ever
 Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
 files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its
 file), `index` (with the components it's keyed by, in order, those its query matches `with` and `not`, whether it's
-`sorted` and `unique`, and whether it's `exported`), `system` (with the
+`sorted` and `unique`, and whether it's `exported`), `archetype` (a list of components an `archetype.<name>.ts` file
+exports, `[todo, label, done, order] as const`: its `members`, the components in order, a spread or named list standing for
+its own; the systems spawning entities with it, `spawn(Todo)` or `spawn([...Todo, extra])`, its `spawnedBy`; and
+`exported`), `system` (with the
 indexes its `lookups` look up, each `changed` where it watches them), `element`, `property`, `event`, `field` (a system's input's
 or an event's detail's, written in place or named), `plugin`, `connect`, `definitions` (an elements constant) and
 `listener` (an event a connect handles, with each system it runs and which event field each input field is given).

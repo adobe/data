@@ -6,7 +6,7 @@
  */
 export type MapNode = {
     readonly id: string;
-    readonly kind: "folder" | "component" | "resource" | "index" | "system" | "element" | "property" | "event" | "field" | "plugin" | "connect" | "definitions" | "listener";
+    readonly kind: "folder" | "component" | "resource" | "index" | "archetype" | "system" | "element" | "property" | "event" | "field" | "plugin" | "connect" | "definitions" | "listener";
     readonly name: string;
     readonly parent?: string;
     readonly file?: string;
@@ -23,12 +23,15 @@ export type MapNode = {
     readonly expanded?: string;
     /** What other modules may do with a component or resource, by its `public` trait. */
     readonly public?: boolean | "read" | "write";
-    /** Whether a component's, resource's or index's module exports it from its public files. */
+    /** Whether a component's, resource's index's or archetype's module exports it from its public files. */
     readonly exported?: boolean;
     /** An index's: the components it's keyed by, in order, and whether it's sorted and unique. */
     readonly key?: readonly string[];
     readonly sorted?: boolean;
     readonly unique?: boolean;
+    /** An archetype's components, in order, and the systems spawning it. */
+    readonly members?: readonly string[];
+    readonly spawnedBy?: readonly string[];
     /**
      * A system's: how it runs, what its query matches, each part as written, the indexes it looks up, each `changed`
      * where it watches it, its group's members and input's fields, and what it uses. An index's query lists component ids.

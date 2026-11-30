@@ -41,13 +41,14 @@ describe("mapView", () => {
         expect(folderNamed("features").variant).toBe("group");
     });
 
-    it("stacks a module's groups, each headed and by name: components, resources, indexes, then its systems", async () => {
+    it("stacks a module's groups, each headed and by name: components, archetypes, resources, indexes, then its systems", async () => {
         await using _map = await mapWith(todosDocument, [mapModel, mapView]);
         const model = folderNamed("model");
         expect(model.querySelector(".interface > .column")).toBe(null);
         const groups = [...model.querySelectorAll(".interface > map-box")].map(box => [box.className, ...[...box.querySelectorAll("map-row")].map(row => row.textContent)]);
         expect(groups).toEqual([
             ["components", "components", "done : boolean", "label : string"],
+            ["archetypes", "archetypes", "Todo : label, done"],
             ["resources", "resources", "shown : number"],
             ["indexes", "indexes", "byDone : [done] sorted of label"],
             ["systems", "systems", "addTodo({ label: string })", "countShown", "moveTodo(Move)"],
@@ -63,6 +64,10 @@ describe("mapView", () => {
         expect([byDone?.left, byDone?.right]).toEqual(["open", "open"]);
         expect(model.querySelector("map-box.components")).not.toBe(null);
         expect(model.querySelector("map-box.resources")?.textContent).toBe("resourcesshown : number");
+        // An archetype's row has no ports: no link reaches it.
+        const todo = model.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.archetypes > map-row:not(.heading)");
+        expect([todo?.left, todo?.right]).toEqual(["none", "none"]);
+        expect(model.querySelector("map-box.archetypes > map-row.heading .group")?.textContent).toBe("archetypes");
         const done = [...model.querySelectorAll("map-row")].find(row => row.textContent === "done : boolean");
         // done may only be read from outside its module.
         expect([done?.left, done?.right]).toEqual(["closed", "open"]);

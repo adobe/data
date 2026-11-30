@@ -9,6 +9,7 @@ import { declaratorIn, systemAt, systemsOf, type ElementAccess } from './systems
 import { elementsOf } from './elements.js';
 import { connectOf } from './connect.js';
 import { indexesOf } from './indexes.js';
+import { archetypesOf } from './archetypes.js';
 import type { ESTree } from 'vite';
 import { bindingOrigin } from '../check/systems.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf } from '../syntax.js';
@@ -108,6 +109,19 @@ export type IndexSummary = {
     readonly line: number;
 };
 
+/** An archetype a module exports: a list of components, in an `archetype.<name>.ts` file, that entities spawn with. */
+export type ArchetypeSummary = {
+    readonly name: string;
+    /** Its components, in order, each by `file#name`. */
+    readonly members: readonly string[];
+    /** Its doc comment, and its declaration's code as written. */
+    readonly doc: string;
+    readonly source: string;
+    /** The file declaring it, by its path in the source folder, and the line it starts on there. */
+    readonly file: string;
+    readonly line: number;
+};
+
 /** A system a module exports. */
 export type SystemSummary = {
     readonly name: string;
@@ -131,6 +145,8 @@ export type SystemSummary = {
         readonly read: readonly string[]; readonly write: readonly string[]; readonly add: readonly string[]; readonly remove: readonly string[];
         readonly delete: readonly string[];
     };
+    /** The constants, by `file#name`, its body spawns entities with, a list spread into one included. */
+    readonly spawns?: readonly string[];
     /** The indexes its lookups look up, each with whether it runs only when the index's entries change. */
     readonly lookups?: readonly { readonly index: IndexSummary; readonly changed: boolean }[];
     /** The type of the input it's run with, as written, without `readonly`, and its expansion where it names an object type of the app. */
@@ -162,6 +178,8 @@ export type Folder = {
     readonly declarations: readonly Declaration[];
     /** The indexes a module's public files export; empty for a group. */
     readonly indexes: readonly IndexSummary[];
+    /** The archetypes a module's public files export; empty for a group. */
+    readonly archetypes: readonly ArchetypeSummary[];
     /** The systems a module exports, but those its plugins add; empty for a group. */
     readonly systems: readonly SystemSummary[];
     /** The custom elements a module exports; empty for a group. */
@@ -305,6 +323,7 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
             layer: isLayer(path),
             declarations: module ? graph.rootFiles(path).flatMap(file => declarationsOf(graph.moduleOf(file), file)) : [],
             indexes: module ? graph.rootFiles(path).flatMap(file => indexesOf(graph, file)) : [],
+            archetypes: module ? graph.rootFiles(path).flatMap(file => archetypesOf(graph, file)) : [],
             systems: module ? graph.rootFiles(path).flatMap(file => systemsOf(graph, file, accessOf, keysOf(file), setsOf))
                 .filter(system => !inPlugins.has(`${system.file}#${system.name}`)).map(withMembers) : [],
             elements: module ? graph.rootFiles(path).flatMap(file => elementsOf(graph, file)) : [],
@@ -315,7 +334,7 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
     const root = folderOf('.');
     /** The declarations, by `file#name`, a module's public files export. */
     const exported = new Set<string>();
-    /** The keys, by `file#name`, systems, indexes and queries use. */
+    /** The keys, by `file#name`, systems, indexes, queries and archetypes use. */
     const used = new Set<string>();
     const useIndex = (index: IndexSummary): void => { for (const key of [...index.key, ...index.query.with, ...index.query.not]) used.add(key); };
     const useSystem = (system: SystemSummary): void => {
@@ -326,6 +345,7 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
     const gather = (folder: Folder): void => {
         for (const declaration of folder.declarations) exported.add(`${declaration.file}#${declaration.name}`);
         folder.indexes.forEach(useIndex);
+        for (const archetype of folder.archetypes) for (const key of archetype.members) used.add(key);
         folder.systems.forEach(useSystem);
         for (const plugin of folder.plugins) plugin.systems.forEach(useSystem);
         folder.folders.forEach(gather);

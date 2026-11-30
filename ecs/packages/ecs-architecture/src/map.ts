@@ -6,7 +6,7 @@ import { dirname } from './implementation/path.js';
 
 /**
  * A node's id: `<kind>:<where>`, stable, readable and unique. `<where>` is a folder's path in the source folder, `.` for
- * the root; `<file>#<name>` for what a file declares (component, resource, index, system, element, plugin, definitions); a
+ * the root; `<file>#<name>` for what a file declares (component, resource, index, archetype, system, element, plugin, definitions); a
  * part of one after a dot: `property:<file>#<Class>.<property>`, `event:<file>#<Class>.<event>`,
  * `field:<file>#<system>.<field>`, `field:<file>#<Class>.<event>.<field>`, `connect:<file>#<plugin>`,
  * `listener:<file>#<plugin>.<event>` (then `.2`, `.3` for the same event again).
@@ -61,6 +61,19 @@ export type IndexNode = Common & {
     readonly query: { readonly with: readonly NodeId[]; readonly not: readonly NodeId[] };
     readonly sorted: boolean;
     readonly unique: boolean;
+    /** Whether its module's public files export it. */
+    readonly exported: boolean;
+};
+
+/**
+ * An archetype a module exports: a list of components, in an `archetype.<name>.ts` file, that entities spawn with.
+ */
+export type ArchetypeNode = Common & {
+    readonly kind: 'archetype';
+    /** Its components, in order, a list spread into it standing for its own. */
+    readonly members: readonly NodeId[];
+    /** The systems spawning entities with it, or with a list it's spread into. */
+    readonly spawnedBy: readonly NodeId[];
     /** Whether its module's public files export it. */
     readonly exported: boolean;
 };
@@ -139,7 +152,7 @@ export type ListenerNode = Common & {
 };
 
 export type ArchitectureNode =
-    | FolderNode | DeclarationNode | IndexNode | SystemNode | ElementNode | PropertyNode | EventNode | FieldNode
+    | FolderNode | DeclarationNode | IndexNode | ArchetypeNode | SystemNode | ElementNode | PropertyNode | EventNode | FieldNode
     | PluginNode | ConnectNode | DefinitionsNode | ListenerNode;
 
 /** An application's architecture, flat: every node by its id, each referring to others by id. */
@@ -302,6 +315,17 @@ const documentOf = (root: Folder, name: string): ArchitectureDocument => {
     for (const folder of folders) {
         for (const system of folder.systems) addSystem(system, `folder:${folder.path}`);
         for (const plugin of folder.plugins) addPlugin(plugin, `folder:${folder.path}`);
+    }
+    const spawners = folders.flatMap(folder => [...folder.systems, ...folder.plugins.flatMap(plugin => plugin.systems)]);
+    for (const folder of folders) {
+        for (const archetype of folder.archetypes) {
+            const key = `${archetype.file}#${archetype.name}`;
+            nodes[`archetype:${key}`] = {
+                kind: 'archetype', name: archetype.name, parent: `folder:${folder.path}`, members: archetype.members.flatMap(referenceOf),
+                spawnedBy: [...new Set(spawners.filter(system => system.spawns?.includes(key)).map(system => `system:${system.file}#${system.name}`))],
+                exported: true, doc: archetype.doc, source: archetype.source, file: archetype.file, line: archetype.line,
+            };
+        }
     }
     // Connects last, so their listeners find every event and system input they name.
     for (const plugin of folders.flatMap(folder => folder.plugins)) addConnect(plugin);

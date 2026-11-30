@@ -52,6 +52,7 @@ map-folder[related] > details.folder { outline: 2px dashed #ff2d95; outline-offs
 .interface { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 8px 28px; font: 12px/1.5 ui-monospace, monospace; }
 map-box { display: block; position: relative; border: 1px solid #c9d6f2; border-radius: 4px; padding: 2px 8px 4px; background: #fff; }
 map-box.components { border-color: #3b6fd8; color: #3b6fd8; }
+map-box.archetypes { border-color: #5b6f9e; color: #5b6f9e; }
 map-box.resources { border-color: #2e9e6a; color: #2e9e6a; }
 map-box.indexes { border-color: #0f9ab0; color: #0f9ab0; }
 map-box.element { border-color: #8a4fc7; color: #8a4fc7; }
@@ -63,7 +64,7 @@ map-box.outside { border: 1px dashed #888; color: #666; margin: 4px 28px; font: 
 map-row { display: block; position: relative; color: #222; }
 map-row[place] { cursor: pointer; }
 /* Every other row of a box listing rows with ports is striped across the box, the first under its heading included, so a short row reads across to its port and the heading stands apart from the rows. */
-map-box:is(.components, .resources, .indexes, .systems, .element, .connect, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
+map-box:is(.components, .archetypes, .resources, .indexes, .systems, .element, .connect, .outside) > map-row:nth-child(odd of map-row:not(.heading)):not([related]) {
     background-color: rgba(60, 80, 120, 0.06); box-shadow: -8px 0 0 rgba(60, 80, 120, 0.06), 8px 0 0 rgba(60, 80, 120, 0.06); }
 map-row.heading { font-weight: 600; color: #555; margin-bottom: 2px; }
 map-row.text { color: #666; }

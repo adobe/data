@@ -60,7 +60,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
     // A state is a node and the move reaching it; past them, `finish`, reached from the end by the turn on into the input.
     const states = cells * 4, finish = states;
     const best = new Float64Array(states + 1), came = new Int32Array(states + 1), stamp = new Uint32Array(states + 1), closed = new Uint32Array(states + 1);
-    const heap = new Heap();
+    const queue = new Queue();
     let generation = 0;
 
     function block(box: Box): void {
@@ -110,15 +110,15 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
         const goalX = xs[gi], goalY = ys[gj], goal = gi + gj * nx;
         // Moves: 0 right, 1 left, 2 down, 3 up. A path starts as if going right, so never back left, and reaches its end any way but left.
         generation++;
-        heap.size = 0;
+        queue.clear();
         const first = (si + sj * nx) * 4;
         stamp[first] = generation;
         best[first] = 0;
         came[first] = -1;
-        heap.push(0, 0, first);
+        queue.push(0, 0, first);
         let found = -1;
-        while (heap.size > 0) {
-            const state = heap.pop();
+        while (!queue.empty) {
+            const state = queue.pop();
             if (closed[state] === generation) continue;
             closed[state] = generation;
             if (state === finish) {
@@ -164,7 +164,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
                         stamp[finish] = generation;
                         best[finish] = done;
                         came[finish] = reached;
-                        heap.push(done, 0, finish);
+                        queue.push(done, 0, finish);
                     }
                 }
                 const ti = target % nx, tj = (target - ti) / nx, dx = goalX - xs[ti], dy = goalY - ys[tj];
@@ -173,7 +173,7 @@ export const createRouter = (boxes: readonly Box[], walls: readonly Wall[], clea
                 if (bends === 0 && !rowOpen(tj, ti, gi)) bends = 4;
                 else if (bends === 1 && !(columnOpen(ti, tj, gj) && rowOpen(gj, ti, gi))) bends = 3;
                 const rest = bends * bend + Math.abs(dx) + Math.abs(dy);
-                heap.push(total + rest, rest, reached);
+                queue.push(total + rest, rest, reached);
             }
         }
         if (found === -1) return straight(from, to);
@@ -237,16 +237,62 @@ const upper = (values: readonly number[], value: number): number => {
 };
 
 /**
- * A binary heap of states by priority, the least first, and of equal priority the least `tie`, reusing its memory from
- * one search to the next. A class, so its fields keep one shape in the search's hot loop.
+ * A queue of states by priority, the least first, and of equal priority the least `tie`, reusing its memory from one
+ * search to the next: a binary heap, and the state pushed last held out of it while no other pushed since comes
+ * before it, so a search going straight on, its next state its least, skips the heap. A class, so its fields keep one
+ * shape in the search's hot loop.
  */
-class Heap {
+class Queue {
     priorities = new Float64Array(1024);
     ties = new Float64Array(1024);
     states = new Int32Array(1024);
     size = 0;
+    held = false;
+    heldPriority = 0;
+    heldTie = 0;
+    heldState = 0;
+
+    get empty(): boolean {
+        return this.size === 0 && !this.held;
+    }
+
+    clear(): void {
+        this.size = 0;
+        this.held = false;
+    }
 
     push(priority: number, tie: number, state: number): void {
+        if (!this.held) {
+            this.hold(priority, tie, state);
+            return;
+        }
+        if (priority < this.heldPriority || (priority === this.heldPriority && tie < this.heldTie)) {
+            this.heapPush(this.heldPriority, this.heldTie, this.heldState);
+            this.hold(priority, tie, state);
+            return;
+        }
+        this.heapPush(priority, tie, state);
+    }
+
+    pop(): number {
+        if (this.held) {
+            const top = this.priorities[0];
+            if (this.size === 0 || this.heldPriority < top || (this.heldPriority === top && this.heldTie <= this.ties[0])) {
+                this.held = false;
+                return this.heldState;
+            }
+        }
+        return this.heapPop();
+    }
+
+    private hold(priority: number, tie: number, state: number): void {
+        this.held = true;
+        this.heldPriority = priority;
+        this.heldTie = tie;
+        this.heldState = state;
+    }
+
+    private heapPush(priority: number, tie: number, state: number): void {
         if (this.size === this.priorities.length) this.grow();
         const priorities = this.priorities, ties = this.ties, states = this.states;
         let at = this.size++;
@@ -263,7 +309,7 @@ class Heap {
         states[at] = state;
     }
 
-    pop(): number {
+    private heapPop(): number {
         const priorities = this.priorities, ties = this.ties, states = this.states;
         const top = states[0], size = --this.size;
         const priority = priorities[size], tie = ties[size], state = states[size];

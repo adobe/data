@@ -121,7 +121,9 @@ svg.links .line { stroke-width: 1.25; opacity: 0.6; }
 svg.links .hit { stroke: transparent; stroke-width: 15; pointer-events: stroke; }
 /* Links in front, hovered or heated, march their dashes from source to target, showing which way data flows. */
 svg.links .hot .line { stroke-width: 3; opacity: 1; stroke-dasharray: 6 4; --dash: 10; animation: flow 0.6s linear infinite; }
-@keyframes flow { to { stroke-dashoffset: calc(-1 * var(--dash)); } }
+/* Registered so Chrome interpolates the offset; unregistered, it jumps a whole dash period and looks still. */
+@property --dash { syntax: "<number>"; inherits: true; initial-value: 10; }
+@keyframes flow { to { stroke-dashoffset: calc(-1px * var(--dash)); } }
 svg.links .read { stroke: #1e6fd9; }
 svg.links .write { stroke: #222; }
 svg.links .add { stroke: #1f9d3a; }

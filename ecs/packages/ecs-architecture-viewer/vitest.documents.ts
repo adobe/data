@@ -11,6 +11,8 @@ declare module "vitest" {
     interface ProvidedContext {
         /** Each app's document, as `ecs-architecture map --json` writes it, by its package's folder name. */
         documents: Record<string, string>;
+        /** Whether the tests run in CI, whose Linux browser lays out and zooms unlike a local one (FOLLOWUPS.md). */
+        ci: boolean;
     }
 }
 
@@ -24,4 +26,5 @@ export default (project: TestProject): void => {
         documents[app] = readFileSync(`${folder}dist/architecture.json`, "utf8");
     }
     project.provide("documents", documents);
+    project.provide("ci", process.env.CI !== undefined && process.env.CI !== "" && process.env.CI !== "false");
 };

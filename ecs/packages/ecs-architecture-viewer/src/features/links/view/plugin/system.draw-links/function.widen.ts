@@ -5,26 +5,46 @@ import type { Face } from "./type.face.js";
 import type { Outline } from "./type.outline.js";
 
 /**
- * Widens each gap too narrow for its corridor's tracks by as much as they need, in whole pixels, `wideningTargetOf`.
- * A gap widened before, each in `widened` with how wide it then was, and no wider for it, isn't widened again: what
- * widens it doesn't. Says whether any widened.
+ * Widens each gap too narrow for its corridor's tracks by as much as they need, in whole pixels, `wideningTargetOf`;
+ * then takes back each widening that didn't widen its gap, what bounds it on one side not moving off what bounds it on
+ * the other, so no space is added that holds no tracks. Says whether any gap widened.
  */
-export const widen = (
-    corridors: readonly { readonly corridor: Corridor; readonly widening: number }[], outlines: readonly Outline[], widened: Map<HTMLElement, Map<string, number>>,
-): boolean => {
-    let any = false;
-    for (const { corridor: { vertical, before, after }, widening } of corridors) {
-        if (before === null || after === null || widening <= 0) continue;
+export const widen = (corridors: readonly { readonly corridor: Corridor; readonly widening: number }[], outlines: readonly Outline[]): boolean => {
+    const planned = corridors.flatMap(({ corridor: { vertical, before, after }, widening }) => {
+        if (before === null || after === null || widening <= 0) return [];
         const target = wideningTargetOf(vertical, before, after, outlines);
-        if (target === null) continue;
-        const gap = after.line - before.line, gaps = widened.get(target.element) ?? new Map<string, number>(), was = gaps.get(target.property);
-        if (was !== undefined && Math.abs(gap - was) < 0.5) continue;
-        widened.set(target.element, gaps.set(target.property, gap));
-        const current = parseFloat(target.element.style.getPropertyValue(target.property)) || 0;
-        target.element.style.setProperty(target.property, `${Math.ceil(current + widening - 0.01)}px`);
-        any = true;
+        const first = sideOf(vertical, before, outlines), second = sideOf(vertical, after, outlines);
+        if (target === null || first === null || second === null) return [];
+        return [{ ...target, widening, first, second, apart: second() - first(), was: "" }];
+    });
+    for (const each of planned) {
+        each.was = each.element.style.getPropertyValue(each.property);
+        each.element.style.setProperty(each.property, `${Math.ceil((parseFloat(each.was) || 0) + each.widening - 0.01)}px`);
     }
-    return any;
+    // Measured all at once, then taken back last first, so each property gets back what it had.
+    const widened = planned.map(each => each.second() - each.first() - each.apart >= 0.5);
+    for (let at = planned.length - 1; at >= 0; at--) {
+        const each = planned[at];
+        if (each === undefined || widened[at] === true) continue;
+        if (each.was === "") each.element.style.removeProperty(each.property);
+        else each.element.style.setProperty(each.property, each.was);
+    }
+    return widened.includes(true);
+};
+
+/**
+ * Where a face's side of its owner's element is now, across (`vertical`) or down: the side of the element nearer the
+ * face's line as laid out when it was measured.
+ */
+const sideOf = (vertical: boolean, face: Face, outlines: readonly Outline[]): (() => number) | null => {
+    const outline = outlines[face.owner], element = outline?.element ?? null;
+    if (outline === undefined || element === null) return null;
+    const low = vertical ? outline.box.left : outline.box.top, high = vertical ? outline.box.right : outline.box.bottom;
+    const nearLow = Math.abs(face.line - low) <= Math.abs(face.line - high);
+    return () => {
+        const rect = element.getBoundingClientRect();
+        return vertical ? (nearLow ? rect.left : rect.right) : (nearLow ? rect.top : rect.bottom);
+    };
 };
 
 /**

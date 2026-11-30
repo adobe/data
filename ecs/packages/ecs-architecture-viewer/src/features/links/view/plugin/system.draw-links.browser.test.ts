@@ -440,6 +440,7 @@ describe("drawLinks", () => {
             expect(edgeStackedOf()).toEqual([]);
             const drawn = globalThis.document.querySelector("map-links")?.links ?? [];
             // No more crossings than when its tracks were last ordered.
+            console.log("CROSSINGS", view.name, linkCrossingsOf(drawn.map(link => ({ points: link.points, net: netOf(link) }))));
             expect(linkCrossingsOf(drawn.map(link => ({ points: link.points, net: netOf(link) })))).toBeLessThanOrEqual(view.crossings);
             const header = headerOf();
             expect((globalThis.document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points)).filter(run =>

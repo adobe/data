@@ -81,10 +81,21 @@ describe('Architecture.plugin', () => {
         const stream = await fetch(`${origin}/architecture/events`);
         const reader = stream.body?.getReader();
         await reader?.read();
-        writeFileSync(join(folder, 'src', 'features', 'thing', 'model', 'index.ts'), "export * from './component.thing.js';\nexport * from './component.other.js';\n");
         writeFileSync(join(folder, 'src', 'features', 'thing', 'model', 'component.other.ts'), component('other'));
+        // A watcher may still be starting as the server listens, missing a first write, as on Linux: write until it's seen.
+        const decoder = new TextDecoder();
         let received = '';
-        while (!received.includes('data: change')) received += new TextDecoder().decode((await reader?.read())?.value);
+        let pending: Promise<ReadableStreamReadResult<Uint8Array>> | undefined;
+        for (let attempt = 0; !received.includes('data: change') && attempt < 40; attempt++) {
+            writeFileSync(join(folder, 'src', 'features', 'thing', 'model', 'index.ts'),
+                `export * from './component.thing.js';\nexport * from './component.other.js';\n// ${attempt}\n`);
+            pending ??= reader?.read();
+            const result = await Promise.race([pending, new Promise<undefined>(resolve => setTimeout(resolve, 500))]);
+            if (result === undefined) continue;
+            pending = undefined;
+            received += decoder.decode(result.value);
+        }
+        expect(received).toContain('data: change');
         await reader?.cancel();
         expect(await (await fetch(`${origin}/architecture/map.js`)).text()).toContain('component.other.ts#other');
     });

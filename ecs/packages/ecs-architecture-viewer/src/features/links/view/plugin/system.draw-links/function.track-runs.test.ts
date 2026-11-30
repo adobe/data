@@ -47,4 +47,20 @@ describe("trackRuns", () => {
         expect(positions[1]).toBe(130);
         expect(corridors[0]?.widening).toBe(5 + 2 * margin - 60);
     });
+
+    it("fits tracks between a pinned run off their spacing, and widens the gap by the tracks it can't fit", () => {
+        const placed = (count: number): ReturnType<typeof trackRuns> => {
+            const links = Array.from({ length: count }, (_, index) => zOf({ x: 90, y: 10 + index }, 130, { x: 170, y: 150 + index }));
+            const runs = links.flatMap((points, index) => runsOf(points, true, index, `read ${index}`));
+            const pinned = { vertical: true, link: count, start: 0, end: 1, at: 130.5, low: 10, high: 150, net: "read pinned", pinned: true, ends: [] };
+            return trackRuns([...runs, pinned], columns, 5);
+        };
+        const fitting = placed(8);
+        const tracks = fitting.positions.slice(0, 8);
+        expect(tracks).toHaveLength(8);
+        for (const track of tracks) expect(Math.abs(track - 130.5)).toBeGreaterThanOrEqual(5);
+        expect(new Set(tracks).size).toBe(8);
+        expect(fitting.corridors[0]?.widening).toBeLessThanOrEqual(0);
+        expect(placed(9).corridors[0]?.widening).toBeGreaterThan(0);
+    });
 });

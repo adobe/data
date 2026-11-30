@@ -279,6 +279,36 @@ const stackedOf = (): string[] => {
     return found;
 };
 
+/**
+ * Where runs across in the corridors above and below the map's content, over every box and layer they pass or under
+ * every one, as along the top under the header and along the bottom, run nearer runs of other nets than `trackPitch`,
+ * less half a pixel, legs out of or into rows included: every net there takes its own track.
+ */
+const edgeStackedOf = (): string[] => {
+    const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+    const content = [...document.querySelectorAll("map-box, details.folder.module")].flatMap(element => {
+        if (!element.checkVisibility()) return [];
+        const rect = element.getBoundingClientRect();
+        return [{ left: rect.left - origin.left, right: rect.right - origin.left, top: rect.top - origin.top, bottom: rect.bottom - origin.top }];
+    });
+    const runs = (document.querySelector("map-links")?.links ?? []).flatMap(link => runsOf(link.points).flatMap(run => {
+        if (run.from.y !== run.to.y) return [];
+        const low = Math.min(run.from.x, run.to.x), high = Math.max(run.from.x, run.to.x), y = run.from.y;
+        const passed = content.filter(box => box.left < high && low < box.right);
+        const edge = passed.length > 0 && (passed.every(box => y < box.top) || passed.every(box => box.bottom < y));
+        return edge ? [{ low, high, y, label: link.labels[0] ?? "", net: `${link.kind} ${link.points[0]?.x},${link.points[0]?.y}` }] : [];
+    }));
+    const found: string[] = [];
+    runs.forEach((run, at) => {
+        for (const other of runs.slice(at + 1)) {
+            if (other.net === run.net || Math.abs(other.y - run.y) >= trackPitch - 0.5) continue;
+            const overlap = Math.min(run.high, other.high) - Math.max(run.low, other.low);
+            if (overlap > 1) found.push(`${run.label} across at ${run.y} and ${other.label} at ${other.y}, overlapping ${overlap}`);
+        }
+    });
+    return found;
+};
+
 /** Where the map's docked header rests, before the page scrolls, `margin` out each way, over the map. */
 const headerOf = (): Box => {
     const origin = document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
@@ -393,7 +423,7 @@ describe("drawLinks", () => {
         });
 
         // Skipped in CI for the voxel editor: Linux's fonts lay it out so a horizontal track runs too close (FOLLOWUPS.md).
-        it.skipIf(inject("ci") && view.app === "ecs-voxel-editor")(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, on tracks apart, across borders only out of and into rows and through ports, clear of the header, and lets the page scroll to each`, async () => {
+        it.skipIf(inject("ci") && view.app === "ecs-voxel-editor")(`keeps ${view.name}'s links off the borders they run alongside, on the midlines of narrow gaps, on tracks apart, along the top and bottom too, across borders only out of and into rows and through ports, clear of the header, and lets the page scroll to each`, async () => {
             const text = inject("documents")[view.app];
             if (text === undefined) throw new Error(`No document of ${view.app}.`);
             // The document `ecs-architecture map --json` wrote.
@@ -407,6 +437,7 @@ describe("drawLinks", () => {
             expect(crampedOf()).toEqual([]);
             expect(crossingsOf()).toEqual([]);
             expect(stackedOf()).toEqual([]);
+            expect(edgeStackedOf()).toEqual([]);
             const drawn = globalThis.document.querySelector("map-links")?.links ?? [];
             // No more crossings than when its tracks were last ordered.
             expect(linkCrossingsOf(drawn.map(link => ({ points: link.points, net: netOf(link) })))).toBeLessThanOrEqual(view.crossings);

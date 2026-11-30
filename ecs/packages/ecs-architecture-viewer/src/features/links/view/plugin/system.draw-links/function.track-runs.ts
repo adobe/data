@@ -13,7 +13,8 @@ import type { TrackedCorridor } from "./type.tracked-corridor.js";
  * span, kept off it by what the router allows there, stays, and so does a pinned one, its corridor's tracks keeping
  * `pitch` off it, its gap holding it as one more, `placesOf`. A corridor's nets take its tracks, `tracksOf`, `pitch`
  * apart, spread evenly about its preferred line, its narrow gap's midline or the line most of its runs are on, moved
- * as little as fits them in its span, and squeezed into it where they don't fit. Corridors whose tracks come nearer
+ * as little as fits them in its span, fitted between its pins where they break the span, and squeezed into it where
+ * they don't fit, its gap widening for them and for the room its pins break up. Corridors whose tracks come nearer
  * than `pitch` to another's where they overlap are one. Each run stays short of the far ends of the runs joining it, so
  * they go on as they did. Gives where each run goes and each corridor, with its tracks, the runs on each, lowest
  * across first, and where each is, and how much wider its gap must be to hold them, `wideningOf`.
@@ -77,7 +78,7 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
                 const run = runs[member];
                 return run?.pinned === true && corridor.low - pitch < run.at && run.at < corridor.high + pitch ? [run.at] : [];
             }))].sort((a, b) => a - b);
-            const places = placesOf(count, corridor, pins, pitch);
+            const { places, lost } = placesOf(count, corridor, pins, pitch);
             const ranked = places.map((): number[] => []);
             items.forEach((item, at) => {
                 const across = places[tracks[at] ?? 0] ?? corridor.preferred;
@@ -91,7 +92,7 @@ export const trackRuns = (runs: readonly Run[], faces: readonly Face[], pitch: n
                 }
             });
             const inside = pins.filter(pin => corridor.low <= pin && pin <= corridor.high).length;
-            corridors.push({ corridor, count, widening: wideningOf(corridor, count + inside, pitch), tracks: ranked, places });
+            corridors.push({ corridor, count, widening: wideningOf(corridor, count + inside + lost, pitch), tracks: ranked, places });
         }
         let merged = false;
         for (let a = 0; a < runs.length; a++) {
@@ -125,10 +126,12 @@ const corridorOf = (runs: readonly Run[], spans: readonly ReturnType<typeof span
 
 /**
  * Where a corridor's `count` tracks go: `pitch` apart, but where a pinned run's line, of `pins`, lies, `pitch` either
- * side of it; spread evenly about its preferred line and moved as little as keeps them in its span. Where they can't
- * fit there, without the pins, squeezed into it.
+ * side of it; spread evenly about its preferred line and moved as little as keeps them in its span. Where the pins
+ * break its span into pieces that don't line up with that spacing, as many as each piece holds, in order. Where they
+ * can't fit there, squeezed into it, its pins ignored, and how many tracks the pieces lose to their misalignment, more
+ * than the one each pin takes, so its gap widens for them too.
  */
-const placesOf = (count: number, { low, high, preferred }: Corridor, pins: readonly number[], pitch: number): number[] => {
+const placesOf = (count: number, { low, high, preferred }: Corridor, pins: readonly number[], pitch: number): { readonly places: number[]; readonly lost: number } => {
     const from = (start: number): number[] => {
         const places: number[] = [];
         for (let at = Math.max(start, low); places.length < count;) {
@@ -149,12 +152,31 @@ const placesOf = (count: number, { low, high, preferred }: Corridor, pins: reado
         start += shift;
     }
     const places = from(start), first = places[0] ?? start, last = places.at(-1) ?? start;
-    if (first >= low - 0.5 && last <= high + 0.5) return places;
+    if (first >= low - 0.5 && last <= high + 0.5) return { places, lost: 0 };
+    // The pieces of the span between the pins, each holding as many tracks `pitch` apart as fit in it.
+    const pieces: { readonly low: number; readonly high: number }[] = [];
+    let piece = low;
+    for (const pin of [...pins].sort((a, b) => a - b)) {
+        if (pin - pitch >= piece) pieces.push({ low: piece, high: pin - pitch });
+        piece = Math.max(piece, pin + pitch);
+    }
+    if (high >= piece) pieces.push({ low: piece, high });
+    const holds = pieces.map(each => Math.floor((each.high - each.low) / pitch + 0.01) + 1);
+    const room = holds.reduce((sum, each) => sum + each, 0);
+    if (room >= count) {
+        const between: number[] = [];
+        pieces.forEach((each, at) => {
+            for (let rank = 0; rank < (holds[at] ?? 0) && between.length < count; rank++) between.push(each.low + rank * pitch);
+        });
+        return { places: between, lost: 0 };
+    }
+    const inside = pins.filter(pin => low <= pin && pin <= high).length;
+    const lost = Math.max(0, Math.floor((high - low) / pitch + 0.01) + 1 - inside - room);
     const width = (count - 1) * pitch;
     if (width <= high - low) {
         const center = Math.min(Math.max(preferred, low + width / 2), high - width / 2);
-        return Array.from({ length: count }, (_, rank) => center + (rank - (count - 1) / 2) * pitch);
+        return { places: Array.from({ length: count }, (_, rank) => center + (rank - (count - 1) / 2) * pitch), lost };
     }
     const step = count < 2 ? 0 : Math.max(0, high - low) / (count - 1);
-    return Array.from({ length: count }, (_, rank) => (low + high) / 2 + (rank - (count - 1) / 2) * step);
+    return { places: Array.from({ length: count }, (_, rank) => (low + high) / 2 + (rank - (count - 1) / 2) * step), lost };
 };

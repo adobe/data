@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "description": "A todo app on the ECS, its DOM driven by systems, with vanilla custom elements",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "ecs/packages/ecs-todo-vanillajs"
+  },
   "type": "module",
   "private": true,
   "scripts": {

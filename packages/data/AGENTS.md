@@ -18,7 +18,7 @@ Source for peer packages and sample apps is included under `references/` (when p
 ## Stack
 
 - **Package manager:** pnpm
-- **Build:** TypeScript (`tsc -b`), AssemblyScript for WASM
+- **Build:** TypeScript (`tsc -b`)
 - **Test:** Vitest (browser tests use Playwright)
 - **Lint:** ESLint
 

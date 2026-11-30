@@ -1,6 +1,6 @@
 {
   "name": "@adobe/data",
-  "version": "0.10.36",
+  "version": "0.10.37",
   "description": "Adobe data oriented programming library",
   "type": "module",
   "sideEffects": false,
@@ -21,11 +21,10 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pnpm build-assembly && run-p build:*",
+    "build": "run-p build:*",
     "build:code": "tsc -b",
-    "typecheck": "pnpm build-assembly && tsc -b",
+    "typecheck": "tsc -b",
     "docs": "typedoc",
-    "build-assembly": "run-p asbuild:release",
     "clean": "rm -rf dist build node_modules",
     "clean-cache": "rm -rf node_modules/.cache",
     "dev": "pnpm clean-cache && run-p dev:* dev:serve",
@@ -33,7 +32,6 @@
     "dev:build": "tsc -b -w --preserveWatchOutput",
     "dev:test": "vitest --watch",
     "dev:apidocs": "nodemon -w README.md -w dist -x typedoc --delay 100",
-    "dev:assembly": "nodemon -w assembly -e ts -x pnpm run asbuild:release --delay 100",
     "lint": "pnpm eslint .",
     "lint-fix": "pnpm eslint . --fix",
     "debug": "vitest --inspect-brk --no-file-parallelism --test-timeout 1000000",
@@ -44,12 +42,9 @@
     "check:emit": "node scripts/emit-stripinternal/check.mjs",
     "test": "SKIP_PERF=1 vitest --run",
     "test:perf": "vitest --run",
-    "asbuild:debug": "asc assembly/index.ts -o dist/assembly/index.wasm --target debug --enable simd && echo built dist/assembly/index.wasm",
-    "asbuild:release": "asc assembly/index.ts -o dist/assembly/index.wasm --target release --enable simd --optimize && echo built dist/assembly/index.wasm",
     "start": "npx serve ."
   },
   "devDependencies": {
-    "@assemblyscript/loader": "^0.27.30",
     "@trivago/prettier-plugin-sort-imports": "^4.3.0",
     "@types/jsonpath": "^0.2.4",
     "@types/uuid": "^10.0.0",
@@ -57,7 +52,6 @@
     "@typescript-eslint/parser": "^6.21.0",
     "@vitest/browser-playwright": "^5.0.5",
     "@webgpu/types": "^0.1.61",
-    "assemblyscript": "^0.27.30",
     "eslint": "^8.56.0",
     "eslint-config-airbnb-typescript": "^17.1.0",
     "eslint-config-prettier": "^9.1.0",

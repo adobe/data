@@ -1,0 +1,34 @@
+{
+  "name": "data-particle-benchmark",
+  "version": "0.0.0",
+  "description": "Single-thread particle move benchmark across adobe/data's ECSs, @adobe/ecs, plain objects, simulated Horizon, MobX and Redux",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "imports": {
+    "#assembly": "./dist/assembly/index.js"
+  },
+  "scripts": {
+    "setup": "pnpm install --ignore-workspace",
+    "build:wasm": "asc assembly/index.ts -o dist/assembly/index.wasm --bindings esm --target release --enable simd --optimize",
+    "build": "pnpm build:wasm && vite build",
+    "typecheck": "pnpm build:wasm && tsc",
+    "bench": "pnpm build && node scripts/bench.mjs",
+    "bench:gpu": "node scripts/gpu.mjs"
+  },
+  "dependencies": {
+    "@adobe/data": "link:../data",
+    "@adobe/ecs": "link:../../ecs/packages/ecs",
+    "@reduxjs/toolkit": "^2.11.0",
+    "mobx": "^7.1.8",
+    "redux": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "typescript": "5.9.3",
+    "vite": "8.3.8",
+    "assemblyscript": "^0.27.30",
+    "playwright": "1.65.1",
+    "@webgpu/types": "0.1.74"
+  }
+}

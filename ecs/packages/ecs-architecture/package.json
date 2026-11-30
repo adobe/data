@@ -29,7 +29,7 @@
   ],
   "scripts": {
     "build": "cp ../../LICENSE . && tsc -p tsconfig.build.json",
-    "typecheck": "tsc && tsc -p tsconfig.build.json --noEmit",
+    "typecheck": "tsc && tsc -p tsconfig.build.json",
     "test": "vitest --run"
   },
   "peerDependencies": {

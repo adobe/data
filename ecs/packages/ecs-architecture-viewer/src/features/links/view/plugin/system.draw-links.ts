@@ -44,6 +44,7 @@ export const drawLinks: System = System.create({
     const map = resources[surface], layer = resources[linkLayer], placed = resources[places], shown = resources[shownPlaces];
     /** Routes every link on the map as it's now laid out. */
     const routeLinks = () => {
+        const measuring = performance.now();
         const origin = map.overlay.getBoundingClientRect();
         const boxOf = (element: Element): Box => {
             const rect = element.getBoundingClientRect();
@@ -204,6 +205,7 @@ export const drawLinks: System = System.create({
             const folder = folders.get(key);
             if (folder?.open === true && folder.variant === "module") walls.set(key, ownedBy(moduleWall(folder), folder));
         }
+        const laying = mark("links: measure", measuring);
         const clearances = clearancesOf(obstacles, [...walls.values()], borders);
         /** An end with the heights at which a link from it on a side reaches its box's border. */
         const lanedOf = (end: LayoutEnd<PortStyle>, side: "left" | "right"): LayoutEnd<PortStyle> => {
@@ -215,6 +217,7 @@ export const drawLinks: System = System.create({
         const enter = (point: Point): Point => ({ x: exitOf(obstacles, [...walls.values()], point, "left", clearances), y: point.y });
         // Ports are placed on the ways a router through every height they may take finds; links are routed through them,
         // by another router where a port lies off its lines.
+        const gridding = mark("links: lanes", laying);
         const placing = createRouter(obstacles, [...walls.values()], clearances, drawn.flatMap(link => [link.from, link.to].flatMap(end => {
             const rect = end.box === null ? undefined : boxes.get(end.box);
             const heights = [end.point.y, ...end.lanes, ...rect === undefined ? [] : [rect.heading]];
@@ -222,7 +225,9 @@ export const drawLinks: System = System.create({
             return xs.flatMap(x => heights.map(y => ({ x, y })));
         })));
         const through = (router: Router) => (from: Point, to: Point): readonly Point[] => [from, ...router.route(leave(from), enter(to)), to];
+        const porting = mark("links: grid", gridding);
         const { ports, chains } = segmentsOf(boxes, through(placing), drawn);
+        const routing = mark("links: ports", porting);
         let more: Router | null = null;
         const route = (from: Point, to: Point): readonly Point[] => {
             if (placing.covers(leave(from)) && placing.covers(enter(to))) return through(placing)(from, to);
@@ -237,6 +242,7 @@ export const drawLinks: System = System.create({
             const points = chain.flatMap(segment => route(segment.from, segment.to));
             return [{ points, kind: link.kind, violation: link.violation, groups: [...link.groups], labels: [...link.labels] }];
         });
+        mark("links: route", routing);
         const outlines: Outline[] = [
             ...obstacles.map((box): Outline => ({ box, kind: "box", element: owners.get(box) ?? null })),
             ...[...walls.values()].map((wall): Outline => ({ box: wall.border, kind: "wall", element: owners.get(wall) ?? null })),
@@ -247,13 +253,23 @@ export const drawLinks: System = System.create({
     // From the layout as drawn, gaps too narrow for their tracks are widened, and the links routed again on the wider
     // layout, until they hold them.
     unwiden(map);
-    let routing = routeLinks(), tracked = trackLinks(routing.routed, routing.ports, routing.outlines, false);
-    for (let pass = 1; pass < passes && widen(tracked.corridors, routing.outlines); pass++) {
+    const tracking = () => {
+        const begun = performance.now(), found = trackLinks(routing.routed, routing.ports, routing.outlines, false);
+        mark("links: tracks", begun);
+        return found;
+    };
+    let routing = routeLinks(), tracked = tracking();
+    for (let pass = 1; pass < passes; pass++) {
+        const widening = performance.now(), widened = widen(tracked.corridors, routing.outlines);
+        mark("links: widen", widening);
+        if (!widened) break;
         routing = routeLinks();
-        tracked = trackLinks(routing.routed, routing.ports, routing.outlines, false);
+        tracked = tracking();
     }
     // On the layout that holds every corridor's tracks, the tracks are rearranged to cross less.
+    const untangling = performance.now();
     tracked = trackLinks(routing.routed, routing.ports, routing.outlines, true);
+    mark("links: uncross", untangling);
     const { ports, kept } = routing, routed = tracked.links;
     // The area drawn on reaches past every link, so the page scrolls to each.
     let width = map.content.scrollWidth, height = map.content.scrollHeight;
@@ -271,6 +287,16 @@ export const drawLinks: System = System.create({
         links: port.links.flatMap(index => kept.get(index) ?? []),
     }));
 });
+
+/**
+ * Measures a phase of drawing the links from `start`, as the browser's performance timeline shows it, and gives when it
+ * ended, the next phase's start.
+ */
+const mark = (name: string, start: number): number => {
+    const end = performance.now();
+    performance.measure(name, { start, end });
+    return end;
+};
 
 /** How many times, at most, links are routed in a drawing: once, and again after each widening of the gaps they share. */
 const passes = 4;

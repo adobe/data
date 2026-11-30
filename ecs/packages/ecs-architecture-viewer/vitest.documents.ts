@@ -13,6 +13,8 @@ declare module "vitest" {
         documents: Record<string, string>;
         /** Whether the tests run in CI, whose Linux browser lays out and zooms unlike a local one (FOLLOWUPS.md). */
         ci: boolean;
+        /** Whether to run the benchmarks, `pnpm run bench`. */
+        bench: boolean;
     }
 }
 
@@ -27,4 +29,5 @@ export default (project: TestProject): void => {
     }
     project.provide("documents", documents);
     project.provide("ci", process.env.CI !== undefined && process.env.CI !== "" && process.env.CI !== "false");
+    project.provide("bench", process.env.BENCH !== undefined && process.env.BENCH !== "");
 };

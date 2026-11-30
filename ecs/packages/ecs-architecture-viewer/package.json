@@ -29,7 +29,8 @@
     "dev": "test -n \"$ECS_DEPENDENCIES_BUILT\" || pnpm --filter \"$npm_package_name^...\" run build && vite",
     "typecheck": "tsc",
     "architecture": "ecs-architecture map",
-    "test": "pnpm exec playwright install chromium && vitest --run"
+    "test": "pnpm exec playwright install chromium && vitest --run",
+    "bench": "BENCH=1 vitest --run --project browser --silent=false system.draw-links.bench"
   },
   "dependencies": {
     "@adobe/ecs": "workspace:*"

@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { chapterNumber, shown } from "../chapters/data.js";
+import { shown, slug } from "../chapters/data.js";
 import { sources } from "../examples/data.js";
 import { dark, gpuChapter, proseWidth, stacked, webgpu } from "./data.js";
 import type { GuideNote } from "./elements/guide-note.js";
@@ -38,10 +38,10 @@ export const bindWebgpu = System.create({
 /** Shows the note in the chapter on GPU kernels only. */
 export const bindNote = System.create({
     readonly: true,
-    components: { with: [shown, chapterNumber], changed: [shown] },
+    components: { with: [shown, slug], changed: [shown] },
     resources: { is: [note] },
 }, (row, { resources }) => {
-    resources[note].hidden = row[chapterNumber] !== gpuChapter;
+    resources[note].hidden = row[slug] !== gpuChapter;
 });
 
 /**

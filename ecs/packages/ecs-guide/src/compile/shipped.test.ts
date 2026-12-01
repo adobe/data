@@ -9,7 +9,7 @@ it("ships what the package's files list says, the last pattern matching deciding
     expect(shipped("dist/interface/math/vec3/index.d.ts")).toBe(true);
     expect(shipped("dist/interface/math/vec3/vec3.test.js")).toBe(false);
     expect(shipped("dist/interface/index.type-test.d.ts")).toBe(false);
-    expect(shipped("dist/guide/01-resources.test.js")).toBe(false);
+    expect(shipped("dist/guide/resources.test.js")).toBe(false);
     expect(shipped("dist/guide.js")).toBe(true);
     expect(shipped("dist/perftest/run.js")).toBe(false);
     expect(shipped("dist/index.tsbuildinfo")).toBe(false);

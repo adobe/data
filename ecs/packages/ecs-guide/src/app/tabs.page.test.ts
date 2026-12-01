@@ -30,11 +30,11 @@ it("runs each tab's examples in its own frames, though tabs share the cache, and
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     try {
         const first = watch(await context.newPage());
-        await first.goto(`${inject("guide")}#1-resources`);
+        await first.goto(`${inject("guide")}#resources`);
         await statusOf(first);
         const own = await consoleOf(first);
         const second = watch(await context.newPage());
-        await second.goto(`${inject("guide")}#3-systems`);
+        await second.goto(`${inject("guide")}#systems`);
         await statusOf(second);
         for (let round = 0; round < 4; round++) {
             await edit(second);
@@ -47,7 +47,7 @@ it("runs each tab's examples in its own frames, though tabs share the cache, and
         expect((await runFolders(first)).length).toBe(2);
         await second.close();
         const third = watch(await context.newPage());
-        await third.goto(`${inject("guide")}#2-entities-components-and-archetypes`);
+        await third.goto(`${inject("guide")}#entities-components-and-archetypes`);
         await statusOf(third);
         // The closed tab's folder is gone; the open tabs' remain.
         expect((await runFolders(first)).length).toBe(2);

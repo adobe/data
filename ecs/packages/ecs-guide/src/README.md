@@ -4,17 +4,17 @@ The ECS's guide, every example edited in place: as it's typed, TypeScript checks
 `Compiler.plugin()` does, and its program runs, showing what it logs and whether it finished or failed.
 
 `pnpm dev` in this package serves it alone; `pnpm dev` in `ecs-sample-browser` serves it in the sample browser, as the
-Guide tab. Each chapter has an address of its own, its numbered title's anchor, as GitHub makes it: `#1-resources`.
+Guide tab. Each chapter has an address of its own, its title's anchor, as GitHub makes it: `#resources`.
 
 Each package with a guide section has its chapters in its own `src/guide`, where they stay: their order and parts from
-its index, `README.md`, the unnumbered chapters first, and each chapter's prose, `NN-name.md`, its programs,
-`NN-name.ts`, and what they print, `NN-name.out`. A package has a section when it's one of this guide's dependencies and
+its index, `README.md`, and each chapter's prose, `name.md`, its programs,
+`name.ts`, and what they print, `name.out`. A package has a section when it's one of this guide's dependencies and
 its package.json has a `guide` field, whose `files` are the patterns of what the guide's compiler reads of it; the
 guide reads them as it builds (`guide-packages.ts`), so it names no package. Sections come in the order the packages
 depend on each other, the ECS's first: its chapters in the parts its index gives, each other package's in one part
-titled by its name, numbered on from the chapters before. Every package's chapters pass the same checks
-(`ecs-guide-checks`): each program prints what its `.out` says, and taking away each point it teaches changes that. A link in the prose to a program's lines, `[text](01-resources.ts#L14-L23)`, which on GitHub opens the
-file at them, shows them in the editor, selected; a link to a chapter's prose, `[text](15-reductions.md)`, opens that
+titled by its name. Every package's chapters pass the same checks
+(`ecs-guide-checks`): each program prints what its `.out` says, and taking away each point it teaches changes that. A link in the prose to a program's lines, `[text](resources.ts#L14-L23)`, which on GitHub opens the
+file at them, shows them in the editor, selected; a link to a chapter's prose, `[text](reductions.md)`, opens that
 chapter.
 
 Each chapter shows its prose beside its example, which the reader edits in place. Its program runs again as the
@@ -128,7 +128,7 @@ the browser, which no export offers. What it depends on of the package's insides
   inline from, for anything an example can import. `check/language-service.ts` reads each build's declarations. Both
   keep only what a package ships, by its package.json's `files`.
 - `compile/run-files.ts` compiles each example at its place in its package's sources, `src/guide`, as the package's
-  own tests are, so its keys' and systems' ids name the package, as `18-identity.test.ts` checks.
+  own tests are, so its keys' and systems' ids name the package, as `identity.out` shows.
 
 The editor shows each example importing its package by name, as a consumer does, where its file imports the
 package's sources' root as `../index.js` (`content/guide.ts`); both resolve to the package where the guide compiles
@@ -151,9 +151,9 @@ it, so the file is otherwise the same, line for line.
   program without `main` fails; the theme is the system's before the page's code runs; the editor shows Spectrum's
   focus indicator and line numbers at 4.5:1; the example's file tabs mark the file shown and take the keyboard; the UI chapters animate in the Output tab
   each frame, and stop as their frame is replaced; a type error shows TypeScript's problem
-  and mark; chapter 14's lenses at each system with what it compiles to, a tooltip saying why, a lens opening its
+  and mark; the Kernels chapter's lenses at each system with what it compiles to, a tooltip saying why, a lens opening its
   system in the Compiled tab by click or keyboard at its WASM, `kernel: false` making one as written, and a failing
-  edit leaving them stale (`app/compiled.page.test.ts`), and chapter 16's GPU kernel opening at its WGSL, a system's badges selecting its backend; the editor's tooltips of
+  edit leaving them stale (`app/compiled.page.test.ts`), and the GPU chapter's GPU kernel opening at its WGSL, a system's badges selecting its backend; the editor's tooltips of
   TypeScript's and the build's problems at 4.5:1 in both schemes (`app/tooltips.page.test.ts`); the navigation and the
   prose scrolling to their ends inside their panels by the wheel, and the prose by Page Down (`app/scroll.page.test.ts`);
   hovering a call, a key and a local showing their types, `System.create`'s TSDoc as its reference publishes it, at

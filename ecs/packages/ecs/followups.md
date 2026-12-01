@@ -138,7 +138,7 @@ correctness, then optimization. Remove an item once it's decided or done.
   `row.entity`: the build issues one command per call for its rows, the worker's included, which plans as a block
   without a check per row. Also, entries' passes trimmed further for conditional commands, which blocks don't take.
 - **f64 SIMD for `Vec3` bodies:** automatic kernels' f64x2 lanes run only across dense single-f32 columns, so a body
-  over `Vec3` components, as chapter 14's `move`, runs in WASM a row at a time. Measure lanes within a row's leaves.
+  over `Vec3` components, as the Kernels chapter's `move`, runs in WASM a row at a time. Measure lanes within a row's leaves.
 - Index step 5 items.
 - Starting the pool for large index builds.
 - `order` on workers.

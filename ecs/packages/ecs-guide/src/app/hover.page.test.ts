@@ -40,7 +40,7 @@ const tsdocOf = (file: string, signature: string): string => {
 const reads = (text: string): string => text.replace(/^\s*- /gm, "").replace(/`/g, "").replace(/\s+/g, " ").trim();
 
 it.each(["dark", "light"] as const)("shows the types of what's hovered, System.create's TSDoc as its reference publishes it, legibly in the %s scheme", async scheme => {
-    const { page, errors } = await open(browser, `${inject("guide")}#14-kernels`, scheme);
+    const { page, errors } = await open(browser, `${inject("guide")}#kernels`, scheme);
     try {
         await statusOf(page);
         await hoverWord(page, "const move = System.create", "create");
@@ -65,7 +65,7 @@ it.each(["dark", "light"] as const)("shows the types of what's hovered, System.c
 });
 
 it("shows only what's under the pointer last, a reply for an earlier place dropped", async () => {
-    const { page } = await open(browser, `${inject("guide")}#14-kernels`);
+    const { page } = await open(browser, `${inject("guide")}#kernels`);
     try {
         await statusOf(page);
         await hoverWord(page, "const position = Symbol()", "position");
@@ -80,7 +80,7 @@ it("shows only what's under the pointer last, a reply for an earlier place dropp
 });
 
 it("shows a problem and the type of what's under the pointer together, and shows both at the cursor by keyboard", async () => {
-    const { page } = await open(browser, `${inject("guide")}#14-kernels`);
+    const { page } = await open(browser, `${inject("guide")}#kernels`);
     try {
         await statusOf(page);
         const original = await codeOf(page);
@@ -124,7 +124,7 @@ it("shows a problem and the type of what's under the pointer together, and shows
 });
 
 it("re-resolves a hover once a build's lens moves the lines under the resting pointer, never leaving a stale one", async () => {
-    const { page } = await open(browser, `${inject("guide")}#14-kernels`);
+    const { page } = await open(browser, `${inject("guide")}#kernels`);
     try {
         await statusOf(page);
         await page.waitForFunction(() => (document.querySelector("guide-editor")?.systems.length ?? 0) > 0);

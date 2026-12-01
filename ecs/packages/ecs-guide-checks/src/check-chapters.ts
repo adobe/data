@@ -5,25 +5,26 @@ import ts from "typescript";
 import { afterAll, expect, it, vi } from "vitest";
 
 /**
- * A package's guide chapters, in `folder`: its index, `README.md`, listing them; each chapter's prose, `NN-name.md`,
- * and a program, which its `main` runs and which prints what the `.out` file beside it says.
+ * A package's guide chapters, in `folder`: its index, `README.md`, listing them in order as `- [Title](name.md)`; each
+ * chapter's prose, `name.md`, and a program, `name.ts`, which its `main` runs and which prints what `name.out` says.
  */
 export type Chapters = {
     /** The folder holding the chapters, which is the package's `src/guide`. */
     readonly folder: URL;
-    /** What each chapter teaches, by its number, 0 for an unnumbered one: names its prose shows as code and its program uses. */
-    readonly teaches: { readonly [chapter: number]: readonly string[] };
+    /** What each chapter teaches, by its name: names its prose shows as code and its program uses. */
+    readonly teaches: { readonly [chapter: string]: readonly string[] };
     /**
      * Changes to each chapter's program, each taking away a point it teaches, which its output catches: each its code
      * as written, once in the program, what takes its place, and the failure it then prints, where it's one.
      */
-    readonly mutations: { readonly [chapter: number]: readonly (readonly [string, string, string?])[] };
+    readonly mutations: { readonly [chapter: string]: readonly (readonly [string, string, string?])[] };
 };
 
 const levels = ["log", "info", "warn", "error", "debug"] as const;
 /** Ids name a package's version, which is left out of comparisons, so a new version changes no chapter's output. */
 const unversioned = (text: string): string => text.replace(/(@[\w-]+\/[\w-]+)@[^/\s]+\//g, "$1/");
-const chapterOf = (file: string): number => Number(/^(\d+)-/.exec(file)?.[1]);
+/** The chapter a file is of: its name up to its first dot. */
+const chapterOf = (file: string): string => file.split(".")[0] ?? "";
 
 /** What `main` prints, a line per console call, as node writes its values, on one line each, and how it failed, if it did. */
 const printed = async (main: () => Promise<void>): Promise<string> => {
@@ -70,32 +71,30 @@ const syntaxErrors = (code: string): readonly string[] => {
 export const checkChapters = ({ folder, teaches, mutations }: Chapters): void => {
     const files = readdirSync(folder);
     const read = (file: string): string => readFileSync(new URL(file, folder), "utf8");
-    const names = files.filter(file => /^\d+-[\w-]+\.ts$/.test(file) && !file.endsWith(".type-test.ts")).map(file => file.slice(0, -".ts".length)).sort();
-    const proseFiles = files.filter(file => /^\d+-[\w-]+\.md$/.test(file)).sort();
+    const names = files.filter(file => /^[\w-]+\.ts$/.test(file)).map(file => file.slice(0, -".ts".length)).sort();
+    const proseFiles = files.filter(file => /^[\w-]+\.md$/.test(file) && file !== "README.md" && file !== "CLAUDE.md").sort();
     const mutants = new URL("../../.mutants/", folder);
     afterAll(() => rmSync(mutants, { recursive: true, force: true }));
 
     /** Each chapter's code: its files', without comments. */
-    const codeOf = (chapter: number): string =>
+    const codeOf = (chapter: string): string =>
         files.filter(file => file.endsWith(".ts") && !file.endsWith(".test.ts") && chapterOf(file) === chapter).map(file => withoutComments(read(file))).join("\n");
-    /** Each link of the prose to lines of a program, which the interactive guide shows in its editor: `NN-name.ts#L4-L9`. */
+    /** Each link of the prose to lines of a program, which the interactive guide shows in its editor: `name.ts#L4-L9`. */
     const editorLinks = proseFiles.flatMap(prose => [...read(prose).matchAll(/\]\(([^)#\s]*)#L(\d+)(?:-L(\d+))?\)/g)].map(([, file = "", from = "", to]) =>
         ({ prose, file, from: Number(from), to: Number(to ?? from) })));
-    /** The chapters the index lists, in order: each its number, title and prose. */
-    const listed = [...read("README.md").matchAll(/^(?:- |(\d+)\. )\[([^\]]+)\]\(([^)]+)\)$/gm)].map(([, number = "0", title = "", file = ""]) => ({ number: Number(number), title, file }));
+    /** The chapters the index lists, in order: each its title and prose. */
+    const listed = [...read("README.md").matchAll(/^- \[([^\]]+)\]\(([^)]+)\)$/gm)].map(([, title = "", file = ""]) => ({ title, file }));
 
-    it("has prose and an expected output beside each program, and no prose but the chapters' and the unnumbered ones its index lists", () => {
+    it("has prose and an expected output beside each program, and no prose but the chapters' its index lists", () => {
         expect(files.filter(file => file.endsWith(".out")).map(file => file.slice(0, -".out".length)).sort()).toEqual(names);
-        // An unnumbered chapter may be prose alone, as a package's setup is.
+        // A chapter may be prose alone, as a package's setup is.
         const proseAlone = listed.map(chapter => chapter.file).filter(file => !names.includes(file.slice(0, -".md".length)));
         expect(proseFiles).toEqual([...proseAlone, ...names.map(name => `${name}.md`)].sort());
     });
 
-    it("lists every chapter in its index, the unnumbered first, numbered as its files are and by the title its prose gives", () => {
+    it("lists every chapter in its index once, by the title its prose gives", () => {
         expect(listed.map(chapter => chapter.file).sort()).toEqual(proseFiles);
-        expect(listed.map(chapter => chapter.number)).toEqual(listed.map(chapter => chapter.number).sort((a, b) => a - b));
-        for (const { number, title, file } of listed) {
-            expect(number).toBe(chapterOf(file));
+        for (const { title, file } of listed) {
             const [heading, ...rest] = read(file).split("\n");
             expect(heading).toBe(`# ${title}`);
             expect(rest.join("\n").trim()).not.toBe("");
@@ -109,15 +108,14 @@ export const checkChapters = ({ folder, teaches, mutations }: Chapters): void =>
     });
 
     it.each(Object.entries(teaches))("chapter %s's prose names what it teaches, as code, and its program does it", (chapter, taught) => {
-        const prose = `${names.find(name => chapterOf(name) === Number(chapter)) ?? ""}.md`;
-        const shown = shownIn(read(prose)).join("\n");
-        const code = codeOf(Number(chapter));
+        const shown = shownIn(read(`${chapter}.md`)).join("\n");
+        const code = codeOf(chapter);
         expect(taught.filter(name => !shown.includes(name))).toEqual([]);
         expect(taught.filter(name => !code.includes(name))).toEqual([]);
     });
 
     it("teaches something in every chapter", () => {
-        expect(Object.keys(teaches).map(Number)).toEqual(names.map(chapterOf));
+        expect(Object.keys(teaches).sort()).toEqual(names);
     });
 
     it("keeps code in the prose to a line or two, the program in the editor showing the rest", () => {
@@ -126,7 +124,7 @@ export const checkChapters = ({ folder, teaches, mutations }: Chapters): void =>
     });
 
     it("links chapters only to chapters there are", () => {
-        const chapterLinks = proseFiles.flatMap(file => [...read(file).matchAll(/\]\(([^)#\s]+\.md)\)/g)].map(([, target = ""]) => target));
+        const chapterLinks = proseFiles.flatMap(file => [...read(file).matchAll(/\]\(([^)#\s:]+\.md)\)/g)].map(([, target = ""]) => target));
         expect(chapterLinks.filter(target => !proseFiles.includes(target))).toEqual([]);
     });
 
@@ -144,9 +142,8 @@ export const checkChapters = ({ folder, teaches, mutations }: Chapters): void =>
         expect(syntaxErrors(code).length === 0 || syntaxErrors(`interface Members {\n${code}\n}`).length === 0 ? [] : syntaxErrors(code)).toEqual([]);
     });
 
-    it.each(Object.entries(mutations).flatMap(([chapter, changes]) => changes.map(([from, to, failure], index) => [Number(chapter), from, to, failure, index] as const)))(
-        "catches chapter %s's point taken away, %j, in its output", async (chapter, from, to, failure, index) => {
-            const name = names.find(item => chapterOf(item) === chapter) ?? "";
+    it.each(Object.entries(mutations).flatMap(([chapter, changes]) => changes.map(([from, to, failure], index) => [chapter, from, to, failure, index] as const)))(
+        "catches chapter %s's point taken away, %j, in its output", async (name, from, to, failure, index) => {
             const source = read(`${name}.ts`);
             expect(source.split(from).length).toBe(2);
             // A file of the package's own, compiled as the program is, outside its sources, which other tests read.

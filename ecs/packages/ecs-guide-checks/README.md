@@ -6,8 +6,8 @@ The checks every package's guide chapters pass, for its `src/guide/guide.test.ts
 checkChapters({ folder: new URL(".", import.meta.url), teaches, mutations });
 ```
 
-- **Files:** each program has its prose and its `.out`, and the guide's index lists every chapter, numbered as its
-  files are and titled as its prose is.
+- **Files:** each program has its prose and its `.out`, and the guide's index lists every chapter once, as `- [Title](name.md)`,
+  titled as its prose is; `teaches` and `mutations` name chapters by `name`.
 - **Output:** each program prints what its `.out` says, its package's version left out of ids.
 - **Teaching:** each chapter's prose shows, as code, what `teaches` says it teaches, and its program uses it.
 - **Mutations:** each of `mutations` takes a point away from a program, and its output must change, to the failure

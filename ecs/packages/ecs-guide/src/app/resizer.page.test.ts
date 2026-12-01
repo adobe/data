@@ -37,7 +37,7 @@ const drag = async (page: Page, by: number): Promise<void> => {
 it("resizes the prose beside the example by dragging and keying its splitter, within each side's least width, and keeps it for the reader", async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     try {
-        await page.goto(`${inject("guide")}#14-kernels`);
+        await page.goto(`${inject("guide")}#kernels`);
         await statusOf(page);
         const start = await splitterOf(page);
         expect(start).toMatchObject({ role: "separator", orientation: "vertical", tabindex: "0" });
@@ -75,7 +75,7 @@ it("resizes the prose beside the example by dragging and keying its splitter, wi
 it("has no splitter to resize while the page stacks the prose above the example", async () => {
     const page = await browser.newPage({ viewport: { width: 1024, height: 700 } });
     try {
-        await page.goto(`${inject("guide")}#14-kernels`);
+        await page.goto(`${inject("guide")}#kernels`);
         await statusOf(page);
         await page.waitForFunction(() => document.querySelector("sp-split-view.columns")?.hasAttribute("resizable") === false);
         const stacked = await splitterOf(page);

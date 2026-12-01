@@ -20,7 +20,7 @@ declare module "@adobe/ecs" {
 }
 
 /** The chapter on GPU kernels, which says whether this browser has WebGPU. */
-export const gpuChapter = 16;
+export const gpuChapter = "gpu-kernels-and-render-systems";
 
 /** Below this width the page stacks its columns. */
 export const stackedBelow = 1100;

@@ -83,7 +83,7 @@ it.each(cases)("scrolls the navigation and the prose to their ends by the wheel 
 it("scrolls the prose by keyboard, with Page Down once it has the focus", async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 600 } });
     try {
-        await page.goto(`${inject("guide")}#3-systems`);
+        await page.goto(`${inject("guide")}#systems`);
         await statusOf(page);
         await page.locator("guide-prose").click({ position: { x: 20, y: 20 } });
         await page.keyboard.press("PageDown");

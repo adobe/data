@@ -196,9 +196,9 @@ it("leaves the views sample for another tab once the sample says it shut down, t
 }, 90000);
 
 it("runs the guide at a chapter named in the hash, its threads chapter's program finishing", async () => {
-    const { page, frame, errors } = await sample("#ecs-guide/19-threads");
+    const { page, frame, errors } = await sample("#ecs-guide/threads");
     try {
-        expect(new URL(frame.url()).hash).toBe("#19-threads");
+        expect(new URL(frame.url()).hash).toBe("#threads");
         await frame.waitForFunction(() => /Finished/.test(document.querySelector("guide-status")?.shadowRoot?.querySelector("sp-status-light")?.textContent ?? ""), null, { timeout: 60000 });
         const run = frame.childFrames()[0];
         expect(await run?.evaluate(() => crossOriginIsolated)).toBe(true);
@@ -211,8 +211,8 @@ it("runs the guide at a chapter named in the hash, its threads chapter's program
 it("names the guide's chapter in its address as the guide changes it, so the address shared opens it", async () => {
     const { page, frame, errors } = await sample("#ecs-guide");
     try {
-        await frame.evaluate(() => { location.hash = "#3-systems"; });
-        await page.waitForFunction(() => location.hash === "#ecs-guide/3-systems", null, { timeout: 10000 });
+        await frame.evaluate(() => { location.hash = "#systems"; });
+        await page.waitForFunction(() => location.hash === "#ecs-guide/systems", null, { timeout: 10000 });
         expect(errors).toEqual([]);
     } finally {
         await page.close();
@@ -220,7 +220,7 @@ it("names the guide's chapter in its address as the guide changes it, so the add
 }, 90000);
 
 it("isolates the sample browser again after a hard reload, which loads past its service worker", async () => {
-    const { page, errors } = await sample("#ecs-guide/19-threads");
+    const { page, errors } = await sample("#ecs-guide/threads");
     try {
         const session = await page.context().newCDPSession(page);
         for (let reload = 0; reload < 2; reload++) {
@@ -272,7 +272,7 @@ it("opens a sample's map at the view its address names", async () => {
 }, 90000);
 
 it("follows a link in a sample to another's map, its tab, switch and address following the frame", async () => {
-    const { page, frame, errors } = await sample("#ecs-guide/27-architecture-maps");
+    const { page, frame, errors } = await sample("#ecs-guide/architecture-maps");
     try {
         await frame.locator('a[href="../../ecs-todo-vanillajs/architecture/"]').first().click();
         await page.waitForFunction(() => location.hash === "#ecs-todo-vanillajs/architecture");

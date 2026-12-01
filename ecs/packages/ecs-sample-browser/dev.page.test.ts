@@ -35,7 +35,7 @@ afterAll(async () => {
 it("serves the guide from a cold start, its program finishing, without reloading the page to optimize late dependencies", async () => {
     const page = await browser.newPage();
     try {
-        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#ecs-guide/3-systems`);
+        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#ecs-guide/systems`);
         page.on("pageerror", error => logged.push(`page: ${error.message}`));
         await page.waitForFunction(() => /Finished/.test(document.querySelector("iframe")?.contentDocument?.querySelector("guide-status")?.shadowRoot?.querySelector("sp-status-light")?.textContent ?? ""), null, { timeout: 90000 }).catch(async (error: unknown) => { throw new Error(`${String(error)}\n${logged.join("\n")}\n${await page.evaluate(() => document.querySelector("iframe")?.contentDocument?.querySelector("guide-status")?.shadowRoot?.textContent ?? "no status")}`); });
         expect(logged.filter(message => /optimized dependencies changed|reloading/.test(message))).toEqual([]);

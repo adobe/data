@@ -81,12 +81,16 @@ const contentOf = (found: Found, watch: (file: string) => void) => {
     const files = below.filter(read);
     const declarations = below.filter(path => path.startsWith("dist/") && path.endsWith(".d.ts"));
     for (const name of inGuide) watch(join(chapters, name));
+    const index = readFileSync(join(chapters, "README.md"), "utf8");
+    // The chapters the index lists, by their prose's name without `.md`.
+    const listed = new Set([...index.matchAll(/^- \[[^\]]+\]\(([\w-]+)\.md\)$/gm)].map(([, stem = ""]) => stem));
+    const of = (pattern: RegExp) => named(chapters, inGuide.filter(name => listed.has(pattern.exec(name)?.[1] ?? "")));
     return {
         name: found.name,
-        index: readFileSync(join(chapters, "README.md"), "utf8"),
-        prose: named(chapters, inGuide.filter(name => /^\d+-[\w-]+\.md$/.test(name))),
-        sources: named(chapters, inGuide.filter(name => /^\d+-[\w-]+\.(?:type-test\.)?ts$/.test(name))),
-        outputs: named(chapters, inGuide.filter(name => /^\d+-[\w-]+\.out$/.test(name))),
+        index,
+        prose: of(/^([\w-]+)\.md$/),
+        sources: of(/^([\w-]+?)(?:\.type-test)?\.ts$/),
+        outputs: of(/^([\w-]+)\.out$/),
         files: [["package.json", found.manifest], ...files.map(path => [path, readFileSync(join(found.folder, path), "utf8")])],
         declarations: [["package.json", found.manifest], ...declarations.map(path => [path, readFileSync(join(found.folder, path), "utf8")])],
     };

@@ -3,14 +3,12 @@ import { Index } from "@adobe/ecs";
 
 /** A chapter of the guide. */
 export const chapter = Symbol();
-/** Its number, 0 for Setup. */
-export const chapterNumber = Symbol();
-/** Its place in the guide's order, which unnumbered chapters such as Setup share their number 0 in. */
+/** Its place in the guide's order. */
 export const chapterOrder = Symbol();
-/** Its address: its numbered title's anchor, as `1-resources`. */
+/** Its address: its title's anchor, as `resources`. */
 export const slug = Symbol();
 export const title = Symbol();
-/** The part of the guide it's in, empty for Setup. */
+/** The part of the guide it's in, empty for one before the index's first part. */
 export const part = Symbol();
 /** The package it's a chapter of, whose examples its files are. */
 export const owner = Symbol();
@@ -22,7 +20,6 @@ export const shown = Symbol();
 declare module "@adobe/ecs" {
     interface Components {
         [chapter]: { type: true };
-        [chapterNumber]: { type: number };
         [chapterOrder]: { type: number };
         [slug]: { type: string };
         [title]: { type: string };
@@ -33,7 +30,7 @@ declare module "@adobe/ecs" {
     }
 }
 
-export const Chapter = [chapter, chapterNumber, chapterOrder, slug, title, part, owner, prose] as const;
+export const Chapter = [chapter, chapterOrder, slug, title, part, owner, prose] as const;
 
 /** Every chapter, in the guide's order. */
-export const inOrder = Index.create({ key: [chapterOrder], sorted: true, with: [chapter, chapterNumber, slug, title, part] });
+export const inOrder = Index.create({ key: [chapterOrder], sorted: true, with: [chapter, slug, title, part] });

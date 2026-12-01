@@ -25,7 +25,7 @@ const offsetOf = async (page: Page, strip: Locator, tab: Locator): Promise<{ rea
 it("underlines each of the run window's tabs exactly under its label", async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     try {
-        await page.goto(`${inject("guide")}#3-systems`);
+        await page.goto(`${inject("guide")}#systems`);
         await statusOf(page);
         const strip = page.locator("guide-tabs sp-tabs");
         for (const tab of ["console", "output", "problems", "compiled"]) {
@@ -39,7 +39,7 @@ it("underlines each of the run window's tabs exactly under its label", async () 
 it("underlines each of an example's file tabs exactly under its name", async () => {
     const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
     try {
-        await page.goto(`${inject("guide")}#11-traits-within-and-references`);
+        await page.goto(`${inject("guide")}#traits-within-and-references`);
         await statusOf(page);
         const strip = page.locator("guide-files sp-tabs");
         const tabs = strip.locator("sp-tab");

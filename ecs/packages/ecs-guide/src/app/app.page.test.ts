@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, expect, inject, it } from "vitest";
-import { chapters, numbered } from "../content/guide.js";
+import { chapters, chapterAt } from "../content/guide.js";
 import { codeOf, consoleOf, launch, open, replaceCode, statusOf, unversioned } from "./page.test-helper.js";
 
 let browser: Browser;
@@ -12,9 +12,9 @@ afterAll(async () => {
     await browser.close();
 });
 
-const chapter = (number: number) => {
-    const found = numbered(number);
-    if (found === undefined) throw new Error(`no chapter ${number}`);
+const chapter = (slug: string) => {
+    const found = chapterAt(slug);
+    if (found === undefined) throw new Error(`no chapter ${slug}`);
     return found;
 };
 
@@ -42,7 +42,7 @@ it.each(chapters.filter(chapter => chapter.files.length > 0).map(item => [item.s
 });
 
 it("runs an edit again as it's typed, with what it prints now, and resets it to the guide's", async () => {
-    const systems = chapter(3);
+    const systems = chapter("systems");
     const { page, errors } = await open(browser, `${inject("guide")}#${systems.slug}`);
     try {
         expect(await statusOf(page)).toBe("Finished");
@@ -64,7 +64,7 @@ it("runs an edit again as it's typed, with what it prints now, and resets it to 
 });
 
 it("shows a run left unawaited that rejects as an error nothing caught, marked in the console, and fails the run", async () => {
-    const systems = chapter(3);
+    const systems = chapter("systems");
     const { page } = await open(browser, `${inject("guide")}#${systems.slug}`);
     try {
         await statusOf(page);
@@ -80,7 +80,7 @@ it("shows a run left unawaited that rejects as an error nothing caught, marked i
 });
 
 it("counts on the Console's tab what's logged while another tab shows, marking errors, until the Console shows again", async () => {
-    const systems = chapter(3);
+    const systems = chapter("systems");
     const { page, errors } = await open(browser, `${inject("guide")}#${systems.slug}`);
     const consoleBadge = (): Promise<unknown> => page.evaluate(() => {
         const badge = document.querySelector("guide-tabs")?.shadowRoot?.querySelector("#tab-console sp-badge");
@@ -111,8 +111,8 @@ it("counts on the Console's tab what's logged while another tab shows, marking e
     }
 });
 
-it.each([[21, "div"], [22, "canvas"]] as const)("renders chapter %i's animation into the Output tab, each frame, and stops it with its frame", async (number, rendered) => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${chapter(number).slug}`);
+it.each([["animating-elements", "div"], ["drawing-on-a-canvas", "canvas"]] as const)("renders %s's animation into the Output tab, each frame, and stops it with its frame", async (slug, rendered) => {
+    const { page, errors } = await open(browser, `${inject("guide")}#${chapter(slug).slug}`);
     try {
         await page.waitForFunction(() => document.querySelector("guide-tabs")?.selected === "output");
         const frame = page.frames().find(item => item !== page.mainFrame());
@@ -133,7 +133,7 @@ it.each([[21, "div"], [22, "canvas"]] as const)("renders chapter %i's animation 
             return { count: 1, sum };
         }, rendered);
         await frame.waitForFunction(kind => (document.querySelector("#output")?.querySelectorAll(kind).length ?? 0) > 0, rendered);
-        await page.waitForFunction(lines => document.querySelector("guide-console")?.logged.entries.length === lines, chapter(number).expected.split("\n").length - 1);
+        await page.waitForFunction(lines => document.querySelector("guide-console")?.logged.entries.length === lines, chapter(slug).expected.split("\n").length - 1);
         const first = await drawn();
         await page.waitForTimeout(250);
         const later = await drawn();
@@ -143,8 +143,8 @@ it.each([[21, "div"], [22, "canvas"]] as const)("renders chapter %i's animation 
         expect(later.sum).not.toBe(first.sum);
         expect(await statusOf(page, /Running/)).toBe("Running…");
         // Another chapter shown replaces the frame, and the world and loop it held go with it.
-        const resources = chapter(1);
-        await page.locator("guide-nav sp-sidenav-item[value='1-resources']").click();
+        const resources = chapter("resources");
+        await page.locator("guide-nav sp-sidenav-item[value='resources']").click();
         // Resources' own output, not the status, which still reads Systems' "Finished" until Resources' run starts.
         await page.waitForFunction(lines => document.querySelector("guide-console")?.logged.entries.length === lines, resources.expected.split("\n").length - 1);
         await statusOf(page, /Finished/);
@@ -158,11 +158,11 @@ it.each([[21, "div"], [22, "canvas"]] as const)("renders chapter %i's animation 
 
 // Flaky on CI's runners, which runs no flaky test: run locally until it's hardened (`followups.md`, Correctness).
 it.skipIf(process.env["CI"] !== undefined)("runs a chapter shown again once, in one frame, printing what the guide shows once", async () => {
-    const systems = chapter(3);
+    const systems = chapter("systems");
     const { page, errors } = await open(browser, `${inject("guide")}#${systems.slug}`);
     try {
         await statusOf(page, /Finished/);
-        await page.locator("guide-nav sp-sidenav-item[value='1-resources']").click();
+        await page.locator("guide-nav sp-sidenav-item[value='resources']").click();
         await statusOf(page, /Finished/);
         await page.evaluate(() => {
             const root = document.querySelector("guide-output")?.shadowRoot;
@@ -190,11 +190,11 @@ it.skipIf(process.env["CI"] !== undefined)("runs a chapter shown again once, in 
 });
 
 it.each([
-    ["a loop that never ends", 3, "export const main = async (): Promise<void> => {", "export const main = async (): Promise<void> => {\n    for (let i = 0; i < 10; i--) {}", /^Uncaught RangeError: This loop ran for over 1 s; the run stopped$/],
-    ["a recursion that takes too long", 3, "export const main = async (): Promise<void> => {", "const both = (n: number): number => n <= 0 ? 1 : both(n - 1) + both(n - 1);\nexport const main = async (): Promise<void> => {\n    both(60);", /^Uncaught RangeError: These calls ran for over 1 s; the run stopped$/],
-    ["a loop in a system's body", 14, "    row[velocity] = Vec3.scale(row[velocity], 0.5);", "    while (row[velocity][0] > 0) row[velocity] = Vec3.scale(row[velocity], 1);", /^Uncaught Error: System "slow" .*failed: This loop ran for over 1 s; the run stopped$/],
-] as const)("stops %s, keeping the page responsive, and runs the next edit", async (_name, number, from, to, failure) => {
-    const example = chapter(number);
+    ["a loop that never ends", "systems", "export const main = async (): Promise<void> => {", "export const main = async (): Promise<void> => {\n    for (let i = 0; i < 10; i--) {}", /^Uncaught RangeError: This loop ran for over 1 s; the run stopped$/],
+    ["a recursion that takes too long", "systems", "export const main = async (): Promise<void> => {", "const both = (n: number): number => n <= 0 ? 1 : both(n - 1) + both(n - 1);\nexport const main = async (): Promise<void> => {\n    both(60);", /^Uncaught RangeError: These calls ran for over 1 s; the run stopped$/],
+    ["a loop in a system's body", "kernels", "    row[velocity] = Vec3.scale(row[velocity], 0.5);", "    while (row[velocity][0] > 0) row[velocity] = Vec3.scale(row[velocity], 1);", /^Uncaught Error: System "slow" .*failed: This loop ran for over 1 s; the run stopped$/],
+] as const)("stops %s, keeping the page responsive, and runs the next edit", async (_name, slug, from, to, failure) => {
+    const example = chapter(slug);
     const { page } = await open(browser, `${inject("guide")}#${example.slug}`);
     try {
         await statusOf(page, /Finished/);
@@ -218,7 +218,7 @@ it.each([
 });
 
 it("shows TypeScript's error in the list and in the editor, where it is", async () => {
-    const resources = chapter(1);
+    const resources = chapter("resources");
     const { page } = await open(browser, `${inject("guide")}#${resources.slug}`);
     try {
         await statusOf(page);
@@ -240,7 +240,7 @@ it("shows TypeScript's error in the list and in the editor, where it is", async 
 
 // Flaky on CI's runners, which runs no flaky test: run locally until it's hardened (`followups.md`, Correctness).
 it.skipIf(process.env["CI"] !== undefined)("shows what the ECS build rejects as its own problem, and runs nothing", async () => {
-    const systems = chapter(3);
+    const systems = chapter("systems");
     const { page } = await open(browser, `${inject("guide")}#${systems.slug}`);
     try {
         await statusOf(page);
@@ -260,7 +260,7 @@ it.skipIf(process.env["CI"] !== undefined)("shows what the ECS build rejects as 
 });
 
 it("shows lines in the editor from the prose's link, again as it's followed again, and a file's from its tab", async () => {
-    const resources = chapter(1);
+    const resources = chapter("resources");
     const { page } = await open(browser, `${inject("guide")}#${resources.slug}`);
     try {
         await statusOf(page);
@@ -269,21 +269,21 @@ it("shows lines in the editor from the prose's link, again as it's followed agai
         await page.waitForFunction(() => document.querySelector("guide-editor")?.revealed?.from === 14);
         const first = await page.evaluate(() => document.querySelector("guide-editor")?.revealed);
         expect(first).toMatchObject({ from: 14, to: 23 });
-        expect(await page.evaluate(() => location.hash)).toBe("#1-resources/01-resources.ts/L14-L23");
+        expect(await page.evaluate(() => location.hash)).toBe("#resources/resources.ts/L14-L23");
         // Followed again, with the address already naming them, it shows them again.
         await link.click();
         await page.waitForFunction(serial => (document.querySelector("guide-editor")?.revealed?.serial ?? 0) > serial, first?.serial ?? 0);
-        await page.locator("guide-nav sp-sidenav-item[value='11-traits-within-and-references']").click();
+        await page.locator("guide-nav sp-sidenav-item[value='traits-within-and-references']").click();
         await statusOf(page, /Finished/);
         await page.locator("guide-files sp-tab[value='1']").click();
-        await page.waitForFunction(() => document.querySelector("guide-editor")?.file.name === "11-traits.type-test.ts");
+        await page.waitForFunction(() => document.querySelector("guide-editor")?.file.name === "traits.type-test.ts");
     } finally {
         await page.close();
     }
 });
 
 it("follows the system's dark color scheme, and says whether this browser has WebGPU in the GPU chapter", async () => {
-    const { page } = await open(browser, `${inject("guide")}#${chapter(16).slug}`, "dark");
+    const { page } = await open(browser, `${inject("guide")}#${chapter("gpu-kernels-and-render-systems").slug}`, "dark");
     try {
         await statusOf(page);
         expect(await page.locator("sp-theme").getAttribute("color")).toBe("dark");
@@ -291,7 +291,7 @@ it("follows the system's dark color scheme, and says whether this browser has We
         expect(await note.isVisible()).toBe(true);
         await page.waitForFunction(() => !/Checking/.test(document.querySelector("guide-note")?.shadowRoot?.textContent ?? "Checking"));
         expect(await page.evaluate(() => document.querySelector("guide-note")?.shadowRoot?.textContent)).toMatch(/This browser (has|has no) WebGPU/);
-        await page.locator("guide-nav sp-sidenav-item[value='1-resources']").click();
+        await page.locator("guide-nav sp-sidenav-item[value='resources']").click();
         await page.waitForFunction(() => document.querySelector("guide-note")?.hidden === true);
     } finally {
         await page.close();
@@ -304,7 +304,7 @@ it("shows a compiler that failed to load as a problem, and loads it again for th
     await context.route(/transform\.wasm32-wasip1.*\.wasm/, route => blocked ? route.abort() : route.continue());
     const page = await context.newPage();
     try {
-        await page.goto(`${inject("guide")}#3-systems`);
+        await page.goto(`${inject("guide")}#systems`);
         expect(await statusOf(page, /compiler failed/)).toBe("The compiler failed: see Problems");
         expect(await page.locator("guide-problems li[data-kind=build] .message").textContent()).toMatch(/^The compiler failed to load: /);
         blocked = false;
@@ -323,7 +323,7 @@ it("shows TypeScript's worker that failed to load as a problem, and still runs t
     await context.route(/assets\/typescript-[\w-]+\.js$/, route => route.abort());
     const page = await context.newPage();
     try {
-        await page.goto(`${inject("guide")}#3-systems`);
+        await page.goto(`${inject("guide")}#systems`);
         expect(await statusOf(page)).toBe("Finished");
         await page.locator("guide-tabs sp-tab[value=problems]").click();
         await page.locator("guide-problems li[data-kind=typescript]").waitFor();
@@ -355,7 +355,7 @@ it("starts the compiler's worker again by itself when it fails to load, saying i
     try {
         const seen: string[] = [];
         page.on("console", () => {});
-        await page.goto(`${inject("guide")}#3-systems`);
+        await page.goto(`${inject("guide")}#systems`);
         await page.waitForFunction(() => {
             const text = document.querySelector("guide-status")?.shadowRoot?.querySelector("sp-status-light")?.textContent ?? "";
             const recorded: unknown = Reflect.get(globalThis, "seenStatus");
@@ -377,7 +377,7 @@ it("starts the compiler's worker again by itself when it fails to load, saying i
 });
 
 it.each(["light", "dark"] as const)("draws the editor's caret and selection where they show, in the %s scheme", async scheme => {
-    const { page } = await open(browser, `${inject("guide")}#1-resources`, scheme);
+    const { page } = await open(browser, `${inject("guide")}#resources`, scheme);
     try {
         await statusOf(page);
         await page.locator("guide-editor .cm-content").click();
@@ -412,7 +412,7 @@ it("picks a light system's theme before the first paint, before the page's code 
     const page = await context.newPage();
     try {
         // Module scripts hold the document's load, so wait for the markup alone.
-        await page.goto(`${inject("guide")}#1-resources`, { waitUntil: "commit" });
+        await page.goto(`${inject("guide")}#resources`, { waitUntil: "commit" });
         await page.waitForFunction(() => document.querySelector(".app") !== null);
         expect(await page.evaluate(() => [document.querySelector("sp-theme")?.getAttribute("color"), getComputedStyle(document.body).backgroundColor])).toEqual(["light", "rgb(255, 255, 255)"]);
         release();
@@ -424,7 +424,7 @@ it("picks a light system's theme before the first paint, before the page's code 
 });
 
 it.each(["light", "dark"] as const)("shows the editor's focus with Spectrum's indicator, and its line numbers at 4.5:1 or more, in the %s scheme", async scheme => {
-    const { page } = await open(browser, `${inject("guide")}#1-resources`, scheme);
+    const { page } = await open(browser, `${inject("guide")}#resources`, scheme);
     try {
         await statusOf(page);
         await page.locator("guide-editor .cm-content").click();
@@ -456,7 +456,7 @@ it.each(["light", "dark"] as const)("shows the editor's focus with Spectrum's in
 });
 
 it("marks the example's file shown in its tabs, which the keyboard reaches and moves between", async () => {
-    const { page } = await open(browser, `${inject("guide")}#11-traits-within-and-references`);
+    const { page } = await open(browser, `${inject("guide")}#traits-within-and-references`);
     try {
         await statusOf(page);
         const tabs = (): Promise<readonly (readonly [string | null, boolean, number])[]> => page.locator("guide-files sp-tab").evaluateAll(items => items.map(item => [item.getAttribute("value"), Reflect.get(item, "selected") === true, item.tabIndex] as const));
@@ -464,7 +464,7 @@ it("marks the example's file shown in its tabs, which the keyboard reaches and m
         await page.locator("guide-files sp-tab[value='0']").focus();
         await page.keyboard.press("ArrowRight");
         await page.keyboard.press("Enter");
-        await page.waitForFunction(() => document.querySelector("guide-editor")?.file.name === "11-traits.type-test.ts");
+        await page.waitForFunction(() => document.querySelector("guide-editor")?.file.name === "traits.type-test.ts");
         expect(await tabs()).toEqual([["0", false, -1], ["1", true, 0]]);
     } finally {
         await page.close();
@@ -472,7 +472,7 @@ it("marks the example's file shown in its tabs, which the keyboard reaches and m
 });
 
 it("names the panel each of the run's tabs controls", async () => {
-    const { page } = await open(browser, `${inject("guide")}#1-resources`);
+    const { page } = await open(browser, `${inject("guide")}#resources`);
     try {
         await statusOf(page);
         expect(await page.evaluate(() => {
@@ -485,12 +485,12 @@ it("names the panel each of the run's tabs controls", async () => {
 });
 
 it("fails a program that exports no main, as the package's guide test does", async () => {
-    const { page } = await open(browser, `${inject("guide")}#3-systems`);
+    const { page } = await open(browser, `${inject("guide")}#systems`);
     try {
         await statusOf(page, /Finished/);
         await replaceCode(page, (await codeOf(page)).replace("export const main = async", "export const run = async"));
         expect(await statusOf(page, /Failed/)).toBe("Failed: see Console");
-        expect(await page.evaluate(() => document.querySelector("guide-console")?.logged.entries.at(-1))).toEqual({ level: "uncaught", text: "Uncaught Error: 03-systems.ts exports no main, which runs it" });
+        expect(await page.evaluate(() => document.querySelector("guide-console")?.logged.entries.at(-1))).toEqual({ level: "uncaught", text: "Uncaught Error: systems.ts exports no main, which runs it" });
     } finally {
         await page.close();
     }

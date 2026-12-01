@@ -25,7 +25,7 @@ it("takes a console call as a line at its level, a program's own `[vite]` line t
 
 it("knows the dev server's lines by where they come from, not by what they say", () => {
     expect(fromDevServer("Error\n    at console.debug (http://localhost:5173/@vite/client:802:9)")).toBe(true);
-    expect(fromDevServer("Error\n    at main (http://localhost:5173/node_modules/@adobe/ecs/src/guide/03-systems.ts:60:13)")).toBe(false);
+    expect(fromDevServer("Error\n    at main (http://localhost:5173/node_modules/@adobe/ecs/src/guide/systems.ts:60:13)")).toBe(false);
 });
 
 it("takes dir, table, assert, trace and count as node's console writes them", async () => {
@@ -61,7 +61,7 @@ it("takes errors nothing caught, and rejections nothing handled, as uncaught", a
 });
 
 it("knows a chapter's type test, which runs nothing, from its programs, which must export main", () => {
-    expect([isTypeTest("11-traits.type-test.ts"), isTypeTest("11-traits.ts")]).toEqual([true, false]);
+    expect([isTypeTest("traits.type-test.ts"), isTypeTest("traits.ts")]).toEqual([true, false]);
 });
 
 it("describes an error by its name and message, and anything else thrown as the console writes it", () => {

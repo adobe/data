@@ -2,7 +2,7 @@
 
 // The sample browser: a tab per sample package, the one the URL's hash names shown in the frame, the first when it
 // names none. Each package's page is its `src`, served beside this one. What follows the package in the hash, after a
-// `/`, is the sample's own: `#ecs-guide/1-resources` opens the guide at its chapter, and as the sample's own hash
+// `/`, is the sample's own: `#ecs-guide/resources` opens the guide at its chapter, and as the sample's own hash
 // changes, this page's address follows it, so it can be shared. A sample with an architecture map, which its build
 // writes to `dist/architecture/` and the site publishes beside its page, as the dev server serves it, has an App / Architecture switch:
 // `#<package>/architecture` shows the map, and what follows it is the map's own query, `?focus=…&open=…`, which this

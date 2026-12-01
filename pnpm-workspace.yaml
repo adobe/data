@@ -38,6 +38,8 @@ allowBuilds:
   edgedriver: false
   esbuild: false
   geckodriver: false
+minimumReleaseAgeExclude:
+  - minimatch@11.0.10
 overrides:
   # The tools both this workspace and ecs/'s build with, pinned alike in both, so each builds and tests with what the
   # other does; scripts/check-workspace-conventions.mjs checks they agree, and that both lockfiles resolve them alike.
@@ -51,3 +53,8 @@ overrides:
 
   '@oxc-parser/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
   '@oxc-transform/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
+
+  # Security: patched versions of vulnerable transitive dependencies (Dependabot).
+  'minimatch@>=7 <11.0.1': 11.0.10
+  'riteway>vitest': 5.1.0
+  'underscore@<1.13.8': 1.13.8

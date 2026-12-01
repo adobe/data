@@ -56,5 +56,7 @@ overrides:
 
   # Security: patched versions of vulnerable transitive dependencies (Dependabot).
   'minimatch@>=7 <11.0.1': 11.0.10
+  # typedoc calls minimatch 10's matchOne, gone in 11, and no 10 is patched; it only builds the API docs.
+  'typedoc>minimatch': 10.2.6
   'riteway>vitest': 5.1.0
   'underscore@<1.13.8': 1.13.8

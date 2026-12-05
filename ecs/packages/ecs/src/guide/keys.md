@@ -13,7 +13,8 @@ types [`row[score]` and `resources[bonus]`](keys.ts#L22-L24) as numbers, with no
 A declaration's fields are its *traits*: `type`, `default`, and others that later chapters introduce, such as `reduce`
 ([Reductions](reductions.md)), `reference` and `within` ([Traits](traits.md)), `thread` ([Threads](threads.md))
 and `shared` ([Shared components](shared.md)). A type named by `Schema.Type`, such as `F32` or `U32`, sets the stored
-precision or width.
+precision or width. An integer is stored in the fewest bytes its range fits: `U8` and `I8` in one, `U16` and `I16` in
+two, each widened to 32 bits in a GPU `storage` layout. A value outside the range wraps, as a typed array stores it.
 
 **What the build does.** `Compiler.plugin()` reads each declaration: it records the key with its schema, which the
 package registers the first time it's needed, and gives the key an *id* from its package's name and version, its

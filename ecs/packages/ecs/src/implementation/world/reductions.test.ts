@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { type I32, type U32, Vec3 } from "../../interface/math/index.js";
+import { type I16, type I32, type U32, type U8, Vec3 } from "../../interface/math/index.js";
 import { registerResource } from "../../interface/registry/declarations.js";
 import { System } from "../../interface/system/system.js";
 import { createWorld } from "./create.js";
@@ -20,6 +20,8 @@ const total = Symbol("reductionsTest/total");
 const low = Symbol("reductionsTest/low");
 const bits = Symbol("reductionsTest/bits");
 const least = Symbol("reductionsTest/least");
+const leastByte = Symbol("reductionsTest/leastByte");
+const mostShort = Symbol("reductionsTest/mostShort");
 const any = Symbol("reductionsTest/any");
 const level = Symbol("reductionsTest/level");
 const seen = Symbol("reductionsTest/seen");
@@ -37,6 +39,8 @@ declare module "@adobe/ecs" {
         [low]: { type: Vec3; reduce: "min" };
         [bits]: { type: U32; reduce: "|" };
         [least]: { type: U32; reduce: "min" };
+        [leastByte]: { type: U8; reduce: "min" };
+        [mostShort]: { type: I16; reduce: "max" };
         [any]: { type: boolean; reduce: "|" };
         [level]: { type: number };
         [seen]: { type: number };
@@ -78,6 +82,8 @@ const body = System.create({ components: { with: [position, mass] } }, (row, { r
 const filtered = System.create({ kernel: true, components: { with: [mass, heavy] }, resources: { changed: [level] } }, (row, { reduce }) => {
     reduce[total](row[mass]);
     reduce[least](row[mass]);
+    reduce[leastByte](row[mass]);
+    reduce[mostShort](row[mass]);
 });
 
 const flags = System.create({ kernel: true, components: { with: [mass] } }, (row, { reduce }) => {
@@ -182,6 +188,8 @@ describe("reductions", () => {
         await world.run(filtered);
         expect(await readResource(world, total)).toBe(0);
         expect(await readResource(world, least)).toBe(0xFFFFFFFF);
+        expect(await readResource(world, leastByte)).toBe(255);
+        expect(await readResource(world, mostShort)).toBe(-32768);
         await world.dispose();
     });
 

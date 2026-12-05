@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { F32, I32, Mat4x4, Quat, U32, Vec2, Vec3, Vec4 } from '../index.js';
+import { F32, I16, I32, I8, Mat4x4, Quat, U16, U32, U8, Vec2, Vec3, Vec4 } from '../index.js';
 
 // Each type is also a namespace of functions; `Vec3` is `Vec3.F32`, with integer vectors nested beside it.
 const position: Vec3 = [1, 2, 3];
@@ -30,6 +30,16 @@ type Four = readonly [number, number, number, number];
 check<Equal<F32, number>>();
 check<Equal<I32, number>>();
 check<Equal<U32, number>>();
+check<Equal<U8, number>>();
+check<Equal<I8, number>>();
+check<Equal<U16, number>>();
+check<Equal<I16, number>>();
+// Their schemas hold their ranges, which the layout stores at their widths.
+check<Equal<typeof U8.schema, { readonly type: "integer"; readonly minimum: 0; readonly maximum: 255 }>>();
+check<Equal<typeof I8.schema, { readonly type: "integer"; readonly minimum: -128; readonly maximum: 127 }>>();
+check<Equal<typeof U16.schema, { readonly type: "integer"; readonly minimum: 0; readonly maximum: 65535 }>>();
+check<Equal<typeof I16.schema, { readonly type: "integer"; readonly minimum: -32768; readonly maximum: 32767 }>>();
+const starts: readonly [U8, I8, U16, I16] = [U8.default, I8.default, U16.default, I16.default];
 check<Equal<Vec2, Two>>();
 check<Equal<Vec2.I32, Two>>();
 check<Equal<Vec2.U32, Two>>();

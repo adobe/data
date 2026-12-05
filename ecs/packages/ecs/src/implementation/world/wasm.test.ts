@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { blockShift, type Program } from "./kernel.js";
 import { printWat } from "../compiler/wat.js";
 import { generateWasm, generateWasmOrReason, importsOf, signedMagic, unsignedMagic, type WasmColumn } from "./wasm.js";
+import { bytesOf, type View } from "../../interface/registry/layout.js";
 
 type Expression = Program.Expression;
 
@@ -1297,6 +1298,25 @@ describe("generateWasm interleaved rows", () => {
         };
         const { vector, scalar, wat } = bothWays(program, columns, 1, 4 * 40 + 3);
         expect(wat).toContain("v128.bitselect");
+        expect(vector).toEqual(scalar);
+    });
+
+    it("loads and stores four rows of 8 and 16-bit integers next to each other at once, extended by their sign, as row by row does", () => {
+        const narrow = (view: View, component: number): WasmColumn => ({ view, stride: bytesOf(view), offset: 0, boolean: false, component });
+        const columns = [narrow("i8", 0), narrow("u16", 1), narrow("i16", 2), leaf("u32", 3, 4, 0), narrow("u8", 4)];
+        const program: Program = {
+            locals: 0,
+            body: [
+                { kind: "store", column: 0, value: binary("-", column(0), number(1)) },
+                { kind: "store", column: 1, value: binary("+", column(1), column(3)) },
+                { kind: "if", test: binary(">", column(2), number(0)), consequent: [{ kind: "store", column: 2, value: binary("*", column(2), number(3)) }], alternate: [] },
+                { kind: "store", column: 4, value: binary("+", column(4), column(0)) },
+            ],
+        };
+        const { vector, scalar, wat } = bothWays(program, columns, 1, 4 * 40 + 3);
+        for (const operation of ["v128.load32_zero", "v128.load64_zero", "i16x8.extend_low_i8x16_s", "i16x8.extend_low_i8x16_u", "i32x4.extend_low_i16x8_s", "i32x4.extend_low_i16x8_u", "v128.store32_lane", "v128.store64_lane"]) {
+            expect(wat).toContain(operation);
+        }
         expect(vector).toEqual(scalar);
     });
 

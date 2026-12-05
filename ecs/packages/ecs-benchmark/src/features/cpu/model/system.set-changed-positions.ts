@@ -1,15 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { type Entity, System } from "@adobe/ecs";
+import { type I32, System } from "@adobe/ecs";
 import { position } from "../../../model/index.js";
 
 /**
- * `BM_ChangedComponents`' writes: the position of a different 1% of `entities` each frame, every hundredth from the
- * frame's number on, set to `{ x: frame % 1000, y: index }`.
+ * `BM_ChangedComponents`' writes: the position of a different 1% of the entities each frame, those whose id is the
+ * frame's number modulo 100, set to `{ x: frame % 1000, y: id }`. Only the rows written are stamped changed.
  */
-export const setChangedPositions: System<{ readonly entities: readonly Entity[]; readonly frame: number }> = System.create({}, ({ commands }, input: { readonly entities: readonly Entity[]; readonly frame: number }) => {
-    const x = input.frame % 1000;
-    for (let j = input.frame % 100; j < input.entities.length; j += 100) {
-        const entity = input.entities[j];
-        if (entity !== undefined) commands.add(entity, position, { x, y: j });
-    }
+export const setChangedPositions: System<{ readonly frame: I32 }> = System.create({ kernel: true, components: { with: [position] } }, (row, _context, input: { readonly frame: I32 }) => {
+    const id = row.entity;
+    if (id % 100 === input.frame % 100) row[position] = { x: input.frame % 1000, y: id };
 });

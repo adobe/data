@@ -182,7 +182,7 @@ const notes = {
     BM_SystemsUpdate: "Unlikely. `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.",
     BM_SystemsUpdateMixedEntities: "Unlikely, as for 2 systems.",
     BM_UnpackOneComponent: "A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.",
-    BM_ChangedComponents: "Yes. The `changed` filter's sum costs about 0.22 ns an entity, ahead of Bevy's whole frame; the rest, about 110 ns a changed entity, is setting positions by `commands.add`, queued and applied at a sync point, where the C++ libraries and Bevy write in place. An in-place write of another entity's component, or a sync point's fast path for replacing a component an entity has, would close most of it.",
+    BM_ChangedComponents: "Some. The `changed` filter's sum costs about 0.2 ns an entity; the writer, a kernel scanning every row for the 1% it writes, costs about 1.1, most of it the remainder of each row's entity, an f64 that WASM takes through i64 a lane at a time. The libraries ahead write by id and touch only the rows they change. A remainder of entities by a literal from a multiply in SIMD lanes, or a way to write the components of given entities in place, would close much of it; a scan can't match writes by id.",
 };
 
 const libraryLabel = library => labels[library] ?? library;

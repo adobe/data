@@ -3,7 +3,6 @@ export * from "./constant.complex-systems.js";
 export * from "./system.complex-systems-update.js";
 export * from "./system.create-entities.js";
 export * from "./system.create-half-component-entities.js";
-export * from "./system.create-listed-entities.js";
 export * from "./system.create-mixed-update-entities.js";
 export * from "./system.create-update-entities.js";
 export * from "./system.destroy-entities-where.js";

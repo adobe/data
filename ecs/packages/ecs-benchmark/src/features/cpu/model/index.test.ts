@@ -3,7 +3,7 @@ import { type Entity, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { generator, mixedUpdateEntities, next, type Reference, update, updateEntities } from "../test/reference/model/index.js";
 import {
-    complexSystemsUpdate, createEntities, createHalfComponentEntities, createListedEntities, createMixedUpdateEntities, createUpdateEntities,
+    complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities,
     destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions,
     systemsUpdate, unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "./index.js";
@@ -176,16 +176,18 @@ describe("the scenarios", () => {
 
         it(`sum each frame's changed positions only (${lane})`, async () => {
             await using(lane, async world => {
-                const entities = await world.run(createListedEntities, { count: 1000 });
+                await world.run(createEntities, { count: 1000 });
+                const entities: Entity[] = [];
+                await world.run(System.create({ readonly: true, components: { with: [position] } }, row => { entities.push(row.entity); }));
                 await world.run(sumChangedPositions);
                 // Every position as spawned, (0, 0), on the first run.
                 expect(await world.run(readChecksum)).toBe(0);
                 for (const frame of [0, 1, 57, 1234]) {
-                    await world.run(setChangedPositions, { entities, frame });
+                    await world.run(setChangedPositions, { frame });
                     await world.run(sumChangedPositions);
-                    let expected = 0;
-                    for (let j = frame % 100; j < 1000; j += 100) expected += (frame % 1000) + j;
-                    expect(await world.run(readChecksum)).toBe(expected);
+                    const changed = entities.filter(entity => entity % 100 === frame % 100);
+                    expect(changed.length).toBe(10);
+                    expect(await world.run(readChecksum)).toBe(changed.reduce((sum, entity) => sum + (frame % 1000) + entity, 0));
                 }
             });
         });

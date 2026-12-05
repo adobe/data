@@ -23,4 +23,9 @@ machine allows, on one thread, on every core or on the GPU, with the same result
 - **Threads and the GPU:** worlds share themselves with other threads, which run their own systems; GPU kernels and
   render systems keep their components on the GPU until the CPU reads them.
 
+**Performance:** against eight ECSs in C++ and Rust on one thread, it ranks first overall. It's the fastest at
+creating and destroying entities, moving them between archetypes and getting several components, and within 15% of
+the fastest native code on frames of systems and single gets; reacting to scattered changes is where it's behind. [ecs-benchmark](https://github.com/adobe/data/blob/main/ecs/packages/ecs-benchmark/README.md)
+has every result.
+
 The chapters start with [Setup](setup.md) and each shows one part of it in a program you can run.

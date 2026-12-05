@@ -3,9 +3,9 @@ import { type Entity, System, workers, World } from "@adobe/ecs";
 import { describe, expect, it } from "vitest";
 import { generator, mixedUpdateEntities, next, type Reference, update, updateEntities } from "../test/reference/model/index.js";
 import {
-    complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities,
-    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, systemsUpdate, unpackOneComponent,
-    unpackThreeComponents, unpackTwoComponents,
+    complexSystemsUpdate, createEntities, createHalfComponentEntities, createListedEntities, createMixedUpdateEntities, createUpdateEntities,
+    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions,
+    systemsUpdate, unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "./index.js";
 import { damage } from "../../../model/component.damage.js";
 import { data } from "../../../model/component.data.js";
@@ -171,6 +171,22 @@ describe("the scenarios", () => {
                 await world.run(probeFullEntities);
                 await world.run(unpackThreeComponents);
                 expect(await world.run(readChecksum)).toBe(500 * (1 + defaultData.seed));
+            });
+        });
+
+        it(`sum each frame's changed positions only (${lane})`, async () => {
+            await using(lane, async world => {
+                const entities = await world.run(createListedEntities, { count: 1000 });
+                await world.run(sumChangedPositions);
+                // Every position as spawned, (0, 0), on the first run.
+                expect(await world.run(readChecksum)).toBe(0);
+                for (const frame of [0, 1, 57, 1234]) {
+                    await world.run(setChangedPositions, { entities, frame });
+                    await world.run(sumChangedPositions);
+                    let expected = 0;
+                    for (let j = frame % 100; j < 1000; j += 100) expected += (frame % 1000) + j;
+                    expect(await world.run(readChecksum)).toBe(expected);
+                }
             });
         });
     }

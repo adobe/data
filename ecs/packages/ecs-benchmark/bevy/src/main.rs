@@ -549,6 +549,42 @@ fn remove_add_component(count: usize, iterations: u64, _: bool) -> Duration {
     start.elapsed()
 }
 
+/// The sum of `x + y` of each `Position` changed since the system last ran.
+#[derive(Resource, Default)]
+struct ChangedSum(f64);
+
+fn sum_changed(query: Query<&Position, Changed<Position>>, mut sum: ResMut<ChangedSum>) {
+    sum.0 = query.iter().map(|position| f64::from(position.x) + f64::from(position.y)).sum();
+}
+
+/// `BM_ChangedComponents`: each frame sets the `Position` of a different 1% of the entities, every hundredth from the
+/// frame's number on, to `{frame % 1000, index}` through `get_mut`, then a system filtered by `Changed<Position>` sums
+/// `x + y` of the positions changed since it last ran. Its first run, untimed, takes in the positions as spawned.
+fn changed_components(count: usize, iterations: u64, _: bool) -> Duration {
+    let mut world = World::new();
+    let entities: Vec<Entity> = (0..count).map(|_| create_minimal(&mut world)).collect();
+    world.init_resource::<ChangedSum>();
+    let mut schedule = Schedule::default();
+    schedule.set_executor(SingleThreadedExecutor::default());
+    schedule.add_systems(sum_changed);
+    schedule.run(&mut world);
+    let start = Instant::now();
+    for frame in 0..iterations as usize {
+        for j in (frame % 100..count).step_by(100) {
+            if let Some(mut position) = world.get_mut::<Position>(entities[j]) {
+                *position = Position { x: (frame % 1000) as f32, y: j as f32 };
+            }
+        }
+        schedule.run(&mut world);
+        black_box(world.resource::<ChangedSum>().0);
+    }
+    let elapsed = start.elapsed();
+    let last = iterations as usize - 1;
+    let expected: f64 = (last % 100..count).step_by(100).map(|j| (last % 1000 + j) as f64).sum();
+    assert_eq!(world.resource::<ChangedSum>().0, expected, "the last frame sums exactly the positions it changed");
+    elapsed
+}
+
 const FRAME_BENCHMARKS: [(&str, Benchmark); 4] = [
     ("BM_SystemsUpdate", systems_update),
     ("BM_SystemsUpdateMixedEntities", systems_update_mixed),
@@ -556,13 +592,14 @@ const FRAME_BENCHMARKS: [(&str, Benchmark); 4] = [
     ("BM_ComplexSystemsUpdateMixedEntities", complex_systems_update_mixed),
 ];
 
-const ENTITY_BENCHMARKS: [(&str, Benchmark); 6] = [
+const ENTITY_BENCHMARKS: [(&str, Benchmark); 7] = [
     ("BM_CreateEntities", create_entities),
     ("BM_DestroyEntities", destroy_entities),
     ("BM_UnpackOneComponent", unpack_one),
     ("BM_UnpackTwoComponents", unpack_two),
     ("BM_UnpackThreeComponents", unpack_three),
     ("BM_RemoveAddComponent", remove_add_component),
+    ("BM_ChangedComponents", changed_components),
 ];
 
 // ---- Google Benchmark's timing ----

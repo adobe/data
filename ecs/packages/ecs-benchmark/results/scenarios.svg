@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1090" height="418" viewBox="0 0 1090 418" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="1090" height="418" rx="8" fill="#ffffff"/>
+<text x="12" y="26" font-size="16" font-weight="600" fill="#24292f">ns per entity, one thread, 1M entities; lower is faster</text>
+<text x="259" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">Bevy</text>
+<text x="337" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">EntityX</text>
+<text x="415" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">EnTT</text>
+<text x="493" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">Flecs</text>
+<text x="571" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">gaia-ecs</text>
+<text x="649" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">Ginseng</text>
+<text x="727" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">mustache</text>
+<text x="805" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">OOP</text>
+<text x="883" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">pico_ecs</text>
+<text x="961" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">ours JS</text>
+<text x="1039" y="58" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">ours WASM</text>
+<text x="12" y="88" font-size="13" fill="#24292f">7 systems, mixed entities</text>
+<rect x="222" y="72" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="88" text-anchor="middle" font-size="12" fill="#ffffff">9.26</text>
+<rect x="300" y="72" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="88" text-anchor="middle" font-size="12" fill="#ffffff">27.9</text>
+<rect x="378" y="72" width="74" height="24" rx="4" fill="#cf222e"/><text x="415" y="88" text-anchor="middle" font-size="12" fill="#ffffff">15</text>
+<rect x="456" y="72" width="74" height="24" rx="4" fill="#dafbe1"/><text x="493" y="88" text-anchor="middle" font-size="12" fill="#24292f">3.1</text>
+<rect x="534" y="72" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="88" text-anchor="middle" font-size="12" fill="#ffffff">13.7</text>
+<rect x="612" y="72" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="88" text-anchor="middle" font-size="12" fill="#ffffff">8.76</text>
+<rect x="690" y="72" width="74" height="24" rx="4" fill="#2da44e"/><text x="727" y="88" text-anchor="middle" font-size="12" fill="#ffffff">2.93</text>
+<rect x="768" y="72" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="88" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="72" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="88" text-anchor="middle" font-size="12" fill="#ffffff">8.12</text>
+<rect x="924" y="72" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="88" text-anchor="middle" font-size="12" fill="#ffffff">21.7</text>
+<rect x="1002" y="72" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="88" text-anchor="middle" font-size="12" fill="#24292f">3.16</text>
+<text x="12" y="116" font-size="13" fill="#24292f">7 systems</text>
+<rect x="222" y="100" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="116" text-anchor="middle" font-size="12" fill="#ffffff">15.5</text>
+<rect x="300" y="100" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="116" text-anchor="middle" font-size="12" fill="#ffffff">41.6</text>
+<rect x="378" y="100" width="74" height="24" rx="4" fill="#cf222e"/><text x="415" y="116" text-anchor="middle" font-size="12" fill="#ffffff">23.3</text>
+<rect x="456" y="100" width="74" height="24" rx="4" fill="#dafbe1"/><text x="493" y="116" text-anchor="middle" font-size="12" fill="#24292f">4.14</text>
+<rect x="534" y="100" width="74" height="24" rx="4" fill="#cf222e"/><text x="571" y="116" text-anchor="middle" font-size="12" fill="#ffffff">19.3</text>
+<rect x="612" y="100" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="116" text-anchor="middle" font-size="12" fill="#ffffff">12.2</text>
+<rect x="690" y="100" width="74" height="24" rx="4" fill="#2da44e"/><text x="727" y="116" text-anchor="middle" font-size="12" fill="#ffffff">3.79</text>
+<rect x="768" y="100" width="74" height="24" rx="4" fill="#d4a72c"/><text x="805" y="116" text-anchor="middle" font-size="12" fill="#ffffff">8.85</text>
+<rect x="846" y="100" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="116" text-anchor="middle" font-size="12" fill="#ffffff">10.6</text>
+<rect x="924" y="100" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="116" text-anchor="middle" font-size="12" fill="#ffffff">42.3</text>
+<rect x="1002" y="100" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="116" text-anchor="middle" font-size="12" fill="#24292f">4.1</text>
+<text x="12" y="144" font-size="13" fill="#24292f">2 systems, mixed entities</text>
+<rect x="222" y="128" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="144" text-anchor="middle" font-size="12" fill="#24292f">1.88</text>
+<rect x="300" y="128" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="144" text-anchor="middle" font-size="12" fill="#ffffff">6.98</text>
+<rect x="378" y="128" width="74" height="24" rx="4" fill="#dafbe1"/><text x="415" y="144" text-anchor="middle" font-size="12" fill="#24292f">2.13</text>
+<rect x="456" y="128" width="74" height="24" rx="4" fill="#2da44e"/><text x="493" y="144" text-anchor="middle" font-size="12" fill="#ffffff">1.16</text>
+<rect x="534" y="128" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="144" text-anchor="middle" font-size="12" fill="#ffffff">4.15</text>
+<rect x="612" y="128" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="144" text-anchor="middle" font-size="12" fill="#ffffff">3.17</text>
+<rect x="690" y="128" width="74" height="24" rx="4" fill="#dafbe1"/><text x="727" y="144" text-anchor="middle" font-size="12" fill="#24292f">1.17</text>
+<rect x="768" y="128" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="144" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="128" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="144" text-anchor="middle" font-size="12" fill="#ffffff">2.82</text>
+<rect x="924" y="128" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="144" text-anchor="middle" font-size="12" fill="#ffffff">6.27</text>
+<rect x="1002" y="128" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="144" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
+<text x="12" y="172" font-size="13" fill="#24292f">2 systems</text>
+<rect x="222" y="156" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="172" text-anchor="middle" font-size="12" fill="#24292f">1.89</text>
+<rect x="300" y="156" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="172" text-anchor="middle" font-size="12" fill="#ffffff">6.93</text>
+<rect x="378" y="156" width="74" height="24" rx="4" fill="#dafbe1"/><text x="415" y="172" text-anchor="middle" font-size="12" fill="#24292f">2.3</text>
+<rect x="456" y="156" width="74" height="24" rx="4" fill="#2da44e"/><text x="493" y="172" text-anchor="middle" font-size="12" fill="#ffffff">1.16</text>
+<rect x="534" y="156" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="172" text-anchor="middle" font-size="12" fill="#ffffff">3.19</text>
+<rect x="612" y="156" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="172" text-anchor="middle" font-size="12" fill="#ffffff">3.07</text>
+<rect x="690" y="156" width="74" height="24" rx="4" fill="#dafbe1"/><text x="727" y="172" text-anchor="middle" font-size="12" fill="#24292f">1.17</text>
+<rect x="768" y="156" width="74" height="24" rx="4" fill="#cf222e"/><text x="805" y="172" text-anchor="middle" font-size="12" fill="#ffffff">9.18</text>
+<rect x="846" y="156" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="172" text-anchor="middle" font-size="12" fill="#ffffff">2.82</text>
+<rect x="924" y="156" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="172" text-anchor="middle" font-size="12" fill="#ffffff">6.29</text>
+<rect x="1002" y="156" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="172" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
+<text x="12" y="200" font-size="13" fill="#24292f">create entities</text>
+<rect x="222" y="184" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="200" text-anchor="middle" font-size="12" fill="#ffffff">17.2</text>
+<rect x="300" y="184" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="200" text-anchor="middle" font-size="12" fill="#ffffff">37.8</text>
+<rect x="378" y="184" width="74" height="24" rx="4" fill="#dafbe1"/><text x="415" y="200" text-anchor="middle" font-size="12" fill="#24292f">15.8</text>
+<rect x="456" y="184" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="200" text-anchor="middle" font-size="12" fill="#ffffff">108</text>
+<rect x="534" y="184" width="74" height="24" rx="4" fill="#cf222e"/><text x="571" y="200" text-anchor="middle" font-size="12" fill="#ffffff">51.6</text>
+<rect x="612" y="184" width="74" height="24" rx="4" fill="#dafbe1"/><text x="649" y="200" text-anchor="middle" font-size="12" fill="#24292f">14.7</text>
+<rect x="690" y="184" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="200" text-anchor="middle" font-size="12" fill="#ffffff">27.4</text>
+<rect x="768" y="184" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="200" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="184" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="200" text-anchor="middle" font-size="12" fill="#ffffff">16.5</text>
+<rect x="924" y="184" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="200" text-anchor="middle" font-size="12" fill="#ffffff">8.11</text>
+<rect x="1002" y="184" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="200" text-anchor="middle" font-size="12" fill="#24292f">10.7</text>
+<text x="12" y="228" font-size="13" fill="#24292f">destroy entities</text>
+<rect x="222" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="259" y="228" text-anchor="middle" font-size="12" fill="#ffffff">20.5</text>
+<rect x="300" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="228" text-anchor="middle" font-size="12" fill="#ffffff">17.1</text>
+<rect x="378" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="415" y="228" text-anchor="middle" font-size="12" fill="#ffffff">16.8</text>
+<rect x="456" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="228" text-anchor="middle" font-size="12" fill="#ffffff">18.8</text>
+<rect x="534" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="571" y="228" text-anchor="middle" font-size="12" fill="#ffffff">61.6</text>
+<rect x="612" y="212" width="74" height="24" rx="4" fill="#cf222e"/><text x="649" y="228" text-anchor="middle" font-size="12" fill="#ffffff">27.2</text>
+<rect x="690" y="212" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="727" y="228" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="768" y="212" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="228" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="212" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="228" text-anchor="middle" font-size="12" fill="#ffffff">6.77</text>
+<rect x="924" y="212" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="228" text-anchor="middle" font-size="12" fill="#ffffff">2.26</text>
+<rect x="1002" y="212" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="228" text-anchor="middle" font-size="12" fill="#24292f">2.41</text>
+<text x="12" y="256" font-size="13" fill="#24292f">get one component</text>
+<rect x="222" y="240" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="256" text-anchor="middle" font-size="12" fill="#24292f">2.1</text>
+<rect x="300" y="240" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="256" text-anchor="middle" font-size="12" fill="#ffffff">2.79</text>
+<rect x="378" y="240" width="74" height="24" rx="4" fill="#2da44e"/><text x="415" y="256" text-anchor="middle" font-size="12" fill="#ffffff">1.07</text>
+<rect x="456" y="240" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="256" text-anchor="middle" font-size="12" fill="#ffffff">8.89</text>
+<rect x="534" y="240" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="256" text-anchor="middle" font-size="12" fill="#ffffff">3.52</text>
+<rect x="612" y="240" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="256" text-anchor="middle" font-size="12" fill="#ffffff">2.45</text>
+<rect x="690" y="240" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="256" text-anchor="middle" font-size="12" fill="#ffffff">3.2</text>
+<rect x="768" y="240" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="256" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="240" width="74" height="24" rx="4" fill="#dafbe1"/><text x="883" y="256" text-anchor="middle" font-size="12" fill="#24292f">1.75</text>
+<rect x="924" y="240" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="256" text-anchor="middle" font-size="12" fill="#ffffff">7.65</text>
+<rect x="1002" y="240" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="256" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
+<text x="12" y="284" font-size="13" fill="#24292f">get two components</text>
+<rect x="222" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="284" text-anchor="middle" font-size="12" fill="#ffffff">3.47</text>
+<rect x="300" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="284" text-anchor="middle" font-size="12" fill="#ffffff">6.45</text>
+<rect x="378" y="268" width="74" height="24" rx="4" fill="#dafbe1"/><text x="415" y="284" text-anchor="middle" font-size="12" fill="#24292f">2.2</text>
+<rect x="456" y="268" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="284" text-anchor="middle" font-size="12" fill="#ffffff">28.4</text>
+<rect x="534" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="284" text-anchor="middle" font-size="12" fill="#ffffff">3.62</text>
+<rect x="612" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="284" text-anchor="middle" font-size="12" fill="#ffffff">5.89</text>
+<rect x="690" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="284" text-anchor="middle" font-size="12" fill="#ffffff">6.41</text>
+<rect x="768" y="268" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="284" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="268" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="284" text-anchor="middle" font-size="12" fill="#ffffff">3.88</text>
+<rect x="924" y="268" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="284" text-anchor="middle" font-size="12" fill="#ffffff">9.31</text>
+<rect x="1002" y="268" width="74" height="24" rx="4" fill="#2da44e"/><text x="1039" y="284" text-anchor="middle" font-size="12" fill="#ffffff">1.47</text>
+<text x="12" y="312" font-size="13" fill="#24292f">get three components</text>
+<rect x="222" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="312" text-anchor="middle" font-size="12" fill="#ffffff">2.53</text>
+<rect x="300" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="312" text-anchor="middle" font-size="12" fill="#ffffff">4.94</text>
+<rect x="378" y="296" width="74" height="24" rx="4" fill="#dafbe1"/><text x="415" y="312" text-anchor="middle" font-size="12" fill="#24292f">1.87</text>
+<rect x="456" y="296" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="312" text-anchor="middle" font-size="12" fill="#ffffff">20</text>
+<rect x="534" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="312" text-anchor="middle" font-size="12" fill="#ffffff">3.15</text>
+<rect x="612" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="312" text-anchor="middle" font-size="12" fill="#ffffff">4.8</text>
+<rect x="690" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="312" text-anchor="middle" font-size="12" fill="#ffffff">4.37</text>
+<rect x="768" y="296" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="312" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="296" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="312" text-anchor="middle" font-size="12" fill="#ffffff">3.05</text>
+<rect x="924" y="296" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="312" text-anchor="middle" font-size="12" fill="#ffffff">5.66</text>
+<rect x="1002" y="296" width="74" height="24" rx="4" fill="#2da44e"/><text x="1039" y="312" text-anchor="middle" font-size="12" fill="#ffffff">1.01</text>
+<text x="12" y="340" font-size="13" fill="#24292f">remove and add a component</text>
+<rect x="222" y="324" width="74" height="24" rx="4" fill="#cf222e"/><text x="259" y="340" text-anchor="middle" font-size="12" fill="#ffffff">66.8</text>
+<rect x="300" y="324" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="340" text-anchor="middle" font-size="12" fill="#ffffff">6.94</text>
+<rect x="378" y="324" width="74" height="24" rx="4" fill="#d4a72c"/><text x="415" y="340" text-anchor="middle" font-size="12" fill="#ffffff">10.3</text>
+<rect x="456" y="324" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="340" text-anchor="middle" font-size="12" fill="#ffffff">82.3</text>
+<rect x="534" y="324" width="74" height="24" rx="4" fill="#cf222e"/><text x="571" y="340" text-anchor="middle" font-size="12" fill="#ffffff">58.1</text>
+<rect x="612" y="324" width="74" height="24" rx="4" fill="#d4a72c"/><text x="649" y="340" text-anchor="middle" font-size="12" fill="#ffffff">7.08</text>
+<rect x="690" y="324" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="727" y="340" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="768" y="324" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="340" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="324" width="74" height="24" rx="4" fill="#dafbe1"/><text x="883" y="340" text-anchor="middle" font-size="12" fill="#24292f">4.37</text>
+<rect x="924" y="324" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="340" text-anchor="middle" font-size="12" fill="#ffffff">2.99</text>
+<rect x="1002" y="324" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="340" text-anchor="middle" font-size="12" fill="#24292f">4.03</text>
+<text x="12" y="368" font-size="13" fill="#24292f">changed components</text>
+<rect x="222" y="352" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="368" text-anchor="middle" font-size="12" fill="#24292f">0.41</text>
+<rect x="300" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="337" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="378" y="352" width="74" height="24" rx="4" fill="#2da44e"/><text x="415" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.269</text>
+<rect x="456" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="493" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.993</text>
+<rect x="534" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.656</text>
+<rect x="612" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="649" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="690" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.621</text>
+<rect x="768" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="846" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="883" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
+<rect x="924" y="352" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="368" text-anchor="middle" font-size="12" fill="#ffffff">1.53</text>
+<rect x="1002" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="1039" y="368" text-anchor="middle" font-size="12" fill="#ffffff">1.31</text>
+<rect x="12" y="390" width="14" height="14" rx="3" fill="#2da44e" stroke="#d0d7de"/><text x="32" y="402" font-size="12" fill="#57606a">fastest</text>
+<rect x="142" y="390" width="14" height="14" rx="3" fill="#dafbe1" stroke="#d0d7de"/><text x="162" y="402" font-size="12" fill="#57606a">under 2×</text>
+<rect x="272" y="390" width="14" height="14" rx="3" fill="#d4a72c" stroke="#d0d7de"/><text x="292" y="402" font-size="12" fill="#57606a">2× to 5×</text>
+<rect x="402" y="390" width="14" height="14" rx="3" fill="#cf222e" stroke="#d0d7de"/><text x="422" y="402" font-size="12" fill="#57606a">5× or more</text>
+<rect x="532" y="390" width="14" height="14" rx="3" fill="#f6f8fa" stroke="#d0d7de"/><text x="552" y="402" font-size="12" fill="#57606a">not run</text>
+</svg>

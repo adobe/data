@@ -3,12 +3,16 @@
 // Benchmark binaries, writing their JSON to results/cpp/<lane>/<binary>.json.
 //
 //   node scripts/cpp.mjs [--suite <checkout>] [--lane single|threads] [--repetitions <n>] [--skip-build] [--skip-run] [--through-only] [--sizes <a,b,…>]
+//                        [--filter <benchmark>]
 //
 // - The suite is copied into cpp/source, from --suite or a clone of the pinned commit, and the patches in patches/
 //   applied: pin-dependencies.patch fetches the libraries the suite follows on a branch (entityx, ginseng, mustache,
 //   pico_headers) at their last commit before the suite's; multi-threaded.patch changes nothing without ECS_BENCHMARK_THREADS, so cpp/build-single builds the suite as
 //   published, and cpp/build-threads defines it as the thread count; systems-prefix.patch changes nothing without
-//   ECS_BENCHMARK_SYSTEMS, which adds only the first that many of the seven systems to Flecs's and mustache's apps.
+//   ECS_BENCHMARK_SYSTEMS, which adds only the first that many of the seven systems to Flecs's and mustache's apps;
+//   checked-gets.patch makes the gets checked and read; tracked-changes.patch adds BM_ChangedComponents to the
+//   libraries with change detection of their own.
+// - --filter runs only the benchmark it names, such as ChangedComponents, replacing its results and keeping the rest.
 // - The 7-system benchmarks of Flecs and mustache run again with each shorter prefix of the systems, as
 //   BM_ComplexSystemsUpdate[MixedEntities]_Through_<System>, in results/cpp/<lane>/<library>-through.json;
 //   --through-only runs just those.
@@ -45,7 +49,7 @@ const threadedLibraries = ["flecs", "mustache"];
 /** The seven systems of the 7-system benchmarks, in the order a frame runs them. */
 const complexSystems = ["MovementSystem", "DataSystem", "MoreComplexSystem", "HealthSystem", "DamageSystem", "SpriteSystem", "RenderSystem"];
 
-const entityBenchmarks = ["CreateEntities", "DestroyEntities", "UnpackOneComponent", "UnpackTwoComponents", "UnpackThreeComponents", "RemoveAddComponent"];
+const entityBenchmarks = ["CreateEntities", "DestroyEntities", "UnpackOneComponent", "UnpackTwoComponents", "UnpackThreeComponents", "RemoveAddComponent", "ChangedComponents"];
 
 const options = (() => {
     const args = process.argv.slice(2);
@@ -61,6 +65,7 @@ const options = (() => {
         skipRun: args.includes("--skip-run"),
         throughOnly: args.includes("--through-only"),
         sizes: value("--sizes")?.split(",").map(Number) ?? defaultSizes,
+        filter: value("--filter"),
     };
 })();
 
@@ -104,7 +109,11 @@ const binariesOf = (lane, sizes) => {
     const counts = `(${sizes.join("|")})`;
     const systems = `^BM_SystemsUpdate(MixedEntities)?/${counts}$`;
     const complex = `^BM_ComplexSystemsUpdate(MixedEntities)?/${counts}$`;
-    const entities = `^BM_(${entityBenchmarks.join("|")})/${counts}$`;
+    const entities = `^BM_(${(options.filter === undefined ? entityBenchmarks : entityBenchmarks.filter(name => name === options.filter)).join("|")})/${counts}$`;
+    if (options.filter !== undefined) {
+        if (!entityBenchmarks.includes(options.filter)) throw new Error(`--filter takes one of ${entityBenchmarks.join(", ")}`);
+        return lane === "threads" ? [] : libraries.map(library => [`${library}-entities`, `${library}-entities`, entities]);
+    }
     if (lane === "threads") return threadedLibraries.flatMap(library => [[library, library, systems], [`${library}-extended`, `${library}-extended`, complex]]);
     return [
         ...libraries.flatMap(library => [[library, library, systems], [`${library}-extended`, `${library}-extended`, complex], [`${library}-entities`, `${library}-entities`, entities]]),
@@ -172,16 +181,26 @@ const benchmark = (lane, sizes) => {
     for (const [folder, binary, filter] of options.throughOnly ? [] : binariesOf(lane, sizes)) {
         const path = join(buildDirectory(lane), "benchmark", "benchmarks", folder, `ecs-benchmark-${binary}`);
         const out = join(directory, `${binary}.json`);
+        const kept = options.filter === undefined || !existsSync(out) ? [] : JSON.parse(readFileSync(out, "utf8")).benchmarks.filter(entry => !(entry.run_name ?? entry.name).startsWith(`BM_${options.filter}/`));
+        const written = options.filter === undefined ? out : join(directory, `${binary}.partial.json`);
+        rmSync(written, { force: true });
         run(path, [
             `--benchmark_filter=${filter}`,
             `--benchmark_repetitions=${options.repetitions}`,
             "--benchmark_report_aggregates_only=true",
-            `--benchmark_out=${out}`,
+            `--benchmark_out=${written}`,
             "--benchmark_out_format=json",
             "--benchmark_format=console",
         ]);
-        record(JSON.parse(readFileSync(out, "utf8")), out);
+        // A library without the filtered benchmark writes nothing, and keeps its results as they were.
+        const text = existsSync(written) ? readFileSync(written, "utf8") : "";
+        if (written !== out) rmSync(written, { force: true });
+        if (text.trim() === "") continue;
+        const report = JSON.parse(text);
+        report.benchmarks = [...kept, ...report.benchmarks];
+        record(report, out);
     }
+    if (options.filter !== undefined) return;
     const counts = `(${sizes.join("|")})`;
     for (const library of threadedLibraries) {
         const binary = `${library}-extended`;

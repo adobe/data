@@ -1,0 +1,281 @@
+diff -ruN a/benchmark/benchmarks/BaseECSBenchmark.h b/benchmark/benchmarks/BaseECSBenchmark.h
+--- a/benchmark/benchmarks/BaseECSBenchmark.h	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/BaseECSBenchmark.h	2026-12-05 09:14:41
+@@ -31,6 +31,28 @@
+ concept HasComponentsFeatures = HasAddComponentsFeatures<EntityFactory, EntityManager, Entity> &&
+                                 HasRemoveComponentsFeatures<EntityFactory, EntityManager, Entity>;
+ 
++/// `BM_ChangedComponents`' frames over `entities`, each made by `createMinimal`: a frame sets component one of a
++/// different 1% of them, every hundredth from the frame's number on, to `{frame % 1000, index}` through
++/// `tEntityFactory::setComponentOne`, then `changed.sum` adds `x + y` of each component one the library's own change
++/// detection reports changed since its last sum. The first sum, untimed, takes in the components as created. The
++/// counters keep the count of frames and the last frame's sum, which tells which components the library reported.
++template <class tEntityFactory, class Changed>
++void changedComponentsFrames(benchmark::State& state, typename tEntityFactory::EntityManager& registry,
++                             const std::vector<typename tEntityFactory::Entity>& entities, Changed& changed) {
++  benchmark::DoNotOptimize(changed.sum(registry));
++  size_t frame = 0;
++  double sum = 0;
++  for (auto _ : state) {
++    for (size_t j = frame % 100; j < entities.size(); j += 100) {
++      tEntityFactory::setComponentOne(registry, entities[j], static_cast<float>(frame % 1000), static_cast<float>(j));
++    }
++    sum = changed.sum(registry);
++    benchmark::DoNotOptimize(sum);
++    frame++;
++  }
++  state.counters["frames"] = static_cast<double>(frame);
++  state.counters["last_sum"] = sum;
++}
+ 
+ template <class EntityFactory>
+ class BaseECSBenchmark {
+diff -ruN a/benchmark/benchmarks/EntityBenchmark.h b/benchmark/benchmarks/EntityBenchmark.h
+--- a/benchmark/benchmarks/EntityBenchmark.h	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/EntityBenchmark.h	2026-12-05 09:14:41
+@@ -383,6 +383,20 @@
+     this->setCounters(state, entities, components_counter);
+   }
+ 
++  /// Where the library has change detection, its factory's `ChangedComponentOne` follows it.
++  template <class tEntityFactory = EntityFactory>
++    requires requires { typename tEntityFactory::ChangedComponentOne; }
++  void BM_ChangedComponents(benchmark::State& state) {
++    const auto nentities = static_cast<size_t>(state.range(0));
++    EntityManager registry;
++    std::vector<Entity> entities;
++    const ComponentsCounter components_counter =
++        this->createEntitiesWithMinimalComponents(registry, nentities, entities);
++    typename tEntityFactory::ChangedComponentOne changed(registry);
++    changedComponentsFrames<tEntityFactory>(state, registry, entities, changed);
++    this->setCounters(state, entities, components_counter);
++  }
++
+   void BM_AddComponent(benchmark::State& state) {
+     const auto nentities = static_cast<size_t>(state.range(0));
+     EntityManager registry;
+@@ -450,6 +464,12 @@
+     benchmark_suite.BM_DestroyEntities(state);                                        \
+   }                                                                                   \
+   BENCHMARK(BM_DestroyEntities)->Apply(ecs::benchmarks::base::BEDefaultArguments);
++
++#define ECS_CHANGED_COMPONENTS_BENCHMARKS(benchmark_suite)                              \
++  static void BM_ChangedComponents(benchmark::State& state) {                          \
++    benchmark_suite.BM_ChangedComponents(state);                                       \
++  }                                                                                    \
++  BENCHMARK(BM_ChangedComponents)->Apply(ecs::benchmarks::base::BEDefaultArguments);
+ 
+ #define ECS_ENTITY_BENCHMARKS(benchmark_suite)   \
+   MINIMAL_ECS_ENTITY_BENCHMARKS(benchmark_suite) \
+diff -ruN a/benchmark/benchmarks/entt-entities/EnttEntityBenchmarkSuite.cpp b/benchmark/benchmarks/entt-entities/EnttEntityBenchmarkSuite.cpp
+--- a/benchmark/benchmarks/entt-entities/EnttEntityBenchmarkSuite.cpp	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/entt-entities/EnttEntityBenchmarkSuite.cpp	2026-12-05 09:14:41
+@@ -2,6 +2,7 @@
+ 
+ static ecs::benchmarks::entt::EnttEntityBenchmarkSuite benchmark_suite({.version = ENTT_VERSION});
+ ECS_ENTITY_BENCHMARKS(benchmark_suite)
++ECS_CHANGED_COMPONENTS_BENCHMARKS(benchmark_suite)
+ 
+ 
+ static void BM_CreateEntitiesInBulk(benchmark::State& state) {
+diff -ruN a/benchmark/benchmarks/flecs-entities/FlecsEntityBenchmarkSuite.cpp b/benchmark/benchmarks/flecs-entities/FlecsEntityBenchmarkSuite.cpp
+--- a/benchmark/benchmarks/flecs-entities/FlecsEntityBenchmarkSuite.cpp	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/flecs-entities/FlecsEntityBenchmarkSuite.cpp	2026-12-05 09:14:41
+@@ -3,6 +3,7 @@
+ static ecs::benchmarks::flecs::FlecsEntityBenchmarkSuite benchmark_suite;
+ 
+ ECS_ENTITY_BENCHMARKS(benchmark_suite)
++ECS_CHANGED_COMPONENTS_BENCHMARKS(benchmark_suite)
+ 
+ 
+ static void BM_CreateEntitiesInBulk(benchmark::State& state) {
+diff -ruN a/benchmark/benchmarks/gaia-ecs-entities/GaiaEcsEntityBenchmarkSuite.cpp b/benchmark/benchmarks/gaia-ecs-entities/GaiaEcsEntityBenchmarkSuite.cpp
+--- a/benchmark/benchmarks/gaia-ecs-entities/GaiaEcsEntityBenchmarkSuite.cpp	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/gaia-ecs-entities/GaiaEcsEntityBenchmarkSuite.cpp	2026-12-05 09:14:41
+@@ -3,6 +3,7 @@
+ static ecs::benchmarks::gaia_ecs::GaiaEcsEntityBenchmarkSuite benchmark_suite({.version = GAIA_VERSION});
+ 
+ ECS_ENTITY_BENCHMARKS(benchmark_suite)
++ECS_CHANGED_COMPONENTS_BENCHMARKS(benchmark_suite)
+ 
+ /// @FIXME: crashes
+ /*
+diff -ruN a/benchmark/benchmarks/mustache-entities/MustacheEntityBenchmarkSuite.cpp b/benchmark/benchmarks/mustache-entities/MustacheEntityBenchmarkSuite.cpp
+--- a/benchmark/benchmarks/mustache-entities/MustacheEntityBenchmarkSuite.cpp	2026-12-05 09:14:40
++++ b/benchmark/benchmarks/mustache-entities/MustacheEntityBenchmarkSuite.cpp	2026-12-05 09:14:41
+@@ -6,3 +6,18 @@
+ /// [ecs::benchmarks::base::components::VelocityComponent]] to itself
+ MINIMAL_ECS_ENTITY_BENCHMARKS(benchmark_suite)
+ // ECS_REMOVE_ENTITY_BENCHMARKS(benchmark_suite)
++
++/// `BM_ChangedComponents` on a world of its own, which the job following changes runs on.
++static void BM_ChangedComponents(benchmark::State& state) {
++  using Factory = ecs::benchmarks::mustache::entities::EntityFactory;
++  const auto nentities = static_cast<size_t>(state.range(0));
++  ::mustache::World world;
++  auto& registry = world.entities();
++  std::vector<Factory::Entity> entities;
++  entities.reserve(nentities);
++  for (size_t i = 0; i < nentities; i++) entities.emplace_back(Factory::createMinimal(registry));
++  Factory::ChangedComponentOne changed(world);
++  ecs::benchmarks::base::changedComponentsFrames<Factory>(state, registry, entities, changed);
++  state.counters["entities"] = static_cast<double>(entities.size());
++}
++BENCHMARK(BM_ChangedComponents)->Apply(ecs::benchmarks::base::BEDefaultArguments);
+diff -ruN a/src/entt/entt/entities/EntityFactory.h b/src/entt/entt/entities/EntityFactory.h
+--- a/src/entt/entt/entities/EntityFactory.h	2026-12-05 09:14:40
++++ b/src/entt/entt/entities/EntityFactory.h	2026-12-05 09:14:41
+@@ -93,6 +93,33 @@
+   }
+ 
+ 
++  /// Sets component one through `patch`, which signals its update to observers.
++  static inline void setComponentOne(EntityManager& registry, Entity entity, float x, float y) {
++    registry.patch<ecs::benchmarks::base::components::PositionComponent>(entity, [x, y](auto& position) {
++      position.x = x;
++      position.y = y;
++    });
++  }
++
++  /// An observer collecting the entities whose component one was updated, emptied by each sum.
++  class ChangedComponentOne {
++  public:
++    explicit ChangedComponentOne(EntityManager& registry)
++        : m_observer(registry, ::entt::collector.update<ecs::benchmarks::base::components::PositionComponent>()) {}
++
++    double sum(EntityManager& registry) {
++      double sum = 0;
++      m_observer.each([&registry, &sum](const Entity entity) {
++        const auto& position = registry.get<const ecs::benchmarks::base::components::PositionComponent>(entity);
++        sum += static_cast<double>(position.x) + static_cast<double>(position.y);
++      });
++      return sum;
++    }
++
++  private:
++    ::entt::observer m_observer;
++  };
++
+   static inline auto removeComponentOne(EntityManager& registry, Entity entity) {
+     return registry.remove<ecs::benchmarks::base::components::PositionComponent>(entity);
+   }
+diff -ruN a/src/flecs/flecs/entities/EntityFactory.h b/src/flecs/flecs/entities/EntityFactory.h
+--- a/src/flecs/flecs/entities/EntityFactory.h	2026-12-05 09:14:40
++++ b/src/flecs/flecs/entities/EntityFactory.h	2026-12-05 09:14:41
+@@ -93,6 +93,38 @@
+   }
+ 
+ 
++  /// Sets component one through `set`, which marks it modified for change detection.
++  static inline void setComponentOne(EntityManager& /*entities*/, Entity entity, float x, float y) {
++    entity.set<ecs::benchmarks::base::components::PositionComponent>({x, y});
++  }
++
++  /// A cached query of component one, iterating only the tables whose component one changed since its last iteration.
++  class ChangedComponentOne {
++  public:
++    explicit ChangedComponentOne(EntityManager& registry)
++        : m_query(registry.query_builder<const ecs::benchmarks::base::components::PositionComponent>().cached().build()) {}
++
++    double sum(EntityManager& /*registry*/) {
++      double sum = 0;
++      m_query.run([&sum](::flecs::iter& it) {
++        while (it.next()) {
++          if (!it.changed()) {
++            it.skip();
++            continue;
++          }
++          const auto position = it.field<const ecs::benchmarks::base::components::PositionComponent>(0);
++          for (const auto i : it) {
++            sum += static_cast<double>(position[i].x) + static_cast<double>(position[i].y);
++          }
++        }
++      });
++      return sum;
++    }
++
++  private:
++    ::flecs::query<const ecs::benchmarks::base::components::PositionComponent> m_query;
++  };
++
+   static inline auto& removeComponentOne(EntityManager& /*entities*/, Entity entity) {
+     return entity.remove<ecs::benchmarks::base::components::PositionComponent>();
+   }
+diff -ruN a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
+--- a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h	2026-12-05 09:14:40
++++ b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h	2026-12-05 09:14:41
+@@ -85,6 +85,29 @@
+   }
+ 
+ 
++  /// Sets component one through `set`, which updates its chunk's version of it.
++  static inline void setComponentOne(EntityManager& entities, Entity entity, float x, float y) {
++    entities.set<ecs::benchmarks::base::components::PositionComponent>(entity) = {x, y};
++  }
++
++  /// A query of component one with `changed`, iterating only the chunks whose component one changed since its last run.
++  class ChangedComponentOne {
++  public:
++    explicit ChangedComponentOne(EntityManager& entities)
++        : m_query(entities.query().all<ecs::benchmarks::base::components::PositionComponent>().changed<ecs::benchmarks::base::components::PositionComponent>()) {}
++
++    double sum(EntityManager& /*entities*/) {
++      double sum = 0;
++      m_query.each([&sum](const ecs::benchmarks::base::components::PositionComponent& position) {
++        sum += static_cast<double>(position.x) + static_cast<double>(position.y);
++      });
++      return sum;
++    }
++
++  private:
++    decltype(std::declval<EntityManager&>().query()) m_query;
++  };
++
+   static inline void removeComponentOne(EntityManager& entities, Entity entity) {
+     return entities.del<ecs::benchmarks::base::components::PositionComponent>(entity);
+   }
+diff -ruN a/src/mustache/mustache/entities/EntityFactory.h b/src/mustache/mustache/entities/EntityFactory.h
+--- a/src/mustache/mustache/entities/EntityFactory.h	2026-12-05 09:14:40
++++ b/src/mustache/mustache/entities/EntityFactory.h	2026-12-05 09:14:41
+@@ -97,6 +97,41 @@
+   }
+ 
+ 
++  /// Sets component one through a mutable `getComponent`, which marks its version chunk changed.
++  static inline void setComponentOne(EntityManager& entities, Entity entity, float x, float y) {
++    *entities.getComponent<ecs::benchmarks::base::components::PositionComponent>(entity) = {x, y};
++  }
++
++  /// A job whose `checkMask` is component one: it runs only over the version chunks whose component one changed
++  /// since its last run. The world's `update` ends each frame, moving on the version that writes stamp.
++  class ChangedComponentOne {
++  public:
++    explicit ChangedComponentOne(::mustache::World& world) : m_world(world) {}
++
++    double sum(EntityManager& /*entities*/) {
++      m_job.total = 0;
++      m_job.run(m_world, ::mustache::JobRunMode::kCurrentThread);
++      m_world.update();
++      return m_job.total;
++    }
++
++  private:
++    struct Job : public ::mustache::PerEntityJob<Job> {
++      double total = 0;
++
++      ::mustache::ComponentIdMask checkMask() const noexcept override {
++        return ::mustache::ComponentFactory::instance().makeMask<ecs::benchmarks::base::components::PositionComponent>();
++      }
++
++      void operator()(const ecs::benchmarks::base::components::PositionComponent& position) {
++        total += static_cast<double>(position.x) + static_cast<double>(position.y);
++      }
++    };
++
++    ::mustache::World& m_world;
++    Job m_job;
++  };
++
+   static inline void removeComponentOne(EntityManager& entities, Entity entity) {
+     entities.removeComponent<ecs::benchmarks::base::components::PositionComponent>(entity);
+   }

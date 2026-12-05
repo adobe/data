@@ -2,7 +2,7 @@
 import type { Views } from '../../interface/registry/layout.js';
 import { copyValue, ensureCapacity, stampChanged, swapRemove, writeF32, writeF32Lanes, writeF64, writeI32, writeU32, type Archetype, type Storage } from './archetype.js';
 import { blockShift, chunkShift } from './kernel.js';
-import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, deferredValueAt, endOf, referenceAt, writeDeferred, runEndOf, runReadFrom, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
+import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, deferredValueAt, endOf, referenceAt, writeDeferred, runEndOf, runReadFrom, expandRuns, nextPendingRun, pendingRunAt, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
 import { readCell, writeCell } from './cells.js';
 import { isDespawnMatch, matchesValue, type DespawnMatch } from './matching.js';
 import { viewsOf } from '../../interface/registry/layout.js';
@@ -275,6 +275,7 @@ const writeBlockValues = (buffer: CommandBuffer, command: number, count: number,
             }
         }
         if (!same) {
+            if (buffer.pending > 0) expandRuns(buffer);
             if (buffer.deferred.length > 0) writeDeferred(buffer);
             for (let k = 0; k < count; k++) {
                 const at = buffer.starts[command + k] + i;
@@ -432,6 +433,7 @@ const planCommand = (state: State, queued: readonly Queued[], b: number, command
     const { plan, structure, archetypes } = state;
     const { slots } = plan;
     const { buffer, guarded } = queued[b];
+    if (buffer.pending > 0) expandRuns(buffer);
     if (buffer.deferred.length > 0) writeDeferred(buffer);
     const { kinds, entities, starts, ids } = buffer;
     const { within, references, empty, written, born } = planning;
@@ -614,6 +616,8 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
         if (!found.void && found.row >= row && found.row - row < stop) stop = found.row - row;
         block = found.previous;
     }
+    // Commands yet to be written past a run's first aren't read.
+    if (buffer.pending > 0) stop = Math.min(stop, nextPendingRun(buffer, command) - command);
     let count = 0;
     // A run's commands are alike but for their entities, so only those are checked.
     const run = Math.min(stop, runEndOf(buffer, command) - command);
@@ -707,6 +711,8 @@ const planOf = (state: State, queued: readonly Queued[], written: Written, born:
     const blocking = blocks(state);
     for (let b = 0; b < queued.length; b++) {
         const { buffer } = queued[b];
+        // Only blocks plan a run without its commands written.
+        if (!blocking && buffer.pending > 0) expandRuns(buffer);
         const { kinds, entities } = buffer;
         // Each command adds at most one entry.
         ensurePlanCapacity(state, plan.count + buffer.count);
@@ -719,6 +725,8 @@ const planOf = (state: State, queued: readonly Queued[], written: Written, born:
             }
             if (blocking && kind !== despawnWhereCommand) {
                 const kept = blockAt(state, queued, b, command, born);
+                // A run the block doesn't take whole is planned as entries, from its commands written.
+                if (buffer.pending > 0 && pendingRunAt(buffer, command) && kept < runEndOf(buffer, command) - command) expandRuns(buffer);
                 if (kept > 0) {
                     command += kept - 1;
                     continue;

@@ -215,4 +215,23 @@ describe("commands naming a whole archetype", () => {
         expect(await readEach(world, entities, point)).toEqual(entities.map(() => ({ x: 7, y: -7 })));
         await world.dispose();
     });
+
+    it("plan a kernel's run of commands as entries where a later command names one of its entities", async () => {
+        const { world, run } = withCommands();
+        const entities: Entity[] = [];
+        await run(commands => spawnMany(commands, entities, 40));
+        const despawnOne = System.create({ components: { with: [tagged, amount] } }, (row, { commands }) => {
+            if (row[amount] === 39) {
+                commands.add(entities[3], extra);
+                commands.despawn(entities[5]);
+            }
+        });
+        await world.run(System.create([removePoint, despawnOne]));
+        expect([await count(world, Query.create({ with: [point] })), await count(world, Query.create({ with: [extra] })), await alive(world, entities[5])]).toEqual([0, 1, false]);
+        const living = entities.filter((_, i) => i !== 5);
+        expect(await readEach(world, living, amount)).toEqual(entities.flatMap((_, i) => i === 5 ? [] : [i]));
+        await world.run(System.create([addConstant, despawnOne]));
+        expect(await readEach(world, living, point)).toEqual(living.map(() => ({ x: 7, y: -7 })));
+        await world.dispose();
+    });
 });

@@ -334,10 +334,13 @@ const applyBlocks = (state: State, queued: readonly Queued[], tick: number): voi
             state.valuesWritten = tick;
             writeBlockValues(buffer, block.command, count, block.alike, to, toStart, from, tick);
         }
+        const fromEntities = from.entities;
+        const { archetype: located, row: rows } = entities;
+        const toId = to.id;
         for (let k = 0; k < count; k++) {
-            const index = indexOf(from.entities[row + k]);
-            entities.archetype[index] = to.id;
-            entities.row[index] = toStart + k;
+            const index = indexOf(fromEntities[row + k]);
+            located[index] = toId;
+            rows[index] = toStart + k;
         }
     }
     for (const id of starts.keys()) {

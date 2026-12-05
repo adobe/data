@@ -53,8 +53,9 @@ Each benchmark is timed as an app pays for it:
   iteration on a new registry; `BM_RemoveAddComponent` removes component one from every entity at one sync point and
   adds it back at the next.
 - **Gets** (`BM_UnpackOneComponent`, `Two`, `Three`) are one run of a system over probes, one per entity of the
-  suite's vector of entities and in its order, each getting the components of its entity through a lookup and adding
-  every value it read to a reduction, as the suite's `DoNotOptimize` keeps each read.
+  suite's vector of entities and in its order, each getting the components of its entity through a lookup. The suite
+  keeps each get with `DoNotOptimize` on the pointer it returns, reading none of the component; ours reads one field of
+  each component it gets into a reduction, the least that keeps the lookup and each component's place in it.
 - **Times** of frames, gets and remove-and-add are the median of 30 samples on one world, after a warm-up of at least
   a second and 50 runs, enough for V8 to have optimized the bodies, tiered WASM up from its baseline compiler and
   started the pool's workers. The world is then emptied, set up again and run 200 times untimed, which brings the

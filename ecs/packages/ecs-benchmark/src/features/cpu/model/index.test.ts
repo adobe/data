@@ -160,17 +160,17 @@ describe("the scenarios", () => {
                 await world.run(createEntities, { count: 1000 });
                 await world.run(probeEntities);
                 await world.run(unpackOneComponent);
-                expect(await world.run(readChecksum)).toBe(0);
+                // Each of the 1000 found, its position's x 0.
+                expect(await world.run(readChecksum)).toBe(1000);
                 await world.run(unpackTwoComponents);
-                expect(await world.run(readChecksum)).toBe(2000);
+                // Each velocity's x 1.
+                expect(await world.run(readChecksum)).toBe(1000);
             });
             await using(lane, async world => {
                 await world.run(createHalfComponentEntities, { count: 1000 });
                 await world.run(probeFullEntities);
                 await world.run(unpackThreeComponents);
-                const { thingy, dingy, seed, rng, numgy } = defaultData;
-                const each = 2 + thingy + dingy + seed + rng[0] + rng[1] + rng[2] + rng[3] + numgy;
-                expect(await world.run(readChecksum)).toBe(500 * each);
+                expect(await world.run(readChecksum)).toBe(500 * (1 + defaultData.seed));
             });
         });
     }

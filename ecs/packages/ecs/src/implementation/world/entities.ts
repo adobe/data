@@ -4,7 +4,7 @@ import { allocateArray, growArray } from './arrays.js';
 import type { Memory } from './memory.js';
 
 /** An entity is `index + generation * 2^32`, so a stale reference to a reused index is detected. */
-const generationScale = 0x100000000;
+export const generationScale = 0x100000000;
 /** Generations wrap at 2^21 so entities stay safe integers. */
 const generationMask = 0x1FFFFF;
 

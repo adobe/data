@@ -10,6 +10,7 @@ import type { Module } from './module-scope.js';
 import { resolve, type Out } from './out.js';
 import type { Expression, Statement } from './ir.js';
 import { localName, printExpression, printStatements } from './print.js';
+import { printProgram, programDeclarations, type LookupLeaf } from './print-program.js';
 import { toProgram } from './program.js';
 import { serialize } from './serialize.js';
 import { unconditionalChunks } from './stamps.js';
@@ -240,6 +241,21 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
         body,
         "}",
     ].join("\n");
+    // A body whose lookups are all by entity reads the leaves it reads of what they find, printed from its program, where
+    // every lookup can (`find`) and every leaf is in linear memory; otherwise as written.
+    const handleLookups = new Map<number, number>();
+    const collectFinds = (statements: readonly Program.Statement[]): void => {
+        for (const item of statements) {
+            if (item.kind === "find") handleLookups.set(item.handle, item.lookup);
+            else if (item.kind === "if") { collectFinds(item.consequent); collectFinds(item.alternate); }
+            else if (item.kind === "block" || item.kind === "loop" || item.kind === "intrinsic") collectFinds(item.body);
+        }
+    };
+    if (program !== null) collectFinds(program.body);
+    const lookupLeaves: LookupLeaf[] = [];
+    const programmed = program === null || lookups.length === 0 || listed || lookups.some(lookup => lookup.index || lookup.watches)
+        || unit.presences.size > 0 || unit.optionalColumns.size > 0 || uniform !== null ? null
+        : printProgram(unit, program, handleLookups, lookupLeaves);
     /** Issues a uniform command for the call's rows at once, by the entity column's stride and offset. */
     const uniformRows = ({ command, values, constants }: UniformCommand): string => {
         const entity = unit.columnIndex.get("entity") ?? fail(declaration, "a uniform command without an entity column");
@@ -305,7 +321,17 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
                 `if (${when === null ? "" : `q${when} && `}start < end) for (let k = start >> ${blockShift}, last = (end - 1) >> ${blockShift}; k <= last; k++) c${blocks}[k] = tick;`,
                 `if (${when === null ? "" : `q${when} && `}start < end) for (let k = start >> ${chunkShift}, last = (end - 1) >> ${chunkShift}; k <= last; k++) c${chunks}[k] = tick;`,
             ]),
-            ...uniform !== null ? [uniformRows(uniform)] : specialized === null ? [loop(kernel)] : [
+            ...programmed !== null ? [
+                "const noStorages = [], noView = new Float64Array(0);",
+                ...lookupLeaves.map(({ lookup, read, path }, k) => `const leaf${k} = l${lookup}.leaf?.(${read}, ${JSON.stringify(path)}) ?? null, lv${k} = leaf${k}?.view ?? null, lu${k} = leaf${k}?.stride ?? 0, lo${k} = leaf${k}?.offset ?? 0, lb${k} = leaf${k}?.boolean ?? false;`),
+                `if (${[...lookups.map((_, k) => `l${k}.find !== undefined`), ...lookupLeaves.flatMap((leaf, k) => leaf.root ? [] : [`lv${k} !== null`])].join(" && ")}) {`,
+                // The program's accumulators carry the fold, from and back to the body's own, which end the call.
+                ...(program?.reductions ?? []).map((local, k) => `let p${local} = ${localName(unit, accumulators[k] ?? -1)};`),
+                program === null ? "" : programDeclarations(program, lookupLeaves),
+                loop(programmed),
+                ...(program?.reductions ?? []).map((local, k) => `${localName(unit, accumulators[k] ?? -1)} = p${local};`),
+                "} else {", loop(kernel), "}",
+            ] : uniform !== null ? [uniformRows(uniform)] : specialized === null ? [loop(kernel)] : [
                 `if (${presences.map(index => `q${index}`).join(" && ")}) {`, loop(specialized[0]),
                 `} else if (${presences.map(index => `!q${index}`).join(" && ")}) {`, loop(specialized[1]),
                 "} else {", loop(kernel), "}",

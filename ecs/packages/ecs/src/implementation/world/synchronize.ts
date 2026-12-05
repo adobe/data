@@ -248,7 +248,7 @@ const stampRange = (ticks: Float64Array, blocks: Float64Array, chunks: Float64Ar
  * Writes the values of a block's `count` adds from `command` into rows from `toStart`: a component every add gives the
  * same value is written once and its words repeated, as an add of a constant gives; any other row by row.
  */
-const writeBlockValues = (buffer: CommandBuffer, command: number, count: number, to: Archetype, toStart: number, from: Archetype, tick: number): void => {
+const writeBlockValues = (buffer: CommandBuffer, command: number, count: number, alike: boolean, to: Archetype, toStart: number, from: Archetype, tick: number): void => {
     const first = buffer.starts[command];
     const width = endOf(buffer, command) - first;
     for (let i = 0; i < width; i++) {
@@ -261,7 +261,10 @@ const writeBlockValues = (buffer: CommandBuffer, command: number, count: number,
         // A worker's structs arrive as bytes: alike when every add's words are the first's.
         const offset = bytes === null ? -1 : offsets[first + i];
         let same = words > 0 && storage.remote === null && storage.layout.kind === "linear" && (bytes === null || (offset >= 0 && (offset & 3) === 0));
-        if (bytes === null) for (let k = 1; k < count && same; k++) same = buffer.values[buffer.starts[command + k] + i] === value;
+        // A run's adds all give the same values.
+        if (bytes === null) {
+            if (!alike) for (let k = 1; k < count && same; k++) same = buffer.values[buffer.starts[command + k] + i] === value;
+        }
         else {
             const source = bytes.u32;
             const base = offset >> 2;
@@ -328,7 +331,7 @@ const applyBlocks = (state: State, queued: readonly Queued[], tick: number): voi
         const { buffer } = queued[block.buffer];
         if (block.kind === addCommand) {
             state.valuesWritten = tick;
-            writeBlockValues(buffer, block.command, count, to, toStart, from, tick);
+            writeBlockValues(buffer, block.command, count, block.alike, to, toStart, from, tick);
         }
         for (let k = 0; k < count; k++) {
             const index = indexOf(from.entities[row + k]);
@@ -632,7 +635,7 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
         }
     }
     if (count < blockMinimum) return 0;
-    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, previous: plan.lastBlock[fromId], void: false });
+    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, previous: plan.lastBlock[fromId], alike: count <= run, void: false });
     plan.lastBlock[fromId] = plan.blocks.length - 1;
     return count;
 };

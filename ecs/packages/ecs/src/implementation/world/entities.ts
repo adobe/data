@@ -141,7 +141,8 @@ export const endBlock = (block: Block, unused: number[]): void => {
  */
 export const unreserve = (entities: Entities, { reused, firstNew }: Reserved, start: number, end: number): number => {
     const { length } = reused;
-    for (let position = start; position < end; position++) pushReleased(entities.released, position < length ? reused[length - 1 - position] : firstNew + position - length);
+    // Last first, so the free list, taken from its end, hands them out again in order.
+    for (let position = end - 1; position >= start; position--) pushReleased(entities.released, position < length ? reused[length - 1 - position] : firstNew + position - length);
     return end - start;
 };
 

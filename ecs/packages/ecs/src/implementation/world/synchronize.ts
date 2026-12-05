@@ -14,7 +14,7 @@ import { noteEdge, noteEmptied, noteResourceLeft, reclaimEmptied } from './recla
 import { beginStructure, countChanged, endStructure, flushDirectory } from './layout-directory.js';
 import { beginLog, deliveredTag, logAppend, logMove, logSet, logSwap, publishLog, tagOf } from './move-log.js';
 import { record } from './journal.js';
-import { archetypeWord, entityArchetype, entityRow, entityWords, indexOf, kill, locate, materialize, placeEntity, recycle, release, releaseRows, reserved, rowWord, unreserve, type Reserved } from './entities.js';
+import { archetypeWord, endBlock, entityArchetype, entityRow, entityWords, indexOf, kill, locate, materialize, placeEntity, recycle, release, releaseRows, reserved, rowWord, unreserve, type Reserved } from './entities.js';
 import { activate } from './activate.js';
 import { clearEntered, enteredPending, refreshSyncSystemIndexes, runEntered, runSyncSystems, stageEntered, type Thrown } from './sync-systems.js';
 import { settleStops } from './stop-lists.js';
@@ -1203,6 +1203,7 @@ const preparePending = (state: State, queued: readonly Queued[], isolated: boole
     try {
         // Indexes whose stops joined threads ran are released, reusable after this sync point.
         if (state.claimed) for (let k = 0; k < state.channels.length; k++) settleStops(state.channels[k].stops, state.holds, state.entities.released);
+        endBlock(state.spawning, state.unused);
         const made = materialize(state.memory, state.entities);
         // Positions blocks left unused name reservations of this sync point's own.
         const { unused } = state;

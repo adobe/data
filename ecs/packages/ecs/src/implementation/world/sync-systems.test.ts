@@ -155,6 +155,31 @@ describe("exited systems", () => {
         await world.dispose();
     });
 
+    it("keep reservations they make apart from those of spawns before and after, a block at a time", async () => {
+        const respawn = System.exited({ with: [respawned] }, (row, { commands }) => {
+            commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });
+        });
+        const world = createWorld({ [workers]: 0 });
+        world.add(respawn);
+        const run = step(world);
+        const first: Entity[] = [];
+        await run(commands => { for (let i = 0; i < 20; i++) first.push(commands.spawn([respawned])({ [respawned]: i })); });
+        await run(commands => {
+            for (const entity of first) commands.despawn(entity);
+            for (let i = 0; i < 5; i++) commands.spawn([respawned])({ [respawned]: 1000 + i });
+        });
+        await run(commands => { for (let i = 0; i < 30; i++) commands.spawn([respawned])({ [respawned]: 2000 + i }); });
+        await run(commands => { for (let i = 0; i < 3; i++) commands.spawn([respawned])({ [respawned]: 3000 + i }); });
+        const live = await select(world, Query.create({ with: [respawned] }));
+        expect(new Set(live).size).toBe(58);
+        const expected = [
+            ...Array.from({ length: 20 }, (_, i) => 100 + i), ...Array.from({ length: 5 }, (_, i) => 1000 + i),
+            ...Array.from({ length: 30 }, (_, i) => 2000 + i), ...Array.from({ length: 3 }, (_, i) => 3000 + i),
+        ];
+        expect((await readEach(world, live, respawned)).sort((x, y) => (x ?? 0) - (y ?? 0))).toEqual(expected);
+        await world.dispose();
+    });
+
     it("keep reservations they make apart from the indexes their sync point frees", async () => {
         const respawn = System.exited({ with: [respawned] }, (row, { commands }) => {
             commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });

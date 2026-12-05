@@ -14,7 +14,7 @@ import { noteEdge, noteEmptied, noteResourceLeft, reclaimEmptied } from './recla
 import { beginStructure, countChanged, endStructure, flushDirectory } from './layout-directory.js';
 import { beginLog, deliveredTag, logAppend, logMove, logSet, logSwap, publishLog, tagOf } from './move-log.js';
 import { record } from './journal.js';
-import { archetypeWord, endBlock, entityArchetype, entityRow, entityWords, indexOf, kill, locate, materialize, placeEntity, recycle, release, releaseRows, reserved, rowWord, unreserve, type Reserved } from './entities.js';
+import { archetypeWord, endBlock, limitBlock, entityArchetype, entityRow, entityWords, indexOf, kill, locate, materialize, placeEntity, recycle, release, releaseRows, reserved, rowWord, unreserve, type Reserved } from './entities.js';
 import { activate } from './activate.js';
 import { clearEntered, enteredPending, refreshSyncSystemIndexes, runEntered, runSyncSystems, stageEntered, type Thrown } from './sync-systems.js';
 import { settleStops } from './stop-lists.js';
@@ -1073,6 +1073,7 @@ const takeQueued = (state: State): Queued[] => {
 /** Undoes a planned sync point's shared state, after it applied or failed. */
 const cleanUp = (state: State, queued: readonly Queued[]): void => {
     const { plan } = state;
+    limitBlock(state.spawning);
     // The plan's arrays are reused by the next sync point, so they're always left clean, even after a throw.
     for (let entry = 0; entry < plan.count; entry++) plan.slots[indexOf(plan.entity[entry])] = -1;
     plan.count = 0;
@@ -1203,7 +1204,9 @@ const preparePending = (state: State, queued: readonly Queued[], isolated: boole
     try {
         // Indexes whose stops joined threads ran are released, reusable after this sync point.
         if (state.claimed) for (let k = 0; k < state.channels.length; k++) settleStops(state.channels[k].stops, state.holds, state.entities.released);
+        // Spawns until the sync point ends reserve one at a time, which its sync systems' reservations carry.
         endBlock(state.spawning, state.unused);
+        limitBlock(state.spawning, 1);
         const made = materialize(state.memory, state.entities);
         // Positions blocks left unused name reservations of this sync point's own.
         const { unused } = state;

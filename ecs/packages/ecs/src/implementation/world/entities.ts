@@ -107,22 +107,37 @@ export const reserveRun = ({ cursor, free, table }: Reservations, into: Float64A
  * Reservations a thread takes in blocks of positions, so threads spawning together don't contend for the cursor.
  * Positions a block leaves unused are reserved entities that never spawn, which the sync point releases.
  */
-export type Block = { readonly table: Reservations; next: number; end: number; size: number };
+export type Block = {
+    readonly table: Reservations;
+    next: number;
+    end: number;
+    size: number;
+    /** The largest block it takes: 1 while its reservations mustn't outlast a sync point in progress. */
+    limit: number;
+    /** As of its last block, which no sync point changes: positions below it reuse freed indexes, and new ones start at `fresh`. */
+    available: number;
+    fresh: number;
+};
 
 const firstBlock = 8;
 const largestBlock = 4096;
 
-export const createBlock = (table: Reservations): Block => ({ table, next: 0, end: 0, size: firstBlock });
+export const createBlock = (table: Reservations): Block => ({ table, next: 0, end: 0, size: firstBlock, limit: largestBlock, available: 0, fresh: 0 });
 
 /** Reserves an entity from the block, taking a block twice the last one's size, up to a limit, once it's used up. */
 export const reserveFrom = (block: Block): Entity => {
     if (block.next === block.end) {
         block.next = Atomics.add(block.table.cursor, taken, block.size);
         block.end = block.next + block.size;
-        block.size = Math.min(block.size * 2, largestBlock);
+        block.size = Math.min(block.size * 2, block.limit);
+        const { cursor } = block.table;
+        block.available = cursor[freeCount];
+        block.fresh = cursor[tableLength] - block.available;
     }
+    const position = block.next++;
+    if (position >= block.available) return asEntity(block.fresh + position);
     const { cursor, free, table } = block.table;
-    return entityAt(cursor, free, table, block.next++);
+    return entityAt(cursor, free, table, position);
 };
 
 /**
@@ -132,7 +147,16 @@ export const reserveFrom = (block: Block): Entity => {
 export const endBlock = (block: Block, unused: number[]): void => {
     if (block.next < block.end) unused.push(block.next, block.end);
     block.next = block.end = 0;
-    block.size = firstBlock;
+    block.size = Math.min(firstBlock, block.limit);
+};
+
+/**
+ * Sets the largest block `block` takes, and starts it over at the first size: 1 while a sync point is in progress, whose
+ * reservations its sync systems' spawns take one at a time, so none outlasts it; the default otherwise.
+ */
+export const limitBlock = (block: Block, limit = largestBlock): void => {
+    block.limit = limit;
+    block.size = Math.min(firstBlock, limit);
 };
 
 /**

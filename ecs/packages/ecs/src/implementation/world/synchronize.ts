@@ -617,7 +617,9 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
     let count = 0;
     // A run's commands are alike but for their entities, so only those are checked.
     const run = Math.min(stop, runEndOf(buffer, command) - command);
-    while (count < run) {
+    // Without entries yet, none of their entities has one.
+    if (plan.count === 0) while (count < run && entities[command + count] === fromEntities[row + count]) count++;
+    else while (count < run) {
         const named = entities[command + count];
         if (named !== fromEntities[row + count] || slots[indexOf(named)] >= 0) break;
         count++;

@@ -235,7 +235,7 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         if (stride === 1) buffer.entities.set(entities.subarray(start + offset, end + offset), first);
         else for (let k = 0; k < count; k++) buffer.entities[first + k] = entities[(start + k) * stride + offset];
         const commandStarts = buffer.starts;
-        for (let k = 0; k < count; k++) commandStarts[first + k] = named + k * width;
+        for (let k = first, at = named; k < first + count; k++, at += width) commandStarts[k] = at;
         const bufferIds = buffer.ids;
         const bufferValues = buffer.values;
         if (width === 1) {

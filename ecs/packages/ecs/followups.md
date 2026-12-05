@@ -119,6 +119,11 @@ correctness, then optimization. Remove an item once it's decided or done.
 
 ## Optimization
 
+- **Structural changes on the threads lane:** at 1M entities in ecs-benchmark, `DestroyEntities` takes 7.11 ns per
+  entity on 16 threads against 2.41 on one, and `RemoveAddComponent` 17 against 4.07. Part of it may be the machine:
+  the M4 Max has 12 performance cores and 4 efficiency cores, so a pool of 16 puts work on the slower cores. Measure
+  with the pool at 12 and at 1, then profile the threaded sync point (command buffers from many workers, the merge,
+  posting moves to workers) for what remains.
 - **The interleaved loop's cost gate** (`work.spent > 0.7 × 4 × statements` in `interleavedGroups`) was tuned before
   lanes across whole elements existed; measure it against one row at a time over 1M rows for bodies that mix leaves,
   such as `Vec3.cross`, and loosen it where lanes still win.

@@ -165,7 +165,7 @@ const op = {
     f64Abs: 0x99, f64Neg: 0x9a, f64Ceil: 0x9b, f64Floor: 0x9c, f64Trunc: 0x9d, f64Sqrt: 0x9f,
     f64Add: 0xa0, f64Sub: 0xa1, f64Mul: 0xa2, f64Div: 0xa3, f64Min: 0xa4, f64Max: 0xa5,
     i64Add: 0x7c, i64Sub: 0x7d, i64Mul: 0x7e, i64ExtendI32S: 0xac, i64ExtendI32U: 0xad, i32RemS: 0x6f, i32RemU: 0x70,
-    i32WrapI64: 0xa7, i32GeU: 0x4f, i32Ne: 0x47, i64Const: 0x42, i64ShrS: 0x87, i64ShrU: 0x88, i64RemS: 0x81, f64ConvertI64S: 0xb9, f64Copysign: 0xa6, f32DemoteF64: 0xb6, f32Const: 0x43, f32Neg: 0x8c, f32Add: 0x92, f32Sub: 0x93, f32Mul: 0x94, f32Div: 0x95, f64ConvertI32S: 0xb7, f64ConvertI32U: 0xb8, f64PromoteF32: 0xbb,
+    i32WrapI64: 0xa7, i32GeU: 0x4f, i32Ne: 0x47, i64Const: 0x42, i64ShrS: 0x87, i64ShrU: 0x88, i64RemS: 0x81, f64ConvertI64S: 0xb9, f64ConvertI64U: 0xba, f64Copysign: 0xa6, f32DemoteF64: 0xb6, f32Const: 0x43, f32Neg: 0x8c, f32Add: 0x92, f32Sub: 0x93, f32Mul: 0x94, f32Div: 0x95, f64ConvertI32S: 0xb7, f64ConvertI32U: 0xb8, f64PromoteF32: 0xbb,
 } as const;
 const f64Type = 0x7c;
 const i32Type = 0x7f;
@@ -2036,7 +2036,8 @@ export const generateWasmOrReason = (
         const record = handleLocal(handle, "record");
         const value = scratch(f64Type);
         const wide = scratch(i64Type);
-        const generation = scratch(f64Type);
+        const generation = scratch(i32Type);
+        const general = scratch(f64Type);
         const index = scratch(i32Type);
         const archetype = scratch(i32Type);
         const words = 1 + lookups[lookup].reads + (lookups[lookup].watched ?? 0);
@@ -2045,26 +2046,30 @@ export const generateWasmOrReason = (
         // numbers, so negative, fractional and NaN entities behave exactly as they do there.
         emit(entity);
         code.push(op.localTee, ...unsigned(value));
-        // Real entities are non-negative integers: one i64 gives both parts. Anything else takes the general path.
-        code.push(...i64TruncSatF64S, op.localTee, ...unsigned(wide), op.f64ConvertI64S, op.localGet, ...unsigned(value), op.f64Eq);
-        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(0), op.f64Ge, op.i32And);
+        // Real entities are non-negative integers: one unsigned i64 gives both parts, which a negative or fractional
+        // entity doesn't convert back to. Anything else takes the general path.
+        code.push(...truncations.i64TruncSatF64U, op.localTee, ...unsigned(wide), op.f64ConvertI64U, op.localGet, ...unsigned(value), op.f64Eq);
         code.push(op.if, 0x40);
         code.push(op.localGet, ...unsigned(wide), op.i32WrapI64, op.localSet, ...unsigned(index));
-        code.push(op.localGet, ...unsigned(wide), op.i64Const, 32, op.i64ShrU, op.f64ConvertI64S, op.localSet, ...unsigned(generation));
+        code.push(op.localGet, ...unsigned(wide), op.i64Const, 32, op.i64ShrU, op.i32WrapI64, op.localSet, ...unsigned(generation));
         code.push(op.else);
         code.push(op.localGet, ...unsigned(value));
         emitToInt32();
         code.push(op.localSet, ...unsigned(index));
-        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(2 ** -32), op.f64Mul, op.f64Floor, op.localSet, ...unsigned(generation));
+        // A generation no u32 equals, NaN, negative or past 2^32, names no index: the table is shorter than 2^32 - 1.
+        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(2 ** -32), op.f64Mul, op.f64Floor, op.localTee, ...unsigned(general));
+        code.push(...truncations.i32TruncSatF64U, op.localSet, ...unsigned(generation));
+        code.push(op.localGet, ...unsigned(general), op.f64Const, ...float64(0), op.f64Ge, op.localGet, ...unsigned(general), op.f64Const, ...float64(2 ** 32), op.f64Lt, op.i32And, op.i32Eqz);
+        code.push(op.if, 0x40, op.i32Const, ...signed(-1), op.localSet, ...unsigned(index), op.end);
         code.push(op.end);
         code.push(op.block, 0x40);
         labels.push("if");
         code.push(op.localGet, ...unsigned(index), op.localGet, ...unsigned(entityCount()), op.i32GeU, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.f64ConvertI32U);
-        code.push(op.localGet, ...unsigned(generation), op.f64Ne, op.brIf, 0);
+        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0);
+        code.push(op.localGet, ...unsigned(generation), op.i32Ne, op.brIf, 0);
         code.push(op.localGet, ...unsigned(entityArchetypes()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localTee, ...unsigned(archetype));
-        code.push(op.i32Const, 0, op.i32LtS, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(archetype), op.localGet, ...unsigned(directoryCount(lookup)), op.i32GeS, op.brIf, 0);
+        // A negative archetype, none, is past the directory as unsigned.
+        code.push(op.localGet, ...unsigned(directoryCount(lookup)), op.i32GeU, op.brIf, 0);
         code.push(op.localGet, ...unsigned(directory(lookup)), op.localGet, ...unsigned(archetype), op.i32Const, ...signed(4 * words), op.i32Mul, op.i32Add, op.localTee, ...unsigned(record));
         code.push(op.i32Load, 2, 0, op.i32Eqz, op.brIf, 0);
         code.push(op.localGet, ...unsigned(entityRows()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localSet, ...unsigned(row));

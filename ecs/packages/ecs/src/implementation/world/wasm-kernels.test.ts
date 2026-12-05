@@ -12,6 +12,7 @@ import { readEach, readEntity, select } from "./reads.test-helper.js";
 import { createWorld } from "./create.js";
 import { bindKernel } from "./kernels.js";
 import { createState } from "./state.js";
+import { asEntity } from "./entities.js";
 import { workers } from "../../interface/resources/workers.js";
 import type { F32, I32 } from "../../interface/math/index.js";
 
@@ -204,6 +205,24 @@ const moving = System.create({
     row[score] = other[velocity] ? 1 : 2;
 });
 
+/** Probes of a target's position whose targets are all sorts of numbers: the entity, and others near it or not entities. */
+const seedOdd = System.create({}, ({ commands }) => {
+    const found = commands.spawn([position, score])({ [position]: [7, 0], [score]: 0 });
+    const index = found >>> 0;
+    const odd = [found, found + 0.5, -found, -0, 0, index + 2 ** 32, index - 2 ** 32, index + 2 ** 52, 2 ** 53, 2 ** 64, 2 ** 70, -(2 ** 70), NaN, Infinity, -Infinity];
+    for (const value of odd) commands.spawn([target, score])({ [target]: asEntity(value), [score]: 0 });
+});
+
+/** Each probe's target's position, or -1 where its target isn't found. */
+const probe = System.create({
+    kernel: true,
+    components: { with: [target, score] },
+    lookup: { targets: { with: [position] } },
+}, (row, { lookup: { targets } }) => {
+    const other = targets(row[target]);
+    row[score] = other === null ? -1 : other[position][0];
+});
+
 /** A resource passed to a function the build inlines, so the function's parameter holds it. */
 const along = (value: number, by: number) => value + by;
 const glide = System.create({
@@ -314,6 +333,19 @@ describe("WASM kernels", () => {
         }
         // Entity i targets entity i - 1, which holds a boost of (i - 1) * 10 when i - 1 is even.
         expect(scores[0]).toEqual([0, 0, 101, 22, 103, 44]);
+        expect(scores[1]).toEqual(scores[0]);
+    });
+
+    it("find by any number exactly the entities the JS kernels find", async () => {
+        const scores: (readonly unknown[])[] = [];
+        for (const wasm of [false, true]) {
+            await using ecs = createWorld({ [workers]: 0 }, { wasm });
+            await ecs.run(seedOdd);
+            await ecs.run(probe);
+            scores.push(await readEach(ecs, await select(ecs, Query.create({ with: [target] })), score));
+        }
+        // As `locate`: an index is ToUint32 of the number and its generation the number over 2^32, floored.
+        expect(scores[0]).toEqual([7, 7, ...Array.from({ length: 13 }, () => -1)]);
         expect(scores[1]).toEqual(scores[0]);
     });
 

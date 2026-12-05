@@ -29,7 +29,7 @@ export const scenarios: readonly Scenario[] = [
         }, world => world.run(destroyEntities)),
     },
     {
-        name: "Ours_DestroyEntitiesWhere",
+        name: "AdobeECS_DestroyEntitiesWhere",
         // BM_DestroyEntities's entities despawned by one query, which empties their archetype whole.
         measure: (create, count) => measureWorlds(create, async world => {
             await world.run(createEntities, { count });

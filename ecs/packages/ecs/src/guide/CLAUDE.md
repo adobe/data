@@ -27,6 +27,10 @@ it in `name.type-test.ts`, under a `// @ts-expect-error` that the package's buil
 - Link the program's lines a sentence speaks of: `[spawns an entity](entities.ts#L19-L22)`, or `#L17` for one line.
   On GitHub the link opens the file at those lines; in the interactive guide it selects them in the editor. A link
   covers whole statements or whole members of a declaration. Link another chapter by its prose, `[Reductions](reductions.md)`.
+- Every link out of the guide (`https://…`) MUST open with `target="_top"`: the guide is often shown in a frame, where
+  a link opening inside it fails, as most sites refuse to load in a frame. The interactive guide adds it to markdown
+  links (`packages/ecs-guide/src/features/chapters/prose.ts`, checked by `prose.test.ts`); a link written as HTML
+  gives it itself, `<a href="https://…" target="_top">`.
 - Don't repeat the output, which the run window shows; mention a line of it only where a sentence points at it.
 - Never mention `@adobe/data` or any other package that isn't this one. Describe only the current API, with no history.
 

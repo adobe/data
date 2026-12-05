@@ -115,20 +115,20 @@ const js = ourLane("js");
 const wasm = ourLane("wasm");
 const measured = ourLane("threads");
 /**
- * Ours on threads only where it was measured at the commit the WASM lane was, so its column doesn't set one version of
+ * Adobe ECS on threads only where it was measured at the commit the WASM lane was, so its column doesn't set one version of
  * the ECS beside another.
  */
 const threads = measured !== null && wasm !== null && measured.context["ecs_benchmark.commit"] === wasm.context["ecs_benchmark.commit"] ? measured : null;
 
 const singleColumns = [
     ...[...single].map(([library, { medians }]) => [labels[library] ?? library, medians]),
-    ...(js === null ? [] : [["ours, JS", js.medians]]),
-    ...(wasm === null ? [] : [["ours, WASM", wasm.medians]]),
+    ...(js === null ? [] : [["Adobe ECS, JS", js.medians]]),
+    ...(wasm === null ? [] : [["Adobe ECS, WASM", wasm.medians]]),
 ];
 const threadsColumns = [
     ...[...threaded].map(([library, { medians }]) => [`${labels[library] ?? library}, ${threaded.get(library)?.context["ecs_benchmark.threads"]} threads`, medians]),
-    ...(threads === null ? [] : [[`ours, WASM, ${threads.context["ecs_benchmark.threads"]} threads`, threads.medians]]),
-    ...(wasm === null ? [] : [["ours, WASM, 1 thread", wasm.medians]]),
+    ...(threads === null ? [] : [[`Adobe ECS, WASM, ${threads.context["ecs_benchmark.threads"]} threads`, threads.medians]]),
+    ...(wasm === null ? [] : [["Adobe ECS, WASM, 1 thread", wasm.medians]]),
 ];
 
 const anyContext = [...single].find(([library]) => library !== "bevy")?.[1].context;
@@ -143,18 +143,18 @@ const header = [
     machine === undefined ? "" : `- **Machine:** ${machine.cpu}, ${machine.threads} hardware threads, ${machine.memory}, ${machine.platform}.`,
     anyContext === undefined ? "" : `- **C++:** ${anyContext["ecs_benchmark.compiler"]}, Release (\`-O3\`, LTO), the ecs_benchmark suite at \`${anyContext["ecs_benchmark.commit"].slice(0, 7)}\`; the median of Google Benchmark's repetitions.`,
     bevy === undefined ? "" : `- **Bevy:** \`bevy_ecs\` ${bevy["framework.version"]}, ${bevy["ecs_benchmark.compiler"]}, Cargo's release profile (\`opt-level = 3\`, LTO); the median of the repetitions, timed as Google Benchmark times.`,
-    js === null ? "" : `- **Ours:** \`@adobe/ecs\` ${js.context["framework.version"]} at \`${js.context["ecs_benchmark.commit"]}\`${js.context["ecs_benchmark.dirty"] ? " with changes" : ""}, node ${js.context["ecs_benchmark.node"]}, the median of its timed runs.`,
+    js === null ? "" : `- **Adobe ECS:** \`@adobe/ecs\` ${js.context["framework.version"]} at \`${js.context["ecs_benchmark.commit"]}\`${js.context["ecs_benchmark.dirty"] ? " with changes" : ""}, node ${js.context["ecs_benchmark.node"]}, the median of its timed runs.`,
     Object.keys(libraries).length === 0 ? "" : `- **Libraries fetched at:** ${Object.entries(libraries).map(([name, at]) => `${name} \`${at.slice(0, 7)}\``).join(", ")}.`,
 ].filter(line => line !== "").join("\n");
 
 const text = [
     header,
     "## One thread",
-    "Every library on one thread; ours with kernels in JS, as a page without cross-origin isolation runs them, and in WASM.",
+    "Every library on one thread; Adobe ECS with kernels in JS, as a page without cross-origin isolation runs them, and in WASM.",
     table(singleColumns, sizesOf),
     systemsTable(singleColumns),
     "## Many threads",
-    `The libraries whose threading the patch switches on, and Bevy with \`par_iter_mut\`, against ${threads === null ? "ours on one thread for scale; ours on its worker pool is left out until it's measured at the commit the WASM lane was" : "ours on its worker pool, and ours on one thread for scale"}. The C++ suite runs only its frames on several threads.`,
+    `The libraries whose threading the patch switches on, and Bevy with \`par_iter_mut\`, against ${threads === null ? "Adobe ECS on one thread for scale; Adobe ECS on its worker pool is left out until it's measured at the commit the WASM lane was" : "Adobe ECS on its worker pool, and Adobe ECS on one thread for scale"}. The C++ suite runs only its frames on several threads.`,
     table(threadsColumns, sizesOf),
     systemsTable(threadsColumns),
 ].join("\n\n");
@@ -173,16 +173,16 @@ const weights = {
 };
 
 /**
- * Notes, for the ECS's developers, on scenarios where ours isn't the fastest: whether a material gain is left. The
- * table marks ours with the note's stars.
+ * Notes, for the ECS's developers, on scenarios where Adobe ECS isn't the fastest: whether a material gain is left. The
+ * table marks Adobe ECS with the note's stars.
  */
 const notes = {
-    BM_ComplexSystemsUpdate: "Unlikely. Each kernel runs as fast as the same loop written by hand in WASM; the rest is WASM on V8 against clang's native code, whose scalar loops are about 20% faster. The one lead is vectorizing `DataSystem`'s loads of rows of mixed types, about 0.1 to 0.2 ns for a large change to the vectorizer.",
-    BM_ComplexSystemsUpdateMixedEntities: "Unlikely, for the same reasons as 7 systems: ours is level with Flecs, and mustache's lead is native code.",
-    BM_SystemsUpdate: "Unlikely. `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.",
-    BM_SystemsUpdateMixedEntities: "Unlikely, as for 2 systems.",
-    BM_UnpackOneComponent: "A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.",
-    BM_ChangedComponents: "Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.",
+    BM_ComplexSystemsUpdate: "Further improvement of Adobe ECS is unlikely, because each kernel runs as fast as the same loop written by hand in WASM, and the rest is WASM on V8 against clang's native code, whose scalar loops are about 20% faster. The one lead is vectorizing `DataSystem`'s loads of rows of mixed types, about 0.1 to 0.2 ns for a large change to the vectorizer.",
+    BM_ComplexSystemsUpdateMixedEntities: "Further improvement of Adobe ECS is unlikely, for the same reasons as 7 systems: Adobe ECS is level with Flecs, and mustache's lead is native code.",
+    BM_SystemsUpdate: "Further improvement of Adobe ECS is unlikely, because `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.",
+    BM_SystemsUpdateMixedEntities: "Further improvement of Adobe ECS is unlikely, as for 2 systems.",
+    BM_UnpackOneComponent: "Adobe ECS could improve a little at most, because what's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.",
+    BM_ChangedComponents: "Adobe ECS could improve somewhat, in the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.",
 };
 
 const libraryLabel = library => labels[library] ?? library;
@@ -214,7 +214,7 @@ const escape = text => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 const font = `font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif"`;
 
 const rankingSvg = () => {
-    const width = 720, rowHeight = 30, top = 44, left = 130, barWidth = 470;
+    const width = 760, rowHeight = 30, top = 44, left = 170, barWidth = 470;
     const worst = Math.max(...scores.map(({ score }) => score));
     const height = top + scores.length * rowHeight + 16;
     const bars = scores.map(({ label, score, count }, k) => {
@@ -240,10 +240,14 @@ const shade = (value, fastest) => value === undefined ? "#f6f8fa" : value === fa
 const ink = (value, fastest) => value === undefined ? "#8c959f" : value === fastest || value >= 2 * fastest ? "#ffffff" : "#24292f";
 
 const scenariosSvg = () => {
-    const first = 220, column = 78, rowHeight = 28, top = 70;
+    const first = 220, column = 78, rowHeight = 28, top = 84;
     const width = first + singleColumns.length * column + 12;
     const height = top + rows.length * rowHeight + 40;
-    const header = singleColumns.map(([label], k) => `<text x="${first + k * column + column / 2}" y="${top - 12}" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">${escape(label.replace("ours, ", "ours "))}</text>`);
+    const header = singleColumns.map(([label], k) => {
+        const lines = label.split(", ");
+        const x = first + k * column + column / 2;
+        return lines.map((line, n) => `<text x="${x}" y="${top - 12 - (lines.length - 1 - n) * 15}" text-anchor="middle" font-size="12" font-weight="600" fill="#24292f">${escape(line)}</text>`).join("");
+    });
     const cells = rows.flatMap(({ title, values, fastest }, r) => {
         const y = top + r * rowHeight;
         return [
@@ -272,7 +276,7 @@ const markdownSummary = () => {
         "|---:|:---|---:|:---|",
         ...scores.map(({ label, score, count }, k) => `| ${k + 1} | ${label} | ${score.toFixed(2)}×${count < rows.length ? ` (${count} of ${rows.length})` : ""} | \`${bar(score)}\` |`),
     ];
-    const ours = singleColumns.findIndex(([label]) => label === "ours, WASM");
+    const ours = singleColumns.findIndex(([label]) => label === "Adobe ECS, WASM");
     const starred = rows.filter(({ scenario, values, fastest }) => ours >= 0 && values[ours] !== undefined && values[ours] !== fastest && notes[scenario] !== undefined);
     const stars = new Map(starred.map(({ scenario }, k) => [scenario, "\\*".repeat(k + 1)]));
     const cell = (value, fastest, k, scenario) => {
@@ -296,7 +300,7 @@ const markdownSummary = () => {
         "",
         "![Every scenario at 1M entities](results/scenarios.svg)",
         "",
-        "ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest or more, 🔴 5× or more, – not run. Ours' stars mark the notes below the table.",
+        "ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest or more, 🔴 5× or more, – not run. Adobe ECS's stars mark the notes below the table.",
         "",
         ...table,
         "",

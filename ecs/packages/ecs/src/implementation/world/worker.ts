@@ -10,6 +10,7 @@ import { claimPiece } from './claims.js';
 import { controlWords, idleKernel, lineWords, ringBase, ringCapacity, ringCursor, ringNeeded, ringSize, taskFields, taskWords, type FromWorker, type KernelSetup, type LookupSetup, type ToWorker, type WorkerError } from './protocol.js';
 import { runWindow } from './worker-window.js';
 import { beginCommand, createRingWriter, encoderOf, endSegment, noExtent, objectStart, putComponent, putStart, putValue, startSegment, type Encoder, type Extent } from './command-ring.js';
+import { addCommand } from './buffer.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
 import { indexParameterCount, instantiateWasm, scalarValues, type WasmRun } from './wasm.js';
 import { createIndexReader, createIndexSource, sourceFromParameters, type IndexReader } from './index-readers.js';
@@ -323,6 +324,18 @@ const stagingOf = (loaded: LoadedKernel): NonNullable<LoadedKernel["staging"]> =
         begin: (kind, entity) => beginCommand(writer, kind, entity),
         value: (key, value) => value === undefined ? putStart(writer, keys[key]) : putValue(writer, keys[key], valueEncoders[key], value),
         component: key => putComponent(writer, keys[key]),
+        rows: (kind, rowEntities, start, end, stride, offset, rowKeys, values) => {
+            for (let row = start; row < end; row++) {
+                beginCommand(writer, kind, rowEntities[row * stride + offset]);
+                for (let i = 0; i < rowKeys.length; i++) {
+                    const key = rowKeys[i];
+                    const value = values[i];
+                    if (kind !== addCommand) putComponent(writer, keys[key]);
+                    else if (value === undefined) putStart(writer, keys[key]);
+                    else putValue(writer, keys[key], valueEncoders[key], value);
+                }
+            }
+        },
     };
     return loaded.staging = { batches, spawners, commands };
 };

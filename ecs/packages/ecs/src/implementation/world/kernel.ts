@@ -89,6 +89,11 @@ export type KernelCommands = {
     readonly value: (key: number, value: unknown) => void;
     /** A component for the current remove. */
     readonly component: (key: number) => void;
+    /**
+     * The same command for the entities of rows `start` to `end`, each at `row * stride + offset` of `entities`: `kind`
+     * naming components `keys`, by index into `keys`, with `values` for an add, as `begin` then `value` or `component`.
+     */
+    readonly rows: (kind: number, entities: Float64Array, start: number, end: number, stride: number, offset: number, keys: readonly number[], values: readonly unknown[]) => void;
 };
 
 /**

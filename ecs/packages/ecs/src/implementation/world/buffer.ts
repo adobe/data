@@ -180,4 +180,39 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         buffer.values[named] = undefined;
         buffer.named = named + 1;
     },
+    rows: (kind, entities, start, end, stride, offset, keys, values) => {
+        const buffer = target.buffer;
+        const count = end - start;
+        if (count <= 0) return;
+        const width = keys.length;
+        const first = buffer.count;
+        const named = buffer.named;
+        while (first + count > buffer.kinds.length) growCommands(buffer);
+        while (named + count * width > buffer.ids.length) growIds(buffer);
+        buffer.kinds.fill(kind, first, first + count);
+        buffer.shapes.fill(-1, first, first + count);
+        if (stride === 1) buffer.entities.set(entities.subarray(start + offset, end + offset), first);
+        else for (let k = 0; k < count; k++) buffer.entities[first + k] = entities[(start + k) * stride + offset];
+        const commandStarts = buffer.starts;
+        for (let k = 0; k < count; k++) commandStarts[first + k] = named + k * width;
+        const bufferIds = buffer.ids;
+        const bufferValues = buffer.values;
+        if (width === 1) {
+            const id = ids[keys[0]];
+            const value = values[0] === undefined && kind === addCommand ? starts[keys[0]] : values[0];
+            bufferIds.fill(id, named, named + count);
+            for (let at = named; at < named + count; at++) bufferValues[at] = value;
+        }
+        else {
+            const given = keys.map((key, i) => values[i] === undefined && kind === addCommand ? starts[key] : values[i]);
+            for (let k = 0, at = named; k < count; k++) {
+                for (let i = 0; i < width; i++, at++) {
+                    bufferIds[at] = ids[keys[i]];
+                    bufferValues[at] = given[i];
+                }
+            }
+        }
+        buffer.count = first + count;
+        buffer.named = named + count * width;
+    },
 });

@@ -1,6 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { type BlobStore, createBlobStore } from "./blob-store.js";
+import {
+  type BlobStore,
+  createBlobStore,
+  registerBlobRefType,
+} from "./blob-store.js";
 
 // Unique content per test so hashes never collide across the shared
 // "blobstore" Cache-API namespace.
@@ -302,6 +306,61 @@ describe("blobStore", () => {
             expect(mockRevokeObjectURL).toHaveBeenCalledTimes(1);
             expect(mockRevokeObjectURL).toHaveBeenCalledWith(url1);
             expect(testBlobStore._testGetBorrowCount(combined)).toBe(0);
+        });
+    });
+
+    describe("custom blob refs", () => {
+        interface TextBlobRef {
+            readonly customBlobRef: "inline-text";
+            readonly id: string;
+            readonly text: string;
+        }
+
+        function isTextBlobRef(value: unknown): value is TextBlobRef {
+            return (
+                typeof value === "object" &&
+                value !== null &&
+                "customBlobRef" in value &&
+                value.customBlobRef === "inline-text" &&
+                "id" in value &&
+                typeof value.id === "string" &&
+                "text" in value &&
+                typeof value.text === "string"
+            );
+        }
+
+        it("borrows, deduplicates by toKey, and revokes object URLs for custom refs", async () => {
+            const load = vi.fn(async (ref: TextBlobRef) => new Blob([ref.text], { type: "text/plain" }));
+            const unregister = registerBlobRefType({
+                name: "inline-text",
+                is: isTextBlobRef,
+                load,
+                toKey: (ref) => ref.id,
+            });
+
+            try {
+                const ref1: TextBlobRef = { customBlobRef: "inline-text", id: "same-id", text: "hello" };
+                const ref2: TextBlobRef = { customBlobRef: "inline-text", id: "same-id", text: "hello" };
+
+                const url1 = await testBlobStore.borrowUrl(ref1);
+                const url2 = await testBlobStore.borrowUrl(ref2);
+
+                expect(url1).toMatch(/^blob:/);
+                expect(url2).toBe(url1);
+                expect(load).toHaveBeenCalledTimes(1);
+                expect(mockCreateObjectURL).toHaveBeenCalledTimes(1);
+                expect(testBlobStore._testGetBorrowCount(ref1)).toBe(2);
+
+                testBlobStore.returnUrl(url1);
+                expect(mockRevokeObjectURL).not.toHaveBeenCalled();
+
+                testBlobStore.returnUrl(url2);
+                expect(mockRevokeObjectURL).toHaveBeenCalledTimes(1);
+                expect(mockRevokeObjectURL).toHaveBeenCalledWith(url1);
+                expect(testBlobStore._testGetBorrowCount(ref1)).toBe(0);
+            } finally {
+                unregister();
+            }
         });
     });
 });

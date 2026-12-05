@@ -2,12 +2,15 @@
 
 export {
   type BlobStore,
+  type CustomBlobRef,
+  type CustomBlobRefHandler,
   BlobRef,
   blobStore,
   isBlobRef,
   BlobRefSchema,
+  registerBlobRefType,
 } from "./blob-store.js";
-export { getDataCache, type DataCache } from "./data-cache.js";
+export { getBlobRefs, getDataCache, type DataCache } from "./data-cache.js";
 export {
   type MemoryAllocator,
   createSimpleMemoryAllocator,

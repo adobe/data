@@ -7,7 +7,7 @@ import type { Layout, TypedArray } from '../../interface/registry/layout.js';
 import { stampChanged, writeF32Lanes, writeGeneral, writeOf, type Archetype, type Storage } from './archetype.js';
 import { readCell, writeCell } from './cells.js';
 import { readString, writeString } from './strings.js';
-import { indexOf, locate, entityArchetype, entityRow } from './entities.js';
+import { archetypeWord, entityArchetype, entityRow, entityWords, generationOf, generationWord, indexOf, locate, rowWord } from './entities.js';
 import { ownTag } from './move-log.js';
 import { resourceCell } from './resources.js';
 import { labelOf } from '../../interface/registry/names.js';
@@ -369,20 +369,40 @@ const createMatcher = (state: State, lookup: SystemLookupLists) => {
     const where = "where" in lookup ? lookup.where : undefined;
     const holds = where === undefined ? null : holdsValuesOf(state, where, true);
     if (typeof holds === "symbol") throw new Error(`A lookup's query's where names "${labelOf(holds)}", which isn't a shared component.`);
+    /** Whether an archetype matches, which holds while its generation does: the last one checked, and its answer. */
+    let checked: Archetype | null = null;
+    let checkedGeneration = -1;
+    let matched = false;
+    const matches = (archetype: Archetype): boolean => {
+        if (archetype === checked && archetype.generation === checkedGeneration) return matched;
+        const { storageById } = archetype;
+        let ok = !archetype.resource;
+        for (let i = 0; i < required.length && ok; i++) if (storageById[required[i]] === undefined) ok = false;
+        for (let i = 0; i < has.length && ok; i++) if (storageById[has[i]] === undefined) ok = false;
+        for (let i = 0; i < not.length && ok; i++) if (storageById[not[i]] !== undefined) ok = false;
+        if (ok && holds !== null && !holds(archetype)) ok = false;
+        checked = archetype;
+        checkedGeneration = archetype.generation;
+        matched = ok;
+        if (ok) for (let i = 0; i < read.length; i++) matcher.storages[i] = storageById[read[i]];
+        return ok;
+    };
     const matcher = {
         read,
         archetype: null as Archetype | null,
+        /** By component read, its storage in `archetype`, or undefined for an optional one it lacks. */
+        storages: read.map((): Storage | undefined => undefined),
         find: (entity: Entity): number => {
-            const index = locate(state.entities, entity);
-            if (index < 0) return -1;
-            const archetype = state.archetypes[entityArchetype(state.entities, index)];
-            if (archetype.resource) return -1;
-            const { storageById } = archetype;
-            for (let i = 0; i < required.length; i++) if (storageById[required[i]] === undefined) return -1;
-            for (let i = 0; i < has.length; i++) if (storageById[has[i]] === undefined) return -1;
-            for (let i = 0; i < not.length; i++) if (storageById[not[i]] !== undefined) return -1;
-            if (holds !== null && !holds(archetype)) return -1;
-            const row = entityRow(state.entities, index);
+            const { entities } = state;
+            const index = indexOf(entity);
+            if (index >= entities.length) return -1;
+            const { table } = entities;
+            const word = index * entityWords;
+            const id = table[word + archetypeWord];
+            if (id < 0 || table[word + generationWord] !== generationOf(entity)) return -1;
+            const archetype = state.archetypes[id];
+            if (!matches(archetype)) return -1;
+            const row = table[word + rowWord];
             // While sync systems run, rows spawned in the same sync point aren't alive yet.
             if (state.born !== null && row >= (state.born.get(archetype.id) ?? Infinity)) return -1;
             matcher.archetype = archetype;
@@ -486,7 +506,11 @@ const createPlainArrayLookup = (state: State, lookup: SystemLookupLists) => {
         const { archetype } = matcher;
         if (row < 0 || archetype === null) return null;
         const values = new Array<unknown>(read.length);
-        for (let i = 0; i < read.length; i++) values[i] = readAt(archetype, row, read[i]);
+        const { storages } = matcher;
+        for (let i = 0; i < read.length; i++) {
+            const storage = storages[i];
+            values[i] = storage === undefined ? undefined : readCell(storage, row);
+        }
         return values;
     };
 };

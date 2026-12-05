@@ -677,6 +677,24 @@ describe("generateWasm integer remainders of sums", () => {
     });
 });
 
+describe("generateWasm remainders of entities", () => {
+    it("computes an entity's remainder by a literal without the imported remainder, as JS does", () => {
+        const value: Expression = { kind: "binary", operator: "%", left: { kind: "column", column: 0 }, right: { kind: "number", value: 100 } };
+        const values = [1, 99, 100, 12345, 2 ** 32 + 7, 3 * 2 ** 32 + 4321, 0x1FFFFF * 2 ** 32 + 2 ** 32 - 1];
+        const columns: WasmColumn[] = [{ view: "f64", stride: 8, offset: 0, boolean: false, component: -1, entity: true }, dense("f64", 1)];
+        const kernel = generateWasm({ locals: 0, body: [{ kind: "store", column: 1, value }] }, columns, () => "number");
+        if (kernel === null) throw new Error("expected a kernel");
+        expect(kernel.imports).toEqual([]);
+        const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
+        new Float64Array(memory.buffer, 0, values.length).set(values);
+        const result = new Float64Array(memory.buffer, 4096, values.length);
+        const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+        if (typeof run !== "function") throw new Error("no run export");
+        run(0, values.length, 0, -1, 0, 4096);
+        expect([...result]).toEqual(values.map(entity => entity % 100));
+    });
+});
+
 describe("generateWasm branch-free conditionals", () => {
     const column = (index: number): Expression => ({ kind: "column", column: index });
     const number = (value: number): Expression => ({ kind: "number", value });

@@ -113,15 +113,15 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
     const strides: number[] = [];
     const offsets: number[] = [];
     const wasmColumns: WasmColumn[] = [];
-    const dense = (): void => {
+    const dense = (entity = false): void => {
         booleans.push(false);
         strides.push(1);
         offsets.push(0);
-        wasmColumns.push({ view: "f64", stride: 8, offset: 0, boolean: false, component: -1 });
+        wasmColumns.push({ view: "f64", stride: 8, offset: 0, boolean: false, component: -1, ...entity ? { entity } : {} });
     };
     const sources: Source[] = description.columns.map(column => {
         if (column.kind === "entity") {
-            dense();
+            dense(true);
             return column;
         }
         const id = idOf(state, column.component);

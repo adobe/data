@@ -28,6 +28,8 @@ export type WasmColumn = {
     readonly muted?: boolean;
     /** The least and greatest integer an integer column's values are declared to hold; a value outside them is unspecified. */
     readonly range?: readonly [number, number];
+    /** The entity column, whose values are integers below 2^53. */
+    readonly entity?: boolean;
 };
 
 /**
@@ -588,7 +590,8 @@ export const generateWasmOrReason = (
             case "number": return Number.isInteger(expression.value) ? Math.abs(expression.value) : null;
             case "boolean": return 1;
             case "column": {
-                const { range } = columns[expression.column];
+                const { range, entity } = columns[expression.column];
+                if (entity === true) return 2 ** 53 - 1;
                 if (range !== undefined && integerKind(expression) !== null) return Math.max(Math.abs(range[0]), Math.abs(range[1]));
                 break;
             }

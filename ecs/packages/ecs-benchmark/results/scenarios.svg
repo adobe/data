@@ -133,17 +133,17 @@
 <rect x="924" y="324" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="340" text-anchor="middle" font-size="12" fill="#ffffff">2.99</text>
 <rect x="1002" y="324" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="340" text-anchor="middle" font-size="12" fill="#24292f">4.03</text>
 <text x="12" y="368" font-size="13" fill="#24292f">changed components</text>
-<rect x="222" y="352" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="368" text-anchor="middle" font-size="12" fill="#24292f">0.41</text>
+<rect x="222" y="352" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="368" text-anchor="middle" font-size="12" fill="#24292f">0.357</text>
 <rect x="300" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="337" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
-<rect x="378" y="352" width="74" height="24" rx="4" fill="#2da44e"/><text x="415" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.269</text>
-<rect x="456" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="493" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.993</text>
-<rect x="534" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.656</text>
+<rect x="378" y="352" width="74" height="24" rx="4" fill="#2da44e"/><text x="415" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.18</text>
+<rect x="456" y="352" width="74" height="24" rx="4" fill="#cf222e"/><text x="493" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.932</text>
+<rect x="534" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="571" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.599</text>
 <rect x="612" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="649" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
-<rect x="690" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.621</text>
+<rect x="690" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.575</text>
 <rect x="768" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="352" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="883" y="368" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
-<rect x="924" y="352" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="368" text-anchor="middle" font-size="12" fill="#ffffff">21.1</text>
-<rect x="1002" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="1039" y="368" text-anchor="middle" font-size="12" fill="#ffffff">1.28</text>
+<rect x="924" y="352" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="368" text-anchor="middle" font-size="12" fill="#ffffff">1.32</text>
+<rect x="1002" y="352" width="74" height="24" rx="4" fill="#d4a72c"/><text x="1039" y="368" text-anchor="middle" font-size="12" fill="#ffffff">0.758</text>
 <rect x="12" y="390" width="14" height="14" rx="3" fill="#2da44e" stroke="#d0d7de"/><text x="32" y="402" font-size="12" fill="#57606a">fastest</text>
 <rect x="142" y="390" width="14" height="14" rx="3" fill="#dafbe1" stroke="#d0d7de"/><text x="162" y="402" font-size="12" fill="#57606a">under 2×</text>
 <rect x="272" y="390" width="14" height="14" rx="3" fill="#d4a72c" stroke="#d0d7de"/><text x="292" y="402" font-size="12" fill="#57606a">2× to 5×</text>

@@ -12,16 +12,16 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 
 | Rank | Library | Score | |
 |---:|:---|---:|:---|
-| 1 | ours, WASM | 1.30× | `████████` |
-| 2 | mustache | 1.47× (9 of 11) | `█████████` |
+| 1 | ours, WASM | 1.28× | `████████` |
+| 2 | mustache | 1.53× (9 of 11) | `█████████` |
 | 3 | pico_ecs | 2.46× (10 of 11) | `████████████` |
-| 4 | Flecs | 2.60× | `█████████████` |
-| 5 | EnTT | 2.60× | `█████████████` |
-| 6 | Bevy | 2.71× | `█████████████` |
+| 4 | EnTT | 2.60× | `█████████████` |
+| 5 | Flecs | 2.69× | `█████████████` |
+| 6 | Bevy | 2.79× | `█████████████` |
 | 7 | Ginseng | 3.11× (10 of 11) | `██████████████` |
-| 8 | gaia-ecs | 4.37× | `█████████████████` |
-| 9 | EntityX | 6.30× (10 of 11) | `████████████████████` |
-| 10 | ours, JS | 6.57× | `████████████████████` |
+| 8 | gaia-ecs | 4.51× | `█████████████████` |
+| 9 | ours, JS | 5.18× | `██████████████████` |
+| 10 | EntityX | 6.30× (10 of 11) | `████████████████████` |
 
 A library's score is the weighted geometric mean, over the scenarios it runs, of its time ÷ the fastest time in each, so 1.00× is the fastest everywhere. Frames weigh 3 each, since an app pays for them every frame; changed components 2, also work of every frame; create, destroy, remove-and-add and each get 1. A library missing scenarios is scored over those it runs, shown as `(n of 11)`: the suite runs neither destroy nor remove-and-add on mustache, and EntityX, Ginseng and pico_ecs have no change detection of their own. The OOP baseline isn't an ECS and isn't ranked.
 
@@ -41,7 +41,7 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 | get two components | 🟠 3.47 | 🟠 6.45 | 2.2 | 🔴 28.4 | 🟠 3.62 | 🟠 5.89 | 🟠 6.41 | – | 🟠 3.88 | 🔴 9.31 | 🟢 **1.47** |
 | get three components | 🟠 2.53 | 🟠 4.94 | 1.87 | 🔴 20 | 🟠 3.15 | 🟠 4.8 | 🟠 4.37 | – | 🟠 3.05 | 🔴 5.66 | 🟢 **1.01** |
 | remove and add a component | 🔴 66.8 | 🟠 6.94 | 🟠 10.3 | 🔴 82.3 | 🔴 58.1 | 🟠 7.08 | – | – | 4.37 | 🟢 **2.99** | 4.03 |
-| changed components | 0.41 | – | 🟢 **0.269** | 🟠 0.993 | 🟠 0.656 | – | 🟠 0.621 | – | – | 🔴 21.1 | 🟠 1.28\*\*\*\*\*\* |
+| changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🔴 1.32 | 🟠 0.758\*\*\*\*\*\* |
 
 \* **7 systems, mixed entities:** Unlikely, for the same reasons as 7 systems: ours is level with Flecs, and mustache's lead is native code.
 
@@ -53,7 +53,7 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 
 \*\*\*\*\* **get one component:** A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.
 
-\*\*\*\*\*\* **changed components:** Some. The `changed` filter's sum costs about 0.2 ns an entity; the writer, a kernel scanning every row for the 1% it writes, costs about 1.1, most of it the remainder of each row's entity, an f64 that WASM takes through i64 a lane at a time. The libraries ahead write by id and touch only the rows they change. A remainder of entities by a literal from a multiply in SIMD lanes, or a way to write the components of given entities in place, would close much of it; a scan can't match writes by id.
+\*\*\*\*\*\* **changed components:** Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, a kernel testing every row for the 1/128 it writes, about 0.6, where EnTT and Bevy step through the changed entities by id. A scan can't match writes by id; a way to write the components of given entities in place would.
 
 <!-- /summary -->
 
@@ -127,8 +127,8 @@ Each benchmark is timed as an app pays for it:
   library does the same, through `patches/checked-gets.patch` and Bevy's port: see
   [Gets, checked everywhere](#gets-checked-everywhere).
 - **Changed components** (`BM_ChangedComponents`, ours, not the suite's) is a frame on entities with components one
-  and two: a writer sets component one of a different 1% of them, every hundredth by the frame's number, to
-  `{frame % 1000, index}` (ours: entity id for index), then a reactive system sums `x + y` of each component one changed since it last ran,
+  and two: a writer sets component one of a different 1/128 of them, those whose index's low seven bits are the
+  frame's, to `{frame & 1023, index}` (ours: the entity's id for its index), then a reactive system sums `x + y` of each component one changed since it last ran,
   through each library's own change detection: see [Changed components](#changed-components).
 - **Times** of frames, gets, remove-and-add and changed components are the median of 30 samples on one world, after a warm-up of at least
   a second and 50 runs, enough for V8 to have optimized the bodies, tiered WASM up from its baseline compiler and
@@ -216,7 +216,7 @@ as theirs. Only the frames run on threads, as for the C++.
 
 ## Changed components
 
-A frame of `BM_ChangedComponents` writes 1% of the entities' component one and runs a system over the ones changed,
+A frame of `BM_ChangedComponents` writes 1/128 of the entities' component one and runs a system over the ones changed,
 each library through its own change detection; the C++ through `patches/tracked-changes.patch`:
 
 | Library | Write | Read what changed |
@@ -226,18 +226,18 @@ each library through its own change detection; the C++ through `patches/tracked-
 | gaia-ecs | `set` | a query with `changed<Position>()` |
 | mustache | a mutable `getComponent`, the world's `update` ending each frame | a job whose `checkMask` is component one |
 | Bevy | `get_mut` | a system over `Query<&Position, Changed<Position>>` |
-| Ours | a kernel over every row writing `position` where `row.entity % 100` is the frame's number modulo 100 | a kernel with `changed: [position]` |
+| Ours | a kernel over every row writing `position` where `row.entity & 127` is `frame & 127` | a kernel with `changed: [position]` |
 
 EntityX, Ginseng and pico_ecs have no change detection of their own, so they don't run it. Each writer is its
-library's own way to write: the C++ and Bevy address the changed entities by id, a hundredth of the rows, while ours,
+library's own way to write: the C++ and Bevy step through their entities by id from `frame & 127` by 128, while ours,
 whose systems don't write other entities in place, scans every row and writes where its condition holds, stamping only
 the rows it writes. The writes are spread
 across the entities, so a library that tracks changes per table or per chunk visits every row each frame: Flecs, with
 one table, sums every entity, and gaia-ecs and mustache nearly every one. EnTT, Bevy and ours sum exactly the changed
 ones, which the last frame's sum, a counter of the C++ results, Bevy's assertion and ours' test check. Times are per
-entity of the world; per changed entity they are a hundred times that: at 1M, 27 ns for EnTT, 41 for Bevy and 128 for
-ours in WASM. In JS, `row.entity % 100` is a remainder of doubles, which V8 computes by a call, so the JS lane's
-writer costs about 20 ns a row.
+entity of the world; per changed entity they are 128 times that: at 1M, 23 ns for EnTT, 46 for Bevy, 97 for ours in
+WASM and 169 in JS. The rows are picked by a mask, not a remainder, so every library's writer costs only its step or
+its test.
 
 ## Gets, checked everywhere
 

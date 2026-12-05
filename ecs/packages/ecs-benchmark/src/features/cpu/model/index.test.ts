@@ -185,9 +185,9 @@ describe("the scenarios", () => {
                 for (const frame of [0, 1, 57, 1234]) {
                     await world.run(setChangedPositions, { frame });
                     await world.run(sumChangedPositions);
-                    const changed = entities.filter(entity => entity % 100 === frame % 100);
-                    expect(changed.length).toBe(10);
-                    expect(await world.run(readChecksum)).toBe(changed.reduce((sum, entity) => sum + (frame % 1000) + entity, 0));
+                    const changed = entities.filter(entity => (entity & 127) === (frame & 127));
+                    expect(changed.length).toBeGreaterThanOrEqual(7);
+                    expect(await world.run(readChecksum)).toBe(changed.reduce((sum, entity) => sum + (frame & 1023) + entity, 0));
                 }
             });
         });

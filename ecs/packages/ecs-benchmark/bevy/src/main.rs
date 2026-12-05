@@ -557,8 +557,8 @@ fn sum_changed(query: Query<&Position, Changed<Position>>, mut sum: ResMut<Chang
     sum.0 = query.iter().map(|position| f64::from(position.x) + f64::from(position.y)).sum();
 }
 
-/// `BM_ChangedComponents`: each frame sets the `Position` of a different 1% of the entities, every hundredth from the
-/// frame's number on, to `{frame % 1000, index}` through `get_mut`, then a system filtered by `Changed<Position>` sums
+/// `BM_ChangedComponents`: each frame sets the `Position` of a different 1/128 of the entities, those whose index's low
+/// seven bits are the frame's, to `{frame & 1023, index}` through `get_mut`, then a system filtered by `Changed<Position>` sums
 /// `x + y` of the positions changed since it last ran. Its first run, untimed, takes in the positions as spawned.
 fn changed_components(count: usize, iterations: u64, _: bool) -> Duration {
     let mut world = World::new();
@@ -570,9 +570,9 @@ fn changed_components(count: usize, iterations: u64, _: bool) -> Duration {
     schedule.run(&mut world);
     let start = Instant::now();
     for frame in 0..iterations as usize {
-        for j in (frame % 100..count).step_by(100) {
+        for j in (frame & 127..count).step_by(128) {
             if let Some(mut position) = world.get_mut::<Position>(entities[j]) {
-                *position = Position { x: (frame % 1000) as f32, y: j as f32 };
+                *position = Position { x: (frame & 1023) as f32, y: j as f32 };
             }
         }
         schedule.run(&mut world);
@@ -580,7 +580,7 @@ fn changed_components(count: usize, iterations: u64, _: bool) -> Duration {
     }
     let elapsed = start.elapsed();
     let last = iterations as usize - 1;
-    let expected: f64 = (last % 100..count).step_by(100).map(|j| (last % 1000 + j) as f64).sum();
+    let expected: f64 = (last & 127..count).step_by(128).map(|j| ((last & 1023) + j) as f64).sum();
     assert_eq!(world.resource::<ChangedSum>().0, expected, "the last frame sums exactly the positions it changed");
     elapsed
 }

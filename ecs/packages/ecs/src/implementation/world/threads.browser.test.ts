@@ -23,6 +23,7 @@ import { removalCases } from "./removal.cases.js";
 import { indexWorkersCases } from "./index-workers.cases.js";
 import { indexBuildCases } from "./index-build.cases.js";
 import { entityLookupWorkersCases } from "./entity-lookup-workers.cases.js";
+import { writableLookupWorkersCases } from "./writable-lookup-workers.cases.js";
 import { observerJoinedCases } from "./observer-joined.cases.js";
 import { sharedWorkersCases } from "./shared-workers.cases.js";
 
@@ -51,5 +52,6 @@ removalCases(() => import("./removal.fixture.js"));
 indexWorkersCases(() => import("./index-workers.fixture.js"));
 indexBuildCases(() => import("./index-build.fixture.js"));
 entityLookupWorkersCases(() => import("./entity-lookup-workers.fixture.js"));
+writableLookupWorkersCases(() => import("./writable-lookup-workers.fixture.js"));
 observerJoinedCases(() => import("./observer-joined.fixture.js"));
 sharedWorkersCases(() => import("./shared-workers.fixture.js"));

@@ -30,11 +30,12 @@ import { combine, identityOf, reductionTargets, type ReductionTarget } from './r
 import { samePath, type TypedArray } from '../../interface/registry/layout.js';
 import { inputFor } from './input.js';
 import { createUp, type Run } from './up.js';
-import { labelOf } from '../../interface/registry/index.js';
+import { labelOf, lookupWritesOf } from '../../interface/registry/index.js';
 import type { RemoteSystem } from './remote-systems.js';
 import type { JoinedObserver } from './joined-observer.js';
 import { releaseDirectory, type Directory } from './directories.js';
 import type { GpuEngine } from './gpu.js';
+import { splitOf } from './split.js';
 import { acquireLookups, type IndexLookups, type IndexUse } from './indexes.js';
 import { createOrdered, type Ordered, type Passing } from './index-order.js';
 import { blockBase, type SortedTable } from './index-sorted.js';
@@ -87,6 +88,8 @@ export type Runner = {
     readonly touches: readonly number[];
     readonly writes: readonly number[];
     readonly looks: readonly number[];
+    /** Component ids its lookups write, in any archetype. */
+    readonly lookupWrites: readonly number[];
     /** Resource ids it writes or reduces into, which a tail reading them waits for (`tails.ts`). */
     readonly resourceWrites: readonly number[];
     /** Resource ids it reads, writes or holds conditions on, whose GPU writes come back before it runs on the CPU. */
@@ -283,7 +286,11 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     const orderedRender = leaf.kind !== "render" || indexLookups.ordered === null || ordered === null ? null
         : createOrderedRender(indexLookups.ordered, ordered, accessors.map(accessor => idOf(state, accessor.component)), declaration.shader?.group ?? 0, `${leafNumber}:`);
     const touches = [...new Set([...query?.read ?? [], ...query?.write ?? []])].map(key => idOf(state, key));
-    const writes = (query?.write ?? []).map(key => idOf(state, key));
+    /** What its lookups write, in any archetype. */
+    const lookupWrites = Object.values(declaration.lookup ?? {}).flatMap(lookupWritesOf).map(key => idOf(state, key));
+    const writes = [...new Set([...(query?.write ?? []).map(key => idOf(state, key)), ...lookupWrites])];
+    /** Whether its rows may be split across workers. */
+    const split = splitOf(leaf);
     /** The typed array resources it writes, whose elements change in place, stamped changed once each run. */
     const arrayWrites = (declaration.resources?.write ?? []).filter(key => {
         const layout = state.layouts[idOf(state, key)];
@@ -1240,7 +1247,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     };
 
     const start = (input: unknown, offered: Workers | null, index: number, role: FusionRole | null = null): readonly Chunk[] => {
-        const workers = contended ? null : offered;
+        const workers = contended || !split ? null : offered;
         ran = false;
         result = undefined;
         // A fused group runs while every member lives; its last member runs the archetypes every member matches.
@@ -1439,6 +1446,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         touches,
         writes,
         looks,
+        lookupWrites,
         resourceWrites: resourceWritesOf(state, declaration),
         resourceUses: resourceUsesOf(state, declaration),
         matched: () => {
@@ -1484,6 +1492,7 @@ export const removedRunner: Runner = {
     touches: nothing,
     writes: nothing,
     looks: nothing,
+    lookupWrites: nothing,
     resourceWrites: nothing,
     resourceUses: nothing,
     matched: () => nothing,

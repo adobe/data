@@ -247,6 +247,7 @@ const interpret = (program: Program, columns: readonly (Float64Array | Uint32Arr
                     return normal;
                 }
                 case "probe": case "listRow": throw new Error("lookups through indexes aren't interpreted here");
+                case "lookupStore": case "lookupStamp": throw new Error("writes through lookups aren't interpreted here");
             }
         };
         accumulators.forEach((local, k) => { locals[local] = carried[k] ?? NaN; });
@@ -1653,6 +1654,16 @@ describe("queries", () => {
             expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Both }, (row) => { void [row[mass], row[position]]; });`)).toBe("compiled");
             expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Heavy }, (row) => { void row[position]; });`))
                 .toBe("position isn't in with, where or optional, so the system doesn't require it: add it there to use it");
+        }
+    });
+    test("write a lookup's write components only whole, and nothing else of its rows", async () => {
+        const writing = (flag: string, statement: string) =>
+            `const kernel = System.create({ ${flag}components: { with: [target, score] }, lookup: { targets: { with: [mass], write: [position] } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) ${statement} });`;
+        expect(await failure(writing("kernel: true, ", "found[position] = { x: found[mass], y: row[score] };"))).toBe("compiled");
+        expect(await failure(writing("kernel: true, ", "found[position] = row[score];"))).toBe("compiled");
+        expect(await failure(writing("kernel: true, ", "found[mass] = row[score];"))).toBe("mass is not in lookup.targets write");
+        for (const flag of ["kernel: true, ", "kernel: false, "]) {
+            expect(await failure(writing(flag, "found[position].x = 1;"))).toMatch(/component values are immutable; write the whole value|changes something inside position, which a lookup writes only whole/);
         }
     });
     test("follow a lookup's query, whose rows the body reads only what it requires", async () => {

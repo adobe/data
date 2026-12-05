@@ -76,6 +76,12 @@ export type Statement =
     /** A lookup through an index, as in `Program`, by `probe`, into the locals `list` and `first` hold. */
     | { readonly kind: "probe"; readonly list: number; readonly first: number; readonly lookup: number; readonly probe: number; readonly values: readonly Expression[] }
     | { readonly kind: "listRow"; readonly row: number; readonly list: number; readonly lookup: number; readonly index: Expression }
+    /**
+     * Writes leaf `path` of component `read` (an index into the lookup's read) of the entity lookup `lookup` found into
+     * `local`, and stamps that row changed, as in `Program`.
+     */
+    | { readonly kind: "lookupStore"; readonly local: number; readonly lookup: number; readonly read: number; readonly path: Path; readonly value: Expression }
+    | { readonly kind: "lookupStamp"; readonly local: number; readonly lookup: number; readonly read: number }
     // JS only:
     | { readonly kind: "lookup"; readonly local: number; readonly lookup: number; readonly entity: Expression }
     /**

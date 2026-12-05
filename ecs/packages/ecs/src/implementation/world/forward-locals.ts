@@ -51,6 +51,7 @@ const replaceInStatements = (statements: readonly Statement[], local: number, va
         case "block": case "loop": return { ...statement, body: nested(statement.body) };
         case "branchIf": return { ...statement, test: expression(statement.test) };
         case "find": return { ...statement, entity: expression(statement.entity) };
+        case "lookupStore": return { ...statement, value: expression(statement.value) };
         case "probe": return { ...statement, values: statement.values.map(expression) };
         case "listRow": return { ...statement, index: expression(statement.index) };
         case "intrinsic": return { ...statement, operands: statement.operands.map(lanes => lanes.map(expression)), body: nested(statement.body) };
@@ -90,6 +91,7 @@ const countUses = (statements: readonly Statement[], sets: Map<number, number>, 
             case "block": case "loop": countUses(statement.body, sets, reads); break;
             case "branchIf": visit(statement.test); break;
             case "find": visit(statement.entity); break;
+            case "lookupStore": visit(statement.value); break;
             case "probe": statement.values.forEach(visit); break;
             case "listRow": visit(statement.index); break;
             case "intrinsic": statement.operands.forEach(lanes => lanes.forEach(visit)); countUses(statement.body, sets, reads); break;

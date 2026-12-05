@@ -213,6 +213,7 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         lookups: declaredLookups.map((declared): LookupSetup => ({
             read: ids(declared.read), has: ids("has" in declared ? declared.has : undefined), optional: ids("optional" in declared ? declared.optional : undefined), not: ids("not" in declared ? declared.not : undefined),
             changed: "index" in declared || declared.changed === undefined ? null : ids(declared.changed),
+            write: ids("write" in declared ? declared.write : undefined),
         })),
         indexes: indexes.flatMap(bound => bound === null ? [] : [{ lookup: bound.lookup, reader: bound.reader, watched: bound.watched.length }]),
         keys,
@@ -304,10 +305,11 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         : scalar.index < description.resources.length ? leafType(state.layouts[idOf(state, description.resources[scalar.index])], scalar.path) : null;
     const useWasm = state.wasm && state.memory.shared && description.program !== null;
     // A lookup through an index's directory also holds each archetype's entities, which its rows' `entity` reads.
-    const directories = useWasm ? setup.lookups.map((lookupSetup, k) => createDirectory(state, lookupSetup.read, lookupSetup.has, lookupSetup.not, indexes[k] !== null, lookupSetup.changed ?? [], lookupSetup.optional)) : [];
+    const directories = useWasm ? setup.lookups.map((lookupSetup, k) => createDirectory(state, lookupSetup.read, lookupSetup.has, lookupSetup.not, indexes[k] !== null, lookupSetup.changed ?? [], lookupSetup.optional, lookupSetup.write)) : [];
     const wasmLookups: WasmLookup[] = setup.lookups.map((lookupSetup, k) => ({
         reads: lookupSetup.read.length + (indexes[k] === null ? 0 : 1),
         watched: lookupSetup.changed?.length ?? 0,
+        written: lookupSetup.write.map(component => lookupSetup.read.indexOf(component)),
         leaf: (read, path) => {
             const component = lookupSetup.read[read];
             const layout = component === undefined ? undefined : state.layouts[component];

@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System, type World } from "@adobe/ecs";
 import {
-    complexSystems, complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities,
+    complexSystems, complexSystemsUpdate, createEntities, createHalfComponentEntities, createListedEntities, createMixedUpdateEntities, createUpdateEntities,
     destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions, systemsUpdate,
     unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "../../../cpu/model/index.js";
@@ -43,12 +43,12 @@ export const scenarios: readonly Scenario[] = [
     { name: "BM_RemoveAddComponent", measure: (create, count) => frames(create(), world => world.run(createEntities, { count }), world => world.run(removeAddComponent)) },
     {
         name: "BM_ChangedComponents",
-        // A frame sets a different 1% of the positions, then sums the positions changed since the sum last ran.
+        // A frame sets a different 1/128 of the positions, then sums the positions changed since the sum last ran.
         measure: (create, count) => {
             const world = create();
             let frame = 0;
             return measureRuns(world, async () => {
-                await world.run(createEntities, { count });
+                await world.run(createListedEntities, { count });
                 await world.run(sumChangedPositions);
             }, async () => {
                 await world.run(setChangedPositions, { frame: frame++ });

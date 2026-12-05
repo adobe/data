@@ -188,6 +188,12 @@ export namespace Program {
         /** WASM `br`/`br_if`: `depth` 0 is the innermost enclosing block or loop. */
         | { readonly kind: "branch"; readonly depth: number }
         | { readonly kind: "branchIf"; readonly depth: number; readonly test: Expression }
+        /**
+         * Stores `value` at leaf `path` of component `read` (an index into the lookup's `read` list) of the entity the
+         * last `find` into `handle` found, where it found one; `lookupStamp` stamps that row of the component changed.
+         */
+        | { readonly kind: "lookupStore"; readonly handle: number; readonly read: number; readonly path: Path; readonly value: Expression }
+        | { readonly kind: "lookupStamp"; readonly handle: number; readonly read: number }
         /** Ends the current row. */
         | { readonly kind: "next" }
         /** Looks `entity` up through lookup `lookup` (an index into `KernelDescription.lookups`), into `handle`. */
@@ -245,6 +251,8 @@ export type KernelDescription = {
     /** The shared components it reads, whose values each call takes, of its archetype, as parameters. */
     readonly shared?: readonly Key[];
     readonly lookups: readonly string[];
+    /** The whole values it writes through lookups by entity: the lookup, an index into `lookups`, the component and its leaves. */
+    readonly lookupShapes?: readonly (Shape & { readonly lookup: number })[];
     /** Each call site of a lookup through an index. */
     readonly probes?: readonly Probe[];
     /** The scalar leaves bodies read of rows lookups through indexes gave: lookup, `read` index and path. */

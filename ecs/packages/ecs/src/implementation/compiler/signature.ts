@@ -13,6 +13,8 @@ import type { ModuleScope } from './module-scope.js';
 export type Lookup = {
     readonly name: string;
     readonly read: readonly string[];
+    /** The components of `read` it writes of the entity it finds. */
+    readonly write: readonly string[];
     readonly index: boolean;
     readonly watches: boolean;
     readonly optional: boolean;
@@ -184,17 +186,18 @@ export const signature = (declaration: ObjectExpression, module: ModuleScope, li
                     const index = properties(value.value, `lookup.${lookup}`, true).some(([field]) => field === "index");
                     const listed = (index ? properties(value.value, `lookup.${lookup}`) : unmatched(value.value, `lookup.${lookup}`)).filter(([field]) => field !== "index");
                     const declaredRead = listed.flatMap(([field, item]) => {
-                        if (index ? field !== "read" && field !== "changed" : field !== "read" && field !== "optional" && field !== "changed") return fail(item, `lookup.${lookup}.${field} is not allowed in a kernel declaration`);
+                        if (index ? field !== "read" && field !== "changed" : field !== "read" && field !== "optional" && field !== "changed" && field !== "write") return fail(item, `lookup.${lookup}.${field} is not allowed in a kernel declaration`);
                         // An index lookup's `changed: true` filters the system's runs, which the world does before calling it.
                         if (index && field === "changed" && item.value.type === "Literal" && item.value.value === true) return [];
                         const names = identifiers(item.value, `lookup.${lookup}.${field}`, lists);
                         return field === "read" ? names : [];
                     });
-                    const requires = index ? [] : required(value.value, `lookup.${lookup}`, lists, "a lookup doesn't");
-                    // Rows the build didn't follow read everything the lookup requires.
-                    const read = listed.some(([field]) => field === "read") ? declaredRead : requires;
+                    const write = listed.flatMap(([field, item]) => field === "write" ? identifiers(item.value, `lookup.${lookup}.write`, lists) : []);
+                    const requires = index ? [] : [...new Set([...required(value.value, `lookup.${lookup}`, lists, "a lookup doesn't"), ...write])];
+                    // Rows the build didn't follow read everything the lookup requires; what it writes, its row holds.
+                    const read = listed.some(([field]) => field === "read") ? [...new Set([...declaredRead, ...write])] : requires;
                     const optionalComponents = listed.flatMap(([field, item]) => field === "optional" ? identifiers(item.value, `lookup.${lookup}.optional`, lists) : []);
-                    lookups.push({ name: lookup, read, index, watches: !index && listed.some(([field]) => field === "changed"), optional: optionalComponents.length > 0, optionalComponents });
+                    lookups.push({ name: lookup, read, write, index, watches: !index && listed.some(([field]) => field === "changed"), optional: optionalComponents.length > 0, optionalComponents });
                 }
                 break;
             case "up": {

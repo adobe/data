@@ -19,8 +19,27 @@ import { describeValue, type Value } from './value.js';
 type Target =
     | { readonly kind: "local"; readonly local: number }
     | { readonly kind: "column"; readonly column: number }
-    | { readonly kind: "element"; readonly index: number; readonly element: Expression };
+    | { readonly kind: "element"; readonly index: number; readonly element: Expression }
+    | { readonly kind: "lookup"; readonly local: number; readonly lookup: number; readonly read: number; readonly path: readonly (number | string)[] };
 type Store = { readonly target: Target; readonly value: Expression; readonly component: string | undefined };
+
+/** A component of what a lookup by entity found, `found[component]`: its local, lookup and read. */
+type Found = { readonly local: number; readonly lookup: number; readonly read: number };
+
+/** The component of a lookup's result `expression` indexes, or null for anything else. */
+const foundOf = (expression: Expression, scope: Scope): Found | null => {
+    if (expression.kind !== "element" || expression.optional || expression.object.kind !== "local" || expression.index.kind !== "number") return null;
+    const lookup = scope.unit.found.get(expression.object.local);
+    return lookup === undefined ? null : { local: expression.object.local, lookup, read: expression.index.value };
+};
+
+/** A lookup's component a body assigns: one its `write` lists, written whole. */
+const writableFound = (node: Node, found: Found, scope: Scope): Found => {
+    const lookup = scope.unit.signature.lookups[found.lookup];
+    const name = lookup?.read[found.read];
+    if (lookup === undefined || name === undefined || !lookup.write.includes(name)) return fail(node, `${name ?? "this"} is not in lookup.${lookup?.name ?? ""} write`);
+    return found;
+};
 
 /** An element of a resource, at a runtime or literal index: a typed array's, which a kernel writes in place. */
 const elementOf = (expression: Expression): { readonly index: number; readonly element: Expression } | null => {
@@ -57,6 +76,16 @@ const targetValue = (node: SourceExpression | Pattern, scope: Scope, out: Out): 
     }
     // A typed array resource's elements are written in place.
     if (value.kind === "dynamic" && elementOf(value.expression) !== null) return value;
+    if (value.kind === "dynamic") {
+        const found = foundOf(value.expression, scope);
+        if (found !== null) {
+            writableFound(node, found, scope);
+            return value;
+        }
+        // Values are immutable: a write replaces the whole component value.
+        const inner = value.expression.kind === "element" ? foundOf(value.expression.object, scope) : null;
+        if (inner !== null) return fail(node, "component values are immutable; write the whole value");
+    }
     if (node.type !== "Identifier") return fail(node, "values are immutable; assign a whole new value to a let local");
     const name = root(node);
     const local = name === undefined ? undefined : findLocal(scope, name);
@@ -83,8 +112,16 @@ const pair = (node: Node, target: Value, data: Data, scope: Scope): readonly Sto
             return leavesOf(data).map(leaf => ({
                 target: { kind: "local", local: snapshotLeaf(unit, target.snapshot, [...target.path, ...leaf.path]) }, value: leaf.expression, component: undefined,
             }));
-        case "scalar": case "dynamic":
+        case "scalar": case "dynamic": {
+            const found = foundOf(target.expression, scope);
+            if (found !== null) {
+                const leaves = leavesOf(data);
+                const lookup = unit.signature.lookups[found.lookup];
+                unit.lookupShapes.add(`{ lookup: ${found.lookup}, component: ${lookup?.read[found.read] ?? ""}, leaves: ${JSON.stringify(leaves.map(leaf => leaf.path))} }`);
+                return leaves.map(leaf => ({ target: { kind: "lookup", ...found, path: leaf.path }, value: leaf.expression, component: undefined }));
+            }
             return data.kind === "leaf" ? [{ target: localTarget(node, target.expression, scope), value: data.expression, component: undefined }] : fail(node, "can't assign a tuple or struct to a scalar");
+        }
         case "tuple":
             return data.kind === "tuple" && data.items.length === target.items.length
                 ? target.items.flatMap((item, index) => pair(node, item, data.items[index], scope))
@@ -121,6 +158,7 @@ const collect = (pattern: Pattern, value: Value, scope: Scope, out: Out): readon
 const reads = (value: Expression, target: Target): boolean => references(value, node => target.kind === "local"
     ? node.kind === "local" && node.local === target.local
     : target.kind === "column" ? node.kind === "column" && node.column === target.column
+    : target.kind === "lookup" ? node.kind === "element" && node.object.kind === "local" && node.object.local === target.local
     : (node.kind === "resourceElement" || node.kind === "resource") && node.index === target.index);
 
 /**
@@ -139,8 +177,15 @@ const emit = (stores: readonly Store[], scope: Scope, out: Out): void => {
         const { target } = store;
         out.push(target.kind === "local" ? set(unit, target.local, values[index], undefined)
             : target.kind === "column" ? { kind: "store", column: target.column, value: values[index] }
+            : target.kind === "lookup" ? { kind: "lookupStore", local: target.local, lookup: target.lookup, read: target.read, path: target.path, value: values[index] }
             : { kind: "resourceStore", index: target.index, element: target.element, value: values[index] });
     });
+    const stamped = new Set<string>();
+    for (const { target } of stores) {
+        if (target.kind !== "lookup" || stamped.has(`${target.local}:${target.read}`)) continue;
+        stamped.add(`${target.local}:${target.read}`);
+        out.push({ kind: "lookupStamp", local: target.local, lookup: target.lookup, read: target.read });
+    }
     for (const component of new Set(stores.flatMap(store => store.component === undefined ? [] : [store.component]))) {
         out.push({ kind: "stamp", ...changedColumns(unit, component) });
     }
@@ -164,6 +209,11 @@ const compoundStore = (node: SourceExpression | Pattern, operator: string, opera
             return { target: { kind: "local", local: leaf }, value: combine(local(leaf)), component: undefined };
         }
         case "scalar": case "dynamic": {
+            const found = foundOf(target.expression, scope);
+            if (found !== null) {
+                unit.lookupShapes.add(`{ lookup: ${found.lookup}, component: ${unit.signature.lookups[found.lookup]?.read[found.read] ?? ""}, leaves: [[]] }`);
+                return { target: { kind: "lookup", ...found, path: [] }, value: combine(target.expression), component: undefined };
+            }
             const stored = localTarget(node, target.expression, scope);
             const current = stored.kind === "element" ? { kind: "resourceElement" as const, index: stored.index, element: stored.element } : target.expression;
             return { target: stored, value: combine(current), component: undefined };

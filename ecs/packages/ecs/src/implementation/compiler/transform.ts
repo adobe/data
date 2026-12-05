@@ -329,6 +329,9 @@ export const transformKernels = async (
             if (created === "system" && used.rowLost !== undefined && !declaresTrue(declared, "readonly")) {
                 fail(used.rowLost.at, `the build can't follow how this body uses its row, since ${used.rowLost.why}, so it would take every component in with, added and changed as written: index the row by key directly, or destructure it by key; or declare \`components: { whole: true }\` for a body that uses its row whole`);
             }
+            if (used.lookupChanged !== undefined) {
+                fail(used.lookupChanged.at, `this changes something inside ${used.lookupChanged.key}, which a lookup writes only whole: assign it a new value instead`);
+            }
             accessing = true;
             const access = accessText(used, where, whereReads.has(node) ? whereReads.get(node) ?? null : undefined);
             if (kernel !== undefined) {

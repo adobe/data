@@ -104,6 +104,14 @@ export const printProgram = (unit: Unit, program: Program, handleLookups: Readon
             }
             case "next": return "continue rows;";
             case "intrinsic": return statements(node.body);
+            case "lookupStore": {
+                const k = leafOf(handleLookups.get(node.handle) ?? -1, node.read, node.path);
+                let held = viewsRead.get(node.handle);
+                if (held === undefined) viewsRead.set(node.handle, held = new Map());
+                held.set(k, node.read);
+                return `if (f${node.handle} >= 0) a${node.handle}_${k}[f${node.handle} * lu${k} + lo${k}] = ${expression(node.value)};`;
+            }
+            case "lookupStamp": return `if (f${node.handle} >= 0) l${handleLookups.get(node.handle) ?? -1}.stampAt(g${node.handle}[${node.read}], f${node.handle}, tick);`;
             case "find": {
                 const handle = node.handle;
                 return `f${handle} = l${node.lookup}.find(${expression(node.entity)});\n/*views ${handle}*/`;

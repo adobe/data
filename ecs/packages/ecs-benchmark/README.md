@@ -12,7 +12,7 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 
 | Rank | Library | Score | |
 |---:|:---|---:|:---|
-| 1 | ours, WASM | 1.28× | `████████` |
+| 1 | ours, WASM | 1.20× | `████████` |
 | 2 | mustache | 1.53× (9 of 11) | `█████████` |
 | 3 | pico_ecs | 2.46× (10 of 11) | `████████████` |
 | 4 | EnTT | 2.60× | `█████████████` |
@@ -20,7 +20,7 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 | 6 | Bevy | 2.79× | `█████████████` |
 | 7 | Ginseng | 3.11× (10 of 11) | `██████████████` |
 | 8 | gaia-ecs | 4.51× | `█████████████████` |
-| 9 | ours, JS | 5.18× | `██████████████████` |
+| 9 | ours, JS | 4.78× | `██████████████████` |
 | 10 | EntityX | 6.30× (10 of 11) | `████████████████████` |
 
 A library's score is the weighted geometric mean, over the scenarios it runs, of its time ÷ the fastest time in each, so 1.00× is the fastest everywhere. Frames weigh 3 each, since an app pays for them every frame; changed components 2, also work of every frame; create, destroy, remove-and-add and each get 1. A library missing scenarios is scored over those it runs, shown as `(n of 11)`: the suite runs neither destroy nor remove-and-add on mustache, and EntityX, Ginseng and pico_ecs have no change detection of their own. The OOP baseline isn't an ECS and isn't ranked.
@@ -41,7 +41,7 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 | get two components | 🟠 3.47 | 🟠 6.45 | 2.2 | 🔴 28.4 | 🟠 3.62 | 🟠 5.89 | 🟠 6.41 | – | 🟠 3.88 | 🔴 9.31 | 🟢 **1.47** |
 | get three components | 🟠 2.53 | 🟠 4.94 | 1.87 | 🔴 20 | 🟠 3.15 | 🟠 4.8 | 🟠 4.37 | – | 🟠 3.05 | 🔴 5.66 | 🟢 **1.01** |
 | remove and add a component | 🔴 66.8 | 🟠 6.94 | 🟠 10.3 | 🔴 82.3 | 🔴 58.1 | 🟠 7.08 | – | – | 4.37 | 🟢 **2.99** | 4.03 |
-| changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🔴 1.32 | 🟠 0.758\*\*\*\*\*\* |
+| changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🟠 0.59 | 🟠 0.395\*\*\*\*\*\* |
 
 \* **7 systems, mixed entities:** Unlikely, for the same reasons as 7 systems: ours is level with Flecs, and mustache's lead is native code.
 
@@ -53,7 +53,7 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 
 \*\*\*\*\* **get one component:** A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.
 
-\*\*\*\*\*\* **changed components:** Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, a kernel testing every row for the 1/128 it writes, about 0.6, where EnTT and Bevy step through the changed entities by id. A scan can't match writes by id; a way to write the components of given entities in place would.
+\*\*\*\*\*\* **changed components:** Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.
 
 <!-- /summary -->
 
@@ -167,12 +167,22 @@ computing as their bodies are written.
 
 ## Where it stands
 
-[Fastest overall](#fastest-overall) has every scenario at 1M entities on one thread. Bevy and Flecs run the frames on
-16 threads too: [`results/comparison.md`](results/comparison.md) has them, and every size.
+[Fastest overall](#fastest-overall) has every scenario at 1M entities on one thread. On 16 threads, in ns per entity at
+1M entities, the libraries whose threading the suite's patch switches on, Bevy with `par_iter_mut`, and ours on its
+worker pool; the C++ suite runs only its frames on several threads ([`results/comparison.md`](results/comparison.md)
+has every size):
 
-Ours on threads is left out until its `threads` lane is measured again: `results/ours/threads.json` predates the
-single-thread work above, so its numbers would mix two versions of the ECS. `scripts/compare.mjs` leaves it out of
-`results/comparison.md` for the same reason, while it was measured at another commit than the WASM lane.
+| Scenario | Flecs, 16 threads | mustache, 16 threads | Bevy, 16 threads | ours, WASM, 16 threads |
+|:---|---:|---:|---:|---:|
+| 7 systems, mixed entities | 0.881 | **0.807** | 3.3 | 0.923 |
+| 7 systems | 1.33 | **1.18** | 5.83 | 1.39 |
+| 2 systems, mixed entities | **0.252** | 0.265 | 0.291 | 0.301 |
+| 2 systems | **0.252** | 0.263 | 0.304 | 0.281 |
+| create entities | – | – | – | 10.5 |
+| destroy entities | – | – | – | 7.11 |
+| get one, two, three components | – | – | – | 0.145, 0.245, 0.224 |
+| remove and add a component | – | – | – | 17 |
+| changed components | – | – | – | 0.395 |
 
 Where the frames are behind, measured system by system with the `--through` frames and against the same loops
 compiled natively with clang and hand-written in WASM:

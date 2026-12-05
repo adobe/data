@@ -51,7 +51,7 @@ export const inOrder = (used: Used, declaration: ObjectExpression, queries: Quer
         ...used,
         query: used.query === null ? null : { read: ordered(used.query.read, members), write: ordered(used.query.write, members), mutate: ordered(used.query.mutate, members) },
         lookups: used.lookups === null ? null : new Map([...used.lookups].map(([name, read]) =>
-            [name, read === null ? null : ordered(read, requiredBy(valueOf(lookups.get(name)), queries) ?? [])])),
+            [name, read === null ? null : ordered(read, [...requiredBy(valueOf(lookups.get(name)), queries) ?? [], ...namesIn(valueOf(fields(valueOf(lookups.get(name))).get("write")))])])),
     };
 };
 
@@ -79,7 +79,7 @@ export const unrequired = (used: Used, declaration: ObjectExpression, queries: Q
             const parts = fields(valueOf(lookup));
             const read = used.lookups.get(name);
             if (parts.has("index") || read === null || read === undefined) continue;
-            const required = literal(requiredBy(valueOf(lookup), queries), [valueOf(parts.get("optional")), valueOf(parts.get("changed"))]);
+            const required = literal(requiredBy(valueOf(lookup), queries), [valueOf(parts.get("optional")), valueOf(parts.get("changed")), valueOf(parts.get("write"))]);
             const key = required === null ? undefined : [...read].find(key => !required.includes(key));
             if (key !== undefined) return { key, list: `lookup.${name} with, where or optional` };
         }
@@ -201,7 +201,7 @@ export const resolvedDeclaration = (declaration: ObjectExpression, used: Used): 
                     }
                     // Rows the build didn't follow read everything the lookup requires, which the compiler reads from its query.
                     const read = reads === null ? [] : [property("read", array(reads))];
-                    return property(name, object([...read, ...keepMatching(valueOf(lookup), ["optional", "changed"])]));
+                    return property(name, object([...read, ...keepMatching(valueOf(lookup), ["optional", "changed", "write"])]));
                 }))));
                 continue;
             }

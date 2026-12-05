@@ -525,8 +525,20 @@ const planCommand = (state: State, queued: readonly Queued[], b: number, command
     if (end > start) addRange(state, entry, b, start, end);
 };
 
-/** A block's code in `plan.slots`, below -1, from its index in `plan.blocks`. */
-const blockCode = (block: number): number => -2 - block;
+/** The block naming the live entity at `index`'s row, or -1. */
+const blockOf = (state: State, index: number): number => {
+    const { plan } = state;
+    if (index >= state.entities.length) return -1;
+    const archetype = state.entities.archetype[index];
+    if (archetype < 0 || archetype >= plan.lastBlock.length) return -1;
+    const row = state.entities.row[index];
+    for (let block = plan.lastBlock[archetype]; block >= 0;) {
+        const found = plan.blocks[block];
+        if (!found.void && row >= found.row && row < found.row + found.count) return block;
+        block = found.previous;
+    }
+    return -1;
+};
 
 /**
  * Plans a block's commands as entries after all, as a later command naming one of its entities or a `despawnWhere`
@@ -537,8 +549,6 @@ const unblock = (state: State, queued: readonly Queued[], block: number, plannin
     const found = plan.blocks[block];
     if (found.void) return;
     found.void = true;
-    const { entities } = queued[found.buffer].buffer;
-    for (let k = 0; k < found.count; k++) plan.slots[indexOf(entities[found.command + k])] = -1;
     ensurePlanCapacity(state, plan.count + found.count);
     for (let k = 0; k < found.count; k++) planCommand(state, queued, found.buffer, found.command + k, planning);
 };
@@ -588,15 +598,19 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
     const { slots } = plan;
     const limit = Math.min(buffer.count - command, from.count - row);
     const fromEntities = from.entities;
-    const code = blockCode(plan.blocks.length);
     const id = ids[first];
-    // Checks and marks each command's entity in one pass; a run too short to keep is unmarked.
+    // A run ends before the rows of a block kept already, which a command naming one plans as entries first.
+    let stop = limit;
+    for (let block = plan.lastBlock[fromId]; block >= 0;) {
+        const found = plan.blocks[block];
+        if (!found.void && found.row >= row && found.row - row < stop) stop = found.row - row;
+        block = found.previous;
+    }
     let count = 0;
-    for (; count < limit; count++) {
+    for (; count < stop; count++) {
         const at = command + count;
         const named = entities[at];
-        const slot = indexOf(named);
-        if (kinds[at] !== kind || named !== fromEntities[row + count] || slots[slot] !== -1) break;
+        if (kinds[at] !== kind || named !== fromEntities[row + count] || slots[indexOf(named)] >= 0) break;
         const start = starts[at];
         const end = at + 1 < buffer.count ? starts[at + 1] : buffer.named;
         if (end - start !== width) break;
@@ -608,13 +622,10 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
             for (let i = 0; i < width && same; i++) same = ids[start + i] === ids[first + i];
             if (!same) break;
         }
-        slots[slot] = code;
     }
-    if (count < blockMinimum) {
-        for (let k = 0; k < count; k++) slots[indexOf(entities[command + k])] = -1;
-        return 0;
-    }
-    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, void: false });
+    if (count < blockMinimum) return 0;
+    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, previous: plan.lastBlock[fromId], void: false });
+    plan.lastBlock[fromId] = plan.blocks.length - 1;
     return count;
 };
 
@@ -668,6 +679,7 @@ const planOf = (state: State, queued: readonly Queued[], written: Written, born:
         grown.set(plan.clearing);
         plan.clearing = grown;
     }
+    if (plan.lastBlock.length < state.archetypes.length) plan.lastBlock = new Int32Array(Math.max(state.archetypes.length, plan.lastBlock.length * 2)).fill(-1);
     const planning: Planning = { within: structure.within, references: structure.referenceIds.length > 0, empty: archetypeOf(state, []).id, written, born };
     const blocking = blocks(state);
     for (let b = 0; b < queued.length; b++) {
@@ -679,8 +691,8 @@ const planOf = (state: State, queued: readonly Queued[], written: Written, born:
             const kind = kinds[command];
             if (kind === despawnWhereCommand) unblockAll(state, queued, planning);
             else if (plan.blocks.length > 0 && kind !== spawnCommand) {
-                const slot = plan.slots[indexOf(entities[command])];
-                if (slot < -1) unblock(state, queued, -2 - slot, planning);
+                const block = blockOf(state, indexOf(entities[command]));
+                if (block >= 0) unblock(state, queued, block, planning);
             }
             if (blocking && kind !== despawnWhereCommand) {
                 const kept = blockAt(state, queued, b, command, born);
@@ -1043,11 +1055,7 @@ const cleanUp = (state: State, queued: readonly Queued[]): void => {
     if (plan.born.size > 0) plan.born.clear();
     for (const id of plan.cleared) plan.clearing[id] = 0;
     plan.cleared.length = 0;
-    for (const block of plan.blocks) {
-        if (block.void) continue;
-        const { entities } = queued[block.buffer].buffer;
-        for (let k = 0; k < block.count; k++) plan.slots[indexOf(entities[block.command + k])] = -1;
-    }
+    for (const block of plan.blocks) plan.lastBlock[block.from] = -1;
     plan.blocks.length = 0;
     const { pairs } = plan;
     if (pairs.byKey.size > 0) pairs.byKey.clear();

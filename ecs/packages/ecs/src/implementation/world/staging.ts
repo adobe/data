@@ -85,9 +85,12 @@ const grow = (batch: SpawnBatch, needed = batch.count + 1): void => {
         if (needed <= batch.capacity) return;
     }
     const capacity = Math.max(batch.capacity * 2, needed);
-    for (const column of batch.columns) {
+    for (let c = 0; c < batch.columns.length; c++) {
+        const column = batch.columns[c];
         const views = viewsOf(new ArrayBuffer(capacity * column.stride), 0, capacity * column.stride);
-        views.u8.set(column.views.u8.subarray(0, batch.count * column.stride));
+        // Rows a spawner's constants fill hold nothing yet.
+        const written = batch.uniform !== null && batch.uniform[c] !== null ? batch.uniformFrom : batch.count;
+        views.u8.set(column.views.u8.subarray(0, written * column.stride));
         column.views = views;
     }
     const entities = new Float64Array(capacity);

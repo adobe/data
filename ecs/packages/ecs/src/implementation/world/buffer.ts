@@ -36,6 +36,8 @@ export type CommandBuffer = {
     named: number;
     ids: Int32Array;
     readonly values: unknown[];
+    /** Values past this are `undefined`: those up to it are let go of when the buffer is cleared. */
+    valued: number;
     /** For a drained buffer, where its values' bytes are; null for a buffer of values alone. */
     bytes: Views | null;
     /** With `bytes`, by component named: its value's first byte there, or -1 for a value in `values`. */
@@ -54,6 +56,7 @@ export const createBuffer = (capacity = 16): CommandBuffer => ({
     named: 0,
     ids: new Int32Array(capacity * 4),
     values: [],
+    valued: 0,
     bytes: null,
     offsets: new Int32Array(0),
     staged: [],
@@ -65,7 +68,8 @@ export const emptyBuffer: CommandBuffer = createBuffer(0);
 
 export const clearBuffer = (buffer: CommandBuffer): void => {
     // Releases values for collection; the arrays keep their storage for the next run.
-    buffer.values.fill(undefined, 0, buffer.named);
+    buffer.values.fill(undefined, 0, buffer.valued);
+    buffer.valued = 0;
     buffer.bytes = null;
     buffer.count = 0;
     buffer.named = 0;
@@ -118,6 +122,7 @@ export const pushComponent = (buffer: CommandBuffer, id: number, value: unknown)
     buffer.ids[buffer.named] = id;
     buffer.values[buffer.named] = value;
     buffer.named++;
+    if (value !== undefined) buffer.valued = buffer.named;
 };
 
 /** A component value read out of bytes in a general layout, copied to row 0 here first; grown for larger layouts. */
@@ -170,7 +175,7 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         if (named === buffer.ids.length) growIds(buffer);
         buffer.ids[named] = ids[key];
         buffer.values[named] = value === undefined ? starts[key] : value;
-        buffer.named = named + 1;
+        buffer.named = buffer.valued = named + 1;
     },
     component: key => {
         const buffer = target.buffer;
@@ -201,7 +206,11 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
             const id = ids[keys[0]];
             const value = values[0] === undefined && kind === addCommand ? starts[keys[0]] : values[0];
             bufferIds.fill(id, named, named + count);
-            for (let at = named; at < named + count; at++) bufferValues[at] = value;
+            // Filled where the array reaches, appended past it, so it stays packed; past `valued` it's undefined already.
+            const reach = Math.min(bufferValues.length, named + count);
+            if (reach > named && (value !== undefined || buffer.valued > named)) bufferValues.fill(value, named, reach);
+            for (let at = Math.max(reach, named); at < named + count; at++) bufferValues.push(value);
+            if (value !== undefined) buffer.valued = named + count;
         }
         else {
             const given = keys.map((key, i) => values[i] === undefined && kind === addCommand ? starts[key] : values[i]);
@@ -211,6 +220,7 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
                     bufferValues[at] = given[i];
                 }
             }
+            buffer.valued = named + count * width;
         }
         buffer.count = first + count;
         buffer.named = named + count * width;

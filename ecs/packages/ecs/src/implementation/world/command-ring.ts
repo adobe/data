@@ -460,6 +460,7 @@ export const drainSegment = (buffer: CommandBuffer, bytes: Uint8Array, layouts: 
     // Values are read by every component, so the array covers them; only tagged ones hold any.
     const { values } = buffer;
     for (let k = values.length; k < m; k++) values.push(undefined);
+    buffer.valued = m;
     for (let t = 0; t < tagged; t++, at += 16) {
         const entry = i32[at >> 2];
         values[entry] = tagValue(i32[(at >> 2) + 1], f64[(at >> 3) + 1], starts[buffer.ids[entry]]);

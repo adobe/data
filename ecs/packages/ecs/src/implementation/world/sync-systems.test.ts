@@ -180,6 +180,26 @@ describe("exited systems", () => {
         await world.dispose();
     });
 
+    it("leave no reservation for spawns after their sync point, which carries theirs to the next", async () => {
+        const respawn = System.exited({ with: [respawned] }, (row, { commands }) => {
+            commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });
+        });
+        const world = createWorld({ [workers]: 0 });
+        world.add(respawn);
+        const run = step(world);
+        const first: Entity[] = [];
+        await run(commands => { for (let i = 0; i < 20; i++) first.push(commands.spawn([respawned])({ [respawned]: i })); });
+        // Their spawns take reservations at this sync point, carried to the next, which spawns nothing else.
+        await run(commands => { for (const entity of first) commands.despawn(entity); });
+        await run(() => {});
+        const later: Entity[] = [];
+        for (let round = 0; round < 3; round++) await run(commands => { for (let i = 0; i < 30; i++) later.push(commands.spawn([respawned])({ [respawned]: 1000 * (round + 1) + i })); });
+        const live = await select(world, Query.create({ with: [respawned] }));
+        expect(new Set([...live, ...later]).size).toBe(110);
+        expect(await readEach(world, later, respawned)).toEqual(later.map((_, k) => 1000 * (Math.floor(k / 30) + 1) + k % 30));
+        await world.dispose();
+    });
+
     it("keep reservations they make apart from the indexes their sync point frees", async () => {
         const respawn = System.exited({ with: [respawned] }, (row, { commands }) => {
             commands.spawn([respawned])({ [respawned]: row[respawned] + 100 });

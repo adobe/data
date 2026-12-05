@@ -14,6 +14,8 @@ overrides:
   playwright: 1.65.1
   '@oxc-parser/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
   '@oxc-transform/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
+  minimatch@>=7 <11.0.1: 11.0.10
+  typedoc>minimatch: 10.2.6
 
 importers:
 

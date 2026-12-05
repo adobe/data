@@ -15,6 +15,8 @@ packages:
   - 'packages/ecs-benchmark'
 allowBuilds:
   esbuild: false
+minimumReleaseAgeExclude:
+  - minimatch@11.0.10
 overrides:
   # The tools both this workspace and the repository root's build with, pinned alike in both, so each builds and tests
   # with what the other does; the root's scripts/check-workspace-conventions.mjs checks they agree, and that both
@@ -29,3 +31,8 @@ overrides:
 
   '@oxc-parser/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
   '@oxc-transform/binding-wasm32-wasip1>@napi-rs/wasm-runtime': 1.2.5
+
+  # Security: patched versions of vulnerable transitive dependencies (Dependabot).
+  'minimatch@>=7 <11.0.1': 11.0.10
+  # typedoc calls minimatch 10's matchOne, gone in 11, and no 10 is patched; it only builds the API docs.
+  'typedoc>minimatch': 10.2.6

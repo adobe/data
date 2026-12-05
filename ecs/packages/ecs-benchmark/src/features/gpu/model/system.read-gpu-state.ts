@@ -1,9 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { damage, frameBuffer, health, player, position, sprite, velocity } from "../../../model/index.js";
+import { damage, frameBuffer, health, player, position, velocity } from "../../../model/index.js";
 import { gpuData } from "./component.gpu-data.js";
+import { gpuSprite } from "./component.gpu-sprite.js";
 
-const named = { position, velocity, data: gpuData, player, health, damage, sprite } as const;
+const named = { position, velocity, data: gpuData, player, health, damage, sprite: gpuSprite } as const;
 
 /** Reads `GpuState`, to compare what the GPU lane's frames compute on the GPU and on the CPU. */
 export const readGpuState: System<void, GpuState> = System.create(

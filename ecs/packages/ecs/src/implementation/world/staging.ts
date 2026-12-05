@@ -45,6 +45,13 @@ export type SpawnBatch = {
      * it revives it as it next opens a row; null otherwise.
      */
     revive: (() => void) | null;
+    /**
+     * A spawner's constants by column, its values encoded, for its spawns from row `uniformFrom` on, which hold them
+     * without writing them: `settle` writes them before anything else writes a row, and a commit copies them; null
+     * otherwise.
+     */
+    uniform: readonly (Uint32Array | Uint8Array | null)[] | null;
+    uniformFrom: number;
 };
 
 /** Writes one value into row `row` of a column, specialized to the column's layout when the spawner is made. */
@@ -66,7 +73,7 @@ const columnOf = (layout: Layout, id: number, capacity: number): Column => {
 /** An empty batch of spawns of exactly these components, by their layouts. */
 export const createBatch = (layouts: readonly Layout[], ids: readonly number[], shared: readonly (number | undefined)[] = noShared): SpawnBatch => {
     const sorted = [...ids].sort((a, b) => a - b);
-    return { ids: sorted, shared, archetype: null, columns: sorted.map(id => columnOf(layouts[id], id, initialCapacity)), entities: new Float64Array(initialCapacity), count: 0, capacity: initialCapacity, revive: null, generation: 0 };
+    return { ids: sorted, shared, archetype: null, columns: sorted.map(id => columnOf(layouts[id], id, initialCapacity)), entities: new Float64Array(initialCapacity), count: 0, capacity: initialCapacity, revive: null, generation: 0, uniform: null, uniformFrom: 0 };
 };
 
 /** Grows a batch to hold at least `needed` rows: twice its capacity, or `needed` where that's more. */
@@ -141,14 +148,48 @@ const writeColumn = (column: Column, row: number, value: unknown): void => {
     else if (layout.kind === "object" || layout.kind === "string") column.values[row] = value;
 };
 
+/** Copies a value encoded once into rows `start` to `end` of a view of a column `stride` bytes a row, doubling each copy. */
+export const replicateInto = (u8: Uint8Array, encoded: Uint32Array | Uint8Array, stride: number, start: number, end: number): void => {
+    if (end <= start) return;
+    const first = start * stride;
+    const total = (end - start) * stride;
+    u8.set(new Uint8Array(encoded.buffer, encoded.byteOffset, stride), first);
+    for (let filled = stride; filled < total; filled *= 2) u8.copyWithin(first + filled, first, first + Math.min(filled, total - filled));
+};
+
+/** Writes the constants a spawner's spawns hold without writing them, before anything else writes a row. */
+export const settle = (batch: SpawnBatch): void => {
+    const { uniform } = batch;
+    if (uniform === null) return;
+    batch.uniform = null;
+    for (let c = 0; c < batch.columns.length; c++) {
+        const encoded = uniform[c];
+        const column = batch.columns[c];
+        if (encoded !== null) replicateInto(column.views.u8, encoded, column.stride, batch.uniformFrom, batch.count);
+    }
+};
+
 /** The row the batch's next spawn writes, growing it first if it's full. */
 export const openRow = (batch: SpawnBatch): number => {
+    if (batch.uniform !== null) settle(batch);
+    if (batch.count === batch.capacity) grow(batch);
+    return batch.count;
+};
+
+/** The row a spawn of `uniform`'s constants writes, which it leaves unwritten in a run of such spawns. */
+export const openUniformRow = (batch: SpawnBatch, uniform: readonly (Uint32Array | Uint8Array | null)[]): number => {
+    if (batch.uniform !== uniform) {
+        if (batch.uniform !== null) settle(batch);
+        batch.uniform = uniform;
+        batch.uniformFrom = batch.count;
+    }
     if (batch.count === batch.capacity) grow(batch);
     return batch.count;
 };
 
 /** The first of the `n` rows the batch's next spawns write, growing it first to hold them. */
 export const openRows = (batch: SpawnBatch, n: number): number => {
+    if (batch.uniform !== null) settle(batch);
     if (batch.count + n > batch.capacity) grow(batch, batch.count + n);
     return batch.count;
 };
@@ -184,16 +225,6 @@ const store = (column: Column, k: number, value: string): string => {
     }
 };
 
-/** Statements copying a value encoded once into the column's layout, `e${k}`, into row `row`: by word where it has whole words. */
-const copy = (column: Column, k: number): string => {
-    const words = (column.stride & 3) === 0;
-    const count = words ? column.stride >> 2 : column.stride;
-    const view = words ? "u32" : "u8";
-    // A few elements unrolled, as most values are.
-    const stores = count <= 8 ? Array.from({ length: count }, (_, i) => `d[at + ${i}] = e[${i}];`).join(" ") : `for (let i = 0; i < ${count}; i++) d[at + i] = e[i];`;
-    return `{ const e = e${k}, d = c${k}.views.${view}, at = row * ${count}; ${stores} }`;
-};
-
 /** A value encoded once in a column's layout, as `generated` copies it into each spawn: words where it has whole words. */
 export const encodedIn = (column: Column, value: unknown): Uint32Array | Uint8Array | null => {
     if (column.layout.kind !== "linear") return null;
@@ -211,23 +242,30 @@ export type Guarded = { readonly keys: readonly unknown[]; readonly refuse: (key
 /**
  * A function generated to spawn into `batch`, taking `parameters`: one straight-line store per column, of the value
  * expression `values[k]` gives, which may name key `k${k}` of `keys`, so each store sees one layout and each read one
- * object shape, or a copy of a value `encoded` once for every spawn, then reserves its entity with `take(entities)`.
+ * object shape, except a column given a value `encoded` once for every spawn, which a run of the spawns leaves for the
+ * batch to write (`openUniformRow`), then reserves its entity with `take(entities)`.
  * Only numbers are written into the code: keys, columns, writers and encoded values are its arguments. Null where code
  * can't be generated. With `guarded`, it first refuses each of its keys its parameter `values` gives.
  */
 export const generated = <F, E = Reservations>(entities: E, take: (entities: E) => Entity, batch: SpawnBatch, parameters: readonly string[], keys: readonly unknown[], columns: readonly Column[], writers: readonly Writer[], values: (k: number) => string, encoded: readonly (Uint32Array | Uint8Array | null)[] = [], guarded: Guarded | null = null): F | null => {
     if (!generating) return null;
     const guards = guarded === null ? [] : guarded.keys.map((_, g) => `if (values[g${g}] !== undefined) refuse(g${g});`);
+    const constant = (k: number): boolean => encoded[k] !== null && encoded[k] !== undefined;
+    // Constants, by the batch's columns, which a run of these spawns leaves for the batch to write.
+    const uniform = columns.some((_, k) => constant(k)) ? batch.columns.map(column => {
+        const k = columns.indexOf(column);
+        return k < 0 ? null : encoded[k] ?? null;
+    }) : null;
     const body = [
-        `return (${parameters.join(", ")}) => {`, ...guards, "const row = openRow(batch);", "let v;",
-        ...columns.map((column, k) => encoded[k] === null || encoded[k] === undefined ? store(column, k, values(k)) : copy(column, k)),
+        `return (${parameters.join(", ")}) => {`, ...guards, uniform === null ? "const row = openRow(batch);" : "const row = openUniformRow(batch, uniform);", "let v;",
+        ...columns.flatMap((column, k) => constant(k) ? [] : [store(column, k, values(k))]),
         "const entity = take(entities);", "claim(batch, entity);", "return entity;", "};",
     ].join("\n");
     try {
         const guardKeys = guarded?.keys ?? [];
-        const factory = new Function("batch", "entities", "openRow", "claim", "take", "refuse", "none", ...columns.flatMap((_, k) => [`k${k}`, `c${k}`, `w${k}`, `e${k}`]), ...guardKeys.map((_, g) => `g${g}`), body);
+        const factory = new Function("batch", "entities", "openRow", "openUniformRow", "uniform", "claim", "take", "refuse", "none", ...columns.flatMap((_, k) => [`k${k}`, `c${k}`, `w${k}`]), ...guardKeys.map((_, g) => `g${g}`), body);
         // The factory returns the function its body above makes.
-        const made: F = factory(batch, entities, openRow, claim, take, guarded?.refuse ?? null, noValues, ...columns.flatMap((_, k) => [keys[k], columns[k], writers[k], encoded[k] ?? null]), ...guardKeys);
+        const made: F = factory(batch, entities, openRow, openUniformRow, uniform, claim, take, guarded?.refuse ?? null, noValues, ...columns.flatMap((_, k) => [keys[k], columns[k], writers[k]]), ...guardKeys);
         return made;
     }
     catch {

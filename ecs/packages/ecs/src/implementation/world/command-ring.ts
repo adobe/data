@@ -377,7 +377,7 @@ const decodeBatch = (views: Views, at: number, layouts: readonly Layout[], start
         }
         return { id, layout, ...writeOf(layout), stride, views: columnViews, values, remote: null };
     });
-    return { batch: { ids, shared: [], archetype: null, columns, entities, count, capacity: count, revive: null, generation: 0 }, end: next };
+    return { batch: { ids, shared: [], archetype: null, columns, entities, count, capacity: count, revive: null, generation: 0, uniform: null, uniformFrom: 0 }, end: next };
 };
 
 /** Read-only by every drained buffer: no command names a list. Grown to the most commands one segment held. */

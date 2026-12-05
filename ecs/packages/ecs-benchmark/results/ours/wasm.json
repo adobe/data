@@ -7792,8 +7792,8 @@
       "cpu_time": 5445863.866666666
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1_median",
-      "run_name": "Ours_DestroyEntitiesWhere/1",
+      "name": "AdobeECS_DestroyEntitiesWhere/1_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7805,8 +7805,8 @@
       "cpu_time": 7353.999999999416
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/1",
+      "name": "AdobeECS_DestroyEntitiesWhere/1_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7818,8 +7818,8 @@
       "cpu_time": 9443.099999999542
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/4_median",
-      "run_name": "Ours_DestroyEntitiesWhere/4",
+      "name": "AdobeECS_DestroyEntitiesWhere/4_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/4",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7831,8 +7831,8 @@
       "cpu_time": 7625.499999999619
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/4_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/4",
+      "name": "AdobeECS_DestroyEntitiesWhere/4_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/4",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7844,8 +7844,8 @@
       "cpu_time": 9004.233333333645
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/16_median",
-      "run_name": "Ours_DestroyEntitiesWhere/16",
+      "name": "AdobeECS_DestroyEntitiesWhere/16_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/16",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7857,8 +7857,8 @@
       "cpu_time": 8708.499999997344
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/16_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/16",
+      "name": "AdobeECS_DestroyEntitiesWhere/16_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/16",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7870,8 +7870,8 @@
       "cpu_time": 10059.699999999339
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/64_median",
-      "run_name": "Ours_DestroyEntitiesWhere/64",
+      "name": "AdobeECS_DestroyEntitiesWhere/64_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/64",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7883,8 +7883,8 @@
       "cpu_time": 7895.999999998793
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/64_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/64",
+      "name": "AdobeECS_DestroyEntitiesWhere/64_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/64",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7896,8 +7896,8 @@
       "cpu_time": 10094.46666666657
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/256_median",
-      "run_name": "Ours_DestroyEntitiesWhere/256",
+      "name": "AdobeECS_DestroyEntitiesWhere/256_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/256",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7909,8 +7909,8 @@
       "cpu_time": 8208.500000002061
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/256_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/256",
+      "name": "AdobeECS_DestroyEntitiesWhere/256_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/256",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7922,8 +7922,8 @@
       "cpu_time": 11077.833333333112
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1024_median",
-      "run_name": "Ours_DestroyEntitiesWhere/1024",
+      "name": "AdobeECS_DestroyEntitiesWhere/1024_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1024",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7935,8 +7935,8 @@
       "cpu_time": 11457.999999997526
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1024_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/1024",
+      "name": "AdobeECS_DestroyEntitiesWhere/1024_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1024",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7948,8 +7948,8 @@
       "cpu_time": 12944.46666666739
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/4096_median",
-      "run_name": "Ours_DestroyEntitiesWhere/4096",
+      "name": "AdobeECS_DestroyEntitiesWhere/4096_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/4096",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7961,8 +7961,8 @@
       "cpu_time": 17958.49999999888
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/4096_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/4096",
+      "name": "AdobeECS_DestroyEntitiesWhere/4096_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/4096",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7974,8 +7974,8 @@
       "cpu_time": 19459.799999999206
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/16384_median",
-      "run_name": "Ours_DestroyEntitiesWhere/16384",
+      "name": "AdobeECS_DestroyEntitiesWhere/16384_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/16384",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -7987,8 +7987,8 @@
       "cpu_time": 49354.5000000033
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/16384_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/16384",
+      "name": "AdobeECS_DestroyEntitiesWhere/16384_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/16384",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8000,8 +8000,8 @@
       "cpu_time": 66201.5666666664
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/65536_median",
-      "run_name": "Ours_DestroyEntitiesWhere/65536",
+      "name": "AdobeECS_DestroyEntitiesWhere/65536_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/65536",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8013,8 +8013,8 @@
       "cpu_time": 179729.0000000089
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/65536_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/65536",
+      "name": "AdobeECS_DestroyEntitiesWhere/65536_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/65536",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8026,8 +8026,8 @@
       "cpu_time": 195637.60000000102
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/262144_median",
-      "run_name": "Ours_DestroyEntitiesWhere/262144",
+      "name": "AdobeECS_DestroyEntitiesWhere/262144_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/262144",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8039,8 +8039,8 @@
       "cpu_time": 704833.5000000065
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/262144_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/262144",
+      "name": "AdobeECS_DestroyEntitiesWhere/262144_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/262144",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8052,8 +8052,8 @@
       "cpu_time": 771223.533333332
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1048576_median",
-      "run_name": "Ours_DestroyEntitiesWhere/1048576",
+      "name": "AdobeECS_DestroyEntitiesWhere/1048576_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1048576",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8065,8 +8065,8 @@
       "cpu_time": 2790083.000000095
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/1048576_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/1048576",
+      "name": "AdobeECS_DestroyEntitiesWhere/1048576_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/1048576",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8078,8 +8078,8 @@
       "cpu_time": 2888354.1666666786
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/2097152_median",
-      "run_name": "Ours_DestroyEntitiesWhere/2097152",
+      "name": "AdobeECS_DestroyEntitiesWhere/2097152_median",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/2097152",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,
@@ -8091,8 +8091,8 @@
       "cpu_time": 5577666.499999965
     },
     {
-      "name": "Ours_DestroyEntitiesWhere/2097152_mean",
-      "run_name": "Ours_DestroyEntitiesWhere/2097152",
+      "name": "AdobeECS_DestroyEntitiesWhere/2097152_mean",
+      "run_name": "AdobeECS_DestroyEntitiesWhere/2097152",
       "run_type": "aggregate",
       "repetitions": 1,
       "threads": 1,

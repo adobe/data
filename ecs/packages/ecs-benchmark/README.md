@@ -12,7 +12,7 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 
 | Rank | Library | Score | |
 |---:|:---|---:|:---|
-| 1 | ours, WASM | 1.20× | `████████` |
+| 1 | Adobe ECS, WASM | 1.20× | `████████` |
 | 2 | mustache | 1.53× (9 of 11) | `█████████` |
 | 3 | pico_ecs | 2.46× (10 of 11) | `████████████` |
 | 4 | EnTT | 2.60× | `█████████████` |
@@ -20,16 +20,16 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 | 6 | Bevy | 2.79× | `█████████████` |
 | 7 | Ginseng | 3.11× (10 of 11) | `██████████████` |
 | 8 | gaia-ecs | 4.51× | `█████████████████` |
-| 9 | ours, JS | 4.78× | `██████████████████` |
+| 9 | Adobe ECS, JS | 4.78× | `██████████████████` |
 | 10 | EntityX | 6.30× (10 of 11) | `████████████████████` |
 
 A library's score is the weighted geometric mean, over the scenarios it runs, of its time ÷ the fastest time in each, so 1.00× is the fastest everywhere. Frames weigh 3 each, since an app pays for them every frame; changed components 2, also work of every frame; create, destroy, remove-and-add and each get 1. A library missing scenarios is scored over those it runs, shown as `(n of 11)`: the suite runs neither destroy nor remove-and-add on mustache, and EntityX, Ginseng and pico_ecs have no change detection of their own. The OOP baseline isn't an ECS and isn't ranked.
 
 ![Every scenario at 1M entities](results/scenarios.svg)
 
-ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest or more, 🔴 5× or more, – not run. Ours' stars mark the notes below the table.
+ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest or more, 🔴 5× or more, – not run. Adobe ECS's stars mark the notes below the table.
 
-| Scenario | Bevy | EntityX | EnTT | Flecs | gaia-ecs | Ginseng | mustache | OOP | pico_ecs | ours, JS | ours, WASM |
+| Scenario | Bevy | EntityX | EnTT | Flecs | gaia-ecs | Ginseng | mustache | OOP | pico_ecs | Adobe ECS, JS | Adobe ECS, WASM |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 7 systems, mixed entities | 🟠 9.26 | 🔴 27.9 | 🔴 15 | 3.1 | 🟠 13.7 | 🟠 8.76 | 🟢 **2.93** | – | 🟠 8.12 | 🔴 21.7 | 3.16\* |
 | 7 systems | 🟠 15.5 | 🔴 41.6 | 🔴 23.3 | 4.14 | 🔴 19.3 | 🟠 12.2 | 🟢 **3.79** | 🟠 8.85 | 🟠 10.6 | 🔴 42.3 | 4.1\*\* |
@@ -43,17 +43,17 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 | remove and add a component | 🔴 66.8 | 🟠 6.94 | 🟠 10.3 | 🔴 82.3 | 🔴 58.1 | 🟠 7.08 | – | – | 4.37 | 🟢 **2.99** | 4.03 |
 | changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🟠 0.59 | 🟠 0.395\*\*\*\*\*\* |
 
-\* **7 systems, mixed entities:** Unlikely, for the same reasons as 7 systems: ours is level with Flecs, and mustache's lead is native code.
+\* **7 systems, mixed entities:** Further improvement of Adobe ECS is unlikely, for the same reasons as 7 systems: Adobe ECS is level with Flecs, and mustache's lead is native code.
 
-\*\* **7 systems:** Unlikely. Each kernel runs as fast as the same loop written by hand in WASM; the rest is WASM on V8 against clang's native code, whose scalar loops are about 20% faster. The one lead is vectorizing `DataSystem`'s loads of rows of mixed types, about 0.1 to 0.2 ns for a large change to the vectorizer.
+\*\* **7 systems:** Further improvement of Adobe ECS is unlikely, because each kernel runs as fast as the same loop written by hand in WASM, and the rest is WASM on V8 against clang's native code, whose scalar loops are about 20% faster. The one lead is vectorizing `DataSystem`'s loads of rows of mixed types, about 0.1 to 0.2 ns for a large change to the vectorizer.
 
-\*\*\* **2 systems, mixed entities:** Unlikely, as for 2 systems.
+\*\*\* **2 systems, mixed entities:** Further improvement of Adobe ECS is unlikely, as for 2 systems.
 
-\*\*\*\* **2 systems:** Unlikely. `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.
+\*\*\*\* **2 systems:** Further improvement of Adobe ECS is unlikely, because `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.
 
-\*\*\*\*\* **get one component:** A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.
+\*\*\*\*\* **get one component:** Adobe ECS could improve a little at most, because what's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.
 
-\*\*\*\*\*\* **changed components:** Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.
+\*\*\*\*\*\* **changed components:** Adobe ECS could improve somewhat, in the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.
 
 <!-- /summary -->
 
@@ -61,7 +61,7 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 
 | Library | Change detection | Checked gets | Threads | GPU |
 |---|---|---|---|---|
-| Ours | `added` and `changed` filters per row, skipping unchanged 64-row blocks and 1024-row chunks; changes, entered and exited systems | every lookup | a worker pool, systems in parallel tiers | WGSL kernels and render systems |
+| Adobe ECS | `added` and `changed` filters per row, skipping unchanged 64-row blocks and 1024-row chunks; changes, entered and exited systems | every lookup | a worker pool, systems in parallel tiers | WGSL kernels and render systems |
 | EnTT | observers and signals on `emplace`, `patch` and `replace`, per entity | `try_get` | none of its own | none |
 | Flecs | `changed` of cached queries, per table; observers | `get`, null where missing | its own worker threads | none |
 | Bevy | `Added<T>` and `Changed<T>`, per entity | `get`, an `Option` | `par_iter_mut`, systems in parallel | the engine's renderer, outside the ECS |
@@ -100,7 +100,7 @@ should move these numbers, and run `pnpm bench` before one to see what it moved.
 
 Besides the suite's benchmarks, with `--through`, `BM_ComplexSystemsUpdate_Through_<System>` and
 `BM_ComplexSystemsUpdateMixedEntities_Through_<System>` time a frame of the 7-system benchmark's systems up to and
-including that one, ours and, with `patches/systems-prefix.patch`, Flecs's and mustache's. One less the one before is
+including that one, Adobe ECS's and, with `patches/systems-prefix.patch`, Flecs's and mustache's. One less the one before is
 what that system costs as a frame runs it, with the data in the state the systems before it leave, which timing a
 system alone doesn't give. The comparison lists each system's cost so.
 
@@ -126,9 +126,9 @@ Each benchmark is timed as an app pays for it:
   nothing where the entity is dead or lacks them, and adding one field of each component found to a reduction. Every
   library does the same, through `patches/checked-gets.patch` and Bevy's port: see
   [Gets, checked everywhere](#gets-checked-everywhere).
-- **Changed components** (`BM_ChangedComponents`, ours, not the suite's) is a frame on entities with components one
+- **Changed components** (`BM_ChangedComponents`, Adobe ECS's, not the suite's) is a frame on entities with components one
   and two: a writer sets component one of a different 1/128 of them, those whose index's low seven bits are the
-  frame's, to `{frame & 1023, index}` (ours: the entity's id for its index), then a reactive system sums `x + y` of each component one changed since it last ran,
+  frame's, to `{frame & 1023, index}` (Adobe ECS: the entity's id for its index), then a reactive system sums `x + y` of each component one changed since it last ran,
   through each library's own change detection: see [Changed components](#changed-components).
 - **Times** of frames, gets, remove-and-add and changed components are the median of 30 samples on one world, after a warm-up of at least
   a second and 50 runs, enough for V8 to have optimized the bodies, tiered WASM up from its baseline compiler and
@@ -168,11 +168,11 @@ computing as their bodies are written.
 ## Where it stands
 
 [Fastest overall](#fastest-overall) has every scenario at 1M entities on one thread. On 16 threads, in ns per entity at
-1M entities, the libraries whose threading the suite's patch switches on, Bevy with `par_iter_mut`, and ours on its
+1M entities, the libraries whose threading the suite's patch switches on, Bevy with `par_iter_mut`, and Adobe ECS on its
 worker pool; the C++ suite runs only its frames on several threads ([`results/comparison.md`](results/comparison.md)
 has every size):
 
-| Scenario | Flecs, 16 threads | mustache, 16 threads | Bevy, 16 threads | ours, WASM, 16 threads |
+| Scenario | Flecs, 16 threads | mustache, 16 threads | Bevy, 16 threads | Adobe ECS, WASM, 16 threads |
 |:---|---:|---:|---:|---:|
 | 7 systems, mixed entities | 0.881 | **0.807** | 3.3 | 0.923 |
 | 7 systems | 1.33 | **1.18** | 5.83 | 1.39 |
@@ -191,9 +191,9 @@ compiled natively with clang and hand-written in WASM:
   hand in WASM, light frames and heavy alike, and clang's native loop is about 20% faster than both.
 - **`HealthSystem` is branch prediction on this data.** clang doesn't vectorize it: its native loop branches, which a
   predictor learns on the suite's entities, whose rows repeat in short periods (0.64 ns a row on rows alike, 1.07 on
-  random ones). Ours runs four rows at a time as masks, 0.93 either way; skipping arms no row of a group takes loses
+  random ones). Adobe ECS runs four rows at a time as masks, 0.93 either way; skipping arms no row of a group takes loses
   here, since groups of four agree less often than neighboring rows repeat.
-- **`DataSystem`'s double and boolean fields are a load and a store a row,** natively as in ours; they cost 0.3 ns of
+- **`DataSystem`'s double and boolean fields are a load and a store a row,** natively as in Adobe ECS; they cost 0.3 ns of
   its 1.8.
 - **On threads, `RenderSystem` runs on one thread,** as the C++ libraries keep it: cores writing the 75 KiB frame
   buffer at once take its cache lines from each other, so random byte writes into it run twice as fast on one core as
@@ -202,7 +202,7 @@ compiled natively with clang and hand-written in WASM:
   noise give; mustache's costs 1.3.
 
 The create, destroy, get and remove-and-add benchmarks haven't been looked into this way. `pico_ecs` and Ginseng keep
-components in sparse arrays, where an archetype store like ours, or Flecs's, moves a row between archetypes for each
+components in sparse arrays, where an archetype store like Adobe ECS's, or Flecs's, moves a row between archetypes for each
 structural change; Flecs takes 82 ns to remove and add a component, Bevy 67.
 
 The `gpu` lane at 1M entities, f32 `dingy`: 0.52 ns for 2 systems and 0.99 for 7, 0.55 and 0.93 mixed; at 16K, the
@@ -218,7 +218,7 @@ on a new `World` and include dropping it, as the suite's registry is destroyed i
 `World::get` for one component and `World::get_entity` then `EntityRef::get` of each for several, one field of each
 found added to a sum that's `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
 components as one bundle, Bevy's way of making an entity with components. Players' generators are seeded from their
-index, as ours are.
+index, as Adobe ECS's are.
 
 On the `threads` lane every system but render runs its rows with `par_iter_mut` on Bevy's compute pool, a thread for
 every hardware thread; the systems still run one after another, as Flecs's and mustache's do, and render on one thread,
@@ -236,16 +236,16 @@ each library through its own change detection; the C++ through `patches/tracked-
 | gaia-ecs | `set` | a query with `changed<Position>()` |
 | mustache | a mutable `getComponent`, the world's `update` ending each frame | a job whose `checkMask` is component one |
 | Bevy | `get_mut` | a system over `Query<&Position, Changed<Position>>` |
-| Ours | a kernel over every row writing `position` where `row.entity & 127` is `frame & 127` | a kernel with `changed: [position]` |
+| Adobe ECS | a kernel over every row writing `position` where `row.entity & 127` is `frame & 127` | a kernel with `changed: [position]` |
 
 EntityX, Ginseng and pico_ecs have no change detection of their own, so they don't run it. Each writer is its
-library's own way to write: the C++ and Bevy step through their entities by id from `frame & 127` by 128, while ours,
+library's own way to write: the C++ and Bevy step through their entities by id from `frame & 127` by 128, while Adobe ECS,
 whose systems don't write other entities in place, scans every row and writes where its condition holds, stamping only
 the rows it writes. The writes are spread
 across the entities, so a library that tracks changes per table or per chunk visits every row each frame: Flecs, with
-one table, sums every entity, and gaia-ecs and mustache nearly every one. EnTT, Bevy and ours sum exactly the changed
-ones, which the last frame's sum, a counter of the C++ results, Bevy's assertion and ours' test check. Times are per
-entity of the world; per changed entity they are 128 times that: at 1M, 23 ns for EnTT, 46 for Bevy, 97 for ours in
+one table, sums every entity, and gaia-ecs and mustache nearly every one. EnTT, Bevy and Adobe ECS sum exactly the changed
+ones, which the last frame's sum, a counter of the C++ results, Bevy's assertion and Adobe ECS's test check. Times are per
+entity of the world; per changed entity they are 128 times that: at 1M, 23 ns for EnTT, 46 for Bevy, 97 for Adobe ECS in
 WASM and 169 in JS. The rows are picked by a mask, not a remainder, so every library's writer costs only its step or
 its test.
 
@@ -274,7 +274,7 @@ for several components, the two- and three-component gets use it, finding the en
 | Ginseng | `get_component<T*>` | none: a call for each |
 | pico_ecs | `ecs_is_ready` and `ecs_has`, then `ecs_get` | none: a call for each |
 | Bevy | `World::get`, an `Option` | `World::get_entity`, then `EntityRef::get` of each |
-| Ours | a lookup by entity | the same lookup, which gives every component its system lists |
+| Adobe ECS | a lookup by entity | the same lookup, which gives every component its system lists |
 
 pico_ecs keeps no generations, so its check is weaker than the others': a slot alive with the component, which a
 reused slot passes. Flecs's callback get is slower here than its gets one at a time, but it's what Flecs offers for
@@ -282,10 +282,10 @@ several components at once.
 
 ## What compares, and what doesn't
 
-- **Ours includes more than the C++ does.** A run schedules its systems, checks the pool, advances change ticks, keeps
+- **Adobe ECS includes more than the C++ does.** A run schedules its systems, checks the pool, advances change ticks, keeps
   every write's changed tick, and ends at a sync point; a C++ `update` is a loop over each system. Small counts measure
   mostly that per-run cost; per-entity costs at 64K and more measure the systems.
-- **Native against JS.** The C++ is `-O3` with link-time optimization; ours runs on V8, its kernels as JS or WASM.
+- **Native against JS.** The C++ is `-O3` with link-time optimization; Adobe ECS runs on V8, its kernels as JS or WASM.
 - **Gets resolve once per entity.** One lookup gives every component it lists; the suite calls a getter per
   component, which some libraries resolve again each time.
 - **Destroy is a system despawning each row,** where the suite loops over its vector of entities.

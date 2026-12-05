@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { declaresTrait } from '../../interface/registry/names.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { chunkShift } from './kernel.js';
 import type { State } from './state.js';
 
@@ -26,8 +26,8 @@ export const traitChanges = (state: State, traits: readonly symbol[]): ((since: 
     const resourceChanged = (id: number, since: number): boolean => {
         if (state.resourceEntity < 0) return false;
         const index = indexOf(state.resourceEntity);
-        const storage = state.archetypes[state.entities.archetype[index]]?.storageById[id];
-        return storage !== undefined && storage.ticked && storage.changed[state.entities.row[index]] > since;
+        const storage = state.archetypes[entityArchetype(state.entities, index)]?.storageById[id];
+        return storage !== undefined && storage.ticked && storage.changed[entityRow(state.entities, index)] > since;
     };
     /** Whether a storage's rows were stamped added or changed after `since`. */
     const stamped = (id: number, since: number): { changed: boolean; rows: number } => {

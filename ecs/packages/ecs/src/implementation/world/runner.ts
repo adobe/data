@@ -13,7 +13,7 @@ import { maximumScalars, type KernelSetup } from './protocol.js';
 import type { Segment } from './command-ring.js';
 import { createBuffer, createKernelCommands, emptyBuffer, stage, type CommandBuffer } from './buffer.js';
 import { createBatch, positionalSpawner, type SpawnBatch } from './staging.js';
-import { createBlock, endBlock, indexOf, locate, reserveFrom } from './entities.js';
+import { createBlock, indexOf, locate, endBlock, entityArchetype, entityRow, reserveFrom } from './entities.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
 import { resourceArchetype, resourceCell } from './resources.js';
 import { createContext, parentBinder, rowBinder } from './rows.js';
@@ -358,8 +358,8 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     const ownStamps = resourceChangedIds.map(id => arrayWrites.findIndex(key => idOf(state, key) === id));
     const resourcesChangedSince = (since: number): boolean => {
         const index = indexOf(state.resourceEntity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         for (let k = 0; k < resourceChangedIds.length; k++) {
             const storage = archetype?.storageById[resourceChangedIds[k]];
             const own = ownStamps[k];
@@ -639,10 +639,10 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         if (typeof entity !== "number") return;
         const index = locate(state.entities, entity);
         if (index < 0) return;
-        const archetype = state.archetypes[state.entities.archetype[index]];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
         if (archetype === undefined || !matches.includes(archetype)) return;
         const row = bindRow(archetype);
-        row.index = state.entities.row[index];
+        row.index = entityRow(state.entities, index);
         targetRan = true;
         const returned = system.body(row.value, context.value, runInput);
         if (returned !== undefined) noPromise(returned);

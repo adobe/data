@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { readCell } from './cells.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import type { Storage } from './archetype.js';
 import type { State } from './state.js';
 
@@ -13,8 +13,8 @@ const noChanges: readonly ResourceChange[] = [];
 const cellOf = (state: State, id: number): { readonly storage: Storage; readonly row: number } | null => {
     if (state.resourceEntity < 0) return null;
     const index = indexOf(state.resourceEntity);
-    const storage = state.archetypes[state.entities.archetype[index]]?.storageById[id];
-    return storage === undefined ? null : { storage, row: state.entities.row[index] };
+    const storage = state.archetypes[entityArchetype(state.entities, index)]?.storageById[id];
+    return storage === undefined ? null : { storage, row: entityRow(state.entities, index) };
 };
 
 /** Starts following resource `id` for a changes system watching it, from its value now. */

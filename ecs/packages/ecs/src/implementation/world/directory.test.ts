@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
-import { indexOf, reserve } from "./entities.js";
+import { entityArchetype, entityRow, indexOf, reserve } from "./entities.js";
 import { recordFlags, recordStorages, recordWords, resourceEntityWord, resourceFlag, storageColumn, storageComponent, storageWords, structureWord, tableOffsetWord } from "./layout-directory.js";
 import { ensureResources } from "./resources.js";
 import { createState, idOf } from "./state.js";
@@ -41,13 +41,13 @@ describe("the layout directory", () => {
         ensureResources(state, [gravity]);
         const index = words[resourceEntityWord] - 1;
         expect(index).toBe(indexOf(state.resourceEntity));
-        const archetype = state.entities.archetype[index];
+        const archetype = entityArchetype(state.entities, index);
         const record = words[words[tableOffsetWord] / 4 + archetype] / 4;
         expect(words[record + recordFlags]).toBe(resourceFlag);
         const storages = Array.from({ length: words[record + recordStorages] }, (_, s) => record + recordWords + s * storageWords);
         const storage = storages.find(base => words[base + storageComponent] === idOf(state, gravity));
         if (storage === undefined) throw new Error("No storage for gravity.");
-        const row = state.entities.row[index];
+        const row = entityRow(state.entities, index);
         expect(new Float64Array(state.memory.memory.buffer, words[storage + storageColumn], row + 1)[row]).toBe(-9.8);
     });
 });

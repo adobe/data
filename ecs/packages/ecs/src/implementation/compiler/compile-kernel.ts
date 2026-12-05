@@ -9,7 +9,8 @@ import { createLists, type KeyImport } from './lists.js';
 import type { Module } from './module-scope.js';
 import { resolve, type Out } from './out.js';
 import type { Expression, Statement } from './ir.js';
-import { localName, printStatements } from './print.js';
+import { localName, printExpression, printStatements } from './print.js';
+import { printProgram, programDeclarations, type LookupLeaf } from './print-program.js';
 import { toProgram } from './program.js';
 import { serialize } from './serialize.js';
 import { unconditionalChunks } from './stamps.js';
@@ -33,6 +34,65 @@ const literal = (expression: Expression): boolean => {
         case "record": return expression.fields.every(([, item]) => literal(item));
         default: return false;
     }
+};
+
+/** Whether an expression is the same for every row of a call: of literals, its arguments, resources, shared values and `hoisted` locals. */
+const invariant = (expression: Expression, hoisted: ReadonlySet<number>): boolean => {
+    const same = (item: Expression): boolean => invariant(item, hoisted);
+    switch (expression.kind) {
+        case "number": case "boolean": case "string": case "nullish": case "args": case "resource": case "shared": return true;
+        case "local": return hoisted.has(expression.local);
+        case "observe": case "lane": return same(expression.value);
+        case "unary": return same(expression.operand);
+        case "binary": case "logical": return same(expression.left) && same(expression.right);
+        case "conditional": return same(expression.test) && same(expression.consequent) && same(expression.alternate);
+        case "math": return expression.arguments.every(same);
+        case "array": return expression.items.every(same);
+        case "record": return expression.fields.every(([, item]) => same(item));
+        default: return false;
+    }
+};
+
+/** A row body giving each row's entity one command, the same for every row: the command, its keys and their values. */
+type UniformCommand = {
+    readonly command: 1 | 2 | 3;
+    readonly keys: readonly number[];
+    readonly values: readonly (Expression | undefined)[];
+    /** Constants the values read, the same for every row, set once before the command. */
+    readonly constants: readonly Statement[];
+};
+
+/**
+ * The command a row body gives each row's entity when that is all it does, its values the same for every row, so a
+ * call issues it for all its rows at once; null for any other body.
+ */
+const uniformCommand = (body: readonly Statement[], entity: number | undefined, hoisted: ReadonlySet<number>): UniformCommand | null => {
+    if (entity === undefined) return null;
+    const entityLocals = new Set<number>();
+    const same = new Set(hoisted);
+    const constants: Statement[] = [];
+    let begun: UniformCommand | null = null;
+    const keys: number[] = [];
+    const values: (Expression | undefined)[] = [];
+    const isEntity = (item: Expression): boolean => item.kind === "column" ? item.column === entity : item.kind === "local" && entityLocals.has(item.local);
+    for (const item of body) {
+        if (begun === null && item.kind === "set" && item.declare === "const" && isEntity(item.value)) entityLocals.add(item.local);
+        else if (begun === null && item.kind === "set" && item.declare === "const" && invariant(item.value, same)) {
+            same.add(item.local);
+            constants.push(item);
+        }
+        else if (begun === null && item.kind === "begin" && isEntity(item.entity)) begun = { command: item.command, keys, values, constants };
+        else if (begun !== null && item.kind === "component") {
+            keys.push(item.key);
+            values.push(undefined);
+        }
+        else if (begun !== null && item.kind === "value" && invariant(item.value, same)) {
+            keys.push(item.key);
+            values.push(item.value);
+        }
+        else return null;
+    }
+    return begun;
 };
 
 /** A kernel body takes its row, its context and its input, the run's arguments. */
@@ -120,6 +180,7 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
     const perRow = resolve(rows).filter(item => !hoisted.includes(item));
     for (const [chunks, perCall] of unconditionalChunks(perRow)) unit.stampedPerCall.set(chunks, perCall);
     const kernel = printStatements(unit, perRow);
+
     // Which optional components a call's archetype has is the same for every row, so a kernel with them runs loops
     // specialized for all present and all absent, and the general one only for archetypes with some of them.
     const specialized = unit.presences.size === 0 ? null : ([true, false] as const).map(present => {
@@ -133,6 +194,11 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
     const { signature: { resources, lookups, up, ordered, filtered, reduced }, columns, booleans, keys } = unit;
     /** Whether it runs a list of rows, which needn't be consecutive: `up`'s depth order, or an index's. */
     const listed = up !== null || ordered;
+    /** Locals each call sets once, before its rows. */
+    const perCall = new Set([...resolve(prelude), ...hoisted].flatMap(item => item.kind === "set" ? [item.local] : []));
+    // A body that only gives each row's entity the same command issues it for the call's rows at once.
+    const uniform = listed || unit.presences.size > 0 || unit.stampedPerCall.size > 0 || unit.accumulators.length > 0 ? null
+        : uniformCommand(perRow, unit.columnIndex.get("entity"), perCall);
     // WASM doesn't read components an archetype may lack yet, so such a kernel runs as JS.
     // WASM reads a lookup's rows only where every component it reads is there.
     const optionalListed = unit.optionalColumns.size + unit.presences.size > 0 && listed;
@@ -175,6 +241,28 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
         body,
         "}",
     ].join("\n");
+    // A body whose lookups are all by entity reads the leaves it reads of what they find, printed from its program, where
+    // every lookup can (`find`) and every leaf is in linear memory; otherwise as written.
+    const handleLookups = new Map<number, number>();
+    const collectFinds = (statements: readonly Program.Statement[]): void => {
+        for (const item of statements) {
+            if (item.kind === "find") handleLookups.set(item.handle, item.lookup);
+            else if (item.kind === "if") { collectFinds(item.consequent); collectFinds(item.alternate); }
+            else if (item.kind === "block" || item.kind === "loop" || item.kind === "intrinsic") collectFinds(item.body);
+        }
+    };
+    if (program !== null) collectFinds(program.body);
+    const lookupLeaves: LookupLeaf[] = [];
+    const programmed = program === null || lookups.length === 0 || listed || lookups.some(lookup => lookup.index || lookup.watches)
+        || unit.presences.size > 0 || unit.optionalColumns.size > 0 || uniform !== null ? null
+        : printProgram(unit, program, handleLookups, lookupLeaves);
+    /** Issues a uniform command for the call's rows at once, by the entity column's stride and offset. */
+    const uniformRows = ({ command, values, constants }: UniformCommand): string => {
+        const entity = unit.columnIndex.get("entity") ?? fail(declaration, "a uniform command without an entity column");
+        const printed = values.map(item => item === undefined ? "undefined" : printExpression(unit, item, false));
+        // Only rows evaluate the values, as a loop would.
+        return `if (start < end) {\n${printStatements(unit, constants)}\ncommands.rows(${command}, c${entity}, start, end, s${entity}, o${entity}, uniformKeys, [${printed.join(", ")}]);\n}`;
+    };
     const explain = (): KernelExplanation => ({
         statements,
         program: program === null ? null : target === "gpu" ? program : toProgram(statements, local => localName(unit, local), accumulators, unit.up, listed, optionalReads),
@@ -221,6 +309,7 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
             ...[...unit.upBooleans].map(index => `const ub${index} = upBooleans[${index}];`),
             ...unit.upColumns.map((_, index) => `const us${index} = upStrides[${index}], uo${index} = upOffsets[${index}];`),
             ...strided.map(index => `const s${index} = strides[${index}], o${index} = offsets[${index}];`),
+            ...uniform === null ? [] : [`const uniformKeys = [${uniform.keys.join(", ")}];`],
             // Each lookup through an index's site holds its list and rows in handles its reader fills, made once.
             ...[...unit.handles].map(handle => `const ${localName(unit, handle)} = { a: 0, b: 0, c: 0, d: 0, e: 0, f: 0, g: 0, h: 0 };`),
             "return (columns, start, end, resources, lookups, keys, args, commands, tick, partials, partial, rows, parents, upColumns, found, shared) => {",
@@ -232,7 +321,17 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
                 `if (${when === null ? "" : `q${when} && `}start < end) for (let k = start >> ${blockShift}, last = (end - 1) >> ${blockShift}; k <= last; k++) c${blocks}[k] = tick;`,
                 `if (${when === null ? "" : `q${when} && `}start < end) for (let k = start >> ${chunkShift}, last = (end - 1) >> ${chunkShift}; k <= last; k++) c${chunks}[k] = tick;`,
             ]),
-            ...specialized === null ? [loop(kernel)] : [
+            ...programmed !== null ? [
+                "const noStorages = [], noView = new Float64Array(0);",
+                ...lookupLeaves.map(({ lookup, read, path }, k) => `const leaf${k} = l${lookup}.leaf?.(${read}, ${JSON.stringify(path)}) ?? null, lv${k} = leaf${k}?.view ?? null, lu${k} = leaf${k}?.stride ?? 0, lo${k} = leaf${k}?.offset ?? 0, lb${k} = leaf${k}?.boolean ?? false;`),
+                `if (${[...lookups.map((_, k) => `l${k}.find !== undefined`), ...lookupLeaves.flatMap((leaf, k) => leaf.root ? [] : [`lv${k} !== null`])].join(" && ")}) {`,
+                // The program's accumulators carry the fold, from and back to the body's own, which end the call.
+                ...(program?.reductions ?? []).map((local, k) => `let p${local} = ${localName(unit, accumulators[k] ?? -1)};`),
+                program === null ? "" : programDeclarations(program, lookupLeaves),
+                loop(programmed),
+                ...(program?.reductions ?? []).map((local, k) => `${localName(unit, accumulators[k] ?? -1)} = p${local};`),
+                "} else {", loop(kernel), "}",
+            ] : uniform !== null ? [uniformRows(uniform)] : specialized === null ? [loop(kernel)] : [
                 `if (${presences.map(index => `q${index}`).join(" && ")}) {`, loop(specialized[0]),
                 `} else if (${presences.map(index => `!q${index}`).join(" && ")}) {`, loop(specialized[1]),
                 "} else {", loop(kernel), "}",

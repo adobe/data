@@ -377,7 +377,7 @@ const decodeBatch = (views: Views, at: number, layouts: readonly Layout[], start
         }
         return { id, layout, ...writeOf(layout), stride, views: columnViews, values, remote: null };
     });
-    return { batch: { ids, shared: [], archetype: null, columns, entities, count, capacity: count, revive: null, generation: 0 }, end: next };
+    return { batch: { ids, shared: [], archetype: null, columns, entities, count, capacity: count, revive: null, generation: 0, uniform: null, uniformFrom: 0 }, end: next };
 };
 
 /** Read-only by every drained buffer: no command names a list. Grown to the most commands one segment held. */
@@ -460,6 +460,7 @@ export const drainSegment = (buffer: CommandBuffer, bytes: Uint8Array, layouts: 
     // Values are read by every component, so the array covers them; only tagged ones hold any.
     const { values } = buffer;
     for (let k = values.length; k < m; k++) values.push(undefined);
+    buffer.valued = m;
     for (let t = 0; t < tagged; t++, at += 16) {
         const entry = i32[at >> 2];
         values[entry] = tagValue(i32[(at >> 2) + 1], f64[(at >> 3) + 1], starts[buffer.ids[entry]]);

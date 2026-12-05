@@ -4,7 +4,7 @@ import type { SystemLookupLists } from '../../interface/system/access.js';
 import { idOfItem, idOfKey, idOrNull, indexOfLookup, labelOf, threadOf, watchedBy, watchesEntries } from '../../interface/registry/index.js';
 import type { Archetype } from './archetype.js';
 import { readCell } from './cells.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { readAhead } from './execute.js';
 import { refreshUses, type WorldIndex } from './indexes.js';
 import { writeIndexParameters } from './kernel-indexes.js';
@@ -445,8 +445,8 @@ const mayRun = (state: State, observer: JoinedObserver): boolean => {
     const { lastRun, conditionIs, conditionNot, resourceChanged } = observer;
     if (conditionIs.length + conditionNot.length + resourceChanged.length > 0) {
         const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-        const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-        const row = index < 0 ? 0 : state.entities.row[index];
+        const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+        const row = index < 0 ? 0 : entityRow(state.entities, index);
         for (let k = 0; k < conditionIs.length; k++) if (!holdingIn(state, archetype, row, conditionIs[k])) return false;
         for (let k = 0; k < conditionNot.length; k++) if (holdingIn(state, archetype, row, conditionNot[k])) return false;
         if (!observer.filtered) return true;
@@ -533,8 +533,8 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
     control[endWord] = end;
     if ((flags & headRan) !== 0 && state.resourceEntity >= 0) {
         const index = indexOf(state.resourceEntity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         if (bytes.buffer !== state.memory.memory.buffer) bytes = new Uint8Array(state.memory.memory.buffer);
         for (let k = 0; k < observer.resources.length; k++) {
             const storage = archetype?.storageById[observer.resources[k]];
@@ -566,8 +566,8 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
 /** A contained post's head flags as of this sync point: whether its conditions hold, and its filter passes. */
 const headOf = (state: State, observer: JoinedObserver): number => {
     const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-    const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-    const row = index < 0 ? 0 : state.entities.row[index];
+    const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+    const row = index < 0 ? 0 : entityRow(state.entities, index);
     for (let k = 0; k < observer.conditionIs.length; k++) if (!holdingIn(state, archetype, row, observer.conditionIs[k])) return 0;
     for (let k = 0; k < observer.conditionNot.length; k++) if (holdingIn(state, archetype, row, observer.conditionNot[k])) return 0;
     if (!observer.filtered) return headPasses;

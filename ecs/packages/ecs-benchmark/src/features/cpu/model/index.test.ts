@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import { generator, mixedUpdateEntities, next, type Reference, update, updateEntities } from "../test/reference/model/index.js";
 import {
     complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities,
-    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, systemsUpdate, unpackOneComponent,
-    unpackThreeComponents, unpackTwoComponents,
+    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions,
+    systemsUpdate, unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "./index.js";
 import { damage } from "../../../model/component.damage.js";
 import { data } from "../../../model/component.data.js";
@@ -160,17 +160,35 @@ describe("the scenarios", () => {
                 await world.run(createEntities, { count: 1000 });
                 await world.run(probeEntities);
                 await world.run(unpackOneComponent);
-                expect(await world.run(readChecksum)).toBe(0);
+                // Each of the 1000 found, its position's x 0.
+                expect(await world.run(readChecksum)).toBe(1000);
                 await world.run(unpackTwoComponents);
-                expect(await world.run(readChecksum)).toBe(2000);
+                // Each velocity's x 1.
+                expect(await world.run(readChecksum)).toBe(1000);
             });
             await using(lane, async world => {
                 await world.run(createHalfComponentEntities, { count: 1000 });
                 await world.run(probeFullEntities);
                 await world.run(unpackThreeComponents);
-                const { thingy, dingy, seed, rng, numgy } = defaultData;
-                const each = 2 + thingy + dingy + seed + rng[0] + rng[1] + rng[2] + rng[3] + numgy;
-                expect(await world.run(readChecksum)).toBe(500 * each);
+                expect(await world.run(readChecksum)).toBe(500 * (1 + defaultData.seed));
+            });
+        });
+
+        it(`sum each frame's changed positions only (${lane})`, async () => {
+            await using(lane, async world => {
+                await world.run(createEntities, { count: 1000 });
+                const entities: Entity[] = [];
+                await world.run(System.create({ readonly: true, components: { with: [position] } }, row => { entities.push(row.entity); }));
+                await world.run(sumChangedPositions);
+                // Every position as spawned, (0, 0), on the first run.
+                expect(await world.run(readChecksum)).toBe(0);
+                for (const frame of [0, 1, 57, 1234]) {
+                    await world.run(setChangedPositions, { frame });
+                    await world.run(sumChangedPositions);
+                    const changed = entities.filter(entity => (entity & 127) === (frame & 127));
+                    expect(changed.length).toBeGreaterThanOrEqual(7);
+                    expect(await world.run(readChecksum)).toBe(changed.reduce((sum, entity) => sum + (frame & 1023) + entity, 0));
+                }
             });
         });
     }

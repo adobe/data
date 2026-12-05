@@ -15,7 +15,7 @@ import {
     startSegment, type Encoder, type Extent, type Slots,
 } from './command-ring.js';
 import { addCommand, despawnCommand, removeCommand } from './buffer.js';
-import { createBlock, endBlock, locate, reserveFrom, type Block } from './entities.js';
+import { createBlock, endBlock, entityArchetype, entityRow, locate, reserveFrom, type Block } from './entities.js';
 import { inputFor } from './input.js';
 import { protocolName, type ToWorld } from './joining.js';
 import { ownTag } from './move-log.js';
@@ -1459,14 +1459,14 @@ const lookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components } = archetype;
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
-        const row = table.row[index];
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
+        const row = entityRow(table, index);
         const values: { [key: Key]: unknown } = {};
         for (let i = 0; i < keys.length; i++) {
             const storage = archetype.storageById[read[i]];
@@ -1485,12 +1485,12 @@ const emptyLookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components } = archetype;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
         return emptyRow;
     };
 };
@@ -1513,14 +1513,14 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components, storageById } = archetype;
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
-        const row = table.row[index];
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
+        const row = entityRow(table, index);
         for (let i = 0; i < keys.length; i++) {
             const storage = storageById[read[i]];
             found[keys[i]] = storage === undefined ? undefined : readCell(storage, row);

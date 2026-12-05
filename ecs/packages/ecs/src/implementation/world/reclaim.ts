@@ -2,7 +2,7 @@
 import type { Layout } from '../../interface/registry/layout.js';
 import { bump, noShared, release, type Archetype, type Edge } from './archetype.js';
 import { createArrivals, membershipWord } from './arrivals.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype } from './entities.js';
 import { forgetTexts } from './layout-directory.js';
 import { holdShared, releaseShared, sweepShared } from './shared.js';
 import type { State } from './state.js';
@@ -63,7 +63,7 @@ export const noteEmptied = (state: State): void => {
  * resource entity lives there, so it's released, its arrays let go, once no reader can still read them.
  */
 export const noteResourceLeft = (state: State): void => {
-    const id = state.entities.archetype[indexOf(state.resourceEntity)];
+    const id = entityArchetype(state.entities, indexOf(state.resourceEntity));
     const left = state.resourceArchetype;
     if (id === left) return;
     state.resourceArchetype = id;

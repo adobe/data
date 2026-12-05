@@ -1,2 +1,5 @@
 # The suite, fetched and built by scripts/cpp.mjs.
 /cpp/
+
+# Bevy's build, by scripts/bevy.mjs.
+/bevy/target/

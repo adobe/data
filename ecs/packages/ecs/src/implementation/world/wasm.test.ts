@@ -677,6 +677,24 @@ describe("generateWasm integer remainders of sums", () => {
     });
 });
 
+describe("generateWasm remainders of entities", () => {
+    it("computes an entity's remainder by a literal without the imported remainder, as JS does", () => {
+        const value: Expression = { kind: "binary", operator: "%", left: { kind: "column", column: 0 }, right: { kind: "number", value: 100 } };
+        const values = [1, 99, 100, 12345, 2 ** 32 + 7, 3 * 2 ** 32 + 4321, 0x1FFFFF * 2 ** 32 + 2 ** 32 - 1];
+        const columns: WasmColumn[] = [{ view: "f64", stride: 8, offset: 0, boolean: false, component: -1, entity: true }, dense("f64", 1)];
+        const kernel = generateWasm({ locals: 0, body: [{ kind: "store", column: 1, value }] }, columns, () => "number");
+        if (kernel === null) throw new Error("expected a kernel");
+        expect(kernel.imports).toEqual([]);
+        const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
+        new Float64Array(memory.buffer, 0, values.length).set(values);
+        const result = new Float64Array(memory.buffer, 4096, values.length);
+        const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+        if (typeof run !== "function") throw new Error("no run export");
+        run(0, values.length, 0, -1, 0, 4096);
+        expect([...result]).toEqual(values.map(entity => entity % 100));
+    });
+});
+
 describe("generateWasm branch-free conditionals", () => {
     const column = (index: number): Expression => ({ kind: "column", column: index });
     const number = (value: number): Expression => ({ kind: "number", value });
@@ -1217,13 +1235,19 @@ describe("generateWasm interleaved rows", () => {
                 }],
             }],
         };
-        const { vector, scalar, wat } = bothWays(program, columns, 3, 4 * 300 + 2);
-        expect(wat).toContain("v128.bitselect");
-        expect(wat).not.toContain("v128.any_true");
-        expect([wat.split("v128.store64_lane").length - 1, wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
+        // Ticks nothing watches are muted: the arms run masked for every group.
+        const muted = columns.map((column, k) => k >= 3 ? { ...column, muted: true } : column);
+        const unwatched = bothWays(program, muted, 3, 4 * 300 + 2);
+        expect(unwatched.wat).toContain("v128.bitselect");
+        expect(unwatched.wat).not.toContain("v128.any_true");
+        expect([unwatched.wat.split("v128.store64_lane").length - 1, unwatched.wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
         // Each test's inequality is its equality, and-not.
-        expect([wat.includes("v128.andnot"), wat.includes("i32x4.ne")]).toEqual([true, false]);
-        expect(vector).toEqual(scalar);
+        expect([unwatched.wat.includes("v128.andnot"), unwatched.wat.includes("i32x4.ne")]).toEqual([true, false]);
+        expect(unwatched.vector).toEqual(unwatched.scalar);
+        // Watched ticks stamp lane by lane under a mask, so an arm stamping them is skipped where no row of the group takes it.
+        const watched = bothWays(program, columns, 3, 4 * 300 + 2);
+        expect(watched.wat).toContain("v128.any_true");
+        expect(watched.vector).toEqual(watched.scalar);
     });
 
     it("runs an if with a long arm four rows at a time beside the lanes of whole elements, as row by row does", () => {

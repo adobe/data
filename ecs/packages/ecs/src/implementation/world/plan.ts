@@ -44,13 +44,15 @@ export type Plan = {
     /**
      * Commands naming rows of an archetype in row order, the same `remove`, `add` or `despawn` each, kept whole rather
      * than an entry each: `count` of them in one buffer from `command`, naming `from`'s rows from `row`, moving them to
-     * `to` or despawning them. An archetype's blocks name all its rows, or are planned as entries. Their entities'
-     * slots hold the block's code; a void one's commands were planned as entries.
+     * `to` or despawning them. An archetype's blocks name all its rows, or are planned as entries. A void one's
+     * commands were planned as entries. An `alike` one's commands are all of one run, whose values are the same.
      */
     readonly blocks: Block[];
+    /** By archetype id, the last block naming its rows, which chains to the one before through `previous`, or -1. */
+    lastBlock: Int32Array;
 };
 
-export type Block = { readonly from: number; readonly to: number; readonly row: number; readonly buffer: number; readonly command: number; readonly count: number; readonly kind: number; void: boolean };
+export type Block = { readonly from: number; readonly to: number; readonly row: number; readonly buffer: number; readonly command: number; readonly count: number; readonly kind: number; readonly previous: number; readonly alike: boolean; void: boolean };
 
 /**
  * Source and target archetype pairs, reused across sync points: `from[p]` (-1 for spawns) and `to[p]`, the number of
@@ -95,4 +97,5 @@ export const createPlan = (): Plan => ({
     cleared: [],
     clearing: new Uint8Array(0),
     blocks: [],
+    lastBlock: new Int32Array(0),
 });

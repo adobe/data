@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { ensureCapacity, noShared, type Archetype } from './archetype.js';
 import type { CommandBuffer } from './buffer.js';
-import { indexOf } from './entities.js';
+import { archetypeWord, entityWords, indexOf, rowWord } from './entities.js';
 import { blockShift, chunkShift } from './kernel.js';
-import { createBatch, type SpawnBatch } from './staging.js';
+import { createBatch, replicateInto, type SpawnBatch } from './staging.js';
 import { archetypeOf, type State } from './state.js';
 import { batchRemote } from './remote.js';
 import { countChanged } from './layout-directory.js';
@@ -97,15 +97,20 @@ const commitRows = (state: State, batch: SpawnBatch, first: number, n: number, t
     else target.entities.set(batch.entities.subarray(first, first + n), start);
     if (target.logs !== null) for (const log of target.logs) logRange(log, target.id, start, n, batch.entities, first);
     if (state.counting) countChanged(state.counted, target);
-    for (const column of batch.columns) {
+    for (let c = 0; c < batch.columns.length; c++) {
+        const column = batch.columns[c];
         const storage = target.storageById[column.id];
         if (storage === undefined) continue;
         if (column.layout.kind === "linear") {
-            const bytes = n * column.stride;
+            // Rows from `uniformFrom` of a column a spawner's constants fill hold them unwritten.
+            const encoded = batch.uniform === null ? null : batch.uniform[c];
+            const written = encoded === null ? n : Math.max(0, Math.min(n, batch.uniformFrom - first));
+            const bytes = written * column.stride;
             const from = first * column.stride;
             const offset = start * column.stride;
-            if (n <= smallCopy) for (let i = 0; i < bytes; i++) storage.views.u8[offset + i] = column.views.u8[from + i];
+            if (written <= smallCopy) for (let i = 0; i < bytes; i++) storage.views.u8[offset + i] = column.views.u8[from + i];
             else storage.views.u8.set(column.views.u8.subarray(from, from + bytes), offset);
+            if (encoded !== null) replicateInto(storage.views.u8, encoded, column.stride, start + written, start + n);
         }
         else if (column.layout.kind === "object") {
             if (storage.remote === null) for (let i = 0; i < n; i++) storage.values[start + i] = column.values[first + i];
@@ -137,11 +142,13 @@ const commitRows = (state: State, batch: SpawnBatch, first: number, n: number, t
         storage.chunkAdded.fill(tick, start >> chunkShift, ((start + n - 1) >> chunkShift) + 1);
         if (storage.chunkChanged !== storage.chunkAdded) storage.chunkChanged.fill(tick, start >> chunkShift, ((start + n - 1) >> chunkShift) + 1);
     }
-    const { entities } = state;
+    const { table } = state.entities;
+    const id = target.id;
+    const placed = batch.entities;
     for (let i = 0; i < n; i++) {
-        const index = indexOf(batch.entities[first + i]);
-        entities.archetype[index] = target.id;
-        entities.row[index] = start + i;
+        const word = indexOf(placed[first + i]) * entityWords;
+        table[word + archetypeWord] = id;
+        table[word + rowWord] = start + i;
     }
     target.count += n;
     state.touched?.add(target);
@@ -155,6 +162,7 @@ export const commitBatches = (state: State, tick: number, born: Map<number, numb
         if (n === 0) continue;
         commitRows(state, batch, 0, n, tick, born, close);
         batch.count = 0;
+        batch.uniform = null;
         committed += n;
     }
     return committed;

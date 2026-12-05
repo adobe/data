@@ -2,7 +2,7 @@
 import type { Entity } from '../../interface/entity/entity.js';
 import { archetypeIndexKey, internArchetype, labelOf, type Interned } from '../../interface/registry/index.js';
 import { batchOf } from './batches.js';
-import { reserve } from './entities.js';
+import { reserveFrom, type Block } from './entities.js';
 import { claim, encodedIn, generated, noValues, openRow, writerOf, type Column, type Positional, type SpawnBatch, type Writer } from './staging.js';
 import { cacheShared, exactTextOf, internShared, type SharedValues } from './shared.js';
 import { commandIdOf, type State } from './state.js';
@@ -157,12 +157,12 @@ const refuseShared = (shape: ListShape): void => {
 
 /** Spawns by reading each value by key in a loop: where code can't be generated. */
 const loopSpawner = (state: State, { batch, keys, writers }: Written): Spawner => {
-    const { entities } = state;
+    const { spawning } = state;
     const count = keys.length;
     return (values = noValues) => {
         const row = openRow(batch);
         for (let k = 0; k < count; k++) writers[k](row, values[keys[k]]);
-        const entity = reserve(entities);
+        const entity = reserveFrom(spawning);
         claim(batch, entity);
         return entity;
     };
@@ -178,13 +178,13 @@ export const positionalOf = (state: State, shape: ListShape, order: readonly unk
     refuseShared(shape);
     const { batch, keys, columns, writers } = writtenOf(state, shape);
     const at = keys.map(key => order.indexOf(key));
-    const made = generated<Positional>(state.entities, reserve, batch, order.map((_, k) => `v${k}`), keys, columns, writers, k => at[k] < 0 ? "undefined" : `v${at[k]}`);
+    const made = generated<Positional, Block>(state.spawning, reserveFrom, batch, order.map((_, k) => `v${k}`), keys, columns, writers, k => at[k] < 0 ? "undefined" : `v${at[k]}`);
     if (made !== null) return made;
-    const { entities } = state;
+    const { spawning } = state;
     return (...values) => {
         const row = openRow(batch);
         for (let k = 0; k < writers.length; k++) writers[k](row, at[k] < 0 ? undefined : values[at[k]]);
-        const entity = reserve(entities);
+        const entity = reserveFrom(spawning);
         claim(batch, entity);
         return entity;
     };
@@ -201,7 +201,7 @@ const makeSpawner = (state: State, shape: ListShape): Spawner => {
     refuseShared(shape);
     const written = writtenOf(state, shape);
     const { batch, keys, columns, writers } = written;
-    shape.spawner = generated<Spawner>(state.entities, reserve, batch, ["values = none"], keys, columns, writers, k => `values[k${k}]`) ?? loopSpawner(state, written);
+    shape.spawner = generated<Spawner, Block>(state.spawning, reserveFrom, batch, ["values = none"], keys, columns, writers, k => `values[k${k}]`) ?? loopSpawner(state, written);
     return shape.spawner;
 };
 
@@ -289,14 +289,14 @@ const makePresetSpawner = (state: State, shape: ListShape, preset: object): Spaw
     // Every key the constants give, shared ones included, which a spawn's values mustn't give again.
     const given = shape.keys.filter(key => Reflect.get(preset, key) !== undefined);
     const guarded = { keys: given, refuse: refuseGiven };
-    const made = generated<Spawner>(state.entities, reserve, batch, ["values = none"], keys.map((key, c) => constants[c] === undefined ? key : constants[c]), columns, writers, k => constants[k] === undefined ? `values[k${k}]` : `k${k}`, encoded, guarded);
+    const made = generated<Spawner, Block>(state.spawning, reserveFrom, batch, ["values = none"], keys.map((key, c) => constants[c] === undefined ? key : constants[c]), columns, writers, k => constants[k] === undefined ? `values[k${k}]` : `k${k}`, encoded, guarded);
     if (made !== null) return made;
-    const { entities } = state;
+    const { spawning } = state;
     return (values = noValues) => {
         for (const key of given) if (values[key] !== undefined) refuseGiven(key);
         const row = openRow(batch);
         for (let k = 0; k < keys.length; k++) writers[k](row, constants[k] === undefined ? values[keys[k]] : constants[k]);
-        const entity = reserve(entities);
+        const entity = reserveFrom(spawning);
         claim(batch, entity);
         return entity;
     };

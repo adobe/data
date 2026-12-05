@@ -7,7 +7,7 @@ import { accessOf, type Schedule } from '../../interface/registry/schedule.js';
 import { stampChanged, type Archetype } from './archetype.js';
 import { readCell } from './cells.js';
 import { kernelOf } from './attach-kernel.js';
-import { indexOf, locate } from './entities.js';
+import { indexOf, locate, entityArchetype, entityRow } from './entities.js';
 import { failureOf } from './failures.js';
 import { ownTag } from './move-log.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
@@ -373,8 +373,8 @@ const writeSnapshot = (state: State, tail: Copied, from: number): void => {
         if (cell !== undefined) u8.set(cell.storage.views.u8.subarray(cell.row * stride, (cell.row + 1) * stride), offset + layout.resources[k]);
     }
     const resourceIndex = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-    Atomics.store(control, snapshotResourceArchetypeWord, resourceIndex < 0 ? -1 : state.entities.archetype[resourceIndex]);
-    Atomics.store(control, snapshotResourceRowWord, resourceIndex < 0 ? 0 : state.entities.row[resourceIndex]);
+    Atomics.store(control, snapshotResourceArchetypeWord, resourceIndex < 0 ? -1 : entityArchetype(state.entities, resourceIndex));
+    Atomics.store(control, snapshotResourceRowWord, resourceIndex < 0 ? 0 : entityRow(state.entities, resourceIndex));
     Atomics.store(control, snapshotOffsetWord, offset);
     Atomics.store(control, snapshotCapacityWord, capacity);
     Atomics.store(control, snapshotRowsWord, rows);
@@ -399,10 +399,10 @@ const markOwn = (state: State, tail: Copied, claimed: number): void => {
     }
     if (tail.resourceObjectWrites.length === 0 || state.resourceEntity < 0) return;
     const index = indexOf(state.resourceEntity);
-    const archetype = state.archetypes[state.entities.archetype[index]];
+    const archetype = state.archetypes[entityArchetype(state.entities, index)];
     for (const id of tail.resourceObjectWrites) {
         const storage = archetype?.storageById[id];
-        if (storage !== undefined && storage.tags.length > 0) storage.tags[state.entities.row[index]] = ownTag;
+        if (storage !== undefined && storage.tags.length > 0) storage.tags[entityRow(state.entities, index)] = ownTag;
     }
 };
 
@@ -484,7 +484,7 @@ export const stampWritten = (state: State, stamps: readonly number[], position: 
         if (stamps[k] !== position) continue;
         const index = locate(state.entities, stamps[k + 1]);
         if (index < 0) continue;
-        const storage = state.archetypes[state.entities.archetype[index]]?.storageById[stamps[k + 2]];
-        if (storage !== undefined) stampChanged(storage, state.entities.row[index], tick);
+        const storage = state.archetypes[entityArchetype(state.entities, index)]?.storageById[stamps[k + 2]];
+        if (storage !== undefined) stampChanged(storage, entityRow(state.entities, index), tick);
     }
 };

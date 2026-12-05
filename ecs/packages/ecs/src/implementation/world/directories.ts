@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { allocateArray, freeArray } from './arrays.js';
 import type { State } from './state.js';
+import { archetypeWord, generationWord, rowWord } from './entities.js';
 
 /**
  * A lookup's directory for WASM kernels: per archetype id, a match flag, then for a lookup through an index the address
@@ -85,7 +86,9 @@ export const refreshDirectories = (state: State): void => {
 /** What a WASM kernel with lookups takes, in its lookup parameters: the entity table, then each directory. */
 export const lookupParameters = (state: State, directories: readonly Directory[]): number[] => {
     const { entities } = state;
-    const parameters = [entities.archetype.byteOffset, entities.row.byteOffset, entities.generation.byteOffset, entities.length];
+    // Each field's address in the first record; a lookup steps `entityWords` words an index.
+    const { byteOffset } = entities.table;
+    const parameters = [byteOffset + 4 * archetypeWord, byteOffset + 4 * rowWord, byteOffset + 4 * generationWord, entities.length];
     for (const directory of directories) parameters.push(directory.records.byteOffset, directory.count);
     return parameters;
 };

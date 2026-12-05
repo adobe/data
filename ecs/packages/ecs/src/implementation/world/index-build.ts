@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { capacityFor, entryWords, recordCapacity, recordHash, recordKey, recordLength, recordStart } from './index-hash.js';
 import { hashWords, orderF32, orderF64 } from './index-keys.js';
+import { entityWords } from './entities.js';
 
 // A hash index built again across the pool (design.md, "Indexes"): in steps over fixed pieces of entity indexes and
 // fixed partitions of the slot table, each step's pieces or partitions claimed by workers, so what's built doesn't
@@ -196,11 +197,11 @@ const pieceSource = (build: HashBuild): string => {
         "}",
     ].join("\n");
     const member = [
-        "const archetype = i32[archetypes + entity];",
+        `const archetype = i32[archetypes + entity * ${entityWords}];`,
         "if (archetype < 0 || archetype >= known) continue;",
         "const slot = members[archetype];",
         "if (slot < 0) continue;",
-        "const row = u32[rows + entity];",
+        `const row = u32[rows + entity * ${entityWords}];`,
         keyStatements(build),
     ];
     const count = loop([
@@ -286,9 +287,9 @@ const genericCount: PieceSteps["count"] = (views, build, from, to) => {
         for (let q = 0; q < partitions; q++) i32[counted + q] = 0;
         for (let entity = Math.max(1, piece * pieceEntities), end = Math.min(build.entityEnd, (piece + 1) * pieceEntities); entity < end; entity++) {
             i32[bucketOf + entity] = -1;
-            const archetype = i32[archetypes + entity];
+            const archetype = i32[archetypes + entity * entityWords];
             if (archetype < 0 || archetype >= members.length || members[archetype] < 0) continue;
-            const hash = keyOf(views, build, members[archetype], u32[rows + entity], key);
+            const hash = keyOf(views, build, members[archetype], u32[rows + entity * entityWords], key);
             i32[counted + ((hash & mask) >>> shift)]++;
         }
     }
@@ -308,9 +309,9 @@ const genericList: PieceSteps["list"] = (views, build, from, to, _pair, _orderF3
         const counted = (build.histogram >> 2) + piece * partitions;
         for (let q = 0; q < partitions; q++) offsets[q] = i32[counted + q];
         for (let entity = Math.max(1, piece * pieceEntities), end = Math.min(build.entityEnd, (piece + 1) * pieceEntities); entity < end; entity++) {
-            const archetype = i32[archetypes + entity];
+            const archetype = i32[archetypes + entity * entityWords];
             if (archetype < 0 || archetype >= members.length || members[archetype] < 0) continue;
-            const row = u32[rows + entity];
+            const row = u32[rows + entity * entityWords];
             const hash = keyOf(views, build, members[archetype], row, key);
             const position = offsets[(hash & mask) >>> shift]++;
             u32[groupedHashes + position] = hash;

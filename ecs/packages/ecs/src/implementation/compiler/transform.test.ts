@@ -301,6 +301,12 @@ const run = (description: Compiled, rows: number, fields: Fields, options: Optio
         begin: (kind: number, entity: number) => { current = [kind, entity]; calls.push(current); },
         value: (key: number, value: unknown) => { calls.push([...current, key, value]); },
         component: (key: number) => { calls.push([...current, key]); },
+        rows: (kind: number, entities: Float64Array, start: number, end: number, stride: number, offset: number, keys: readonly number[], values: readonly unknown[]) => {
+            for (let row = start; row < end; row++) {
+                commands.begin(kind, entities[row * stride + offset]);
+                keys.forEach((key, i) => kind === 3 ? commands.component(key) : commands.value(key, values[i]));
+            }
+        },
     };
     const booleans = description.columns.map(column => column.kind === "field" && (options.booleans ?? []).includes(String(column.component)));
     const [start, end] = options.range ?? [0, rows];
@@ -913,7 +919,7 @@ describe("elements held across writes", () => {
         const scoreColumn = kernel.columns.findIndex(column => column.kind === "field");
         const layout = { strides: kernel.columns.map(() => 1), offsets: kernel.columns.map(() => 0) };
         const booleans = kernel.columns.map(() => false);
-        const commands = { spawners: [], begin: () => {}, value: () => {}, component: () => {} };
+        const commands = { spawners: [], begin: () => {}, value: () => {}, component: () => {}, rows: () => {} };
         /** Runs the rows from a fresh counter, by the JS or the program: the scores and the counter after. */
         const counted = (interpreted: boolean) => {
             const columns = kernel.columns.map(column => column.kind === "changed" ? new Uint32Array(3) : new Float64Array(3));

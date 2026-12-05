@@ -106,11 +106,12 @@ of [`results/comparison.md`](results/comparison.md) has every size and library):
 | 2 systems, mixed | 1.16 (Flecs) | 1.88 | 1.32 | 0.252 | 0.291 |
 | Create entities | 14.7 (Ginseng) | 17.2 | 10.7 | | |
 | Destroy entities | 6.77 (pico_ecs) | 20.5 | 2.41 | | |
-| Get one, two, three components, checked | 1.09, 2.06, 1.75 (EnTT) | 2.10, 4.30, 3.32 | 1.32, 1.47, 1.01 | | |
+| Get one, two, three components, checked | 1.07, 2.20, 1.87 (EnTT) | 2.10, 3.47, 2.53 | 1.32, 1.47, 1.01 | | |
 | Remove and add a component | 4.37 (pico_ecs) | 66.8 | 4.03 | | |
 
 Ours on threads is left out until its `threads` lane is measured again: `results/ours/threads.json` predates the
-single-thread work above, so its numbers would mix two versions of the ECS.
+single-thread work above, so its numbers would mix two versions of the ECS. `scripts/compare.mjs` leaves it out of
+`results/comparison.md` for the same reason, while it was measured at another commit than the WASM lane.
 
 Where the frames are behind, measured system by system with the `--through` frames and against the same loops
 compiled natively with clang and hand-written in WASM:
@@ -143,7 +144,8 @@ components, entities and loops as the suite's EnTT, its systems in a `Schedule` 
 the frame buffer a resource. Each benchmark is timed as Google Benchmark times the C++: an iteration count found to take
 half a second, reused by three repetitions, each a new setup, and their median. Create and destroy time each iteration
 on a new `World` and include dropping it, as the suite's registry is destroyed inside its timing; the gets are
-`World::get` per component, one field of each found added to a sum that's `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
+`World::get` for one component and `World::get_entity` then `EntityRef::get` of each for several, one field of each
+found added to a sum that's `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
 components as one bundle, Bevy's way of making an entity with components. Players' generators are seeded from their
 index, as ours are.
 
@@ -160,15 +162,27 @@ storage's base plus the component's size times the id, its checks asserts compil
 measured address arithmetic, and its optional get of component three never decided whether the entity had it. JS
 can't return a pointer, so a get there has to check and read.
 
-So here every side does the same, which upstream ecs_benchmark doesn't: for each entity, each component is looked up
-with a call that gives nothing where the entity is dead or lacks the component, and where it's found one field of it
-(`x` of components one and two, `seed` of three) is added to a sum the benchmark keeps. `patches/checked-gets.patch`
-gives each library's factory such a call, through its own checked API: EnTT's `try_get`, Flecs's `is_alive` and `get`,
-mustache's safe `getComponent`, Ginseng's `get_component` of a pointer, EntityX's `valid` and `component`, gaia-ecs's
-`valid`, `has` and `get`, and pico_ecs's `ecs_is_ready` and `ecs_has` before `ecs_get`. pico_ecs keeps no generations,
-so its check is weaker than the others': a slot alive with the component, which a reused slot passes. Bevy's port
-uses `World::get`, an `Option`. Ours looks an entity up once for all the components its system lists, then reads one
-field of each it holds.
+So here every side does the same, which upstream ecs_benchmark doesn't: for each entity, its components are looked up
+with calls that give nothing where the entity is dead or lacks a component, and where one is found one field of it
+(`x` of components one and two, `seed` of three) is added to a sum the benchmark keeps. Where a library has one call
+for several components, the two- and three-component gets use it, finding the entity once; elsewhere a call for each.
+`patches/checked-gets.patch` gives each library's factory its own checked calls:
+
+| Library | One component | Several components |
+|---|---|---|
+| EnTT | `try_get<T>` | `try_get<A, B, C>`, one call |
+| Flecs | `is_alive`, then `get<T>` | `is_alive`, then `get` with a callback taking each, one lookup called where the entity has them all |
+| EntityX | `valid`, then `component<T>` | `valid`, then `components<A, B, C>`, one call |
+| gaia-ecs | `valid`, `has<T>` and `get<T>` | `valid`, then `acc`, its bulk get, the entity found once, and `has` and `get` through it |
+| mustache | safe `getComponent<T>` | none: a call for each |
+| Ginseng | `get_component<T*>` | none: a call for each |
+| pico_ecs | `ecs_is_ready` and `ecs_has`, then `ecs_get` | none: a call for each |
+| Bevy | `World::get`, an `Option` | `World::get_entity`, then `EntityRef::get` of each |
+| Ours | a lookup by entity | the same lookup, which gives every component its system lists |
+
+pico_ecs keeps no generations, so its check is weaker than the others': a slot alive with the component, which a
+reused slot passes. Flecs's callback get is slower here than its gets one at a time, but it's what Flecs offers for
+several components at once.
 
 ## What compares, and what doesn't
 
@@ -198,8 +212,9 @@ field of each it holds.
   EntityX's CMake, and gives gaia-ecs's `sringbuffer` a copy constructor that compiles with clang 20 and later.
 - `patches/checked-gets.patch` makes the gets checked and read in every library, as [Gets, checked
   everywhere](#gets-checked-everywhere) describes: a `tryGetComponentOne`, `Two` and `Three` in each library's
-  `EntityFactory`, null where the entity is dead or lacks the component, and `BM_UnpackOneComponent`, `Two` and
-  `Three` in `EntityBenchmark.h` and `ECSBenchmark.h` adding one field of each found to a sum they keep.
+  `EntityFactory`, null where the entity is dead or lacks the component, a `sumComponentsTwo` and `Three` through
+  the library's one call for several where it has one, and `BM_UnpackOneComponent`, `Two` and `Three` in
+  `EntityBenchmark.h` and `ECSBenchmark.h` adding one field of each found to a sum they keep.
 - `patches/multi-threaded.patch` adds the threaded variant, only where `ECS_BENCHMARK_THREADS` is defined, as it is in
   `cpp/build-threads`, to the machine's hardware threads: Flecs calls `set_threads(ECS_BENCHMARK_THREADS)` (its main
   thread and a worker for each other one) and marks every system but render `multi_threaded`; mustache runs every

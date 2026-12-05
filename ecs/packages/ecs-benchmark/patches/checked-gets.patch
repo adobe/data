@@ -1,5 +1,5 @@
 diff --git a/benchmark/benchmarks/ECSBenchmark.h b/benchmark/benchmarks/ECSBenchmark.h
-index 28d764c..07cd9d1 100644
+index 28d764c..26ac8c3 100644
 --- a/benchmark/benchmarks/ECSBenchmark.h
 +++ b/benchmark/benchmarks/ECSBenchmark.h
 @@ -292,10 +292,14 @@ public:
@@ -18,44 +18,54 @@ index 28d764c..07cd9d1 100644
      }
      this->setCounters(state, entities, components_counter);
    }
-@@ -329,11 +333,14 @@ public:
+@@ -329,11 +333,19 @@ public:
      const ComponentsCounter components_counter =
          this->createEntitiesWithMinimalComponents(registry, nentities, entities);
  
-+    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`: through the library's one call
++    // for several components where it has one, else a call for each.
      for (auto _ : state) {
 +      double sum = 0;
        for (auto& entity : entities) {
 -        benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
 -        benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
-+        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
-+        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++        if constexpr (requires { tEntityFactory::sumComponentsTwo(registry, entity, sum); }) {
++          tEntityFactory::sumComponentsTwo(registry, entity, sum);
++        } else {
++          if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++          if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++        }
        }
 +      benchmark::DoNotOptimize(sum);
      }
      this->setCounters(state, entities, components_counter);
    }
-@@ -348,12 +355,15 @@ public:
+@@ -348,12 +360,20 @@ public:
      std::vector<Entity> entities;
      const ComponentsCounter components_counter = this->createEntitiesWithHalfComponents(registry, nentities, entities);
  
-+    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`: through the library's one call
++    // for several components where it has one, else a call for each.
      for (auto _ : state) {
 +      double sum = 0;
        for (auto& entity : entities) {
 -        benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
 -        benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
 -        benchmark::DoNotOptimize(this->m_entities_factory.getOptionalComponentThree(registry, entity));
-+        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
-+        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
-+        if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
++        if constexpr (requires { tEntityFactory::sumComponentsThree(registry, entity, sum); }) {
++          tEntityFactory::sumComponentsThree(registry, entity, sum);
++        } else {
++          if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++          if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++          if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
++        }
        }
 +      benchmark::DoNotOptimize(sum);
      }
      this->setCounters(state, entities, components_counter);
    }
 diff --git a/benchmark/benchmarks/EntityBenchmark.h b/benchmark/benchmarks/EntityBenchmark.h
-index 94a4e49..367d4b7 100644
+index 94a4e49..7f69fe0 100644
 --- a/benchmark/benchmarks/EntityBenchmark.h
 +++ b/benchmark/benchmarks/EntityBenchmark.h
 @@ -300,21 +300,15 @@ public:
@@ -85,14 +95,15 @@ index 94a4e49..367d4b7 100644
      }
      this->setCounters(state, entities, components_counter);
    }
-@@ -328,26 +322,15 @@ public:
+@@ -328,26 +322,20 @@ public:
      const ComponentsCounter components_counter =
          this->createEntitiesWithMinimalComponents(registry, nentities, entities);
  
 -    constexpr bool hasOnlyGetConstComponentsFeature =
 -        !HasGetComponentsFeature<tEntityFactory> || HasGetConstComponentsFeature<tEntityFactory>;
  
-+    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`: through the library's one call
++    // for several components where it has one, else a call for each.
      for (auto _ : state) {
 +      double sum = 0;
        for (auto& entity : entities) {
@@ -101,7 +112,9 @@ index 94a4e49..367d4b7 100644
 -          auto c2 = this->m_entities_factory.getComponentTwoConst(registry, entity);
 -          benchmark::DoNotOptimize(c1);
 -          benchmark::DoNotOptimize(c2);
--        } else {
++        if constexpr (requires { tEntityFactory::sumComponentsTwo(registry, entity, sum); }) {
++          tEntityFactory::sumComponentsTwo(registry, entity, sum);
+         } else {
 -          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
 -          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
 -          //  to be fair
@@ -109,22 +122,23 @@ index 94a4e49..367d4b7 100644
 -          auto c2 = this->m_entities_factory.getComponentTwo(registry, entity);
 -          benchmark::DoNotOptimize(c1);
 -          benchmark::DoNotOptimize(c2);
--        }
-+        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
-+        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++          if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++          if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
+         }
        }
 +      benchmark::DoNotOptimize(sum);
      }
      this->setCounters(state, entities, components_counter);
    }
-@@ -360,31 +343,16 @@ public:
+@@ -360,31 +348,21 @@ public:
      std::vector<Entity> entities;
      const ComponentsCounter components_counter = this->createEntitiesWithHalfComponents(registry, nentities, entities);
  
 -    constexpr bool hasOnlyGetConstComponentsFeature =
 -        !HasGetComponentsThreeFeature<tEntityFactory> || HasGetConstComponentsThreeFeature<tEntityFactory>;
  
-+    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`: through the library's one call
++    // for several components where it has one, else a call for each.
      for (auto _ : state) {
 +      double sum = 0;
        for (auto& entity : entities) {
@@ -135,7 +149,9 @@ index 94a4e49..367d4b7 100644
 -          benchmark::DoNotOptimize(c1);
 -          benchmark::DoNotOptimize(c2);
 -          benchmark::DoNotOptimize(c3);
--        } else {
++        if constexpr (requires { tEntityFactory::sumComponentsThree(registry, entity, sum); }) {
++          tEntityFactory::sumComponentsThree(registry, entity, sum);
+         } else {
 -          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
 -          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
 -          // benchmark::DoNotOptimize(this->m_entities_factory.getOptionalComponentThree(registry, entity));
@@ -146,23 +162,39 @@ index 94a4e49..367d4b7 100644
 -          benchmark::DoNotOptimize(c1);
 -          benchmark::DoNotOptimize(c2);
 -          benchmark::DoNotOptimize(c3);
--        }
-+        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
-+        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
-+        if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
++          if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++          if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++          if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
+         }
        }
 +      benchmark::DoNotOptimize(sum);
      }
      this->setCounters(state, entities, components_counter);
    }
 diff --git a/src/entityx/entityx/entities/EntityFactory.h b/src/entityx/entityx/entities/EntityFactory.h
-index 9689aec..0f3ae04 100644
+index 9689aec..8719b7e 100644
 --- a/src/entityx/entityx/entities/EntityFactory.h
 +++ b/src/entityx/entityx/entities/EntityFactory.h
-@@ -37,6 +37,27 @@ public:
+@@ -37,6 +37,43 @@ public:
      return *entities.component<const ecs::benchmarks::base::components::VelocityComponent>(entity.id());
    }
  
++
++  /// Checked gets of several components in the library's one call, adding one field of each found to `sum`.
++  static inline void sumComponentsTwo(EntityManager& registry, Entity entity, double& sum) {
++    if (!registry.valid(entity.id())) return;
++    const auto [one, two] = registry.components<ecs::benchmarks::base::components::PositionComponent, ecs::benchmarks::base::components::VelocityComponent>(entity.id());
++    if (one) sum += one->x;
++    if (two) sum += two->x;
++  }
++
++  static inline void sumComponentsThree(EntityManager& registry, Entity entity, double& sum) {
++    if (!registry.valid(entity.id())) return;
++    const auto [one, two, three] = registry.components<ecs::benchmarks::base::components::PositionComponent, ecs::benchmarks::base::components::VelocityComponent, ecs::benchmarks::base::components::DataComponent>(entity.id());
++    if (one) sum += one->x;
++    if (two) sum += two->x;
++    if (three) sum += three->seed;
++  }
 +
 +  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
 +  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
@@ -188,13 +220,27 @@ index 9689aec..0f3ae04 100644
    getComponentOne(EntityManager& entities, Entity entity) {
      return *entities.component<ecs::benchmarks::base::components::PositionComponent>(entity.id());
 diff --git a/src/entt/entt/entities/EntityFactory.h b/src/entt/entt/entities/EntityFactory.h
-index 3ecbe44..e8394cc 100644
+index 3ecbe44..2d30f27 100644
 --- a/src/entt/entt/entities/EntityFactory.h
 +++ b/src/entt/entt/entities/EntityFactory.h
-@@ -48,6 +48,21 @@ public:
+@@ -48,6 +48,35 @@ public:
      return registry.get<const ecs::benchmarks::base::components::VelocityComponent>(entity);
    }
  
++
++  /// Checked gets of several components in the library's one call, adding one field of each found to `sum`.
++  static inline void sumComponentsTwo(EntityManager& registry, Entity entity, double& sum) {
++    const auto [one, two] = registry.try_get<const ecs::benchmarks::base::components::PositionComponent, const ecs::benchmarks::base::components::VelocityComponent>(entity);
++    if (one != nullptr) sum += one->x;
++    if (two != nullptr) sum += two->x;
++  }
++
++  static inline void sumComponentsThree(EntityManager& registry, Entity entity, double& sum) {
++    const auto [one, two, three] = registry.try_get<const ecs::benchmarks::base::components::PositionComponent, const ecs::benchmarks::base::components::VelocityComponent, const ecs::benchmarks::base::components::DataComponent>(entity);
++    if (one != nullptr) sum += one->x;
++    if (two != nullptr) sum += two->x;
++    if (three != nullptr) sum += three->seed;
++  }
 +
 +  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
 +  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
@@ -214,13 +260,28 @@ index 3ecbe44..e8394cc 100644
    getComponentOne(EntityManager& registry, Entity entity) {
      return registry.get<ecs::benchmarks::base::components::PositionComponent>(entity);
 diff --git a/src/flecs/flecs/entities/EntityFactory.h b/src/flecs/flecs/entities/EntityFactory.h
-index 5b49303..43b7fca 100644
+index 5b49303..427c0ce 100644
 --- a/src/flecs/flecs/entities/EntityFactory.h
 +++ b/src/flecs/flecs/entities/EntityFactory.h
-@@ -45,6 +45,21 @@ public:
+@@ -45,6 +45,36 @@ public:
      return *entity.get<ecs::benchmarks::base::components::VelocityComponent>();
    }
  
++
++  /// Checked gets of several components in the library's one call, adding one field of each found to `sum`.
++  /// `get` with a callback is Flecs's one lookup of several components, which it calls only where the entity has all.
++  static inline void sumComponentsTwo(EntityManager& /*entities*/, Entity entity, double& sum) {
++    if (!entity.is_alive()) return;
++    if (entity.get([&sum](const ecs::benchmarks::base::components::PositionComponent& one, const ecs::benchmarks::base::components::VelocityComponent& two) { sum += one.x; sum += two.x; })) return;
++    if (const auto* one = entity.get<ecs::benchmarks::base::components::PositionComponent>()) sum += one->x;
++    if (const auto* two = entity.get<ecs::benchmarks::base::components::VelocityComponent>()) sum += two->x;
++  }
++
++  static inline void sumComponentsThree(EntityManager& entities, Entity entity, double& sum) {
++    if (!entity.is_alive()) return;
++    if (entity.get([&sum](const ecs::benchmarks::base::components::PositionComponent& one, const ecs::benchmarks::base::components::VelocityComponent& two, const ecs::benchmarks::base::components::DataComponent& three) { sum += one.x; sum += two.x; sum += three.seed; })) return;
++    sumComponentsTwo(entities, entity, sum);
++  }
 +
 +  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
 +  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
@@ -240,13 +301,30 @@ index 5b49303..43b7fca 100644
    getComponentOne(EntityManager& /*entities*/, Entity entity) {
      return *entity.get_mut<ecs::benchmarks::base::components::PositionComponent>();
 diff --git a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
-index 46edd0b..40b797c 100644
+index 46edd0b..6ed11b1 100644
 --- a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
 +++ b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
-@@ -34,6 +34,21 @@ public:
+@@ -34,6 +34,38 @@ public:
      return query.count();
    }
  
++
++  /// Checked gets of several components in the library's one call, adding one field of each found to `sum`.
++  /// `acc` is gaia-ecs's bulk get, the entity's place found once, which `has` and `get` read through.
++  static inline void sumComponentsTwo(EntityManager& registry, Entity entity, double& sum) {
++    if (!registry.valid(entity)) return;
++    const auto components = registry.acc(entity);
++    if (components.has<ecs::benchmarks::base::components::PositionComponent>()) sum += components.get<ecs::benchmarks::base::components::PositionComponent>().x;
++    if (components.has<ecs::benchmarks::base::components::VelocityComponent>()) sum += components.get<ecs::benchmarks::base::components::VelocityComponent>().x;
++  }
++
++  static inline void sumComponentsThree(EntityManager& registry, Entity entity, double& sum) {
++    if (!registry.valid(entity)) return;
++    const auto components = registry.acc(entity);
++    if (components.has<ecs::benchmarks::base::components::PositionComponent>()) sum += components.get<ecs::benchmarks::base::components::PositionComponent>().x;
++    if (components.has<ecs::benchmarks::base::components::VelocityComponent>()) sum += components.get<ecs::benchmarks::base::components::VelocityComponent>().x;
++    if (components.has<ecs::benchmarks::base::components::DataComponent>()) sum += components.get<ecs::benchmarks::base::components::DataComponent>().seed;
++  }
 +
 +  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
 +  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {

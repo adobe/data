@@ -859,8 +859,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 325173353,
-      "real_time": 2.1486602009482616,
+      "iterations": 323486444,
+      "real_time": 2.1006142996211614,
       "time_unit": "ns"
     },
     {
@@ -869,8 +869,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 85562326,
-      "real_time": 8.186174426814905,
+      "iterations": 81499632,
+      "real_time": 8.22223089301802,
       "time_unit": "ns"
     },
     {
@@ -879,8 +879,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 21730034,
-      "real_time": 32.33795948041315,
+      "iterations": 21650779,
+      "real_time": 32.52141837483076,
       "time_unit": "ns"
     },
     {
@@ -889,8 +889,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 5363697,
-      "real_time": 131.55394497489326,
+      "iterations": 5187164,
+      "real_time": 134.27812712302907,
       "time_unit": "ns"
     },
     {
@@ -899,8 +899,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 1336635,
-      "real_time": 521.6363292895967,
+      "iterations": 1333040,
+      "real_time": 520.6191929724539,
       "time_unit": "ns"
     },
     {
@@ -909,8 +909,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 336594,
-      "real_time": 2075.7383762039726,
+      "iterations": 335265,
+      "real_time": 2077.9060355241377,
       "time_unit": "ns"
     },
     {
@@ -919,8 +919,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 83852,
-      "real_time": 8464.10093975099,
+      "iterations": 83292,
+      "real_time": 8487.64086586947,
       "time_unit": "ns"
     },
     {
@@ -929,8 +929,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 20959,
-      "real_time": 33829.95171525359,
+      "iterations": 20680,
+      "real_time": 33707.43268858801,
       "time_unit": "ns"
     },
     {
@@ -939,8 +939,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 5159,
-      "real_time": 136046.0763713898,
+      "iterations": 5125,
+      "real_time": 137351.41463414635,
       "time_unit": "ns"
     },
     {
@@ -949,8 +949,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 1267,
-      "real_time": 549225.3354380426,
+      "iterations": 1169,
+      "real_time": 558653.621043627,
       "time_unit": "ns"
     },
     {
@@ -959,8 +959,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 317,
-      "real_time": 2197819.0063091484,
+      "iterations": 320,
+      "real_time": 2198299.7375,
       "time_unit": "ns"
     },
     {
@@ -970,7 +970,7 @@
       "repetitions": 3,
       "aggregate_name": "median",
       "iterations": 158,
-      "real_time": 4410152.164556962,
+      "real_time": 4399196.993670886,
       "time_unit": "ns"
     },
     {
@@ -979,8 +979,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 162242923,
-      "real_time": 4.314754456192829,
+      "iterations": 204225300,
+      "real_time": 3.4615293746661164,
       "time_unit": "ns"
     },
     {
@@ -989,8 +989,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 40736862,
-      "real_time": 16.9792615101281,
+      "iterations": 51597020,
+      "real_time": 13.46770850332054,
       "time_unit": "ns"
     },
     {
@@ -999,8 +999,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 9905228,
-      "real_time": 70.46440526154471,
+      "iterations": 13200750,
+      "real_time": 53.54674613184857,
       "time_unit": "ns"
     },
     {
@@ -1009,8 +1009,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 2573083,
-      "real_time": 274.8583279280148,
+      "iterations": 3191164,
+      "real_time": 219.770330512628,
       "time_unit": "ns"
     },
     {
@@ -1019,8 +1019,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 644795,
-      "real_time": 1083.7343651858343,
+      "iterations": 817554,
+      "real_time": 860.1528669665857,
       "time_unit": "ns"
     },
     {
@@ -1029,8 +1029,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 161490,
-      "real_time": 4332.181305343984,
+      "iterations": 204684,
+      "real_time": 3429.9977868323854,
       "time_unit": "ns"
     },
     {
@@ -1039,8 +1039,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 40004,
-      "real_time": 17478.433406659333,
+      "iterations": 49915,
+      "real_time": 14054.55023540018,
       "time_unit": "ns"
     },
     {
@@ -1049,8 +1049,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 10119,
-      "real_time": 69799.51082122739,
+      "iterations": 12519,
+      "real_time": 55814.54852624011,
       "time_unit": "ns"
     },
     {
@@ -1059,8 +1059,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 2495,
-      "real_time": 280968.72104208416,
+      "iterations": 3100,
+      "real_time": 225060.04032258064,
       "time_unit": "ns"
     },
     {
@@ -1069,8 +1069,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 590,
-      "real_time": 1178998.1644067797,
+      "iterations": 741,
+      "real_time": 943595.085020243,
       "time_unit": "ns"
     },
     {
@@ -1079,8 +1079,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 156,
-      "real_time": 4504531.782051282,
+      "iterations": 193,
+      "real_time": 3635827.07253886,
       "time_unit": "ns"
     },
     {
@@ -1089,8 +1089,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 76,
-      "real_time": 9026509.868421054,
+      "iterations": 90,
+      "real_time": 7246007.4,
       "time_unit": "ns"
     },
     {
@@ -1099,8 +1099,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 104335708,
-      "real_time": 6.7651631117507725,
+      "iterations": 135027283,
+      "real_time": 5.13978472780201,
       "time_unit": "ns"
     },
     {
@@ -1109,8 +1109,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 52981352,
-      "real_time": 13.225511874442162,
+      "iterations": 69904668,
+      "real_time": 9.967368473876451,
       "time_unit": "ns"
     },
     {
@@ -1119,8 +1119,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 13382242,
-      "real_time": 51.38948630580735,
+      "iterations": 18112485,
+      "real_time": 38.481076285225356,
       "time_unit": "ns"
     },
     {
@@ -1129,8 +1129,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 3337501,
-      "real_time": 209.88940018295125,
+      "iterations": 4423189,
+      "real_time": 157.9275628963628,
       "time_unit": "ns"
     },
     {
@@ -1139,8 +1139,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 848137,
-      "real_time": 822.9203135814143,
+      "iterations": 1147294,
+      "real_time": 609.8643852404005,
       "time_unit": "ns"
     },
     {
@@ -1149,8 +1149,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 212017,
-      "real_time": 3297.4957998651053,
+      "iterations": 285590,
+      "real_time": 2452.7748100423682,
       "time_unit": "ns"
     },
     {
@@ -1159,8 +1159,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 51472,
-      "real_time": 13662.466972334472,
+      "iterations": 66785,
+      "real_time": 10497.187497192483,
       "time_unit": "ns"
     },
     {
@@ -1169,8 +1169,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 13212,
-      "real_time": 53593.504011504694,
+      "iterations": 17187,
+      "real_time": 40693.34619188922,
       "time_unit": "ns"
     },
     {
@@ -1179,8 +1179,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 3245,
-      "real_time": 216432.81972265022,
+      "iterations": 4242,
+      "real_time": 164459.12894860914,
       "time_unit": "ns"
     },
     {
@@ -1189,8 +1189,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 803,
-      "real_time": 867530.8742216687,
+      "iterations": 1054,
+      "real_time": 661326.4943074004,
       "time_unit": "ns"
     },
     {
@@ -1199,8 +1199,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 201,
-      "real_time": 3479078.9800995025,
+      "iterations": 256,
+      "real_time": 2651034.34375,
       "time_unit": "ns"
     },
     {
@@ -1209,8 +1209,8 @@
       "run_type": "aggregate",
       "repetitions": 3,
       "aggregate_name": "median",
-      "iterations": 97,
-      "real_time": 6975024.4845360825,
+      "iterations": 125,
+      "real_time": 5346045.328,
       "time_unit": "ns"
     }
   ]

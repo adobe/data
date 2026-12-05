@@ -464,7 +464,8 @@ fn destroy_entities(count: usize, iterations: u64, _: bool) -> Duration {
 }
 
 /// Checked gets: `get` is `None` where the entity is dead or lacks the component; one field of each is read into a sum
-/// kept with `black_box`, as the suite's patched gets do.
+/// kept with `black_box`, as the suite's patched gets do. Two and three components find the entity once, with
+/// `get_entity`, and get each from its `EntityRef`.
 fn unpack_one(count: usize, iterations: u64, _: bool) -> Duration {
     let mut world = World::new();
     let entities: Vec<Entity> = (0..count).map(|_| create_minimal(&mut world)).collect();
@@ -488,11 +489,13 @@ fn unpack_two(count: usize, iterations: u64, _: bool) -> Duration {
     for _ in 0..iterations {
         let mut sum = 0.0f64;
         for &entity in &entities {
-            if let Some(one) = world.get::<Position>(entity) {
-                sum += f64::from(one.x);
-            }
-            if let Some(two) = world.get::<Velocity>(entity) {
-                sum += f64::from(two.x);
+            if let Ok(found) = world.get_entity(entity) {
+                if let Some(one) = found.get::<Position>() {
+                    sum += f64::from(one.x);
+                }
+                if let Some(two) = found.get::<Velocity>() {
+                    sum += f64::from(two.x);
+                }
             }
         }
         black_box(sum);
@@ -515,14 +518,16 @@ fn unpack_three(count: usize, iterations: u64, _: bool) -> Duration {
     for _ in 0..iterations {
         let mut sum = 0.0f64;
         for &entity in &entities {
-            if let Some(one) = world.get::<Position>(entity) {
-                sum += f64::from(one.x);
-            }
-            if let Some(two) = world.get::<Velocity>(entity) {
-                sum += f64::from(two.x);
-            }
-            if let Some(three) = world.get::<Data>(entity) {
-                sum += f64::from(three.seed);
+            if let Ok(found) = world.get_entity(entity) {
+                if let Some(one) = found.get::<Position>() {
+                    sum += f64::from(one.x);
+                }
+                if let Some(two) = found.get::<Velocity>() {
+                    sum += f64::from(two.x);
+                }
+                if let Some(three) = found.get::<Data>() {
+                    sum += f64::from(three.seed);
+                }
             }
         }
         black_box(sum);

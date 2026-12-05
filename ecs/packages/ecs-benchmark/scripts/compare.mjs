@@ -110,7 +110,12 @@ const single = nativeLane("single");
 const threaded = nativeLane("threads");
 const js = ourLane("js");
 const wasm = ourLane("wasm");
-const threads = ourLane("threads");
+const measured = ourLane("threads");
+/**
+ * Ours on threads only where it was measured at the commit the WASM lane was, so its column doesn't set one version of
+ * the ECS beside another.
+ */
+const threads = measured !== null && wasm !== null && measured.context["ecs_benchmark.commit"] === wasm.context["ecs_benchmark.commit"] ? measured : null;
 
 const singleColumns = [
     ...[...single].map(([library, { medians }]) => [labels[library] ?? library, medians]),
@@ -146,7 +151,7 @@ const text = [
     table(singleColumns, sizesOf),
     systemsTable(singleColumns),
     "## Many threads",
-    "The libraries whose threading the patch switches on, and Bevy with `par_iter_mut`, against ours on its worker pool, and ours on one thread for scale. The C++ suite runs only its frames on several threads.",
+    `The libraries whose threading the patch switches on, and Bevy with \`par_iter_mut\`, against ${threads === null ? "ours on one thread for scale; ours on its worker pool is left out until it's measured at the commit the WASM lane was" : "ours on its worker pool, and ours on one thread for scale"}. The C++ suite runs only its frames on several threads.`,
     table(threadsColumns, sizesOf),
     systemsTable(threadsColumns),
 ].join("\n\n");

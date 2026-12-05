@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { UpLists } from '../../interface/system/access.js';
 import type { Archetype, Storage } from './archetype.js';
-import { generationOf, indexOf } from './entities.js';
+import { archetypeWord, entityArchetype, entityGeneration, entityRow, entityWords, generationOf, generationWord, indexOf, rowWord } from './entities.js';
 import { journalEnd } from './journal.js';
 import { forEachNewerRow } from './ranges.js';
 import { idOf, type Key, type State } from './state.js';
@@ -167,20 +167,20 @@ const createShared = (state: State, through: number, read: readonly number[], ma
     /** The entity index of an entity's live parent, or -1. */
     const parentAt = (index: number): number => {
         const { entities } = state;
-        const archetype = state.archetypes[entities.archetype[index]];
+        const archetype = state.archetypes[entityArchetype(entities, index)];
         const storage: Storage | undefined = archetype.storageById[through];
         const layout = storage?.layout;
         // An entity is one f64, read straight from its column.
         const leaf = layout?.kind === "linear" ? layout.leaves[0] : undefined;
         if (storage === undefined || leaf === undefined) return -1;
-        const parent = storage.views[leaf.view][entities.row[index] * leaf.unitStride + leaf.unitOffset];
+        const parent = storage.views[leaf.view][entityRow(entities, index) * leaf.unitStride + leaf.unitOffset];
         const target = parent >>> 0;
-        if (parent <= 0 || target >= entities.length || entities.archetype[target] < 0 || entities.generation[target] !== generationOf(parent)) return -1;
+        if (parent <= 0 || target >= entities.length || entityArchetype(entities, target) < 0 || entityGeneration(entities, target) !== generationOf(parent)) return -1;
         return target;
     };
 
     const isMatched = (index: number): boolean => {
-        const archetype = state.entities.archetype[index];
+        const archetype = entityArchetype(state.entities, index);
         return archetype >= 0 && ownerOf[archetype] >= 0;
     };
 
@@ -298,7 +298,8 @@ const createShared = (state: State, through: number, read: readonly number[], ma
         parentOf.fill(-1, 0, length);
         levelOf.fill(unmatched, 0, length);
         firstChild.fill(0, 0, length);
-        archetypeAt.set(state.entities.archetype.subarray(0, length));
+        const { table: located } = state.entities;
+        for (let index = 0; index < length; index++) archetypeAt[index] = located[index * entityWords + archetypeWord];
         let count = 0;
         for (const archetype of matches) count += archetype.count;
         const all = new Int32Array(count);
@@ -313,7 +314,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
             }
         }
         // Each archetype's parent column is found once, as `parentAt` finds it per entity.
-        const { generation, archetype: archetypeOf, length: entityCount } = state.entities;
+        const { table, length: entityCount } = state.entities;
         const parents = parentOf;
         at = 0;
         for (const archetype of matches) {
@@ -330,7 +331,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
                 const index = all[at++];
                 const parent = view[row * stride + offset];
                 const target = parent >>> 0;
-                link(index, parent > 0 && target < entityCount && archetypeOf[target] >= 0 && generation[target] === generationOf(parent) ? target : -1);
+                link(index, parent > 0 && target < entityCount && table[target * entityWords + archetypeWord] >= 0 && table[target * entityWords + generationWord] === generationOf(parent) ? target : -1);
             }
         }
         settleAll(all, count);
@@ -396,7 +397,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
             // Its row may have changed, and so its children's parent row: the order moves them.
             move(index);
             for (let child = firstChild[index]; child !== 0; child = nextChild[child - 1]) move(child - 1);
-            const archetype = state.entities.archetype[index];
+            const archetype = entityArchetype(state.entities, index);
             const otherArchetype = archetype !== archetypeAt[index];
             archetypeAt[index] = archetype;
             if (!isMatched(index)) {
@@ -445,7 +446,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
 
     /** Moves each entity whose slot may have changed: all removals first, so no two slots of a group share a row. */
     const patch = (): void => {
-        const { archetype: archetypeOf, row: rowOf } = state.entities;
+        const { table } = state.entities;
         const count = moved.length;
         const targets = new Int32Array(4 * count);
         const kept = new Uint8Array(count);
@@ -458,12 +459,12 @@ const createShared = (state: State, through: number, read: readonly number[], ma
                 continue;
             }
             const parent = parentOf[index];
-            const owner = ownerOf[archetypeOf[index]];
-            const key = parent < 0 || !isReadable(archetypeOf[parent]) ? -1 : archetypeOf[parent];
+            const owner = ownerOf[table[index * entityWords + archetypeWord]];
+            const key = parent < 0 || !isReadable(table[parent * entityWords + archetypeWord]) ? -1 : table[parent * entityWords + archetypeWord];
             targets[4 * k + 1] = owner;
             targets[4 * k + 2] = key;
-            targets[4 * k + 3] = parent < 0 ? 0 : rowOf[parent];
-            if (order.isAt(index, level - 1, owner, key, rowOf[index])) kept[k] = 1;
+            targets[4 * k + 3] = parent < 0 ? 0 : table[parent * entityWords + rowWord];
+            if (order.isAt(index, level - 1, owner, key, table[index * entityWords + rowWord])) kept[k] = 1;
             else order.remove(index);
         }
         for (let k = 0; k < count; k++) {
@@ -471,7 +472,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
             if (depth < 0) continue;
             const index = moved[k];
             if (kept[k] === 1) order.setParent(index, targets[4 * k + 3]);
-            else order.insert(index, depth, targets[4 * k + 1], targets[4 * k + 2], rowOf[index], targets[4 * k + 3]);
+            else order.insert(index, depth, targets[4 * k + 1], targets[4 * k + 2], table[index * entityWords + rowWord], targets[4 * k + 3]);
         }
         order.tidy();
     };
@@ -494,7 +495,7 @@ const createShared = (state: State, through: number, read: readonly number[], ma
      * among the matched rows, and flags the parents' archetypes. Returns the deepest depth.
      */
     const scanRows = (matches: readonly Archetype[], count: number): number => {
-        const { archetype: archetypeOf, row: rowOf } = state.entities;
+        const { table } = state.entities;
         for (let id = 0; id < state.archetypes.length; id++) isReadable(id);
         rowEntities = fit(rowEntities, count);
         depths = fit(depths, count);
@@ -520,8 +521,8 @@ const createShared = (state: State, through: number, read: readonly number[], ma
                     rowKeys[global] = -1;
                     continue;
                 }
-                const parentArchetype = archetypeOf[parent];
-                rowParentRows[global] = rowOf[parent];
+                const parentArchetype = table[parent * entityWords + archetypeWord];
+                rowParentRows[global] = table[parent * entityWords + rowWord];
                 rowKeys[global] = known[parentArchetype] === 1 ? parentArchetype : -1;
             }
         }
@@ -792,7 +793,7 @@ export const createUp = (state: State, up: UpLists, isFiltered: boolean, matchin
         parentList = fitArena(state.memory, parentList, matched);
         let listed = 0;
         let depth = 0;
-        const { archetype: archetypeOf, row: rowOf } = state.entities;
+        const { table } = state.entities;
 
         /** Lists a depth's marked rows by scanning its groups in order. */
         const scan = (runs: Run[]): void => {
@@ -816,7 +817,7 @@ export const createUp = (state: State, up: UpLists, isFiltered: boolean, matchin
         const sort = (bucket: readonly number[], runs: Run[]): void => {
             const byOwner = new Map<number, number[]>();
             for (const index of bucket) {
-                const owner = ownerOf[archetypeOf[index]];
+                const owner = ownerOf[table[index * entityWords + archetypeWord]];
                 let entries = byOwner.get(owner);
                 if (entries === undefined) byOwner.set(owner, entries = []);
                 entries.push(index);
@@ -828,8 +829,8 @@ export const createUp = (state: State, up: UpLists, isFiltered: boolean, matchin
                 for (let k = 0; k < entries.length; k++) {
                     const index = entries[k];
                     const parent = parentOf[index];
-                    const key = parent < 0 || !isReadable(archetypeOf[parent]) ? -1 : archetypeOf[parent];
-                    sorting[k] = (key + 1) * rowLimit + rowOf[index];
+                    const key = parent < 0 || !isReadable(table[parent * entityWords + archetypeWord]) ? -1 : table[parent * entityWords + archetypeWord];
+                    sorting[k] = (key + 1) * rowLimit + table[index * entityWords + rowWord];
                 }
                 sorting.sort();
                 const entities = matches[owner].entities;
@@ -846,7 +847,7 @@ export const createUp = (state: State, up: UpLists, isFiltered: boolean, matchin
                     const index = entities[row] >>> 0;
                     markChildren(index);
                     list[listed] = row;
-                    parentList[listed++] = key < 0 ? 0 : rowOf[parentOf[index]];
+                    parentList[listed++] = key < 0 ? 0 : table[(parentOf[index]) * entityWords + rowWord];
                 }
                 if (listed > first) runs.push({ owner, parent: current, rows: list, parents: parentList, start: first, end: listed });
             }

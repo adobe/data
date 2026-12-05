@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Archetype } from './archetype.js';
 import { readCell } from './cells.js';
-import { generationOf, indexOf, locate } from './entities.js';
+import { archetypeWord, entityArchetype, entityRow, entityWords, generationOf, generationWord, indexOf, locate } from './entities.js';
 import { commandValue, isMissing } from './sync-systems.js';
 import { createHolders, fitHolders, forEachHolder, linkHolder, unlinkHolder } from './holders.js';
 import { closureOf, owner } from './structure.js';
@@ -28,8 +28,8 @@ const finalValue = (state: State, queued: readonly Queued[], holder: number, com
     }
     const index = locate(entities, holder);
     if (index < 0) return undefined;
-    const storage = archetypes[entities.archetype[index]].storageById[component];
-    return storage === undefined ? undefined : readCell(storage, entities.row[index]);
+    const storage = archetypes[entityArchetype(entities, index)].storageById[component];
+    return storage === undefined ? undefined : readCell(storage, entityRow(entities, index));
 };
 
 /** Whether `target` is alive once the plan applies: live or spawned here, and not despawned. */
@@ -64,7 +64,7 @@ export const linkBorn = (state: State, born: ReadonlyMap<number, number>, writte
             const { unitStride, unitOffset } = storage;
             const values = storage.views.f64;
             // `aliveAfter`, through locals, since it runs for each row spawned.
-            const { archetype: archetypeOfIndex, generation, length } = entities;
+            const { table, length } = entities;
             const { entity: planned, despawned } = plan;
             for (let row = first; row < count; row++) {
                 const target = values[row * unitStride + unitOffset];
@@ -75,7 +75,7 @@ export const linkBorn = (state: State, born: ReadonlyMap<number, number>, writte
                 const into = indexOf(target);
                 const entry = into < slots.length ? slots[into] : -1;
                 const alive = entry >= 0 && planned[entry] === target ? despawned[entry] === 0
-                    : into < length && archetypeOfIndex[into] >= 0 && generation[into] === generationOf(target);
+                    : into < length && table[into * entityWords + archetypeWord] >= 0 && table[into * entityWords + generationWord] === generationOf(target);
                 if (alive) linkHolder(lists, target, holder);
                 if (commanded || !alive) written.push(holder, component, target);
             }
@@ -141,7 +141,7 @@ export const indexChangesOf = (state: State, queued: readonly Queued[], fromOf: 
         const from = fromOf(entry);
         for (const component of structure.referenceIds) {
             const storage = from?.storageById[component];
-            const before = storage === undefined ? undefined : readCell(storage, entities.row[indexOf(holder)]);
+            const before = storage === undefined ? undefined : readCell(storage, entityRow(entities, indexOf(holder)));
             const after = plan.despawned[entry] === 1 ? undefined : finalValue(state, queued, holder, component);
             if (before === after) continue;
             if (typeof before === "number" && before !== 0) changes.remove.push(before, holder, component);

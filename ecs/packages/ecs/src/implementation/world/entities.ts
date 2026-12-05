@@ -17,6 +17,26 @@ export const generationOf = (entity: number): number => Math.floor(entity / gene
  */
 export const asEntity = (id: number): Entity => id as Entity;
 
+/**
+ * Words of an entity index's record in the entity table: the archetype it lives in, -1 for an index that isn't alive,
+ * its row there and its generation, so one read of a record finds all three.
+ */
+export const entityWords = 3;
+export const archetypeWord = 0;
+export const rowWord = 1;
+export const generationWord = 2;
+
+export const entityArchetype = (entities: Pick<Entities, "table">, index: number): number => entities.table[index * entityWords + archetypeWord];
+export const entityRow = (entities: Pick<Entities, "table">, index: number): number => entities.table[index * entityWords + rowWord];
+export const entityGeneration = (entities: Pick<Entities, "table">, index: number): number => entities.table[index * entityWords + generationWord];
+
+/** Places a live entity index at `row` of `archetype`. */
+export const placeEntity = (entities: Pick<Entities, "table">, index: number, archetype: number, row: number): void => {
+    const at = index * entityWords;
+    entities.table[at + archetypeWord] = archetype;
+    entities.table[at + rowWord] = row;
+};
+
 /** `cursor` slots. */
 const taken = 0;
 const freeCount = 1;
@@ -27,23 +47,22 @@ export type Reservations = {
     /** `[reservations since the last sync point, free count, table length]`. */
     readonly cursor: Int32Array;
     readonly free: Int32Array;
-    readonly generation: Uint32Array;
+    /** Each index's record, `entityWords` words each. */
+    readonly table: Int32Array;
 };
 
 /**
- * Where each entity index lives. `archetype` is -1 for an index that isn't alive.
+ * Where each entity index lives, in its record in `table`.
  * Spawning reserves through one atomic cursor: first indexes freed before the last sync point, from the end of `free`,
  * then new indexes past `length`.
  */
 export type Entities = Reservations & {
-    archetype: Int32Array;
-    row: Uint32Array;
-    generation: Uint32Array;
+    table: Int32Array;
     free: Int32Array;
     length: number;
     /** Indexes freed during the current sync point, reusable after it. */
     readonly released: Released;
-    /** Incremented whenever `free`, `archetype`, `row` or `generation` is replaced, for the layout directory. */
+    /** Incremented whenever `free` or `table` is replaced, for the layout directory. */
     version: number;
 };
 
@@ -63,14 +82,12 @@ export const pushReleased = (released: Released, index: number): void => {
 export const createEntities = (memory: Memory): Entities => {
     const cursor = allocateArray(memory, Int32Array, 4).fill(0);
     cursor[tableLength] = 1;
-    const archetype = allocateArray(memory, Int32Array, initialCapacity);
-    archetype[0] = -1;
+    const table = allocateArray(memory, Int32Array, initialCapacity * entityWords).fill(0);
+    table[archetypeWord] = -1;
     return {
         cursor,
         free: allocateArray(memory, Int32Array, initialCapacity),
-        archetype,
-        row: allocateArray(memory, Uint32Array, initialCapacity),
-        generation: allocateArray(memory, Uint32Array, initialCapacity).fill(0),
+        table,
         length: 1,
         released: { list: [], count: 0 },
         version: 0,
@@ -78,12 +95,12 @@ export const createEntities = (memory: Memory): Entities => {
 };
 
 /** Reserves an entity. Safe to call from any thread between sync points. */
-export const reserve = ({ cursor, free, generation }: Reservations): Entity => entityAt(cursor, free, generation, Atomics.add(cursor, taken, 1));
+export const reserve = ({ cursor, free, table }: Reservations): Entity => entityAt(cursor, free, table, Atomics.add(cursor, taken, 1));
 
 /** Reserves an entity for each of `into`'s elements, with one atomic add. Safe to call from any thread between sync points. */
-export const reserveRun = ({ cursor, free, generation }: Reservations, into: Float64Array): void => {
+export const reserveRun = ({ cursor, free, table }: Reservations, into: Float64Array): void => {
     const first = Atomics.add(cursor, taken, into.length);
-    for (let i = 0; i < into.length; i++) into[i] = entityAt(cursor, free, generation, first + i);
+    for (let i = 0; i < into.length; i++) into[i] = entityAt(cursor, free, table, first + i);
 };
 
 /**
@@ -104,8 +121,8 @@ export const reserveFrom = (block: Block): Entity => {
         block.end = block.next + block.size;
         block.size = Math.min(block.size * 2, largestBlock);
     }
-    const { cursor, free, generation } = block.table;
-    return entityAt(cursor, free, generation, block.next++);
+    const { cursor, free, table } = block.table;
+    return entityAt(cursor, free, table, block.next++);
 };
 
 /**
@@ -129,11 +146,11 @@ export const unreserve = (entities: Entities, { reused, firstNew }: Reserved, st
 };
 
 /** The entity a reservation position names: first indexes freed before the last sync point, then new ones. */
-const entityAt = (cursor: Int32Array, free: Int32Array, generation: Uint32Array, position: number): Entity => {
+const entityAt = (cursor: Int32Array, free: Int32Array, table: Int32Array, position: number): Entity => {
     const available = cursor[freeCount];
     if (position < available) {
         const index = free[available - 1 - position];
-        return asEntity(index + generation[index] * generationScale);
+        return asEntity(index + table[index * entityWords + generationWord] * generationScale);
     }
     return asEntity(cursor[tableLength] + position - available);
 };
@@ -142,9 +159,9 @@ const entityAt = (cursor: Int32Array, free: Int32Array, generation: Uint32Array,
 export const reserved = (entities: Entities): boolean => Atomics.load(entities.cursor, taken) > 0;
 
 /** The index of a live entity, or -1. */
-export const locate = (entities: Pick<Entities, "archetype" | "generation" | "length">, entity: number): number => {
+export const locate = (entities: Pick<Entities, "table" | "length">, entity: number): number => {
     const index = indexOf(entity);
-    return index < entities.length && entities.archetype[index] >= 0 && entities.generation[index] === generationOf(entity) ? index : -1;
+    return index < entities.length && entityArchetype(entities, index) >= 0 && entityGeneration(entities, index) === generationOf(entity) ? index : -1;
 };
 
 const capacityFor = (current: number, needed: number): number => {
@@ -169,15 +186,20 @@ export const materialize = (memory: Memory, entities: Entities): Reserved => {
     cursor[freeCount] -= reusedCount;
     const firstNew = entities.length;
     const length = entities.length + count - reusedCount;
-    if (length > entities.archetype.length) {
-        const capacity = capacityFor(entities.archetype.length, length);
-        entities.archetype = growArray(memory, entities.archetype, Int32Array, capacity, entities.length);
-        entities.row = growArray(memory, entities.row, Uint32Array, capacity, entities.length);
-        entities.generation = growArray(memory, entities.generation, Uint32Array, capacity, entities.length);
+    if (length * entityWords > entities.table.length) {
+        const capacity = capacityFor(entities.table.length / entityWords, length);
+        entities.table = growArray(memory, entities.table, Int32Array, capacity * entityWords, entities.length * entityWords);
         entities.version++;
     }
-    entities.archetype.fill(-1, entities.length, length);
-    entities.generation.fill(0, entities.length, length);
+    // New records aren't alive, at generation 0: one written, then copied over the rest, doubling each copy.
+    if (length > entities.length) {
+        const { table } = entities;
+        const start = entities.length * entityWords;
+        const total = (length - entities.length) * entityWords;
+        table.fill(0, start, start + entityWords);
+        table[start + archetypeWord] = -1;
+        for (let filled = entityWords; filled < total; filled *= 2) table.copyWithin(start + filled, start, start + Math.min(filled, total - filled));
+    }
     entities.length = length;
     cursor[tableLength] = length;
     return { reused, firstNew };
@@ -185,8 +207,9 @@ export const materialize = (memory: Memory, entities: Entities): Reserved => {
 
 /** Kills an index, which isn't reusable until it's released: a joined thread's sync systems hold it. */
 export const kill = (entities: Entities, index: number): void => {
-    entities.archetype[index] = -1;
-    entities.generation[index] = (entities.generation[index] + 1) & generationMask;
+    const at = index * entityWords;
+    entities.table[at + archetypeWord] = -1;
+    entities.table[at + generationWord] = (entities.table[at + generationWord] + 1) & generationMask;
 };
 
 /** Kills an index; it becomes reusable after the current sync point. */
@@ -197,13 +220,14 @@ export const release = (entities: Entities, index: number): void => {
 
 /** Releases the entities of `count` rows of `rows` from `start`, as `release` does each. */
 export const releaseRows = (entities: Entities, rows: Float64Array, start: number, count: number): void => {
-    const { archetype, generation, released } = entities;
+    const { table, released } = entities;
     const { list } = released;
     let at = released.count;
     for (let k = start; k < start + count; k++) {
         const index = indexOf(rows[k]);
-        archetype[index] = -1;
-        generation[index] = (generation[index] + 1) & generationMask;
+        const word = index * entityWords;
+        table[word + archetypeWord] = -1;
+        table[word + generationWord] = (table[word + generationWord] + 1) & generationMask;
         list[at++] = index;
     }
     released.count = at;

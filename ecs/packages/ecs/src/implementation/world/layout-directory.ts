@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { allocateArray, freeArray, growArray } from './arrays.js';
 import type { Archetype } from './archetype.js';
-import type { Entities } from './entities.js';
+import { entityWords, type Entities } from './entities.js';
 import type { Memory } from './memory.js';
 
 /**
@@ -28,11 +28,10 @@ export const entitiesWord = 4;
 export const cursorField = 0;
 export const freeField = 1;
 export const freeCapacityField = 2;
-export const archetypeField = 3;
-export const rowField = 4;
-export const generationField = 5;
-export const capacityField = 6;
-export const entitiesVersionField = 7;
+/** The entity table, `entityWords` words a record. */
+export const tableField = 3;
+export const capacityField = 4;
+export const entitiesVersionField = 5;
 export const resourceEntityWord = 12;
 /** Readers waiting on the structure epoch, so the world notifies only when one is. */
 export const structureWaitersWord = 13;
@@ -116,10 +115,8 @@ const writeEntities = ({ header }: LayoutDirectory, entities: Entities): void =>
     header[entitiesWord + cursorField] = entities.cursor.byteOffset;
     header[entitiesWord + freeField] = entities.free.byteOffset;
     header[entitiesWord + freeCapacityField] = entities.free.length;
-    header[entitiesWord + archetypeField] = entities.archetype.byteOffset;
-    header[entitiesWord + rowField] = entities.row.byteOffset;
-    header[entitiesWord + generationField] = entities.generation.byteOffset;
-    header[entitiesWord + capacityField] = entities.archetype.length;
+    header[entitiesWord + tableField] = entities.table.byteOffset;
+    header[entitiesWord + capacityField] = entities.table.length / entityWords;
     Atomics.store(header, entitiesWord + entitiesVersionField, entities.version);
 };
 

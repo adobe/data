@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { ensureCapacity, noShared, type Archetype } from './archetype.js';
 import type { CommandBuffer } from './buffer.js';
-import { indexOf } from './entities.js';
+import { archetypeWord, entityWords, indexOf, rowWord } from './entities.js';
 import { blockShift, chunkShift } from './kernel.js';
 import { createBatch, type SpawnBatch } from './staging.js';
 import { archetypeOf, type State } from './state.js';
@@ -137,11 +137,13 @@ const commitRows = (state: State, batch: SpawnBatch, first: number, n: number, t
         storage.chunkAdded.fill(tick, start >> chunkShift, ((start + n - 1) >> chunkShift) + 1);
         if (storage.chunkChanged !== storage.chunkAdded) storage.chunkChanged.fill(tick, start >> chunkShift, ((start + n - 1) >> chunkShift) + 1);
     }
-    const { entities } = state;
+    const { table } = state.entities;
+    const id = target.id;
+    const placed = batch.entities;
     for (let i = 0; i < n; i++) {
-        const index = indexOf(batch.entities[first + i]);
-        entities.archetype[index] = target.id;
-        entities.row[index] = start + i;
+        const word = indexOf(placed[first + i]) * entityWords;
+        table[word + archetypeWord] = id;
+        table[word + rowWord] = start + i;
     }
     target.count += n;
     state.touched?.add(target);

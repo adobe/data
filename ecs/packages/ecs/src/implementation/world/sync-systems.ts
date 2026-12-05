@@ -8,7 +8,7 @@ import type { Archetype } from './archetype.js';
 import { createBuffer, valueAt, type CommandBuffer } from './buffer.js';
 import { readCell } from './cells.js';
 import { createCommands } from './commands.js';
-import { asEntity, indexOf, locate } from './entities.js';
+import { asEntity, indexOf, locate, entityArchetype, entityRow } from './entities.js';
 import { createContext, rowBinder, type Context } from './rows.js';
 import { idOf, type Key, type State } from './state.js';
 import type { Queued } from './synchronize.js';
@@ -216,7 +216,7 @@ const fromOf = (state: State, entry: number): Archetype | null => {
     const from = plan.from[entry];
     if (from < 0) return null;
     const first = state.born?.get(from);
-    return first !== undefined && state.entities.row[indexOf(plan.entity[entry])] >= first ? null : state.archetypes[from];
+    return first !== undefined && entityRow(state.entities, indexOf(plan.entity[entry])) >= first ? null : state.archetypes[from];
 };
 
 type Untyped = { body(row: object, context: object): void };
@@ -242,7 +242,7 @@ const stops = (state: State, runner: SyncSystemRunner, entry: number): Archetype
     if (born !== null && born.size > 0) {
         // Committed from a batch here, so it wasn't alive before.
         const first = born.get(fromId);
-        if (first !== undefined && state.entities.row[indexOf(plan.entity[entry])] >= first) return null;
+        if (first !== undefined && entityRow(state.entities, indexOf(plan.entity[entry])) >= first) return null;
     }
     if (plan.despawned[entry] === 1 || !matches(runner, archetypes[plan.to[entry]])) return from;
     return plan.fresh.size > 0 && (plan.fresh.get(entry)?.some(id => runner.required.includes(id)) ?? false) ? from : null;
@@ -274,7 +274,7 @@ const runStops = (state: State, runner: SyncSystemRunner, leaf: ExitedSystem, er
     for (const [archetype, stopped] of byArchetype) {
         const row = bind(archetype);
         for (const entry of stopped) {
-            row.index = entities.row[indexOf(plan.entity[entry])];
+            row.index = entityRow(entities, indexOf(plan.entity[entry]));
             try { syncSystem.body(row.value, context); }
             catch (error) { errors.push({ syncSystem: leaf, error }); }
         }
@@ -418,14 +418,14 @@ const changesOf = (state: State, runner: SyncSystemRunner, queued: readonly Queu
     const live = (entity: Entity, id: number): unknown => {
         const index = locate(entities, entity);
         if (index < 0) return null;
-        const storage = archetypes[entities.archetype[index]].storageById[id];
-        return storage === undefined ? null : readCell(storage, entities.row[index]);
+        const storage = archetypes[entityArchetype(entities, index)].storageById[id];
+        return storage === undefined ? null : readCell(storage, entityRow(entities, index));
     };
     const bornHere = (entity: Entity): boolean => {
         const index = locate(entities, entity);
         if (index < 0) return true;
-        const first = state.born?.get(entities.archetype[index]);
-        return first !== undefined && entities.row[index] >= first;
+        const first = state.born?.get(entityArchetype(entities, index));
+        return first !== undefined && entityRow(entities, index) >= first;
     };
     const next = (entity: Entity, id: number): unknown => {
         const entry = plan.slots[indexOf(entity)] ?? -1;
@@ -489,8 +489,8 @@ export const runSyncSystems = (state: State, queued: readonly Queued[], born: Ma
             const { plan } = state;
             const resource = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
             const source = {
-                entity: plan.entity, from: plan.from, despawned: plan.despawned, archetypes: state.archetypes, row: state.entities.row, holds: state.holds,
-                resourceArchetype: resource < 0 ? -1 : state.entities.archetype[resource], resourceRow: resource < 0 ? 0 : state.entities.row[resource],
+                entity: plan.entity, from: plan.from, despawned: plan.despawned, archetypes: state.archetypes, table: state.entities.table, holds: state.holds,
+                resourceArchetype: resource < 0 ? -1 : entityArchetype(state.entities, resource), resourceRow: resource < 0 ? 0 : entityRow(state.entities, resource),
             };
             for (const channel of state.channels) writeStops(channel.stops, tick, source);
         }
@@ -602,16 +602,16 @@ export const runEntered = (state: State): Thrown[] => {
             state.syncSystemsRan?.add(leaf);
             const context = runner.context.value;
             const bind = rowBinder(state, runner.reads, [], runner.optional);
-            let bound = archetypes[entities.archetype[indexOf(entering[0])]];
+            let bound = archetypes[entityArchetype(entities, indexOf(entering[0]))];
             let row = bind(bound);
             for (let k = 0; k < entering.length; k++) {
                 const index = indexOf(entering[k]);
-                const archetype = archetypes[entities.archetype[index]];
+                const archetype = archetypes[entityArchetype(entities, index)];
                 if (archetype !== bound) {
                     row = bind(archetype);
                     bound = archetype;
                 }
-                row.index = entities.row[index];
+                row.index = entityRow(entities, index);
                 try { syncSystem.body(row.value, context); }
                 catch (error) { errors.push({ syncSystem: leaf, error }); }
             }

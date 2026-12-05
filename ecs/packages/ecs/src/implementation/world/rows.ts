@@ -7,7 +7,7 @@ import type { Layout, TypedArray } from '../../interface/registry/layout.js';
 import { stampChanged, writeF32Lanes, writeGeneral, writeOf, type Archetype, type Storage } from './archetype.js';
 import { readCell, writeCell } from './cells.js';
 import { readString, writeString } from './strings.js';
-import { indexOf, locate } from './entities.js';
+import { indexOf, locate, entityArchetype, entityRow } from './entities.js';
 import { ownTag } from './move-log.js';
 import { resourceCell } from './resources.js';
 import { labelOf } from '../../interface/registry/names.js';
@@ -375,14 +375,14 @@ const createMatcher = (state: State, lookup: SystemLookupLists) => {
         find: (entity: Entity): number => {
             const index = locate(state.entities, entity);
             if (index < 0) return -1;
-            const archetype = state.archetypes[state.entities.archetype[index]];
+            const archetype = state.archetypes[entityArchetype(state.entities, index)];
             if (archetype.resource) return -1;
             const { storageById } = archetype;
             for (let i = 0; i < required.length; i++) if (storageById[required[i]] === undefined) return -1;
             for (let i = 0; i < has.length; i++) if (storageById[has[i]] === undefined) return -1;
             for (let i = 0; i < not.length; i++) if (storageById[not[i]] !== undefined) return -1;
             if (holds !== null && !holds(archetype)) return -1;
-            const row = state.entities.row[index];
+            const row = entityRow(state.entities, index);
             // While sync systems run, rows spawned in the same sync point aren't alive yet.
             if (state.born !== null && row >= (state.born.get(archetype.id) ?? Infinity)) return -1;
             matcher.archetype = archetype;
@@ -602,8 +602,8 @@ export const createContext = (state: State, declaration: Pick<Resolved, "lookup"
     const bind = (): void => {
         if (keys.length > 0) {
             const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-            const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-            row = index < 0 ? 0 : state.entities.row[index];
+            const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+            row = index < 0 ? 0 : entityRow(state.entities, index);
             for (let i = 0; i < keys.length; i++) storages[i] = archetype?.storageById[ids[i]];
         }
         for (let t = 0; t < targets.length; t++) reduced[t]?.fill(identityOf(targets[t].operator));

@@ -22,6 +22,7 @@ import {
     releaseSortedTable, removeSorted, sameStoredKey, stampWatched, unwatchSortedComponent, watchSortedComponent, type SortedTable,
 } from './index-sorted.js';
 import { compareObjects, keptSorted } from './index-keys.js';
+import { archetypeWord, entityArchetype, entityRow, rowWord } from './entities.js';
 
 /**
  * What a world keeps of an index while some registered system or sync system of it uses one: its structure, which
@@ -268,7 +269,7 @@ const conflict = (state: State, index: WorldIndex, hash: HashTable, bucket: numb
 };
 
 /** The entity a live entity index is. */
-const liveEntity = (state: State, index: number): number => state.archetypes[state.entities.archetype[index]].entities[state.entities.row[index]];
+const liveEntity = (state: State, index: number): number => state.archetypes[entityArchetype(state.entities, index)].entities[entityRow(state.entities, index)];
 
 /** A unique index's failure: entities `kept`, the lower entity index, and `other` share the key the row given holds. */
 const reportConflict = (state: State, index: WorldIndex, kept: number, other: number, archetype: Archetype, row: number, failures: Failure[]): void => {
@@ -508,7 +509,7 @@ const patch = (state: State, index: WorldIndex, hash: HashTable, count: number, 
     for (let k = 0; k < count; k++) {
         const entity = pending[k];
         const scanned = pendingArchetypes[k];
-        const archetypeId = scanned >= 0 ? scanned : entity < entities.length ? entities.archetype[entity] : -1;
+        const archetypeId = scanned >= 0 ? scanned : entity < entities.length ? entityArchetype(entities, entity) : -1;
         const old = hash.bucketOf[entity];
         if (archetypeId < 0 || index.member[archetypeId] !== 1) {
             if (old < 0) continue;
@@ -519,7 +520,7 @@ const patch = (state: State, index: WorldIndex, hash: HashTable, count: number, 
             continue;
         }
         const archetype = state.archetypes[archetypeId];
-        const row = scanned >= 0 ? pendingRows[k] : entities.row[entity];
+        const row = scanned >= 0 ? pendingRows[k] : entityRow(entities, entity);
         encodeRow(index, archetype, row, key, 0, false);
         // A value nothing held is interned now, once for this entry, with the rest of its key.
         const fresh = index.objects && unknownValue(index, key);
@@ -570,7 +571,7 @@ const patchSorted = (state: State, index: WorldIndex, sorted: SortedTable, count
     for (let k = 0; k < count; k++) {
         const entity = pending[k];
         const scanned = pendingArchetypes[k];
-        const archetypeId = scanned >= 0 ? scanned : entity < entities.length ? entities.archetype[entity] : -1;
+        const archetypeId = scanned >= 0 ? scanned : entity < entities.length ? entityArchetype(entities, entity) : -1;
         const old = entryOf(sorted, entity);
         if (archetypeId < 0 || index.member[archetypeId] !== 1) {
             if (old < 0) continue;
@@ -580,7 +581,7 @@ const patchSorted = (state: State, index: WorldIndex, sorted: SortedTable, count
             continue;
         }
         const archetype = state.archetypes[archetypeId];
-        const row = scanned >= 0 ? pendingRows[k] : entities.row[entity];
+        const row = scanned >= 0 ? pendingRows[k] : entityRow(entities, entity);
         encodeRow(index, archetype, row, key, 0, false);
         const fresh = index.objects && unknownValue(index, key);
         if (fresh) encodeRow(index, archetype, row, key, 0, true);
@@ -631,9 +632,9 @@ const rebuild = (state: State, index: WorldIndex, tick: number, failures: Failur
     const hashing = index.hash !== null;
     let count = 0;
     const add = (entity: number): void => {
-        const archetypeId = entities.archetype[entity];
+        const archetypeId = entityArchetype(entities, entity);
         const archetype = state.archetypes[archetypeId];
-        const row = entities.row[entity];
+        const row = entityRow(entities, entity);
         listed[count * entryWords] = entity;
         listed[count * entryWords + 1] = archetypeId;
         listed[count * entryWords + 2] = row;
@@ -651,7 +652,7 @@ const rebuild = (state: State, index: WorldIndex, tick: number, failures: Failur
     }
     else {
         for (let entity = 1; entity < entities.length; entity++) {
-            const archetypeId = entities.archetype[entity];
+            const archetypeId = entityArchetype(entities, entity);
             if (archetypeId >= 0 && member[archetypeId] === 1) add(entity);
         }
     }
@@ -833,8 +834,8 @@ const startBuild = (state: State, index: WorldIndex, hash: HashTable, total: num
     });
     const at = pooled.partitions.byteOffset;
     const make = (placing: boolean): HashBuild => ({
-        entityArchetype: entities.archetype.byteOffset,
-        entityRow: entities.row.byteOffset,
+        entityArchetype: entities.table.byteOffset + 4 * archetypeWord,
+        entityRow: entities.table.byteOffset + 4 * rowWord,
         entityEnd,
         pieces,
         words: index.words,

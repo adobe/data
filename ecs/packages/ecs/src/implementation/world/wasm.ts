@@ -5,6 +5,7 @@ import { bytesOf, type View } from '../../interface/registry/layout.js';
 import type { TypedArrays } from '../../interface/schema/schema.js';
 import { forwardLocals } from './forward-locals.js';
 import { withoutIntrinsics } from './intrinsics.js';
+import { entityWords } from './entities.js';
 
 type Expression = Program.Expression;
 type Statement = Program.Statement;
@@ -167,6 +168,9 @@ const op = {
     i64Add: 0x7c, i64Sub: 0x7d, i64Mul: 0x7e, i64ExtendI32S: 0xac, i64ExtendI32U: 0xad, i32RemS: 0x6f, i32RemU: 0x70,
     i32WrapI64: 0xa7, i32GeU: 0x4f, i32Ne: 0x47, i64Const: 0x42, i64ShrS: 0x87, i64ShrU: 0x88, i64RemS: 0x81, f64ConvertI64S: 0xb9, f64ConvertI64U: 0xba, f64Copysign: 0xa6, f32DemoteF64: 0xb6, f32Const: 0x43, f32Neg: 0x8c, f32Add: 0x92, f32Sub: 0x93, f32Mul: 0x94, f32Div: 0x95, f64ConvertI32S: 0xb7, f64ConvertI32U: 0xb8, f64PromoteF32: 0xbb,
 } as const;
+/** The bytes of an entity index's record in the entity table. */
+const entityRecordBytes = 4 * entityWords;
+
 const f64Type = 0x7c;
 const i32Type = 0x7f;
 const i64Type = 0x7e;
@@ -2014,6 +2018,7 @@ export const generateWasmOrReason = (
             lookupLocals.push(target);
         }
     };
+    /** Each lookup parameter of the entity table is a field's address in the first record; an index steps a record. */
     const entityArchetypes = (): number => lookupLocals[0];
     const entityRows = (): number => lookupLocals[1];
     const entityGenerations = (): number => lookupLocals[2];
@@ -2065,14 +2070,14 @@ export const generateWasmOrReason = (
         code.push(op.block, 0x40);
         labels.push("if");
         code.push(op.localGet, ...unsigned(index), op.localGet, ...unsigned(entityCount()), op.i32GeU, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0);
+        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0);
         code.push(op.localGet, ...unsigned(generation), op.i32Ne, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityArchetypes()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localTee, ...unsigned(archetype));
+        code.push(op.localGet, ...unsigned(entityArchetypes()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0, op.localTee, ...unsigned(archetype));
         // A negative archetype, none, is past the directory as unsigned.
         code.push(op.localGet, ...unsigned(directoryCount(lookup)), op.i32GeU, op.brIf, 0);
         code.push(op.localGet, ...unsigned(directory(lookup)), op.localGet, ...unsigned(archetype), op.i32Const, ...signed(4 * words), op.i32Mul, op.i32Add, op.localTee, ...unsigned(record));
         code.push(op.i32Load, 2, 0, op.i32Eqz, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityRows()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localSet, ...unsigned(row));
+        code.push(op.localGet, ...unsigned(entityRows()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0, op.localSet, ...unsigned(row));
         code.push(op.i32Const, 1, op.localSet, ...unsigned(found));
         labels.pop();
         code.push(op.end);

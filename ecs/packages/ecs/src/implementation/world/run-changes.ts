@@ -7,7 +7,7 @@ import type { Resource } from '../../interface/resource/resource.js';
 import { isLeaf, newestKeyOf, scheduleOf, type Definition, type Leaf } from '../../interface/registry/index.js';
 import type { Archetype } from './archetype.js';
 import { readCell } from './cells.js';
-import { asEntity, indexOf, locate } from './entities.js';
+import { asEntity, indexOf, locate, entityArchetype, entityRow } from './entities.js';
 import { sameValue } from './resource-changes.js';
 import { findResource, initialOf } from './resources.js';
 import { metIdOf, type Key, type State } from './state.js';
@@ -62,7 +62,7 @@ export const recordPlan = (state: State, recording: Recording, queued: readonly 
             recording.before.set(entity, { ids: null, values: noValues });
             return;
         }
-        const row = entities.row[indexOf(entity)];
+        const row = entityRow(entities, indexOf(entity));
         const ids = from.components.filter(id => watched(state, id));
         recording.before.set(entity, { ids, values: valuesAt(from, ids, row) });
     };
@@ -79,7 +79,7 @@ export const recordPlan = (state: State, recording: Recording, queued: readonly 
         const entity = plan.entity[entry];
         const fromId = plan.from[entry];
         const first = fromId < 0 ? undefined : born.get(fromId);
-        note(entity, fromId < 0 || (first !== undefined && entities.row[indexOf(entity)] >= first) ? null : archetypes[fromId]);
+        note(entity, fromId < 0 || (first !== undefined && entityRow(entities, indexOf(entity)) >= first) ? null : archetypes[fromId]);
         if (plan.start[entry] < 0) continue;
         give(entity, plan.buffer[entry], plan.start[entry], plan.end[entry]);
         const more = plan.more.size === 0 ? undefined : plan.more.get(entry);
@@ -109,7 +109,7 @@ export const changesOf = (state: State, recording: Recording): ChangeSet<Compone
     const after = new Map<number, ReadonlyMap<number, unknown>>();
     for (const [entity, { ids: before }] of recording.before) {
         const index = locate(entities, entity);
-        const to = index < 0 ? null : archetypes[entities.archetype[index]];
+        const to = index < 0 ? null : archetypes[entityArchetype(entities, index)];
         const ids = to === null ? null : to.components.filter(id => watched(state, id));
         if (before === null && ids === null) continue;
         const added = (ids ?? []).filter(id => !(before ?? []).includes(id));
@@ -117,7 +117,7 @@ export const changesOf = (state: State, recording: Recording): ChangeSet<Compone
         const replaced = [...recording.given.get(entity) ?? []].filter(id => before?.includes(id) === true && ids?.includes(id) === true).sort((a, b) => a - b);
         if (added.length === 0 && removed.length === 0 && replaced.length === 0) continue;
         if (to !== null && ids !== null) {
-            after.set(entity, valuesAt(to, ids, entities.row[index]));
+            after.set(entity, valuesAt(to, ids, entityRow(entities, index)));
         }
         const name = `${before?.join(",") ?? "-"}|${ids?.join(",") ?? "-"}|${replaced.join(",")}`;
         let group = groups.get(name);

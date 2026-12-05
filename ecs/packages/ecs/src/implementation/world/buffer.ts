@@ -45,8 +45,13 @@ export type CommandBuffer = {
     /** The first `stagedCount` entries are this buffer's; the rest are kept for reuse. */
     readonly staged: Staged[];
     stagedCount: number;
-    /** Runs of commands alike but for their entities, as `rows` issues: each its first command and the one after it. */
+    /**
+     * Runs of commands alike but for their entities, as `rows` issues: each its first command, the one after its last,
+     * and the row its first entity was read at in its source, `runSources`' entry, for a source read at stride 1 alone.
+     */
     readonly runs: number[];
+    /** By run: the array its entities were read from, row by row, or null. */
+    readonly runSources: (Float64Array | null)[];
     /**
      * Values a run gives all its commands, not yet written to `values`: each the first component it names, the one
      * after its last, and the value. `writeDeferred` writes them, before anything but an alike block reads `values`.
@@ -69,6 +74,7 @@ export const createBuffer = (capacity = 16): CommandBuffer => ({
     staged: [],
     stagedCount: 0,
     runs: [],
+    runSources: [],
     deferred: [],
 });
 
@@ -84,6 +90,7 @@ export const clearBuffer = (buffer: CommandBuffer): void => {
     buffer.named = 0;
     buffer.stagedCount = 0;
     buffer.runs.length = 0;
+    buffer.runSources.length = 0;
     buffer.deferred.length = 0;
 };
 
@@ -179,8 +186,20 @@ export const referenceAt = (buffer: CommandBuffer, k: number): number => {
 /** The end of the run of commands alike `command` is in, or -1 outside any. */
 export const runEndOf = (buffer: CommandBuffer, command: number): number => {
     const { runs } = buffer;
-    for (let r = 0; r < runs.length; r += 2) if (runs[r] <= command && command < runs[r + 1]) return runs[r + 1];
+    for (let r = 0; r < runs.length; r += 3) if (runs[r] <= command && command < runs[r + 1]) return runs[r + 1];
     return -1;
+};
+
+/**
+ * Whether `command`'s run read its entities from `source` row by row, its entity there at `row`: then its commands
+ * name `source`'s rows in order from `row`, which no sync point has moved since.
+ */
+export const runReadFrom = (buffer: CommandBuffer, command: number, source: Float64Array, row: number): boolean => {
+    const { runs } = buffer;
+    for (let r = 0; r < runs.length; r += 3) {
+        if (runs[r] <= command && command < runs[r + 1]) return buffer.runSources[r / 3] === source && runs[r + 2] + command - runs[r] === row;
+    }
+    return false;
 };
 
 export const endOf = (buffer: CommandBuffer, command: number): number =>
@@ -260,6 +279,7 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         }
         buffer.count = first + count;
         buffer.named = named + count * width;
-        buffer.runs.push(first, first + count);
+        buffer.runs.push(first, first + count, start + offset);
+        buffer.runSources.push(stride === 1 ? entities : null);
     },
 });

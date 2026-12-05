@@ -2,7 +2,7 @@
 import type { Views } from '../../interface/registry/layout.js';
 import { copyValue, ensureCapacity, stampChanged, swapRemove, writeF32, writeF32Lanes, writeF64, writeI32, writeU32, type Archetype, type Storage } from './archetype.js';
 import { blockShift, chunkShift } from './kernel.js';
-import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, deferredValueAt, endOf, referenceAt, writeDeferred, runEndOf, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
+import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, deferredValueAt, endOf, referenceAt, writeDeferred, runEndOf, runReadFrom, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
 import { readCell, writeCell } from './cells.js';
 import { isDespawnMatch, matchesValue, type DespawnMatch } from './matching.js';
 import { viewsOf } from '../../interface/registry/layout.js';
@@ -617,8 +617,10 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
     let count = 0;
     // A run's commands are alike but for their entities, so only those are checked.
     const run = Math.min(stop, runEndOf(buffer, command) - command);
-    // Without entries yet, none of their entities has one.
-    if (plan.count === 0) while (count < run && entities[command + count] === fromEntities[row + count]) count++;
+    // Without entries yet, none of their entities has one; a run read from this archetype's rows, which only a sync point
+    // moves, names them in order.
+    if (run > 0 && plan.count === 0 && runReadFrom(buffer, command, fromEntities, row)) count = run;
+    else if (plan.count === 0) while (count < run && entities[command + count] === fromEntities[row + count]) count++;
     else while (count < run) {
         const named = entities[command + count];
         if (named !== fromEntities[row + count] || slots[indexOf(named)] >= 0) break;

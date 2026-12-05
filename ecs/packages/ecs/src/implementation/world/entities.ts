@@ -195,6 +195,20 @@ export const release = (entities: Entities, index: number): void => {
     pushReleased(entities.released, index);
 };
 
+/** Releases the entities of `count` rows of `rows` from `start`, as `release` does each. */
+export const releaseRows = (entities: Entities, rows: Float64Array, start: number, count: number): void => {
+    const { archetype, generation, released } = entities;
+    const { list } = released;
+    let at = released.count;
+    for (let k = start; k < start + count; k++) {
+        const index = indexOf(rows[k]);
+        archetype[index] = -1;
+        generation[index] = (generation[index] + 1) & generationMask;
+        list[at++] = index;
+    }
+    released.count = at;
+};
+
 /** At the end of a sync point: freed indexes become reservable. */
 export const recycle = (memory: Memory, entities: Entities): void => {
     const { cursor, released } = entities;

@@ -14,7 +14,7 @@ import { noteEdge, noteEmptied, noteResourceLeft, reclaimEmptied } from './recla
 import { beginStructure, countChanged, endStructure, flushDirectory } from './layout-directory.js';
 import { beginLog, deliveredTag, logAppend, logMove, logSet, logSwap, publishLog, tagOf } from './move-log.js';
 import { record } from './journal.js';
-import { indexOf, kill, locate, materialize, recycle, release, reserved, unreserve, type Reserved } from './entities.js';
+import { indexOf, kill, locate, materialize, recycle, release, releaseRows, reserved, unreserve, type Reserved } from './entities.js';
 import { activate } from './activate.js';
 import { clearEntered, enteredPending, refreshSyncSystemIndexes, runEntered, runSyncSystems, stageEntered, type Thrown } from './sync-systems.js';
 import { settleStops } from './stop-lists.js';
@@ -322,7 +322,7 @@ const applyBlocks = (state: State, queued: readonly Queued[], tick: number): voi
         }
         const { row, count } = block;
         if (block.kind === despawnCommand) {
-            for (let k = 0; k < count; k++) release(entities, indexOf(from.entities[row + k]));
+            releaseRows(entities, from.entities, row, count);
             continue;
         }
         const to = archetypes[block.to];
@@ -357,7 +357,7 @@ const clearArchetypes = (state: State): void => {
     for (const id of plan.cleared) {
         const archetype = state.archetypes[id];
         const count = archetype.count;
-        for (let row = 0; row < count; row++) release(entities, indexOf(archetype.entities[row]));
+        releaseRows(entities, archetype.entities, 0, count);
         if (archetype.objects) for (const storage of archetype.storages) if (storage.layout.kind === "object" && storage.remote === null) storage.values.fill(undefined, 0, count);
         archetype.count = 0;
     }

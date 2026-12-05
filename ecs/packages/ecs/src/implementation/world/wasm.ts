@@ -3939,8 +3939,9 @@ export const generateWasmOrReason = (
                     code.push(op.localSet, ...unsigned(inner));
                     mask = inner;
                     // A few operations run for every group, as branching to skip them mispredicts on mixed rows; an arm
-                    // of more is skipped where no row of the group takes it, as rows taking one way together do.
-                    const skippable = statementsSize(statements) > armsBudget;
+                    // of more is skipped where no row of the group takes it, as rows taking one way together do. So is
+                    // one stamping ticks something watches, whose stamps under a mask are a row's lanes one at a time.
+                    const skippable = statementsSize(statements) > armsBudget || stampsWatched(statements);
                     const registered = new Set(vectorRegisters.keys());
                     if (skippable) code.push(op.localGet, ...unsigned(inner), ...simd(vop.anyTrue), op.if, 0x40);
                     const own = skippable ? armSpans?.get(statements) : undefined;
@@ -3986,6 +3987,11 @@ export const generateWasmOrReason = (
 
     /** The operations an `if` arm of the interleaved loop runs for every group, past which it's skipped where no row takes it. */
     const armsBudget = 40;
+    /** Whether statements stamp a tick column, or its blocks or chunks, that isn't muted. */
+    const stampsWatched = (statements: readonly Statement[]): boolean => statements.some(statement =>
+        statement.kind === "stamp" ? [statement.column, statement.blocks, statement.chunks].some(column => columns[column].muted !== true)
+            : statement.kind === "if" ? stampsWatched(statement.consequent) || stampsWatched(statement.alternate)
+                : statement.kind === "block" || statement.kind === "loop" ? stampsWatched(statement.body) : false);
 
     /**
      * Rows from `start` in groups of four, up to the last whole group, interleaved; leaves the row local at the first row

@@ -1235,13 +1235,19 @@ describe("generateWasm interleaved rows", () => {
                 }],
             }],
         };
-        const { vector, scalar, wat } = bothWays(program, columns, 3, 4 * 300 + 2);
-        expect(wat).toContain("v128.bitselect");
-        expect(wat).not.toContain("v128.any_true");
-        expect([wat.split("v128.store64_lane").length - 1, wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
+        // Ticks nothing watches are muted: the arms run masked for every group.
+        const muted = columns.map((column, k) => k >= 3 ? { ...column, muted: true } : column);
+        const unwatched = bothWays(program, muted, 3, 4 * 300 + 2);
+        expect(unwatched.wat).toContain("v128.bitselect");
+        expect(unwatched.wat).not.toContain("v128.any_true");
+        expect([unwatched.wat.split("v128.store64_lane").length - 1, unwatched.wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
         // Each test's inequality is its equality, and-not.
-        expect([wat.includes("v128.andnot"), wat.includes("i32x4.ne")]).toEqual([true, false]);
-        expect(vector).toEqual(scalar);
+        expect([unwatched.wat.includes("v128.andnot"), unwatched.wat.includes("i32x4.ne")]).toEqual([true, false]);
+        expect(unwatched.vector).toEqual(unwatched.scalar);
+        // Watched ticks stamp lane by lane under a mask, so an arm stamping them is skipped where no row of the group takes it.
+        const watched = bothWays(program, columns, 3, 4 * 300 + 2);
+        expect(watched.wat).toContain("v128.any_true");
+        expect(watched.vector).toEqual(watched.scalar);
     });
 
     it("runs an if with a long arm four rows at a time beside the lanes of whole elements, as row by row does", () => {

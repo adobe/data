@@ -35,6 +35,7 @@ export const printProgram = (unit: Unit, program: Program, handleLookups: Readon
             case "number": return printNumber(node.value);
             case "boolean": return String(node.value);
             case "column": {
+                if (unit.columnIndex.get("entity") === node.column) return `c${node.column}[x${node.column}]`;
                 unit.booleans.add(node.column);
                 return `(b${node.column} ? c${node.column}[x${node.column}] !== 0 : c${node.column}[x${node.column}])`;
             }

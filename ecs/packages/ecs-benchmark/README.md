@@ -2,7 +2,7 @@
 
 The scenarios of [ecs_benchmark](https://github.com/abeimler/ecs_benchmark), a suite of C++ ECS benchmarks, on
 `@adobe/ecs`, against the suite's own C++ libraries: EnTT, EntityX, Ginseng, mustache, Flecs, pico_ecs, gaia-ecs and its
-plain OOP baseline, on one thread and on many. This machine's results are in [`results/comparison.md`](results/comparison.md).
+plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. This machine's results are in [`results/comparison.md`](results/comparison.md).
 
 ## Running
 
@@ -13,14 +13,18 @@ plain OOP baseline, on one thread and on many. This machine's results are in [`r
 | `pnpm bench:full` | `bench` at every count of entities from 1 to 2M. |
 | `pnpm bench:record` | `bench:full`, appending its results to `results/history/<machine>.jsonl`, which later runs compare with. |
 | `pnpm bench:cpp` | `scripts/cpp.mjs`: fetches the suite at its pinned commit into `cpp/` (gitignored), applies `patches/`, builds it Release with CMake and Ninja, and runs its Google Benchmark binaries, single-threaded and with the patch's threads, into `results/cpp/<lane>/<binary>.json`. Needs CMake, Ninja, a C++20 compiler and git. `--suite <checkout>` copies an existing checkout of the pinned commit instead of cloning. |
+| `pnpm bench:bevy` | `scripts/bevy.mjs`: builds `bevy/`, the suite's scenarios on `bevy_ecs`, with Cargo's release profile (`opt-level = 3`, LTO), and runs them, single-threaded and with `par_iter_mut`, into `results/rust/<lane>/bevy.json`. Needs Rust; Cargo's build is in `bevy/target` (gitignored). |
 | `pnpm compare` | `scripts/compare.mjs`: merges the results into `results/comparison.md`. |
 | `pnpm bench:gpu` | `scripts/gpu.mjs`: the GPU lane, below, in headless Chromium on this machine's GPU. `--compare <entities>` runs 20 frames of it on the GPU and on the CPU and lists which words of each component's rows differ. |
-| `pnpm bench:all` | All three, in order. Takes about an hour and a quarter here; run it on an idle machine, under `caffeinate -i` on macOS. |
+| `pnpm bench:all` | `bench:cpp`, `bench:bevy`, `bench:full --through` and `compare`, in order. Takes about an hour and a quarter here; run it on an idle machine, under `caffeinate -i` on macOS. |
 
-`bench` and `bench:cpp` take `--sizes 1024,1048576` and `--lane`; `bench` takes `--filter <regular expression>` over
+`bench`, `bench:cpp` and `bench:bevy` take `--sizes 1024,1048576` and `--lane`; `bench` takes `--filter <regular expression>` over
 benchmark names, `--full`, `--through` (below) and `--record`. CI runs only `test`. The full sweep takes about an
 hour, so it's for refreshing the committed results, not for every change: measure what a change touches with
 `--filter` and `--sizes`.
+
+Don't run the multithreaded benchmarks (the `threads` lane, and the C++ and Bevy threaded runs) unless they're asked
+for: pass `--lane wasm` (or `js`) to `bench` and `--lane single` to `bench:cpp` and `bench:bevy`.
 
 Times compare only on the same hardware, so the history is kept per machine. Record after a change to the ECS that
 should move these numbers, and run `pnpm bench` before one to see what it moved.
@@ -88,19 +92,19 @@ computing as their bodies are written.
 
 ## Where it stands
 
-At 1M entities on an Apple M1 Max, in ns per entity, the fastest of the suite's libraries against ours (all of
-[`results/comparison.md`](results/comparison.md) has every size and library):
+At 1M entities on an Apple M4 Max, in ns per entity, the fastest of the suite's libraries and Bevy against ours (all
+of [`results/comparison.md`](results/comparison.md) has every size and library):
 
-| Benchmark | Fastest C++, 1 thread | Ours, WASM, 1 thread | Flecs, 10 threads | Ours, 10 threads |
-|---|---|---|---|---|
-| 7 systems | 5.75 (mustache) | 6.5 | 1.98 | 2.47 |
-| 7 systems, mixed | 4.64 (mustache) | 4.95 | 1.53 | 1.77 |
-| 2 systems | 2.03 (Flecs) | 2.12 | 0.631 | 0.719 |
-| 2 systems, mixed | 2.0 (mustache) | 2.1 | 0.656 | 0.703 |
-| Create entities | 20.3 (Ginseng) | 26.5 | | 26.6 |
-| Destroy entities | 9.62 (pico_ecs) | 25.8 | | 20.7 |
-| Get one, two, three components | 0.95, 1.59, 1.11 (pico_ecs) | 2.65, 3.28, 4.18 | | 0.497, 0.625, 0.759 |
-| Remove and add a component | 5.6 (pico_ecs) | 41 | | 33.8 |
+| Benchmark | Fastest C++, 1 thread | Bevy, 1 thread | Ours, WASM, 1 thread | Flecs, 16 threads | Bevy, 16 threads | Ours, 16 threads |
+|---|---|---|---|---|---|---|
+| 7 systems | 3.79 (mustache) | 15.5 | 4.11 | 1.33 | 5.83 | 1.37 |
+| 7 systems, mixed | 2.93 (mustache) | 9.26 | 3.1 | 0.881 | 3.3 | 0.914 |
+| 2 systems | 1.16 (Flecs) | 1.89 | 1.32 | 0.252 | 0.304 | 0.279 |
+| 2 systems, mixed | 1.16 (Flecs) | 1.88 | 1.32 | 0.252 | 0.291 | 0.293 |
+| Create entities | 14.7 (Ginseng) | 17.2 | 17.5 | | | 17.6 |
+| Destroy entities | 6.77 (pico_ecs) | 20.5 | 14.5 | | | 11.6 |
+| Get one, two, three components | 0.728, 1.23, 0.865 (pico_ecs) | 2.03, 3.87, 3.04 | 1.69, 2.1, 2.3 | | | 0.197, 0.289, 0.312 |
+| Remove and add a component | 4.37 (pico_ecs) | 66.8 | 27.1 | | | 20.4 |
 
 Where the frames are behind, measured system by system with the `--through` frames and against the same loops
 compiled natively with clang and hand-written in WASM:
@@ -121,10 +125,25 @@ compiled natively with clang and hand-written in WASM:
 
 The create, destroy, get and remove-and-add benchmarks haven't been looked into this way. `pico_ecs` and Ginseng keep
 components in sparse arrays, where an archetype store like ours, or Flecs's, moves a row between archetypes for each
-structural change; Flecs takes 119 ns to remove and add a component.
+structural change; Flecs takes 82 ns to remove and add a component, Bevy 67.
 
 The `gpu` lane at 1M entities, f32 `dingy`: 0.52 ns for 2 systems and 0.99 for 7, 0.55 and 0.93 mixed; at 16K, the
 GPU's dispatches cost 5 to 10 ns an entity, so small worlds run faster on the CPU.
+
+## Bevy
+
+`bevy/src/main.rs` is the suite's C++ written for `bevy_ecs`, the ECS crate of the Bevy engine, alone: the same
+components, entities and loops as the suite's EnTT, its systems in a `Schedule` run in the suite's order on one thread,
+the frame buffer a resource. Each benchmark is timed as Google Benchmark times the C++: an iteration count found to take
+half a second, reused by three repetitions, each a new setup, and their median. Create and destroy time each iteration
+on a new `World` and include dropping it, as the suite's registry is destroyed inside its timing; the gets are
+`World::get` per component, `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
+components as one bundle, Bevy's way of making an entity with components. Players' generators are seeded from their
+index, as ours are.
+
+On the `threads` lane every system but render runs its rows with `par_iter_mut` on Bevy's compute pool, a thread for
+every hardware thread; the systems still run one after another, as Flecs's and mustache's do, and render on one thread,
+as theirs. Only the frames run on threads, as for the C++.
 
 ## What compares, and what doesn't
 
@@ -150,7 +169,8 @@ GPU's dispatches cost 5 to 10 ns an entity, so small worlds run faster on the CP
   the suite's (2024-08-16): EntityX `bd16293`, Ginseng `8839ef9`, mustache `767aa96`, pico_headers `433f25f`. On
   their branches today mustache builds only for x86 and pico_ecs's API has changed.
 - `scripts/cpp.mjs` defines `gsl_CONFIG_DEFAULTS_VERSION=0`: vcpkg, unpinned in the suite, gives gsl-lite 1.x, whose
-  defaults drop the `gsl` namespace the suite uses.
+  defaults drop the `gsl` namespace the suite uses. It sets `CMAKE_POLICY_VERSION_MINIMUM=3.5`, which CMake 4 needs for
+  EntityX's CMake, and gives gaia-ecs's `sringbuffer` a copy constructor that compiles with clang 20 and later.
 - `patches/multi-threaded.patch` adds the threaded variant, only where `ECS_BENCHMARK_THREADS` is defined, as it is in
   `cpp/build-threads`, to the machine's hardware threads: Flecs calls `set_threads(ECS_BENCHMARK_THREADS)` (its main
   thread and a worker for each other one) and marks every system but render `multi_threaded`; mustache runs every

@@ -1,0 +1,1217 @@
+{
+  "context": {
+    "framework.name": "bevy_ecs",
+    "framework.version": "0.20.1",
+    "ecs_benchmark.lane": "single",
+    "ecs_benchmark.threads": 1,
+    "ecs_benchmark.compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "ecs_benchmark.machine": {
+      "cpu": "Apple M4 Max",
+      "threads": 16,
+      "memory": "48 GB",
+      "platform": "darwin arm64"
+    }
+  },
+  "benchmarks": [
+    {
+      "name": "BM_SystemsUpdate/1_median",
+      "run_name": "BM_SystemsUpdate/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 20909113,
+      "real_time": 33.435202009764836,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/4_median",
+      "run_name": "BM_SystemsUpdate/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 17316133,
+      "real_time": 40.490076046424456,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/16_median",
+      "run_name": "BM_SystemsUpdate/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 10622672,
+      "real_time": 69.06910201124538,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/64_median",
+      "run_name": "BM_SystemsUpdate/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 4258387,
+      "real_time": 161.34194895860804,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/256_median",
+      "run_name": "BM_SystemsUpdate/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1378954,
+      "real_time": 505.96339689358746,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/1024_median",
+      "run_name": "BM_SystemsUpdate/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 368429,
+      "real_time": 1897.8224651153953,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/4096_median",
+      "run_name": "BM_SystemsUpdate/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 88130,
+      "real_time": 7967.866594803132,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/16384_median",
+      "run_name": "BM_SystemsUpdate/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 22253,
+      "real_time": 31311.64710376129,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/65536_median",
+      "run_name": "BM_SystemsUpdate/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5491,
+      "real_time": 126398.59169550173,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/262144_median",
+      "run_name": "BM_SystemsUpdate/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1396,
+      "real_time": 499421.14326647564,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/1048576_median",
+      "run_name": "BM_SystemsUpdate/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 349,
+      "real_time": 1985885.3868194842,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/2097152_median",
+      "run_name": "BM_SystemsUpdate/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 174,
+      "real_time": 3997702.827586207,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 23216532,
+      "real_time": 30.215110637540526,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/4_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 15141552,
+      "real_time": 46.141571220704456,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/16_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 9250230,
+      "real_time": 75.50756846045991,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/64_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 4385233,
+      "real_time": 160.14625106579285,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/256_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1300220,
+      "real_time": 544.7397686545354,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1024_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 364834,
+      "real_time": 1920.0066578224616,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/4096_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 86698,
+      "real_time": 8014.2789683729725,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/16384_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 22508,
+      "real_time": 31231.284432201883,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/65536_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5601,
+      "real_time": 125413.57204070702,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/262144_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1405,
+      "real_time": 497198.66548042704,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1048576_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 353,
+      "real_time": 1976485.3626062323,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/2097152_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 176,
+      "real_time": 3974487.9261363638,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1_median",
+      "run_name": "BM_ComplexSystemsUpdate/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 6419380,
+      "real_time": 110.20500936227486,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/4_median",
+      "run_name": "BM_ComplexSystemsUpdate/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5291432,
+      "real_time": 133.97861089398862,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/16_median",
+      "run_name": "BM_ComplexSystemsUpdate/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2970344,
+      "real_time": 237.44643145709722,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/64_median",
+      "run_name": "BM_ComplexSystemsUpdate/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1208416,
+      "real_time": 581.2239253700712,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/256_median",
+      "run_name": "BM_ComplexSystemsUpdate/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 354957,
+      "real_time": 1985.0236535693057,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1024_median",
+      "run_name": "BM_ComplexSystemsUpdate/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 69470,
+      "real_time": 9250.089362314668,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/4096_median",
+      "run_name": "BM_ComplexSystemsUpdate/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 13514,
+      "real_time": 51180.43636229096,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/16384_median",
+      "run_name": "BM_ComplexSystemsUpdate/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2885,
+      "real_time": 239039.2547660312,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/65536_median",
+      "run_name": "BM_ComplexSystemsUpdate/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 678,
+      "real_time": 1016892.2684365782,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/262144_median",
+      "run_name": "BM_ComplexSystemsUpdate/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 168,
+      "real_time": 4115207.345238095,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1048576_median",
+      "run_name": "BM_ComplexSystemsUpdate/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 44,
+      "real_time": 16289027.477272727,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/2097152_median",
+      "run_name": "BM_ComplexSystemsUpdate/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 22,
+      "real_time": 32724001.90909091,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 6820845,
+      "real_time": 102.93384338743954,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/4_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5383268,
+      "real_time": 129.39576536037217,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/16_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 4641824,
+      "real_time": 150.59300158730707,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/64_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2713634,
+      "real_time": 260.25778531666396,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/256_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 493099,
+      "real_time": 1420.4702463399844,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1024_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 114952,
+      "real_time": 5754.990126313592,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/4096_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 23692,
+      "real_time": 28256.94854803309,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/16384_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5008,
+      "real_time": 139461.82767571884,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/65536_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1167,
+      "real_time": 599536.9537275065,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/262144_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 286,
+      "real_time": 2443196.678321678,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1048576_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 73,
+      "real_time": 9710185.506849315,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/2097152_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 36,
+      "real_time": 19328980.305555556,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/1_median",
+      "run_name": "BM_CreateEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 589288,
+      "real_time": 1173.6510365050706,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/4_median",
+      "run_name": "BM_CreateEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 560738,
+      "real_time": 1288.7009120123837,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/16_median",
+      "run_name": "BM_CreateEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 347281,
+      "real_time": 2036.243413834906,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/64_median",
+      "run_name": "BM_CreateEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 211609,
+      "real_time": 3312.9515190752754,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/256_median",
+      "run_name": "BM_CreateEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 108191,
+      "real_time": 6574.913061160355,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/1024_median",
+      "run_name": "BM_CreateEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 40549,
+      "real_time": 17265.81079681373,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/4096_median",
+      "run_name": "BM_CreateEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 12149,
+      "real_time": 57805.02708041814,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/16384_median",
+      "run_name": "BM_CreateEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 3213,
+      "real_time": 217916.1736694678,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/65536_median",
+      "run_name": "BM_CreateEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 817,
+      "real_time": 859562.658506732,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/262144_median",
+      "run_name": "BM_CreateEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 170,
+      "real_time": 4129766.194117647,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/1048576_median",
+      "run_name": "BM_CreateEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 39,
+      "real_time": 17997922.128205128,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_CreateEntities/2097152_median",
+      "run_name": "BM_CreateEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 19,
+      "real_time": 37708405.78947368,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/1_median",
+      "run_name": "BM_DestroyEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 849469,
+      "real_time": 811.6226795798316,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/4_median",
+      "run_name": "BM_DestroyEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 785572,
+      "real_time": 888.7068365471274,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/16_median",
+      "run_name": "BM_DestroyEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 581389,
+      "real_time": 1211.0578115513022,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/64_median",
+      "run_name": "BM_DestroyEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 343088,
+      "real_time": 2046.5565540036375,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/256_median",
+      "run_name": "BM_DestroyEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 149182,
+      "real_time": 4705.827257980185,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/1024_median",
+      "run_name": "BM_DestroyEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 46013,
+      "real_time": 15184.257970573533,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/4096_median",
+      "run_name": "BM_DestroyEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 12011,
+      "real_time": 56847.45000416285,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/16384_median",
+      "run_name": "BM_DestroyEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 3224,
+      "real_time": 218140.24162531018,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/65536_median",
+      "run_name": "BM_DestroyEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 808,
+      "real_time": 863870.8341584158,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/262144_median",
+      "run_name": "BM_DestroyEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 184,
+      "real_time": 3904348.7663043477,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/1048576_median",
+      "run_name": "BM_DestroyEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 29,
+      "real_time": 21467603.413793102,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_DestroyEntities/2097152_median",
+      "run_name": "BM_DestroyEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 15,
+      "real_time": 45617833.266666666,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/1_median",
+      "run_name": "BM_UnpackOneComponent/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 352972099,
+      "real_time": 1.9895903301977418,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/4_median",
+      "run_name": "BM_UnpackOneComponent/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 89009546,
+      "real_time": 7.887865106064017,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/16_median",
+      "run_name": "BM_UnpackOneComponent/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 22116915,
+      "real_time": 31.520603122090037,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/64_median",
+      "run_name": "BM_UnpackOneComponent/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5400491,
+      "real_time": 129.55750227155272,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/256_median",
+      "run_name": "BM_UnpackOneComponent/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1383868,
+      "real_time": 507.71168781993657,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/1024_median",
+      "run_name": "BM_UnpackOneComponent/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 345683,
+      "real_time": 2021.9078375274457,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/4096_median",
+      "run_name": "BM_UnpackOneComponent/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 85855,
+      "real_time": 8301.18415933842,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/16384_median",
+      "run_name": "BM_UnpackOneComponent/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 21344,
+      "real_time": 32733.871345577212,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/65536_median",
+      "run_name": "BM_UnpackOneComponent/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5335,
+      "real_time": 131903.32708528585,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/262144_median",
+      "run_name": "BM_UnpackOneComponent/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1331,
+      "real_time": 532860.0360631105,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/1048576_median",
+      "run_name": "BM_UnpackOneComponent/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 331,
+      "real_time": 2124766.6163141993,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackOneComponent/2097152_median",
+      "run_name": "BM_UnpackOneComponent/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 165,
+      "real_time": 4267072.7272727275,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/1_median",
+      "run_name": "BM_UnpackTwoComponents/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 183366298,
+      "real_time": 3.8314601628702785,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/4_median",
+      "run_name": "BM_UnpackTwoComponents/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 46268322,
+      "real_time": 15.12452913248075,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/16_median",
+      "run_name": "BM_UnpackTwoComponents/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 11584465,
+      "real_time": 60.606384671195435,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/64_median",
+      "run_name": "BM_UnpackTwoComponents/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2862492,
+      "real_time": 244.96994227407447,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/256_median",
+      "run_name": "BM_UnpackTwoComponents/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 723071,
+      "real_time": 972.569717220024,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/1024_median",
+      "run_name": "BM_UnpackTwoComponents/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 180716,
+      "real_time": 3870.979420748578,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/4096_median",
+      "run_name": "BM_UnpackTwoComponents/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 44553,
+      "real_time": 15595.485534083002,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/16384_median",
+      "run_name": "BM_UnpackTwoComponents/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 11276,
+      "real_time": 62681.373359347286,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/65536_median",
+      "run_name": "BM_UnpackTwoComponents/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2775,
+      "real_time": 252039.8046846847,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/262144_median",
+      "run_name": "BM_UnpackTwoComponents/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 690,
+      "real_time": 1011410.8695652174,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/1048576_median",
+      "run_name": "BM_UnpackTwoComponents/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 172,
+      "real_time": 4053734.9825581396,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackTwoComponents/2097152_median",
+      "run_name": "BM_UnpackTwoComponents/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 85,
+      "real_time": 8169806.858823529,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/1_median",
+      "run_name": "BM_UnpackThreeComponents/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 113023921,
+      "real_time": 6.143871234125739,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/4_median",
+      "run_name": "BM_UnpackThreeComponents/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 58009207,
+      "real_time": 12.087085589706476,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/16_median",
+      "run_name": "BM_UnpackThreeComponents/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 14525934,
+      "real_time": 47.99585802881935,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/64_median",
+      "run_name": "BM_UnpackThreeComponents/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 3597765,
+      "real_time": 193.6736765742065,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/256_median",
+      "run_name": "BM_UnpackThreeComponents/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 911552,
+      "real_time": 770.0564081917433,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/1024_median",
+      "run_name": "BM_UnpackThreeComponents/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 226549,
+      "real_time": 3071.5998525705254,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/4096_median",
+      "run_name": "BM_UnpackThreeComponents/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 56992,
+      "real_time": 12304.199115665357,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/16384_median",
+      "run_name": "BM_UnpackThreeComponents/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 14156,
+      "real_time": 49459.8638739757,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/65536_median",
+      "run_name": "BM_UnpackThreeComponents/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 3548,
+      "real_time": 198380.73111612175,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/262144_median",
+      "run_name": "BM_UnpackThreeComponents/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 882,
+      "real_time": 795836.2630385488,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/1048576_median",
+      "run_name": "BM_UnpackThreeComponents/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 221,
+      "real_time": 3186996.040723982,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_UnpackThreeComponents/2097152_median",
+      "run_name": "BM_UnpackThreeComponents/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 103,
+      "real_time": 6581384.708737864,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/1_median",
+      "run_name": "BM_RemoveAddComponent/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 10000000,
+      "real_time": 52.0920167,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/4_median",
+      "run_name": "BM_RemoveAddComponent/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2451600,
+      "real_time": 240.37732174906185,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/16_median",
+      "run_name": "BM_RemoveAddComponent/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 646323,
+      "real_time": 1120.563300393147,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/64_median",
+      "run_name": "BM_RemoveAddComponent/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 183709,
+      "real_time": 3933.372888644541,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/256_median",
+      "run_name": "BM_RemoveAddComponent/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 42665,
+      "real_time": 14735.090237899918,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/1024_median",
+      "run_name": "BM_RemoveAddComponent/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 11392,
+      "real_time": 63376.8361130618,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/4096_median",
+      "run_name": "BM_RemoveAddComponent/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2284,
+      "real_time": 243008.71978984238,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/16384_median",
+      "run_name": "BM_RemoveAddComponent/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 663,
+      "real_time": 1018706.5098039216,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/65536_median",
+      "run_name": "BM_RemoveAddComponent/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 144,
+      "real_time": 4068810.1875,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/262144_median",
+      "run_name": "BM_RemoveAddComponent/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 44,
+      "real_time": 16906711.181818184,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/1048576_median",
+      "run_name": "BM_RemoveAddComponent/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 10,
+      "real_time": 70087925,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_RemoveAddComponent/2097152_median",
+      "run_name": "BM_RemoveAddComponent/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5,
+      "real_time": 142719216.6,
+      "time_unit": "ns"
+    }
+  ]
+}

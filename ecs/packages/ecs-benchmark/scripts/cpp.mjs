@@ -113,16 +113,30 @@ const binariesOf = (lane, sizes) => {
     ];
 };
 
+/**
+ * gaia-ecs's `sringbuffer` copy constructor calls `begin()` and `end()`, which the class doesn't have; clang 20 and
+ * later reject it in the template's definition, so it copies the members instead.
+ */
+const fixGaia = directory => {
+    const path = join(directory, "_deps", "gaia-src", "include", "gaia", "cnt", "sringbuffer.h");
+    if (!existsSync(path)) return;
+    const broken = "sringbuffer(const sringbuffer& other): sringbuffer(other.begin(), other.end()) {}";
+    const fixed = "sringbuffer(const sringbuffer& other): m_tail(other.m_tail), m_size(other.m_size) { for (size_type i = 0; i < extent; ++i) m_data[i] = other.m_data[i]; }";
+    writeFileSync(path, readFileSync(path, "utf8").replace(broken, fixed));
+};
+
 const build = lane => {
     const directory = buildDirectory(lane);
     mkdirSync(home, { recursive: true });
     // vcpkg's gsl-lite is 1.x, whose defaults drop the `gsl` namespace the suite, written for 0.x, uses.
     const defines = ["-Dgsl_CONFIG_DEFAULTS_VERSION=0", ...lane === "threads" ? [`-DECS_BENCHMARK_THREADS=${threads}`] : []];
     const flags = [`-DCMAKE_CXX_FLAGS=${defines.join(" ")}`];
-    const configure = ["-S", source, "-B", directory, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DENABLE_TESTING=OFF", "-DENABLE_BENCHMARKS=ON", ...flags];
+    // CMake 4 refuses projects declaring a minimum below 3.5, as EntityX's does, without a policy minimum.
+    const configure = ["-S", source, "-B", directory, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release", "-DENABLE_TESTING=OFF", "-DENABLE_BENCHMARKS=ON", "-DCMAKE_POLICY_VERSION_MINIMUM=3.5", ...flags];
     // The suite's benchmark folders read options its src folder declares, so they're added on a second configure.
     run("cmake", configure, { env: environment });
     run("cmake", configure, { env: environment });
+    fixGaia(directory);
     const targets = [...new Set(binariesOf(lane, defaultSizes).map(([, binary]) => `ecs-benchmark-${binary}`))];
     run("ninja", ["-C", directory, ...targets], { env: environment });
 };

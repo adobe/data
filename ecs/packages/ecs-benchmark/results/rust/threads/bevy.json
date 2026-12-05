@@ -1,0 +1,497 @@
+{
+  "context": {
+    "framework.name": "bevy_ecs",
+    "framework.version": "0.20.1",
+    "ecs_benchmark.lane": "threads",
+    "ecs_benchmark.threads": 16,
+    "ecs_benchmark.compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "ecs_benchmark.machine": {
+      "cpu": "Apple M4 Max",
+      "threads": 16,
+      "memory": "48 GB",
+      "platform": "darwin arm64"
+    }
+  },
+  "benchmarks": [
+    {
+      "name": "BM_SystemsUpdate/1_median",
+      "run_name": "BM_SystemsUpdate/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 179348,
+      "real_time": 3974.8547516559984,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/4_median",
+      "run_name": "BM_SystemsUpdate/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 108733,
+      "real_time": 6409.601960766281,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/16_median",
+      "run_name": "BM_SystemsUpdate/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 49033,
+      "real_time": 14340.481594028512,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/64_median",
+      "run_name": "BM_SystemsUpdate/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 47793,
+      "real_time": 14775.793526248613,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/256_median",
+      "run_name": "BM_SystemsUpdate/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 45000,
+      "real_time": 15654.208333333334,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/1024_median",
+      "run_name": "BM_SystemsUpdate/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 39754,
+      "real_time": 17735.3683402928,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/4096_median",
+      "run_name": "BM_SystemsUpdate/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 33903,
+      "real_time": 20844.32793558092,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/16384_median",
+      "run_name": "BM_SystemsUpdate/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 23640,
+      "real_time": 29612.819035532993,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/65536_median",
+      "run_name": "BM_SystemsUpdate/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 11454,
+      "real_time": 59549.30591932949,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/262144_median",
+      "run_name": "BM_SystemsUpdate/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5325,
+      "real_time": 130279.07661971831,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/1048576_median",
+      "run_name": "BM_SystemsUpdate/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2188,
+      "real_time": 319231.0521023766,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdate/2097152_median",
+      "run_name": "BM_SystemsUpdate/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 961,
+      "real_time": 702525.6243496358,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 13507798,
+      "real_time": 51.938693116376186,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/4_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 121320,
+      "real_time": 5476.163245961095,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/16_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 57308,
+      "real_time": 12026.108204788163,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/64_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 39664,
+      "real_time": 17532.333047599837,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/256_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 26455,
+      "real_time": 26391.803704403705,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1024_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 23079,
+      "real_time": 30100.787902422115,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/4096_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 20358,
+      "real_time": 34199.77610767266,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/16384_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 16525,
+      "real_time": 42201.43473524962,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/65536_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 10423,
+      "real_time": 67059.58783459656,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/262144_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 5309,
+      "real_time": 131079.6212092673,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/1048576_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 2279,
+      "real_time": 305085.7283896446,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_SystemsUpdateMixedEntities/2097152_median",
+      "run_name": "BM_SystemsUpdateMixedEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1025,
+      "real_time": 667556.0156097561,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1_median",
+      "run_name": "BM_ComplexSystemsUpdate/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 56359,
+      "real_time": 12373.996025479515,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/4_median",
+      "run_name": "BM_ComplexSystemsUpdate/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 36463,
+      "real_time": 18929.046814579164,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/16_median",
+      "run_name": "BM_ComplexSystemsUpdate/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 15895,
+      "real_time": 44247.05618118905,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/64_median",
+      "run_name": "BM_ComplexSystemsUpdate/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 15401,
+      "real_time": 45741.68073501721,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/256_median",
+      "run_name": "BM_ComplexSystemsUpdate/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 13945,
+      "real_time": 48774.148440301185,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1024_median",
+      "run_name": "BM_ComplexSystemsUpdate/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 12440,
+      "real_time": 55963.52154340836,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/4096_median",
+      "run_name": "BM_ComplexSystemsUpdate/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 8682,
+      "real_time": 79444.58362128542,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/16384_median",
+      "run_name": "BM_ComplexSystemsUpdate/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 3685,
+      "real_time": 187711.9630936228,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/65536_median",
+      "run_name": "BM_ComplexSystemsUpdate/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1283,
+      "real_time": 538486.1652377241,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/262144_median",
+      "run_name": "BM_ComplexSystemsUpdate/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 401,
+      "real_time": 1737541.1471321697,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/1048576_median",
+      "run_name": "BM_ComplexSystemsUpdate/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 111,
+      "real_time": 6110145.6486486485,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdate/2097152_median",
+      "run_name": "BM_ComplexSystemsUpdate/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 59,
+      "real_time": 11623077.694915254,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 107296,
+      "real_time": 6421.357739337906,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/4_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/4",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 44175,
+      "real_time": 15868.909654782117,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/16_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/16",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 29121,
+      "real_time": 24236.710621201197,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/64_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/64",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 22919,
+      "real_time": 30945.094681268816,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/256_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/256",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 10751,
+      "real_time": 64079.38015068366,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1024_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1024",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 9253,
+      "real_time": 75142.90403112504,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/4096_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/4096",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 7637,
+      "real_time": 89944.3498756056,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/16384_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/16384",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 4610,
+      "real_time": 149454.12147505424,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/65536_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/65536",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 1930,
+      "real_time": 356066.1487046632,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/262144_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/262144",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 647,
+      "real_time": 1049686.8238021638,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/1048576_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/1048576",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 200,
+      "real_time": 3456128.96,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_ComplexSystemsUpdateMixedEntities/2097152_median",
+      "run_name": "BM_ComplexSystemsUpdateMixedEntities/2097152",
+      "run_type": "aggregate",
+      "repetitions": 3,
+      "aggregate_name": "median",
+      "iterations": 102,
+      "real_time": 6484388.068627451,
+      "time_unit": "ns"
+    }
+  ]
+}

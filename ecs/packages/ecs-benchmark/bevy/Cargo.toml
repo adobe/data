@@ -1,0 +1,15 @@
+[package]
+name = "ecs-benchmark-bevy"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+bevy_ecs = { version = "0.20.1", default-features = false, features = ["std", "multi_threaded"] }
+bevy_tasks = { version = "0.20.1", features = ["multi_threaded"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

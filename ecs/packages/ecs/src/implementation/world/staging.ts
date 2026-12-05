@@ -185,9 +185,14 @@ const store = (column: Column, k: number, value: string): string => {
 };
 
 /** Statements copying a value encoded once into the column's layout, `e${k}`, into row `row`: by word where it has whole words. */
-const copy = (column: Column, k: number): string => (column.stride & 3) === 0
-    ? `{ const e = e${k}, d = c${k}.views.u32, at = row * ${column.stride >> 2}; for (let i = 0; i < ${column.stride >> 2}; i++) d[at + i] = e[i]; }`
-    : `{ const e = e${k}, d = c${k}.views.u8, at = row * ${column.stride}; for (let i = 0; i < ${column.stride}; i++) d[at + i] = e[i]; }`;
+const copy = (column: Column, k: number): string => {
+    const words = (column.stride & 3) === 0;
+    const count = words ? column.stride >> 2 : column.stride;
+    const view = words ? "u32" : "u8";
+    // A few elements unrolled, as most values are.
+    const stores = count <= 8 ? Array.from({ length: count }, (_, i) => `d[at + ${i}] = e[${i}];`).join(" ") : `for (let i = 0; i < ${count}; i++) d[at + i] = e[i];`;
+    return `{ const e = e${k}, d = c${k}.views.${view}, at = row * ${count}; ${stores} }`;
+};
 
 /** A value encoded once in a column's layout, as `generated` copies it into each spawn: words where it has whole words. */
 export const encodedIn = (column: Column, value: unknown): Uint32Array | Uint8Array | null => {

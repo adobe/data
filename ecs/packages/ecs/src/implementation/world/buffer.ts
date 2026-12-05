@@ -45,6 +45,8 @@ export type CommandBuffer = {
     /** The first `stagedCount` entries are this buffer's; the rest are kept for reuse. */
     readonly staged: Staged[];
     stagedCount: number;
+    /** Runs of commands alike but for their entities, as `rows` issues: each its first command and the one after it. */
+    readonly runs: number[];
 };
 
 export const createBuffer = (capacity = 16): CommandBuffer => ({
@@ -61,6 +63,7 @@ export const createBuffer = (capacity = 16): CommandBuffer => ({
     offsets: new Int32Array(0),
     staged: [],
     stagedCount: 0,
+    runs: [],
 });
 
 /** No commands; never written. */
@@ -74,6 +77,7 @@ export const clearBuffer = (buffer: CommandBuffer): void => {
     buffer.count = 0;
     buffer.named = 0;
     buffer.stagedCount = 0;
+    buffer.runs.length = 0;
 };
 
 /** Adds rows `start` to `end` of a batch to the buffer's staged spawns. */
@@ -145,6 +149,13 @@ export const valueAt = (buffer: CommandBuffer, k: number, layouts: readonly Layo
 export const referenceAt = (buffer: CommandBuffer, k: number): number => {
     const { bytes } = buffer;
     return bytes === null || buffer.offsets[k] < 0 ? Number(buffer.values[k]) : bytes.f64[buffer.offsets[k] >> 3];
+};
+
+/** The end of the run of commands alike `command` is in, or -1 outside any. */
+export const runEndOf = (buffer: CommandBuffer, command: number): number => {
+    const { runs } = buffer;
+    for (let r = 0; r < runs.length; r += 2) if (runs[r] <= command && command < runs[r + 1]) return runs[r + 1];
+    return -1;
 };
 
 export const endOf = (buffer: CommandBuffer, command: number): number =>
@@ -224,5 +235,6 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         }
         buffer.count = first + count;
         buffer.named = named + count * width;
+        buffer.runs.push(first, first + count);
     },
 });

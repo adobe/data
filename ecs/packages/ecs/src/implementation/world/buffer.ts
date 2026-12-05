@@ -47,6 +47,11 @@ export type CommandBuffer = {
     stagedCount: number;
     /** Runs of commands alike but for their entities, as `rows` issues: each its first command and the one after it. */
     readonly runs: number[];
+    /**
+     * Values a run gives all its commands, not yet written to `values`: each the first component it names, the one
+     * after its last, and the value. `writeDeferred` writes them, before anything but an alike block reads `values`.
+     */
+    readonly deferred: unknown[];
 };
 
 export const createBuffer = (capacity = 16): CommandBuffer => ({
@@ -64,6 +69,7 @@ export const createBuffer = (capacity = 16): CommandBuffer => ({
     staged: [],
     stagedCount: 0,
     runs: [],
+    deferred: [],
 });
 
 /** No commands; never written. */
@@ -78,6 +84,25 @@ export const clearBuffer = (buffer: CommandBuffer): void => {
     buffer.named = 0;
     buffer.stagedCount = 0;
     buffer.runs.length = 0;
+    buffer.deferred.length = 0;
+};
+
+/** Writes the values runs deferred. */
+export const writeDeferred = (buffer: CommandBuffer): void => {
+    const { deferred, values } = buffer;
+    for (let d = 0; d < deferred.length; d += 3) {
+        const end = Number(deferred[d + 1]);
+        values.fill(deferred[d + 2], Number(deferred[d]), end);
+        if (end > buffer.valued) buffer.valued = end;
+    }
+    deferred.length = 0;
+};
+
+/** Component `k`'s value, deferred or written. */
+export const deferredValueAt = (buffer: CommandBuffer, k: number): unknown => {
+    const { deferred } = buffer;
+    for (let d = 0; d < deferred.length; d += 3) if (Number(deferred[d]) <= k && k < Number(deferred[d + 1])) return deferred[d + 2];
+    return buffer.values[k];
 };
 
 /** Adds rows `start` to `end` of a batch to the buffer's staged spawns. */
@@ -217,11 +242,11 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
             const id = ids[keys[0]];
             const value = values[0] === undefined && kind === addCommand ? starts[keys[0]] : values[0];
             bufferIds.fill(id, named, named + count);
-            // Filled where the array reaches, appended past it, so it stays packed; past `valued` it's undefined already.
-            const reach = Math.min(bufferValues.length, named + count);
-            if (reach > named && (value !== undefined || buffer.valued > named)) bufferValues.fill(value, named, reach);
-            for (let at = Math.max(reach, named); at < named + count; at++) bufferValues.push(value);
-            if (value !== undefined) buffer.valued = named + count;
+            // Appended past where the array reaches, so it stays packed. A value is deferred, as most are only read once;
+            // undefined is filled only where `valued` says the array may hold something else.
+            for (let at = bufferValues.length; at < named + count; at++) bufferValues.push(undefined);
+            if (value !== undefined) buffer.deferred.push(named, named + count, value);
+            else if (buffer.valued > named) bufferValues.fill(undefined, named, Math.min(buffer.valued, named + count));
         }
         else {
             const given = keys.map((key, i) => values[i] === undefined && kind === addCommand ? starts[key] : values[i]);

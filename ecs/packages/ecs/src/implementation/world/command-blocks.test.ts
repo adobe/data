@@ -205,4 +205,14 @@ describe("commands naming a whole archetype", () => {
         expect(changedPoints.length).toBe(1000);
         await world.dispose();
     });
+
+    it("write a value a kernel gives all its rows alike to rows planned one by one, too few for a block", async () => {
+        const { world, run } = withCommands();
+        const entities: Entity[] = [];
+        await run(commands => spawnMany(commands, entities, 5));
+        await world.run(removePoint);
+        await world.run(addConstant);
+        expect(await readEach(world, entities, point)).toEqual(entities.map(() => ({ x: 7, y: -7 })));
+        await world.dispose();
+    });
 });

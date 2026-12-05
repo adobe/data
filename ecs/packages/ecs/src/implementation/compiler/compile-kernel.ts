@@ -53,7 +53,13 @@ const invariant = (expression: Expression, hoisted: ReadonlySet<number>): boolea
 };
 
 /** A row body giving each row's entity one command, the same for every row: the command, its keys and their values. */
-type UniformCommand = { readonly command: 1 | 2 | 3; readonly keys: readonly number[]; readonly values: readonly (Expression | undefined)[] };
+type UniformCommand = {
+    readonly command: 1 | 2 | 3;
+    readonly keys: readonly number[];
+    readonly values: readonly (Expression | undefined)[];
+    /** Constants the values read, the same for every row, set once before the command. */
+    readonly constants: readonly Statement[];
+};
 
 /**
  * The command a row body gives each row's entity when that is all it does, its values the same for every row, so a
@@ -62,18 +68,24 @@ type UniformCommand = { readonly command: 1 | 2 | 3; readonly keys: readonly num
 const uniformCommand = (body: readonly Statement[], entity: number | undefined, hoisted: ReadonlySet<number>): UniformCommand | null => {
     if (entity === undefined) return null;
     const entityLocals = new Set<number>();
+    const same = new Set(hoisted);
+    const constants: Statement[] = [];
     let begun: UniformCommand | null = null;
     const keys: number[] = [];
     const values: (Expression | undefined)[] = [];
     const isEntity = (item: Expression): boolean => item.kind === "column" ? item.column === entity : item.kind === "local" && entityLocals.has(item.local);
     for (const item of body) {
         if (begun === null && item.kind === "set" && item.declare === "const" && isEntity(item.value)) entityLocals.add(item.local);
-        else if (begun === null && item.kind === "begin" && isEntity(item.entity)) begun = { command: item.command, keys, values };
+        else if (begun === null && item.kind === "set" && item.declare === "const" && invariant(item.value, same)) {
+            same.add(item.local);
+            constants.push(item);
+        }
+        else if (begun === null && item.kind === "begin" && isEntity(item.entity)) begun = { command: item.command, keys, values, constants };
         else if (begun !== null && item.kind === "component") {
             keys.push(item.key);
             values.push(undefined);
         }
-        else if (begun !== null && item.kind === "value" && invariant(item.value, hoisted)) {
+        else if (begun !== null && item.kind === "value" && invariant(item.value, same)) {
             keys.push(item.key);
             values.push(item.value);
         }
@@ -229,10 +241,11 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
         "}",
     ].join("\n");
     /** Issues a uniform command for the call's rows at once, by the entity column's stride and offset. */
-    const uniformRows = ({ command, values }: UniformCommand): string => {
+    const uniformRows = ({ command, values, constants }: UniformCommand): string => {
         const entity = unit.columnIndex.get("entity") ?? fail(declaration, "a uniform command without an entity column");
         const printed = values.map(item => item === undefined ? "undefined" : printExpression(unit, item, false));
-        return `commands.rows(${command}, c${entity}, start, end, s${entity}, o${entity}, uniformKeys, [${printed.join(", ")}]);`;
+        // Only rows evaluate the values, as a loop would.
+        return `if (start < end) {\n${printStatements(unit, constants)}\ncommands.rows(${command}, c${entity}, start, end, s${entity}, o${entity}, uniformKeys, [${printed.join(", ")}]);\n}`;
     };
     const explain = (): KernelExplanation => ({
         statements,

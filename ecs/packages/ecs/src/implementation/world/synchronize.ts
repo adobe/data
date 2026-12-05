@@ -2,7 +2,7 @@
 import type { Views } from '../../interface/registry/layout.js';
 import { copyValue, ensureCapacity, stampChanged, swapRemove, writeF32, writeF32Lanes, writeF64, writeI32, writeU32, type Archetype, type Storage } from './archetype.js';
 import { blockShift, chunkShift } from './kernel.js';
-import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, endOf, referenceAt, runEndOf, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
+import { addCommand, clearBuffer, despawnCommand, despawnWhereCommand, despawnWhereHolds, deferredValueAt, endOf, referenceAt, writeDeferred, runEndOf, removeCommand, spawnCommand, type CommandBuffer } from './buffer.js';
 import { readCell, writeCell } from './cells.js';
 import { isDespawnMatch, matchesValue, type DespawnMatch } from './matching.js';
 import { viewsOf } from '../../interface/registry/layout.js';
@@ -255,7 +255,7 @@ const writeBlockValues = (buffer: CommandBuffer, command: number, count: number,
         const id = buffer.ids[first + i];
         const storage = to.storageById[id];
         if (storage === undefined) continue;
-        const value = buffer.values[first + i];
+        const value = alike ? deferredValueAt(buffer, first + i) : buffer.values[first + i];
         const { words } = storage;
         const { bytes, offsets } = buffer;
         // A worker's structs arrive as bytes: alike when every add's words are the first's.
@@ -275,6 +275,7 @@ const writeBlockValues = (buffer: CommandBuffer, command: number, count: number,
             }
         }
         if (!same) {
+            if (buffer.deferred.length > 0) writeDeferred(buffer);
             for (let k = 0; k < count; k++) {
                 const at = buffer.starts[command + k] + i;
                 writeRange(buffer, at, at + 1, to, toStart + k, from, undefined, tick);
@@ -428,6 +429,7 @@ const planCommand = (state: State, queued: readonly Queued[], b: number, command
     const { plan, structure, archetypes } = state;
     const { slots } = plan;
     const { buffer, guarded } = queued[b];
+    if (buffer.deferred.length > 0) writeDeferred(buffer);
     const { kinds, entities, starts, ids } = buffer;
     const { within, references, empty, written, born } = planning;
     const kind = kinds[command];
@@ -635,7 +637,10 @@ const blockAt = (state: State, queued: readonly Queued[], b: number, command: nu
         }
     }
     if (count < blockMinimum) return 0;
-    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, previous: plan.lastBlock[fromId], alike: count <= run, void: false });
+    const alike = count <= run;
+    // A block not of one run compares its values, so they're written.
+    if (!alike && buffer.deferred.length > 0) writeDeferred(buffer);
+    plan.blocks.push({ from: fromId, to, row, buffer: b, command, count, kind, previous: plan.lastBlock[fromId], alike, void: false });
     plan.lastBlock[fromId] = plan.blocks.length - 1;
     return count;
 };

@@ -1,0 +1,357 @@
+diff --git a/benchmark/benchmarks/ECSBenchmark.h b/benchmark/benchmarks/ECSBenchmark.h
+index 28d764c..07cd9d1 100644
+--- a/benchmark/benchmarks/ECSBenchmark.h
++++ b/benchmark/benchmarks/ECSBenchmark.h
+@@ -292,10 +292,14 @@ public:
+     const ComponentsCounter components_counter =
+         this->createEntitiesWithMinimalComponents(registry, nentities, entities);
+ 
++    // Checked gets: each returns null where the entity is dead or lacks the component; one field of each is read into a
++    // sum the benchmark keeps, so neither the check nor the read can be left out.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+@@ -329,11 +333,14 @@ public:
+     const ComponentsCounter components_counter =
+         this->createEntitiesWithMinimalComponents(registry, nentities, entities);
+ 
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
+-        benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+@@ -348,12 +355,15 @@ public:
+     std::vector<Entity> entities;
+     const ComponentsCounter components_counter = this->createEntitiesWithHalfComponents(registry, nentities, entities);
+ 
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
+-        benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
+-        benchmark::DoNotOptimize(this->m_entities_factory.getOptionalComponentThree(registry, entity));
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++        if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+diff --git a/benchmark/benchmarks/EntityBenchmark.h b/benchmark/benchmarks/EntityBenchmark.h
+index 94a4e49..367d4b7 100644
+--- a/benchmark/benchmarks/EntityBenchmark.h
++++ b/benchmark/benchmarks/EntityBenchmark.h
+@@ -300,21 +300,15 @@ public:
+     const ComponentsCounter components_counter =
+         this->createEntitiesWithMinimalComponents(registry, nentities, entities);
+ 
+-    constexpr bool hasOnlyGetConstComponentsFeature =
+-        !HasGetComponentsFeature<tEntityFactory> || HasGetConstComponentsFeature<tEntityFactory>;
+ 
++    // Checked gets: each returns null where the entity is dead or lacks the component; one field of each is read into a
++    // sum the benchmark keeps, so neither the check nor the read can be left out.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        if constexpr (hasOnlyGetConstComponentsFeature) {
+-          auto c = this->m_entities_factory.getComponentOneConst(registry, entity);
+-          benchmark::DoNotOptimize(c);
+-        } else {
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
+-          //  to be fair
+-          auto c = this->m_entities_factory.getComponentOne(registry, entity);
+-          benchmark::DoNotOptimize(c);
+-        }
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+@@ -328,26 +322,15 @@ public:
+     const ComponentsCounter components_counter =
+         this->createEntitiesWithMinimalComponents(registry, nentities, entities);
+ 
+-    constexpr bool hasOnlyGetConstComponentsFeature =
+-        !HasGetComponentsFeature<tEntityFactory> || HasGetConstComponentsFeature<tEntityFactory>;
+ 
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        if constexpr (hasOnlyGetConstComponentsFeature) {
+-          auto c1 = this->m_entities_factory.getComponentOneConst(registry, entity);
+-          auto c2 = this->m_entities_factory.getComponentTwoConst(registry, entity);
+-          benchmark::DoNotOptimize(c1);
+-          benchmark::DoNotOptimize(c2);
+-        } else {
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
+-          //  to be fair
+-          auto c1 = this->m_entities_factory.getComponentOne(registry, entity);
+-          auto c2 = this->m_entities_factory.getComponentTwo(registry, entity);
+-          benchmark::DoNotOptimize(c1);
+-          benchmark::DoNotOptimize(c2);
+-        }
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+@@ -360,31 +343,16 @@ public:
+     std::vector<Entity> entities;
+     const ComponentsCounter components_counter = this->createEntitiesWithHalfComponents(registry, nentities, entities);
+ 
+-    constexpr bool hasOnlyGetConstComponentsFeature =
+-        !HasGetComponentsThreeFeature<tEntityFactory> || HasGetConstComponentsThreeFeature<tEntityFactory>;
+ 
++    // Checked gets, one field of each read into a kept sum, as in `BM_UnpackOneComponent`.
+     for (auto _ : state) {
++      double sum = 0;
+       for (auto& entity : entities) {
+-        if constexpr (hasOnlyGetConstComponentsFeature) {
+-          auto c1 = this->m_entities_factory.getComponentOneConst(registry, entity);
+-          auto c2 = this->m_entities_factory.getComponentTwoConst(registry, entity);
+-          auto c3 = this->m_entities_factory.getOptionalComponentThreeConst(registry, entity);
+-          benchmark::DoNotOptimize(c1);
+-          benchmark::DoNotOptimize(c2);
+-          benchmark::DoNotOptimize(c3);
+-        } else {
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentOne(registry, entity));
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getComponentTwo(registry, entity));
+-          // benchmark::DoNotOptimize(this->m_entities_factory.getOptionalComponentThree(registry, entity));
+-          //  to be fair
+-          auto c1 = this->m_entities_factory.getComponentOne(registry, entity);
+-          auto c2 = this->m_entities_factory.getComponentTwo(registry, entity);
+-          auto c3 = this->m_entities_factory.getOptionalComponentThree(registry, entity);
+-          benchmark::DoNotOptimize(c1);
+-          benchmark::DoNotOptimize(c2);
+-          benchmark::DoNotOptimize(c3);
+-        }
++        if (const auto* c1 = this->m_entities_factory.tryGetComponentOne(registry, entity)) sum += c1->x;
++        if (const auto* c2 = this->m_entities_factory.tryGetComponentTwo(registry, entity)) sum += c2->x;
++        if (const auto* c3 = this->m_entities_factory.tryGetComponentThree(registry, entity)) sum += c3->seed;
+       }
++      benchmark::DoNotOptimize(sum);
+     }
+     this->setCounters(state, entities, components_counter);
+   }
+diff --git a/src/entityx/entityx/entities/EntityFactory.h b/src/entityx/entityx/entities/EntityFactory.h
+index 9689aec..0f3ae04 100644
+--- a/src/entityx/entityx/entities/EntityFactory.h
++++ b/src/entityx/entityx/entities/EntityFactory.h
+@@ -37,6 +37,27 @@ public:
+     return *entities.component<const ecs::benchmarks::base::components::VelocityComponent>(entity.id());
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    if (!registry.valid(entity.id())) return nullptr;
++    auto component = registry.component<const ecs::benchmarks::base::components::PositionComponent>(entity.id());
++    return component ? component.get() : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    if (!registry.valid(entity.id())) return nullptr;
++    auto component = registry.component<const ecs::benchmarks::base::components::VelocityComponent>(entity.id());
++    return component ? component.get() : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    if (!registry.valid(entity.id())) return nullptr;
++    auto component = registry.component<const ecs::benchmarks::base::components::DataComponent>(entity.id());
++    return component ? component.get() : nullptr;
++  }
+   [[nodiscard]] static inline ecs::benchmarks::base::components::PositionComponent&
+   getComponentOne(EntityManager& entities, Entity entity) {
+     return *entities.component<ecs::benchmarks::base::components::PositionComponent>(entity.id());
+diff --git a/src/entt/entt/entities/EntityFactory.h b/src/entt/entt/entities/EntityFactory.h
+index 3ecbe44..e8394cc 100644
+--- a/src/entt/entt/entities/EntityFactory.h
++++ b/src/entt/entt/entities/EntityFactory.h
+@@ -48,6 +48,21 @@ public:
+     return registry.get<const ecs::benchmarks::base::components::VelocityComponent>(entity);
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    return registry.try_get<const ecs::benchmarks::base::components::PositionComponent>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    return registry.try_get<const ecs::benchmarks::base::components::VelocityComponent>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    return registry.try_get<const ecs::benchmarks::base::components::DataComponent>(entity);
++  }
+   [[nodiscard]] static inline ecs::benchmarks::base::components::PositionComponent&
+   getComponentOne(EntityManager& registry, Entity entity) {
+     return registry.get<ecs::benchmarks::base::components::PositionComponent>(entity);
+diff --git a/src/flecs/flecs/entities/EntityFactory.h b/src/flecs/flecs/entities/EntityFactory.h
+index 5b49303..43b7fca 100644
+--- a/src/flecs/flecs/entities/EntityFactory.h
++++ b/src/flecs/flecs/entities/EntityFactory.h
+@@ -45,6 +45,21 @@ public:
+     return *entity.get<ecs::benchmarks::base::components::VelocityComponent>();
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    return entity.is_alive() ? entity.get<ecs::benchmarks::base::components::PositionComponent>() : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    return entity.is_alive() ? entity.get<ecs::benchmarks::base::components::VelocityComponent>() : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    return entity.is_alive() ? entity.get<ecs::benchmarks::base::components::DataComponent>() : nullptr;
++  }
+   [[nodiscard]] static inline ecs::benchmarks::base::components::PositionComponent&
+   getComponentOne(EntityManager& /*entities*/, Entity entity) {
+     return *entity.get_mut<ecs::benchmarks::base::components::PositionComponent>();
+diff --git a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
+index 46edd0b..40b797c 100644
+--- a/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
++++ b/src/gaia-ecs/gaia-ecs/entities/EntityFactory.h
+@@ -34,6 +34,21 @@ public:
+     return query.count();
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    return registry.valid(entity) && registry.has<ecs::benchmarks::base::components::PositionComponent>(entity) ? &registry.get<ecs::benchmarks::base::components::PositionComponent>(entity) : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    return registry.valid(entity) && registry.has<ecs::benchmarks::base::components::VelocityComponent>(entity) ? &registry.get<ecs::benchmarks::base::components::VelocityComponent>(entity) : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    return registry.valid(entity) && registry.has<ecs::benchmarks::base::components::DataComponent>(entity) ? &registry.get<ecs::benchmarks::base::components::DataComponent>(entity) : nullptr;
++  }
+   [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent&
+   getComponentOneConst(EntityManager& entities, Entity entity) {
+     return entities.get<ecs::benchmarks::base::components::PositionComponent>(entity);
+diff --git a/src/ginseng/ginseng/entities/EntityFactory.h b/src/ginseng/ginseng/entities/EntityFactory.h
+index 12ff526..0545dbc 100644
+--- a/src/ginseng/ginseng/entities/EntityFactory.h
++++ b/src/ginseng/ginseng/entities/EntityFactory.h
+@@ -38,6 +38,21 @@ public:
+     return registry.get_component<ecs::benchmarks::base::components::VelocityComponent>(entity);
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    return registry.get_component<ecs::benchmarks::base::components::PositionComponent*>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    return registry.get_component<ecs::benchmarks::base::components::VelocityComponent*>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    return registry.get_component<ecs::benchmarks::base::components::DataComponent*>(entity);
++  }
+   [[nodiscard]] static inline ecs::benchmarks::base::components::PositionComponent&
+   getComponentOne(EntityManager& registry, Entity entity) {
+     return registry.get_component<ecs::benchmarks::base::components::PositionComponent>(entity);
+diff --git a/src/mustache/mustache/entities/EntityFactory.h b/src/mustache/mustache/entities/EntityFactory.h
+index ecced6a..1b87898 100644
+--- a/src/mustache/mustache/entities/EntityFactory.h
++++ b/src/mustache/mustache/entities/EntityFactory.h
+@@ -52,6 +52,21 @@ public:
+     return entities.isEntityValid(entity);
+   }
+ 
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity) {
++    return registry.getComponent<const ecs::benchmarks::base::components::PositionComponent, ::mustache::FunctionSafety::kSafe>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity) {
++    return registry.getComponent<const ecs::benchmarks::base::components::VelocityComponent, ::mustache::FunctionSafety::kSafe>(entity);
++  }
++
++  /// Checked get: the component, or nullptr where the entity is dead or lacks it.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity) {
++    return registry.getComponent<const ecs::benchmarks::base::components::DataComponent, ::mustache::FunctionSafety::kSafe>(entity);
++  }
+   [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent&
+   getComponentOneConst(EntityManager& registry, Entity entity) {
+     return *registry.getComponent<const ecs::benchmarks::base::components::PositionComponent,
+diff --git a/src/pico_ecs/pico_ecs/entities/EntityFactory.h b/src/pico_ecs/pico_ecs/entities/EntityFactory.h
+index 3516687..8971638 100644
+--- a/src/pico_ecs/pico_ecs/entities/EntityFactory.h
++++ b/src/pico_ecs/pico_ecs/entities/EntityFactory.h
+@@ -102,6 +102,33 @@ public:
+   void clear(EntityManager& registry) { ecs_reset(registry.ecs.get()); }
+ 
+ 
++  /// Checked get: the component, or nullptr where the entity's slot isn't alive or lacks it. pico_ecs keeps no
++  /// generations, so a reused slot passes.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent* tryGetComponentOne(EntityManager& registry, Entity entity_id) {
++    ecs_t* ecs = registry.ecs.get();
++    return ecs_is_ready(ecs, entity_id) && ecs_has(ecs, entity_id, registry.PositionComponent)
++               ? std::bit_cast<const ecs::benchmarks::base::components::PositionComponent*>(ecs_get(ecs, entity_id, registry.PositionComponent))
++               : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity's slot isn't alive or lacks it. pico_ecs keeps no
++  /// generations, so a reused slot passes.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::VelocityComponent* tryGetComponentTwo(EntityManager& registry, Entity entity_id) {
++    ecs_t* ecs = registry.ecs.get();
++    return ecs_is_ready(ecs, entity_id) && ecs_has(ecs, entity_id, registry.VelocityComponent)
++               ? std::bit_cast<const ecs::benchmarks::base::components::VelocityComponent*>(ecs_get(ecs, entity_id, registry.VelocityComponent))
++               : nullptr;
++  }
++
++  /// Checked get: the component, or nullptr where the entity's slot isn't alive or lacks it. pico_ecs keeps no
++  /// generations, so a reused slot passes.
++  [[nodiscard]] static inline const ecs::benchmarks::base::components::DataComponent* tryGetComponentThree(EntityManager& registry, Entity entity_id) {
++    ecs_t* ecs = registry.ecs.get();
++    return ecs_is_ready(ecs, entity_id) && ecs_has(ecs, entity_id, registry.DataComponent)
++               ? std::bit_cast<const ecs::benchmarks::base::components::DataComponent*>(ecs_get(ecs, entity_id, registry.DataComponent))
++               : nullptr;
++  }
++
+   [[nodiscard]] static inline const ecs::benchmarks::base::components::PositionComponent&
+   getComponentOneConst(EntityManager& registry, Entity entity_id) {
+     return *std::bit_cast<ecs::benchmarks::base::components::PositionComponent*>(

@@ -65,7 +65,6 @@ struct Data {
     thingy: i32,
     dingy: f64,
     mingy: bool,
-    #[allow(dead_code)]
     seed: u32,
     rng: Random,
     numgy: u32,
@@ -464,14 +463,20 @@ fn destroy_entities(count: usize, iterations: u64, _: bool) -> Duration {
     total
 }
 
+/// Checked gets: `get` is `None` where the entity is dead or lacks the component; one field of each is read into a sum
+/// kept with `black_box`, as the suite's patched gets do.
 fn unpack_one(count: usize, iterations: u64, _: bool) -> Duration {
     let mut world = World::new();
     let entities: Vec<Entity> = (0..count).map(|_| create_minimal(&mut world)).collect();
     let start = Instant::now();
     for _ in 0..iterations {
+        let mut sum = 0.0f64;
         for &entity in &entities {
-            black_box(world.get::<Position>(entity));
+            if let Some(one) = world.get::<Position>(entity) {
+                sum += f64::from(one.x);
+            }
         }
+        black_box(sum);
     }
     start.elapsed()
 }
@@ -481,10 +486,16 @@ fn unpack_two(count: usize, iterations: u64, _: bool) -> Duration {
     let entities: Vec<Entity> = (0..count).map(|_| create_minimal(&mut world)).collect();
     let start = Instant::now();
     for _ in 0..iterations {
+        let mut sum = 0.0f64;
         for &entity in &entities {
-            black_box(world.get::<Position>(entity));
-            black_box(world.get::<Velocity>(entity));
+            if let Some(one) = world.get::<Position>(entity) {
+                sum += f64::from(one.x);
+            }
+            if let Some(two) = world.get::<Velocity>(entity) {
+                sum += f64::from(two.x);
+            }
         }
+        black_box(sum);
     }
     start.elapsed()
 }
@@ -502,11 +513,19 @@ fn unpack_three(count: usize, iterations: u64, _: bool) -> Duration {
     }
     let start = Instant::now();
     for _ in 0..iterations {
+        let mut sum = 0.0f64;
         for &entity in &entities {
-            black_box(world.get::<Position>(entity));
-            black_box(world.get::<Velocity>(entity));
-            black_box(world.get::<Data>(entity));
+            if let Some(one) = world.get::<Position>(entity) {
+                sum += f64::from(one.x);
+            }
+            if let Some(two) = world.get::<Velocity>(entity) {
+                sum += f64::from(two.x);
+            }
+            if let Some(three) = world.get::<Data>(entity) {
+                sum += f64::from(three.seed);
+            }
         }
+        black_box(sum);
     }
     start.elapsed()
 }
@@ -573,6 +592,8 @@ struct Options {
     repetitions: usize,
     out: String,
     threads: usize,
+    /// Runs only the benchmarks whose names start with it.
+    filter: Option<String>,
 }
 
 fn options() -> Options {
@@ -583,6 +604,7 @@ fn options() -> Options {
         sizes: value("--sizes").expect("--sizes").split(',').map(|size| size.parse().expect("a count of entities")).collect(),
         repetitions: value("--repetitions").map_or(3, |n| n.parse().expect("a count of repetitions")),
         out: value("--out").expect("--out"),
+        filter: value("--filter"),
         threads: value("--threads").map_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()), |n| n.parse().expect("a count of threads")),
     }
 }
@@ -593,6 +615,9 @@ fn main() {
     let benchmarks: Vec<(&str, Benchmark)> = if options.parallel { FRAME_BENCHMARKS.to_vec() } else { FRAME_BENCHMARKS.iter().chain(ENTITY_BENCHMARKS.iter()).copied().collect() };
     let mut entries = Vec::new();
     for (name, benchmark) in benchmarks {
+        if options.filter.as_deref().is_some_and(|prefix| !name.starts_with(prefix)) {
+            continue;
+        }
         for &count in &options.sizes {
             let run_name = format!("{name}/{count}");
             // The first repetition finds the iteration count, which the others reuse, as Google Benchmark does.

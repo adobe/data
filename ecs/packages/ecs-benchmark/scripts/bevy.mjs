@@ -2,13 +2,15 @@
 // Builds bevy/, the suite's scenarios on Bevy's ECS, with Cargo's release profile, and runs them on each lane, writing
 // Google Benchmark's JSON of their medians to results/rust/<lane>/bevy.json.
 //
-//   node scripts/bevy.mjs [--lane single|threads] [--repetitions <n>] [--skip-build] [--sizes <a,b,…>]
+//   node scripts/bevy.mjs [--lane single|threads] [--repetitions <n>] [--skip-build] [--sizes <a,b,…>] [--filter <prefix>]
+//
+// --filter runs only the benchmarks whose names start with it, replacing theirs in the lane's results and keeping the rest.
 //
 // - The single lane runs every benchmark the C++ libraries run on one thread; the threads lane runs the frames, every
 //   system but render over its rows with par_iter_mut on Bevy's compute pool of a thread for every hardware thread.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism, cpus, totalmem } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +35,7 @@ const options = (() => {
         repetitions: Number(value("--repetitions") ?? 3),
         skipBuild: args.includes("--skip-build"),
         sizes: value("--sizes")?.split(",").map(Number) ?? defaultSizes,
+        filter: value("--filter"),
     };
 })();
 
@@ -58,8 +61,10 @@ for (const lane of options.lanes) {
     const directory = join(results, lane);
     mkdirSync(directory, { recursive: true });
     const out = join(directory, "bevy.json");
-    run(binary, ["--lane", lane, "--sizes", options.sizes.join(","), "--repetitions", String(options.repetitions), "--threads", String(threads), "--out", out]);
+    const kept = options.filter === undefined || !existsSync(out) ? [] : JSON.parse(readFileSync(out, "utf8")).benchmarks.filter(entry => !entry.run_name.startsWith(options.filter));
+    run(binary, ["--lane", lane, "--sizes", options.sizes.join(","), "--repetitions", String(options.repetitions), "--threads", String(threads), "--out", out, ...options.filter === undefined ? [] : ["--filter", options.filter]]);
     const report = JSON.parse(readFileSync(out, "utf8"));
+    report.benchmarks = [...kept, ...report.benchmarks];
     report.context = {
         "framework.name": "bevy_ecs",
         "framework.version": bevyVersions().bevy_ecs,

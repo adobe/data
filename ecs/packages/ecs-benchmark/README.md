@@ -19,7 +19,8 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 | `pnpm bench:all` | `bench:cpp`, `bench:bevy`, `bench:full --through` and `compare`, in order. Takes about an hour and a quarter here; run it on an idle machine, under `caffeinate -i` on macOS. |
 
 `bench`, `bench:cpp` and `bench:bevy` take `--sizes 1024,1048576` and `--lane`; `bench` takes `--filter <regular expression>` over
-benchmark names, `--full`, `--through` (below) and `--record`. CI runs only `test`. The full sweep takes about an
+benchmark names, `--full`, `--through` (below) and `--record`; `bench:bevy` takes `--filter <prefix>`, replacing just
+those benchmarks' results. CI runs only `test`. The full sweep takes about an
 hour, so it's for refreshing the committed results, not for every change: measure what a change touches with
 `--filter` and `--sizes`.
 
@@ -53,9 +54,10 @@ Each benchmark is timed as an app pays for it:
   iteration on a new registry; `BM_RemoveAddComponent` removes component one from every entity at one sync point and
   adds it back at the next.
 - **Gets** (`BM_UnpackOneComponent`, `Two`, `Three`) are one run of a system over probes, one per entity of the
-  suite's vector of entities and in its order, each getting the components of its entity through a lookup. The suite
-  keeps each get with `DoNotOptimize` on the pointer it returns, reading none of the component; ours reads one field of
-  each component it gets into a reduction, the least that keeps the lookup and each component's place in it.
+  suite's vector of entities and in its order, each getting the components of its entity through a lookup that finds
+  nothing where the entity is dead or lacks them, and adding one field of each component found to a reduction. Every
+  library does the same, through `patches/checked-gets.patch` and Bevy's port: see
+  [Gets, checked everywhere](#gets-checked-everywhere).
 - **Times** of frames, gets and remove-and-add are the median of 30 samples on one world, after a warm-up of at least
   a second and 50 runs, enough for V8 to have optimized the bodies, tiered WASM up from its baseline compiler and
   started the pool's workers. The world is then emptied, set up again and run 200 times untimed, which brings the
@@ -96,16 +98,19 @@ computing as their bodies are written.
 At 1M entities on an Apple M4 Max, in ns per entity, the fastest of the suite's libraries and Bevy against ours (all
 of [`results/comparison.md`](results/comparison.md) has every size and library):
 
-| Benchmark | Fastest C++, 1 thread | Bevy, 1 thread | Ours, WASM, 1 thread | Flecs, 16 threads | Bevy, 16 threads | Ours, 16 threads |
-|---|---|---|---|---|---|---|
-| 7 systems | 3.79 (mustache) | 15.5 | 4.11 | 1.33 | 5.83 | 1.37 |
-| 7 systems, mixed | 2.93 (mustache) | 9.26 | 3.1 | 0.881 | 3.3 | 0.914 |
-| 2 systems | 1.16 (Flecs) | 1.89 | 1.32 | 0.252 | 0.304 | 0.279 |
-| 2 systems, mixed | 1.16 (Flecs) | 1.88 | 1.32 | 0.252 | 0.291 | 0.293 |
-| Create entities | 14.7 (Ginseng) | 17.2 | 17.5 | | | 17.6 |
-| Destroy entities | 6.77 (pico_ecs) | 20.5 | 14.5 | | | 11.6 |
-| Get one, two, three components | 0.728, 1.23, 0.865 (pico_ecs) | 2.03, 3.87, 3.04 | 1.69, 2.1, 2.3 | | | 0.197, 0.289, 0.312 |
-| Remove and add a component | 4.37 (pico_ecs) | 66.8 | 27.1 | | | 20.4 |
+| Benchmark | Fastest C++, 1 thread | Bevy, 1 thread | Ours, WASM, 1 thread | Flecs, 16 threads | Bevy, 16 threads |
+|---|---|---|---|---|---|
+| 7 systems | 3.79 (mustache) | 15.5 | 4.1 | 1.33 | 5.83 |
+| 7 systems, mixed | 2.93 (mustache) | 9.26 | 3.16 | 0.881 | 3.3 |
+| 2 systems | 1.16 (Flecs) | 1.89 | 1.32 | 0.252 | 0.304 |
+| 2 systems, mixed | 1.16 (Flecs) | 1.88 | 1.32 | 0.252 | 0.291 |
+| Create entities | 14.7 (Ginseng) | 17.2 | 10.7 | | |
+| Destroy entities | 6.77 (pico_ecs) | 20.5 | 2.41 | | |
+| Get one, two, three components, checked | 1.09, 2.06, 1.75 (EnTT) | 2.10, 4.30, 3.32 | 1.32, 1.47, 1.01 | | |
+| Remove and add a component | 4.37 (pico_ecs) | 66.8 | 4.03 | | |
+
+Ours on threads is left out until its `threads` lane is measured again: `results/ours/threads.json` predates the
+single-thread work above, so its numbers would mix two versions of the ECS.
 
 Where the frames are behind, measured system by system with the `--through` frames and against the same loops
 compiled natively with clang and hand-written in WASM:
@@ -138,13 +143,32 @@ components, entities and loops as the suite's EnTT, its systems in a `Schedule` 
 the frame buffer a resource. Each benchmark is timed as Google Benchmark times the C++: an iteration count found to take
 half a second, reused by three repetitions, each a new setup, and their median. Create and destroy time each iteration
 on a new `World` and include dropping it, as the suite's registry is destroyed inside its timing; the gets are
-`World::get` per component, `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
+`World::get` per component, one field of each found added to a sum that's `black_box`ed; remove-and-add is `EntityWorldMut::remove` and `insert`. A spawn adds its
 components as one bundle, Bevy's way of making an entity with components. Players' generators are seeded from their
 index, as ours are.
 
 On the `threads` lane every system but render runs its rows with `par_iter_mut` on Bevy's compute pool, a thread for
 every hardware thread; the systems still run one after another, as Flecs's and mustache's do, and render on one thread,
 as theirs. Only the frames run on threads, as for the C++.
+
+## Gets, checked everywhere
+
+The suite's own gets (`BM_UnpackOneComponent`, `Two`, `Three`) call each library's getter and keep the pointer or
+reference it returns with `benchmark::DoNotOptimize`, reading nothing through it. That lets a library skip the work a
+get exists for: whether the entity is alive, whether it has the component, and the read. pico_ecs's `ecs_get` is its
+storage's base plus the component's size times the id, its checks asserts compiled out of a Release build, so its get
+measured address arithmetic, and its optional get of component three never decided whether the entity had it. JS
+can't return a pointer, so a get there has to check and read.
+
+So here every side does the same, which upstream ecs_benchmark doesn't: for each entity, each component is looked up
+with a call that gives nothing where the entity is dead or lacks the component, and where it's found one field of it
+(`x` of components one and two, `seed` of three) is added to a sum the benchmark keeps. `patches/checked-gets.patch`
+gives each library's factory such a call, through its own checked API: EnTT's `try_get`, Flecs's `is_alive` and `get`,
+mustache's safe `getComponent`, Ginseng's `get_component` of a pointer, EntityX's `valid` and `component`, gaia-ecs's
+`valid`, `has` and `get`, and pico_ecs's `ecs_is_ready` and `ecs_has` before `ecs_get`. pico_ecs keeps no generations,
+so its check is weaker than the others': a slot alive with the component, which a reused slot passes. Bevy's port
+uses `World::get`, an `Option`. Ours looks an entity up once for all the components its system lists, then reads one
+field of each it holds.
 
 ## What compares, and what doesn't
 
@@ -172,6 +196,10 @@ as theirs. Only the frames run on threads, as for the C++.
 - `scripts/cpp.mjs` defines `gsl_CONFIG_DEFAULTS_VERSION=0`: vcpkg, unpinned in the suite, gives gsl-lite 1.x, whose
   defaults drop the `gsl` namespace the suite uses. It sets `CMAKE_POLICY_VERSION_MINIMUM=3.5`, which CMake 4 needs for
   EntityX's CMake, and gives gaia-ecs's `sringbuffer` a copy constructor that compiles with clang 20 and later.
+- `patches/checked-gets.patch` makes the gets checked and read in every library, as [Gets, checked
+  everywhere](#gets-checked-everywhere) describes: a `tryGetComponentOne`, `Two` and `Three` in each library's
+  `EntityFactory`, null where the entity is dead or lacks the component, and `BM_UnpackOneComponent`, `Two` and
+  `Three` in `EntityBenchmark.h` and `ECSBenchmark.h` adding one field of each found to a sum they keep.
 - `patches/multi-threaded.patch` adds the threaded variant, only where `ECS_BENCHMARK_THREADS` is defined, as it is in
   `cpp/build-threads`, to the machine's hardware threads: Flecs calls `set_threads(ECS_BENCHMARK_THREADS)` (its main
   thread and a worker for each other one) and marks every system but render `multi_threaded`; mustache runs every

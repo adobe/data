@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect width="720" height="360" rx="8" fill="#ffffff"/>
 <text x="16" y="26" font-size="16" font-weight="600" fill="#24292f">Overall, one thread, 1M entities: weighted geometric mean of time ÷ fastest (1.00× is fastest)</text>
-<text x="120" y="63" text-anchor="end" font-size="14" fill="#24292f">1. ours, WASM</text><rect x="130" y="49" width="77.7" height="20" rx="4" fill="#57ab5a"/><text x="215.70047568521318" y="63" font-size="13" fill="#57606a">1.28×</text>
+<text x="120" y="63" text-anchor="end" font-size="14" fill="#24292f">1. ours, WASM</text><rect x="130" y="49" width="62.2" height="20" rx="4" fill="#2da44e"/><text x="200.19137515542718" y="63" font-size="13" fill="#57606a">1.20×</text>
 <text x="120" y="93" text-anchor="end" font-size="14" fill="#24292f">2. mustache</text><rect x="130" y="79" width="119.3" height="20" rx="4" fill="#57ab5a"/><text x="257.27063414023564" y="93" font-size="13" fill="#57606a">1.53×  (9 of 11)</text>
 <text x="120" y="123" text-anchor="end" font-size="14" fill="#24292f">3. pico_ecs</text><rect x="130" y="109" width="232.5" height="20" rx="4" fill="#d4a72c"/><text x="370.5386689666741" y="123" font-size="13" fill="#57606a">2.46×  (10 of 11)</text>
 <text x="120" y="153" text-anchor="end" font-size="14" fill="#24292f">4. EnTT</text><rect x="130" y="139" width="246.0" height="20" rx="4" fill="#d4a72c"/><text x="383.98240106370383" y="153" font-size="13" fill="#57606a">2.60×</text>
@@ -9,6 +9,6 @@
 <text x="120" y="213" text-anchor="end" font-size="14" fill="#24292f">6. Bevy</text><rect x="130" y="199" width="262.0" height="20" rx="4" fill="#d4a72c"/><text x="400.0311438595832" y="213" font-size="13" fill="#57606a">2.79×</text>
 <text x="120" y="243" text-anchor="end" font-size="14" fill="#24292f">7. Ginseng</text><rect x="130" y="229" width="288.3" height="20" rx="4" fill="#d4a72c"/><text x="426.31105758597124" y="243" font-size="13" fill="#57606a">3.11×  (10 of 11)</text>
 <text x="120" y="273" text-anchor="end" font-size="14" fill="#24292f">8. gaia-ecs</text><rect x="130" y="259" width="376.5" height="20" rx="4" fill="#d4a72c"/><text x="514.4720301428924" y="273" font-size="13" fill="#57606a">4.51×</text>
-<text x="120" y="303" text-anchor="end" font-size="14" fill="#24292f">9. ours, JS</text><rect x="130" y="289" width="409.2" height="20" rx="4" fill="#cf222e"/><text x="547.2492676672574" y="303" font-size="13" fill="#57606a">5.18×</text>
+<text x="120" y="303" text-anchor="end" font-size="14" fill="#24292f">9. ours, JS</text><rect x="130" y="289" width="390.2" height="20" rx="4" fill="#d4a72c"/><text x="528.1986562308889" y="303" font-size="13" fill="#57606a">4.78×</text>
 <text x="120" y="333" text-anchor="end" font-size="14" fill="#24292f">10. EntityX</text><rect x="130" y="319" width="455.6" height="20" rx="4" fill="#cf222e"/><text x="593.6183135589116" y="333" font-size="13" fill="#57606a">6.30×  (10 of 11)</text>
 </svg>

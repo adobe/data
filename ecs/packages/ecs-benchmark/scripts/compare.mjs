@@ -182,7 +182,7 @@ const notes = {
     BM_SystemsUpdate: "Unlikely. `MovementSystem` runs at the floor of hand-written WASM, 0.206 ns a row against 0.167 natively.",
     BM_SystemsUpdateMixedEntities: "Unlikely, as for 2 systems.",
     BM_UnpackOneComponent: "A little at most. What's left is the lookup's checks of generation, archetype and row, and its reads of memory; leaving out the generation check altogether saved only about 0.2 ns. EnTT's sparse set checks with one indexed read; matching it means less safety or another storage.",
-    BM_ChangedComponents: "Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, a kernel testing every row for the 1/128 it writes, about 0.6, where EnTT and Bevy step through the changed entities by id. A scan can't match writes by id; a way to write the components of given entities in place would.",
+    BM_ChangedComponents: "Some, from the writer. The `changed` filter's sum costs about 0.15 ns an entity, ahead of Bevy's whole frame; the writer, stepping through the entities by 128 and writing each position through a lookup, as EnTT and Bevy do, about 0.2, most of it waiting on memory: each entity it reaches has its record, its position and its changed tick in lines of their own.",
 };
 
 const libraryLabel = library => labels[library] ?? library;

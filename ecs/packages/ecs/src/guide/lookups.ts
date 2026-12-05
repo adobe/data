@@ -33,6 +33,14 @@ const watch = System.create({
     if (enemy !== null) refreshed.push(enemy.changed);
 });
 
+const strike = System.create({
+    components: { with: [target] },
+    lookup: { enemy: { not: [frozen], write: [health] } },
+}, (row, { lookup }) => {
+    const enemy = lookup.enemy(row[target]);
+    if (enemy !== null) enemy[health] -= 15;
+});
+
 const aims: number[] = [];
 const readAims = System.create({ readonly: true, components: { with: [aim] } }, row => {
     aims.push(row[aim]);
@@ -56,4 +64,12 @@ export const main = async (): Promise<void> => {
     refreshed.length = 0;
     await world.run(watch);
     console.log("changed", refreshed);
+    await world.run(strike);
+    refreshed.length = 0;
+    await world.run(watch);
+    console.log("changed", refreshed.sort());
+    aims.length = 0;
+    await world.run(track);
+    await world.run(readAims);
+    console.log("aims", aims.sort((a, b) => a - b));
 };

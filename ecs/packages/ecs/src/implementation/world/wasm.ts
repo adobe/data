@@ -55,6 +55,8 @@ export const scalarOfExpression = (expression: { readonly kind: "resource" | "sh
 export type WasmLookup = {
     readonly reads: number;
     readonly watched?: number;
+    /** The reads it writes, whose `changed`, chunk and block tick columns' addresses its records hold after the watched ones. */
+    readonly written?: readonly number[];
     readonly leaf: (read: number, path: readonly (number | string)[]) => Omit<WasmColumn, "component"> | null;
     readonly structured: (read: number) => boolean;
 };
@@ -1070,6 +1072,7 @@ export const generateWasmOrReason = (
                 case "block": case "loop": columnsUsed(statement.body, used); break;
                 case "branchIf": read(statement.test); break;
                 case "find": read(statement.entity); break;
+                case "lookupStore": read(statement.value); break;
                 case "probe": statement.values.forEach(read); break;
                 case "listRow": read(statement.index); break;
                 case "intrinsic": statement.operands.forEach(lanes => lanes.forEach(read)); columnsUsed(statement.body, used); break;
@@ -2048,7 +2051,7 @@ export const generateWasmOrReason = (
         const general = scratch(f64Type);
         const index = scratch(i32Type);
         const archetype = scratch(i32Type);
-        const words = 1 + lookups[lookup].reads + (lookups[lookup].watched ?? 0);
+        const words = 1 + lookups[lookup].reads + (lookups[lookup].watched ?? 0) + 3 * (lookups[lookup].written?.length ?? 0);
         code.push(op.i32Const, 0, op.localSet, ...unsigned(found));
         // As JS `locate`: the index is ToUint32 of the entity and the generation is floor(entity / 2^32), compared as
         // numbers, so negative, fractional and NaN entities behave exactly as they do there.
@@ -2139,6 +2142,57 @@ export const generateWasmOrReason = (
         else code.push(op.f64Load, ...memory(3));
         code.push(op.else, op.f64Const, ...float64(NaN), op.end);
         labels.pop();
+    };
+
+    /** Stores `value` at leaf `path` of read `read` of the entity `handle` found, where it found one. */
+    const emitLookupStore = (handle: number, read: number, path: readonly (number | string)[], value: Expression): void => {
+        const lookup = lookupOfHandle.get(handle);
+        const leaf = lookup === undefined ? null : lookups[lookup].leaf(read, path);
+        if (leaf === null) throw unsupported("it writes a value of a lookup that isn't a number or boolean in linear memory");
+        const { view, stride, offset } = leaf;
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "found")), op.if, 0x40);
+        labels.push("if");
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (1 + read)));
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, ...signed(stride), op.i32Mul, op.i32Add);
+        const integer = view === "i32" || view === "u32" || view === "u8";
+        if (integer) emitInteger(value);
+        else if (view === "f32") emitF32Value(value);
+        else emit(value);
+        const memory = (align: number): number[] => [align, ...unsigned(offset)];
+        switch (view) {
+            case "f32": code.push(op.f32Store, ...memory(2)); break;
+            case "i32": case "u32": code.push(op.i32Store, ...memory(2)); break;
+            case "u8": code.push(op.i32Store8, ...memory(0)); break;
+            default: code.push(op.f64Store, ...memory(3)); break;
+        }
+        labels.pop();
+        code.push(op.end);
+    };
+
+    /** Stamps read `read` of the entity `handle` found changed at the run's tick, with its chunk and block, where it keeps ticks. */
+    const emitLookupStamp = (handle: number, read: number): void => {
+        const lookup = lookupOfHandle.get(handle);
+        const declared = lookup === undefined ? undefined : lookups[lookup];
+        const w = declared?.written?.indexOf(read) ?? -1;
+        if (declared === undefined || w < 0) throw unsupported("it writes a value of a lookup that doesn't list it in write");
+        const first = 1 + declared.reads + (declared.watched ?? 0) + 3 * w;
+        const address = scratch(i32Type);
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "found")), op.if, 0x40);
+        labels.push("if");
+        // A column keeping no ticks has address 0, and so do its chunks and blocks.
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * first), op.localTee, ...unsigned(address));
+        code.push(op.if, 0x40);
+        labels.push("if");
+        for (const [k, shift] of [[0, 0], [1, chunkShift], [2, blockShift]] as const) {
+            if (k > 0) code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (first + k)), op.localSet, ...unsigned(address));
+            code.push(op.localGet, ...unsigned(address), op.localGet, ...unsigned(handleLocal(handle, "row")));
+            if (shift > 0) code.push(op.i32Const, ...signed(shift), op.i32ShrU);
+            code.push(op.i32Const, 3, op.i32Shl, op.i32Add, op.localGet, 2, op.f64Store, 3, 0);
+        }
+        labels.pop();
+        code.push(op.end);
+        labels.pop();
+        code.push(op.end);
     };
 
     /** Whether the entity found holds optional read `read`: its record's address of it isn't 0. 0 if nothing was found. */
@@ -2778,6 +2832,8 @@ export const generateWasmOrReason = (
                 return;
             case "next": code.push(op.br, ...unsigned(labels.length - 1 - labels.lastIndexOf("next"))); return;
             case "find": return emitFind(current.handle, current.lookup, current.entity);
+            case "lookupStore": return emitLookupStore(current.handle, current.read, current.path, current.value);
+            case "lookupStamp": return emitLookupStamp(current.handle, current.read);
             case "probe": return emitProbe(current.list, current.first, current.probe, current.values);
             case "listRow": return emitListRow(current.row, current.list, current.index);
         }
@@ -4286,6 +4342,7 @@ export const generateWasmOrReason = (
                     case "store": countExpression(statement.value); break;
                     case "branchIf": countExpression(statement.test); break;
                     case "find": countExpression(statement.entity); break;
+                    case "lookupStore": countExpression(statement.value); break;
                     case "if": countExpression(statement.test); countStatements(statement.consequent); countStatements(statement.alternate); break;
                     case "block": case "loop": countStatements(statement.body); break;
                     default: break;
@@ -4563,6 +4620,7 @@ export const generateWasmOrReason = (
                 case "block": case "loop": hoist(current.body); break;
                 case "branchIf": visit(current.test); break;
                 case "find": visit(current.entity); break;
+                case "lookupStore": visit(current.value); break;
                 case "probe": current.values.forEach(visit); break;
                 case "listRow": visit(current.index); break;
                 case "intrinsic":

@@ -22,7 +22,7 @@ export type { Leaf } from '../system/leaf.js';
 export type { Composite } from '../system/composite.js';
 export type { SyncSystem } from '../system/sync-system.js';
 export { archetypeIndexKey, internArchetype, type Interned } from './archetypes.js';
-export { indexDefinitionOf, indexOfLookup, lookupKeysOf, orderKeysOf, watchedBy, watchesEntries } from './indexes.js';
+export { indexDefinitionOf, indexOfLookup, lookupKeysOf, lookupWritesOf, orderKeysOf, watchedBy, watchesEntries } from './indexes.js';
 export type { Created as IndexDefinition } from '../indexes/created.js';
 export type { Declaration as IndexDeclaration } from '../indexes/declaration.js';
 export { queryDefinitionOf, type Created as QueryDefinition } from '../query/declaration.js';

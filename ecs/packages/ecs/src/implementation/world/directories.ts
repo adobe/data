@@ -6,7 +6,8 @@ import { archetypeWord, generationWord, rowWord } from './entities.js';
 /**
  * A lookup's directory for WASM kernels: per archetype id, a match flag, then for a lookup through an index the address
  * of the archetype's entities, then the column address of each component the lookup reads, then the `changed` tick
- * column address of each it watches, 0 for one keeping no ticks. It lives in shared memory, so workers read the same
+ * column address of each it watches, 0 for one keeping no ticks, then for each it writes the addresses of its
+ * `changed`, chunk and block tick columns, 0 for one keeping no ticks. It lives in shared memory, so workers read the same
  * one. Rebuilt at sync points when archetypes are created or grow, or start ticks, since all change those addresses.
  */
 export type Directory = {
@@ -15,6 +16,7 @@ export type Directory = {
     /** Of `read`, those an entity found may lack: they don't decide a match, and their address is 0 where it does. */
     readonly optional: readonly number[];
     readonly watched: readonly number[];
+    readonly written: readonly number[];
     readonly has: readonly number[];
     readonly not: readonly number[];
     records: Int32Array;
@@ -24,7 +26,7 @@ export type Directory = {
     built: number;
 };
 
-const words = (directory: Directory): number => 1 + (directory.entities ? 1 : 0) + directory.read.length + directory.watched.length;
+const words = (directory: Directory): number => 1 + (directory.entities ? 1 : 0) + directory.read.length + directory.watched.length + 3 * directory.written.length;
 
 const layoutOf = (state: State): number => {
     let layout = state.archetypes.length;
@@ -58,13 +60,21 @@ export const refreshDirectory = (state: State, directory: Directory, layout = la
             const storage = storageById[component];
             records[base + first + read.length + i] = matches && storage !== undefined && storage.ticked ? storage.changed.byteOffset : 0;
         });
+        directory.written.forEach((component, i) => {
+            const storage = storageById[component];
+            const ticked = matches && storage !== undefined && storage.ticked;
+            const at = base + first + read.length + watched.length + 3 * i;
+            records[at] = ticked ? storage.changed.byteOffset : 0;
+            records[at + 1] = ticked ? storage.chunkChanged.byteOffset : 0;
+            records[at + 2] = ticked ? storage.blockChanged.byteOffset : 0;
+        });
     });
     directory.count = state.archetypes.length;
     directory.built = layout;
 };
 
-export const createDirectory = (state: State, read: readonly number[], has: readonly number[], not: readonly number[], entities = false, watched: readonly number[] = [], optional: readonly number[] = []): Directory => {
-    const directory: Directory = { entities, read, optional, watched, has, not, records: allocateArray(state.memory, Int32Array, 16), count: 0, built: -1 };
+export const createDirectory = (state: State, read: readonly number[], has: readonly number[], not: readonly number[], entities = false, watched: readonly number[] = [], optional: readonly number[] = [], written: readonly number[] = []): Directory => {
+    const directory: Directory = { entities, read, optional, watched, written, has, not, records: allocateArray(state.memory, Int32Array, 16), count: 0, built: -1 };
     state.directories.add(directory);
     refreshDirectory(state, directory);
     return directory;

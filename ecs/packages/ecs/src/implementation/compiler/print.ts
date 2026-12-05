@@ -113,6 +113,8 @@ const printStatement = (unit: Unit, statement: Statement, labels: Labels): strin
         case "next": return `continue ${rowLabel};`;
         case "intrinsic": return printStatements(unit, statement.body, labels);
         case "lookup": return `const ${localName(unit, statement.local)} = l${statement.lookup}(${value(statement.entity)});`;
+        case "lookupStore": return `l${statement.lookup}.store(${localName(unit, statement.local)}, ${statement.read}, ${JSON.stringify(statement.path)}, ${value(statement.value)});`;
+        case "lookupStamp": return `l${statement.lookup}.stamp(${localName(unit, statement.local)}, ${statement.read}, tick);`;
         case "probe": return `l${statement.lookup}.probe(${[statement.probe, localName(unit, statement.list), localName(unit, statement.first), ...statement.values.map(value)].join(", ")});`;
         case "listRow": return `l${statement.lookup}.row(${localName(unit, statement.row)}, ${localName(unit, statement.list)}, ${value(statement.index)});`;
         case "spawn": return `const ${localName(unit, statement.local)} = spawn${statement.list}(${statement.values.map(value).join(", ")});`;

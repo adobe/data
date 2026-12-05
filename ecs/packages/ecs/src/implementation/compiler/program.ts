@@ -297,6 +297,16 @@ export const toProgram = (statements: readonly Statement[], nameOf?: (local: num
                 const index = expression(node.index, guards, false);
                 return index && [{ kind: "listRow", row: handleFor(node.row), list: handleFor(node.list), index }];
             }
+            // JS throws writing into a lookup that found nothing, so WASM writes only where a test proves it found one.
+            case "lookupStore": {
+                const handle = handles.get(node.local);
+                const value = expression(node.value, guards, false);
+                return handle === undefined || !guards.has(handle) ? undefined : value && [{ kind: "lookupStore", handle, read: node.read, path: node.path, value }];
+            }
+            case "lookupStamp": {
+                const handle = handles.get(node.local);
+                return handle === undefined || !guards.has(handle) ? undefined : [{ kind: "lookupStamp", handle, read: node.read }];
+            }
             case "lookup": {
                 const entity = expression(node.entity, guards, false);
                 const handle = handles.get(node.local) ?? handles.size;

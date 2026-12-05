@@ -60,6 +60,7 @@ call        = Math-function | helper | lookup | command | reducer
   subset; it may `return` early inside `if`, and returns its value at its end, or nothing (`undefined`) where it only
   issues commands. No recursion, no closures, no default or rest parameters, no spread.
 - **Lookups:** `context.lookup.name(entity)` returns the other entity's values in that lookup's `read`, or `null`.
+  A component in its `write` is assigned whole, `found[component] = value`, which stamps that row changed.
 - **Reductions:** `context.reduce[resource](value)` contributes a value to a resource in `reduce`; see `design.md`.
 - **Commands:** `context.commands.spawn(components)({ [component]: value, ... })`, `despawn(entity)`,
   `add(entity, component, value)` or `add(entity, components, { ... })`, and `remove(entity, component)` or

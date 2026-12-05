@@ -928,5 +928,11 @@ const markWrites = (state: State, gpu: GpuEngine, runners: readonly Runner[]): v
                 if (storage !== undefined && !(storage.ticked && state.resident.has(id))) gpu.markCpuWrites(archetype, storage);
             }
         }
+        if (runner.lookupWrites.length > 0) for (const archetype of state.archetypes) {
+            for (const id of runner.lookupWrites) {
+                const storage = archetype.storageById[id];
+                if (storage !== undefined && !(storage.ticked && state.resident.has(id))) gpu.markCpuWrites(archetype, storage);
+            }
+        }
     }
 };

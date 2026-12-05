@@ -228,7 +228,8 @@ export const checkLeaf = (leaf: Leaf): void => {
     checkTarget(leaf);
     checkTables(leaf);
     checkTraitFilter(leaf);
-    threadOf(declaration, "System", name);
+    const thread = threadOf(declaration, "System", name);
+    checkLookupWrites(leaf, thread);
     requireRegistered("System", name, "component", components?.has);
     requireRegistered("System", name, "component", components?.not);
     if (declaration.before !== undefined) requireRegistered("System", name, "resource", declaration.before.filter(item => typeof item === "symbol"));
@@ -247,6 +248,27 @@ export const checkLeaf = (leaf: Leaf): void => {
     checkReductions(leaf);
     checkConditions(leaf);
     checkPlacement(leaf);
+};
+
+/**
+ * Throws for a lookup writing what its system's own rows read or write, a reference or a shared component, in a readonly
+ * system, or in a system on another thread than the world's.
+ */
+const checkLookupWrites = (leaf: Leaf, thread: string | null): void => {
+    const { name, declaration } = leaf;
+    const { components, lookup } = declaration;
+    const rows = new Set<Key>([...components?.read ?? [], ...components?.write ?? [], ...components?.added ?? [], ...components?.changed ?? []]);
+    for (const lookupName in lookup) {
+        const found = lookup[lookupName];
+        for (const key of "write" in found ? found.write ?? [] : []) {
+            const fail = (why: string): never => { throw new Error(`System "${name}": lookup "${lookupName}" writes "${labelOf(key)}", ${why}.`); };
+            if (declaration.readonly === true) fail("and a readonly system writes nothing");
+            if (rows.has(key)) fail("which the system's own rows read or write");
+            if (declarationOf(key)?.reference !== undefined) fail("a reference, which changes only through commands");
+            if (declarationOf(key)?.shared === true) fail("a shared component, whose value is its archetype's: give it another with commands.add");
+            if (thread !== null && thread !== "world") fail(`and runs on thread "${thread}", while lookups write only on the world's thread`);
+        }
+    }
 };
 
 const isInputSchema = (value: unknown): value is InputSchema =>

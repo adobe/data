@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { generator, mixedUpdateEntities, next, type Reference, update, updateEntities } from "../test/reference/model/index.js";
 import {
     complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities,
-    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions,
+    createListedEntities, destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions,
     systemsUpdate, unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "./index.js";
 import { damage } from "../../../model/component.damage.js";
@@ -176,18 +176,17 @@ describe("the scenarios", () => {
 
         it(`sum each frame's changed positions only (${lane})`, async () => {
             await using(lane, async world => {
-                await world.run(createEntities, { count: 1000 });
-                const entities: Entity[] = [];
-                await world.run(System.create({ readonly: true, components: { with: [position] } }, row => { entities.push(row.entity); }));
+                await world.run(createListedEntities, { count: 1000 });
                 await world.run(sumChangedPositions);
                 // Every position as spawned, (0, 0), on the first run.
                 expect(await world.run(readChecksum)).toBe(0);
                 for (const frame of [0, 1, 57, 1234]) {
                     await world.run(setChangedPositions, { frame });
                     await world.run(sumChangedPositions);
-                    const changed = entities.filter(entity => (entity & 127) === (frame & 127));
-                    expect(changed.length).toBeGreaterThanOrEqual(7);
-                    expect(await world.run(readChecksum)).toBe(changed.reduce((sum, entity) => sum + (frame & 1023) + entity, 0));
+                    // As the suite's C++ and Bevy check: x is the frame's low ten bits and y the place in the list.
+                    let expected = 0;
+                    for (let j = frame & 127; j < 1000; j += 128) expected += (frame & 1023) + j;
+                    expect(await world.run(readChecksum)).toBe(expected);
                 }
             });
         });

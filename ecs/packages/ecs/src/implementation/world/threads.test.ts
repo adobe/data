@@ -55,6 +55,8 @@ import { observerContainedCases } from "./observer-contained.cases.js";
 import type * as OptionalWorkers from "./optional-workers.fixture.js";
 import { optionalWorkersCases } from "./optional-workers.cases.js";
 import type * as SharedWorkers from "./shared-workers.fixture.js";
+import type * as WritableLookupWorkers from "./writable-lookup-workers.fixture.js";
+import { writableLookupWorkersCases } from "./writable-lookup-workers.cases.js";
 import { sharedWorkersCases } from "./shared-workers.cases.js";
 
 // Real worker threads in node: the cases over fixtures `vitest.fixtures.ts` built, each typed as its source, which it's
@@ -87,3 +89,4 @@ observerJoinedCases((): Promise<typeof ObserverJoined> => builtFixture("observer
 observerContainedCases((): Promise<typeof ObserverContained> => builtFixture("observer-contained"));
 optionalWorkersCases((): Promise<typeof OptionalWorkers> => builtFixture("optional-workers"));
 sharedWorkersCases((): Promise<typeof SharedWorkers> => builtFixture("shared-workers"));
+writableLookupWorkersCases((): Promise<typeof WritableLookupWorkers> => builtFixture("writable-lookup-workers"));

@@ -279,6 +279,7 @@ export const compileKernel = (declaration: ObjectExpression, body: Node, module:
             "{",
             `columns: [${columns.join(", ")}],`,
             `shapes: [${[...unit.shapes].join(", ")}],`,
+            ...unit.lookupShapes.size === 0 ? [] : [`lookupShapes: [${[...unit.lookupShapes].join(", ")}],`],
             `resources: [${resources.join(", ")}],`,
             ...unit.resourceWrites.size === 0 ? [] : [`writes: ${JSON.stringify([...unit.resourceWrites].sort((a, b) => a - b))},`],
             ...unit.signature.shared.length === 0 ? [] : [`shared: [${unit.signature.shared.join(", ")}],`],

@@ -597,6 +597,7 @@ export const createRemoteRunner = (state: State, leaf: Leaf, channel: TaskChanne
         touches,
         writes,
         looks,
+        lookupWrites: [],
         resourceWrites: resourceWritesOf(state, declaration),
         resourceUses: resourceUsesOf(state, declaration),
         matched,

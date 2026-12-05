@@ -388,6 +388,7 @@ export const call = (node: SimpleCallExpression, scope: Scope, out: Out): Value 
             if (node.arguments.length !== 1) return fail(node, "a lookup takes one entity");
             const entity = scalarArgument(node.arguments[0], scope, out);
             const found = fresh(scope.unit, "found");
+            scope.unit.found.set(found, callee.lookup);
             out.push({ kind: "lookup", local: found, lookup: callee.lookup, entity });
             return { kind: "found", lookup: callee.lookup, expression: local(found) };
         }

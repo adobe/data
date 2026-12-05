@@ -20,7 +20,7 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 | 6 | Bevy | 2.79× | `█████████████` |
 | 7 | Ginseng | 3.11× (10 of 11) | `██████████████` |
 | 8 | gaia-ecs | 4.51× | `█████████████████` |
-| 9 | Adobe ECS, JS | 4.78× | `██████████████████` |
+| 9 | Adobe ECS, JS | 4.80× | `██████████████████` |
 | 10 | EntityX | 6.30× (10 of 11) | `████████████████████` |
 
 A library's score is the weighted geometric mean, over the scenarios it runs, of its time ÷ the fastest time in each, so 1.00× is the fastest everywhere. Frames weigh 3 each, since an app pays for them every frame; changed components 2, also work of every frame; create, destroy, remove-and-add and each get 1. A library missing scenarios is scored over those it runs, shown as `(n of 11)`: the suite runs neither destroy nor remove-and-add on mustache, and EntityX, Ginseng and pico_ecs have no change detection of their own. The OOP baseline isn't an ECS and isn't ranked.
@@ -31,8 +31,8 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 
 | Scenario | Bevy | EntityX | EnTT | Flecs | gaia-ecs | Ginseng | mustache | OOP | pico_ecs | Adobe ECS, JS | Adobe ECS, WASM |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 7 systems, mixed entities | 🟠 9.26 | 🔴 27.9 | 🔴 15 | 3.1 | 🟠 13.7 | 🟠 8.76 | 🟢 **2.93** | – | 🟠 8.12 | 🔴 21.7 | 3.16\* |
-| 7 systems | 🟠 15.5 | 🔴 41.6 | 🔴 23.3 | 4.14 | 🔴 19.3 | 🟠 12.2 | 🟢 **3.79** | 🟠 8.85 | 🟠 10.6 | 🔴 42.3 | 4.1\*\* |
+| 7 systems, mixed entities | 🟠 9.26 | 🔴 27.9 | 🔴 15 | 3.1 | 🟠 13.7 | 🟠 8.76 | 🟢 **2.93** | – | 🟠 8.12 | 🔴 22.3 | 3.12\* |
+| 7 systems | 🟠 15.5 | 🔴 41.6 | 🔴 23.3 | 4.14 | 🔴 19.3 | 🟠 12.2 | 🟢 **3.79** | 🟠 8.85 | 🟠 10.6 | 🔴 42.3 | 4.18\*\* |
 | 2 systems, mixed entities | 1.88 | 🔴 6.98 | 2.13 | 🟢 **1.16** | 🟠 4.15 | 🟠 3.17 | 1.17 | – | 🟠 2.82 | 🔴 6.27 | 1.32\*\*\* |
 | 2 systems | 1.89 | 🔴 6.93 | 2.3 | 🟢 **1.16** | 🟠 3.19 | 🟠 3.07 | 1.17 | 🔴 9.18 | 🟠 2.82 | 🔴 6.29 | 1.32\*\*\*\* |
 | create entities | 🟠 17.2 | 🟠 37.8 | 15.8 | 🔴 108 | 🔴 51.6 | 14.7 | 🟠 27.4 | – | 🟠 16.5 | 🟢 **8.11** | 10.7 |
@@ -109,7 +109,7 @@ system alone doesn't give. The comparison lists each system's cost so.
 `src/model` holds the suite's components and the entities each benchmark makes, `src/features/cpu/model` its seven
 systems (`MovementSystem`, `DataSystem`, `MoreComplexSystem`, `HealthSystem`, `DamageSystem`, `SpriteSystem`,
 `RenderSystem`) and its scenarios, and `src/features/gpu/model` the same frames as GPU kernels, all ported line for line: the same counts and loops, the same widths (`float` is `F32`, `double` is `number`, the
-integers `I32` and `U32`), the suite's xoshiro128** generator exactly, and the frame buffer a `Uint8Array` of character
+integers `I32` and `U32`, a `char` `U8`), the suite's xoshiro128** generator exactly, and the frame buffer a `Uint8Array` of character
 codes. `src/features/main/ports` measures them, its entries running them in node and in a page.
 
 Each benchmark is timed as an app pays for it:
@@ -294,7 +294,6 @@ several components at once.
   addresses each library gives make the mix its own: at 64K entities in `BM_SystemsUpdate`, EnTT made 56% heroes,
   EntityX and Ginseng all monsters, mustache all heroes, Flecs and pico_ecs all NPCs (its counters). The systems do
   the same work for every type but `SpriteSystem`'s branch and `DamageSystem`'s numbers.
-- **The sprite's `char` is a `U32`,** the ECS's narrowest integer component.
 - **Entities drawn at one cell overwrite each other in storage order,** which differs between libraries, so the test
   checks each cell holds one of the characters drawn there.
 

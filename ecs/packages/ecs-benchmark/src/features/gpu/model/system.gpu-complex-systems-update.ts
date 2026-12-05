@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { damage, frameBuffer, frameHeight, frameWidth, health, player, playerType, position, randomRange, sprite, sprites, statusEffect, velocity } from "../../../model/index.js";
+import { damage, frameBuffer, frameHeight, frameWidth, health, player, playerType, position, randomRange, sprites, statusEffect, velocity } from "../../../model/index.js";
 import { gpuData } from "./component.gpu-data.js";
+import { gpuSprite } from "./component.gpu-sprite.js";
 import { gpuDataSystem } from "./internal/system.gpu-data-system.js";
 import { gpuMovementSystem } from "./internal/system.gpu-movement-system.js";
 
@@ -43,19 +44,19 @@ const gpuMoreComplexSystem: System = System.create({ kernel: "gpu", components: 
 });
 
 /** `SpriteSystem` as a GPU kernel: the character for the status and, alive, the player's type. */
-const gpuSpriteSystem: System = System.create({ kernel: "gpu", components: { with: [sprite, player, health] }, after: [gpuDamageSystem] }, row => {
+const gpuSpriteSystem: System = System.create({ kernel: "gpu", components: { with: [gpuSprite, player, health] }, after: [gpuDamageSystem] }, row => {
     const status = row[health].status;
     const type = row[player].type;
     const alive = type === playerType.hero ? sprites.player : type === playerType.monster ? sprites.monster : type === playerType.npc ? sprites.npc : sprites.none;
-    row[sprite] = { character: status === statusEffect.alive ? alive : status === statusEffect.dead ? sprites.grave : status === statusEffect.spawn ? sprites.spawn : sprites.none };
+    row[gpuSprite] = { character: status === statusEffect.alive ? alive : status === statusEffect.dead ? sprites.grave : status === statusEffect.spawn ? sprites.spawn : sprites.none };
 });
 
 /** `RenderSystem` as a GPU kernel: draws each sprite's character into the frame buffer at its position, truncated as `int`. */
-const gpuRenderSystem: System = System.create({ kernel: "gpu", components: { with: [position, sprite] }, after: [gpuMovementSystem, gpuSpriteSystem] }, (row, { resources }) => {
+const gpuRenderSystem: System = System.create({ kernel: "gpu", components: { with: [position, gpuSprite] }, after: [gpuMovementSystem, gpuSpriteSystem] }, (row, { resources }) => {
     const at = row[position];
     const x = Math.trunc(at.x);
     const y = Math.trunc(at.y);
-    if (y >= 0 && y < frameHeight && x >= 0 && x < frameWidth) resources[frameBuffer][x + y * frameWidth] = row[sprite].character;
+    if (y >= 0 && y < frameHeight && x >= 0 && x < frameWidth) resources[frameBuffer][x + y * frameWidth] = row[gpuSprite].character;
 });
 
 /** `complexSystemsUpdate` as GPU kernels, its data's `dingy` an f32. */

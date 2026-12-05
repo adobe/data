@@ -69,7 +69,7 @@ export const combine = (operator: Reduction, a: number, b: number): number => {
 };
 
 const integerRange: { readonly [V in View]?: readonly [number, number] } = {
-    u8: [0, 255], i32: [-(2 ** 31), 2 ** 31 - 1], u32: [0, 2 ** 32 - 1],
+    u8: [0, 255], i8: [-128, 127], u16: [0, 65535], i16: [-32768, 32767], i32: [-(2 ** 31), 2 ** 31 - 1], u32: [0, 2 ** 32 - 1],
 };
 
 /** A folded leaf in its stored form: a boolean, or an empty `min` or `max` of integers as the type's own extreme. */

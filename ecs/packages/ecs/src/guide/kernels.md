@@ -3,7 +3,8 @@
 A *kernel* is a body the build compiles to run once per row, each row on its own, so the world can split the rows
 across workers and run them as WASM. As WASM it computes at the precision its values are stored in: arithmetic on `F32`
 values rounds each step to 32 bits, as SIMD lanes do, and on `I32` and `U32` values wraps at 32 bits, so a result can
-differ in its last bits from the body as written. `number` values compute in 64 bits.
+differ in its last bits from the body as written. `U8`, `I8`, `U16` and `I16` values compute as 32-bit integers and wrap
+when stored. `number` values compute in 64 bits.
 
 The build makes a kernel of any row system whose body reads and writes only data, calls math, and touches no module
 state, without being asked: [`move`](kernels.ts#L21-L23) is one. Two flags change that:

@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { Program } from "./kernel.js";
 import { generateWgsl } from "./wgsl.js";
 import type { WasmColumn } from "./wasm.js";
+import type { View } from "../../interface/registry/layout.js";
 
 const columns: readonly WasmColumn[] = [{ view: "f32", stride: 4, offset: 0, boolean: false, component: 0 }];
 
@@ -140,5 +141,20 @@ describe("generateWgsl booleans", () => {
         if (typeof kernel === "string") throw new Error(kernel);
         expect(kernel.code).toContain("memory[parameters[2] + row * 1u + 0u] = select(0u, 1u, (!(bitcast<f32>(memory[parameters[1] + row * 1u + 0u]) != 0.0)));");
         expect(store("u8")).toBe("it writes a byte value, such as a boolean in the CPU layout; give the component a \"storage\" layout");
+    });
+});
+
+describe("generateWgsl narrow integers", () => {
+    const copy = (from: View, to: View) => generateWgsl(
+        { locals: 0, body: [{ kind: "store", column: 1, value: { kind: "column", column: 0 } }] },
+        [{ view: from, stride: 4, offset: 0, boolean: false, component: 0 }, { view: to, stride: 4, offset: 0, boolean: false, component: 1 }],
+        () => "number",
+    );
+
+    test("refuse 8 and 16-bit integers, which only the CPU layout holds, naming the storage layout", () => {
+        for (const view of ["u8", "i8", "u16", "i16"] as const) {
+            expect(copy(view, "u32")).toBe("it reads an 8 or 16-bit value, such as a boolean or a narrow integer in the CPU layout; give the component a \"storage\" layout");
+            expect(copy("u32", view)).toBe("it writes an 8 or 16-bit value, such as a narrow integer in the CPU layout; give the component a \"storage\" layout");
+        }
     });
 });

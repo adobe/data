@@ -2,6 +2,7 @@
 import type { WgslType } from '../../interface/math/intrinsic.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Reduction } from '../../interface/resource/reduction.js';
+import type { TypedArray } from '../../interface/registry/layout.js';
 
 type Key = string | symbol;
 
@@ -53,7 +54,7 @@ export type Shape = { readonly component: Key; readonly leaves: readonly Path[] 
  *   `component`, naming components by index into `keys`; a spawn calls its list's spawner with the values.
  */
 export type Kernel = (
-    columns: readonly (Float64Array | Float32Array | Int32Array | Uint32Array | Uint8Array)[],
+    columns: readonly TypedArray[],
     start: number,
     end: number,
     resources: readonly unknown[],
@@ -70,7 +71,7 @@ export type Kernel = (
     /** Each row's parent row, in the parent archetype every row of the call shares. */
     parents?: Int32Array,
     /** That archetype's columns of `KernelDescription.upColumns`, empty without a parent. */
-    upColumns?: readonly (Float64Array | Float32Array | Int32Array | Uint32Array | Uint8Array)[],
+    upColumns?: readonly TypedArray[],
     /** Whether the rows have a parent with every component `up` reads. */
     found?: boolean,
     /** The call's archetype's values of `KernelDescription.shared`, in its order. */

@@ -32,7 +32,7 @@ const valuesOf = (paths: readonly Path[], part: WorldIndex["parts"][number], fai
     const values: WasmKeyValue[] = [];
     let word = part.first;
     for (const leaf of leaves) {
-        values.push({ word, scalar: leaf.scalar });
+        values.push({ word, scalar: leaf.scalar, view: leaf.view });
         word += leaf.scalar === "f64" ? 2 : 1;
     }
     return values;

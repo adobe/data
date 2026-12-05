@@ -9,8 +9,15 @@ export type Path = readonly (number | string)[];
 /** A leaf's logical type. */
 export type Scalar = "f32" | "f64" | "i32" | "u32" | "boolean";
 
-/** The typed array a leaf is stored through: booleans are `u8` on the CPU and `u32` in GPU layouts. */
-export type View = "f32" | "f64" | "i32" | "u32" | "u8";
+/** An integer view narrower than 32 bits. */
+export type Narrow = "u8" | "i8" | "u16" | "i16";
+
+/**
+ * The typed array a leaf is stored through: booleans are `u8` on the CPU and `u32` in GPU layouts; an integer is the
+ * narrowest of `u8`, `i8`, `u16`, `i16`, `u32` and `i32` holding its range on the CPU, at least 32 bits in storage
+ * layouts, and 8 or 16 bits in vertex layouts where a WebGPU vertex format takes it.
+ */
+export type View = "f32" | "f64" | "i32" | "u32" | Narrow;
 
 /** Views of one component's bytes; a leaf reads the one its `view` names. */
 export type Views = {
@@ -19,6 +26,9 @@ export type Views = {
     readonly i32: Int32Array;
     readonly u32: Uint32Array;
     readonly u8: Uint8Array;
+    readonly i8: Int8Array;
+    readonly u16: Uint16Array;
+    readonly i16: Int16Array;
 };
 
 export type TypedArray = Views[keyof Views];
@@ -104,7 +114,13 @@ const stringLayout: Layout = { kind: "string", stride: 4 };
 /** The layout of values stored as they are. */
 export const objectLayout: Layout = { kind: "object" };
 
-export const bytesOf = (view: View): number => view === "f64" ? 8 : view === "u8" ? 1 : 4;
+export const bytesOf = (view: View): number => view === "f64" ? 8 : view === "u8" || view === "i8" ? 1 : view === "u16" || view === "i16" ? 2 : 4;
+
+/** Whether a view is an integer narrower than 32 bits. */
+export const isNarrow = (view: View): view is Narrow => view === "u8" || view === "i8" || view === "u16" || view === "i16";
+
+/** Whether a view's integers are signed. */
+export const isSigned = (view: View): boolean => view === "i32" || view === "i8" || view === "i16";
 
 export const viewsOf = (buffer: ArrayBufferLike, byteOffset: number, byteLength: number): Views => ({
     f32: new Float32Array(buffer, byteOffset, byteLength >> 2),
@@ -112,19 +128,27 @@ export const viewsOf = (buffer: ArrayBufferLike, byteOffset: number, byteLength:
     i32: new Int32Array(buffer, byteOffset, byteLength >> 2),
     u32: new Uint32Array(buffer, byteOffset, byteLength >> 2),
     u8: new Uint8Array(buffer, byteOffset, byteLength),
+    i8: new Int8Array(buffer, byteOffset, byteLength),
+    u16: new Uint16Array(buffer, byteOffset, byteLength >> 1),
+    i16: new Int16Array(buffer, byteOffset, byteLength >> 1),
 });
 
 /** A value's shape, before placement. */
 type Shape =
-    | { readonly kind: "scalar"; readonly scalar: Scalar }
+    | { readonly kind: "scalar"; readonly scalar: Scalar; readonly narrow?: Narrow }
     | { readonly kind: "tuple"; readonly items: readonly Shape[] }
     | { readonly kind: "struct"; readonly names: readonly string[]; readonly items: readonly Shape[] };
 
-const integerScalar = ({ minimum, maximum }: { readonly minimum?: number; readonly maximum?: number }): Scalar => {
-    if (minimum === undefined || maximum === undefined) return "f64";
-    if (minimum >= 0 && maximum <= 0xFFFFFFFF) return "u32";
-    if (minimum >= -0x80000000 && maximum <= 0x7FFFFFFF) return "i32";
-    return "f64";
+/** An integer's shape: 32 bits wide, or f64 beyond, and on the CPU the narrowest view holding its range. */
+const integerShape = ({ minimum, maximum }: { readonly minimum?: number; readonly maximum?: number }): Shape => {
+    if (minimum === undefined || maximum === undefined) return { kind: "scalar", scalar: "f64" };
+    if (minimum >= 0 && maximum <= 0xFF) return { kind: "scalar", scalar: "u32", narrow: "u8" };
+    if (minimum >= -0x80 && maximum <= 0x7F) return { kind: "scalar", scalar: "i32", narrow: "i8" };
+    if (minimum >= 0 && maximum <= 0xFFFF) return { kind: "scalar", scalar: "u32", narrow: "u16" };
+    if (minimum >= -0x8000 && maximum <= 0x7FFF) return { kind: "scalar", scalar: "i32", narrow: "i16" };
+    if (minimum >= 0 && maximum <= 0xFFFFFFFF) return { kind: "scalar", scalar: "u32" };
+    if (minimum >= -0x80000000 && maximum <= 0x7FFFFFFF) return { kind: "scalar", scalar: "i32" };
+    return { kind: "scalar", scalar: "f64" };
 };
 
 /** `null` if the schema isn't linear: numbers, booleans, fixed-length tuples and structs of those. */
@@ -133,12 +157,12 @@ const shapeOf = (schema: Schema): Shape | null => {
     // integer can't hold, f64.
     const constants = numberConstants(schema);
     if (constants !== null) {
-        return { kind: "scalar", scalar: constants.every(constant => Number.isInteger(constant) && !Object.is(constant, -0)) ? integerScalar({ minimum: Math.min(...constants), maximum: Math.max(...constants) }) : "f64" };
+        return constants.every(constant => Number.isInteger(constant) && !Object.is(constant, -0)) ? integerShape({ minimum: Math.min(...constants), maximum: Math.max(...constants) }) : { kind: "scalar", scalar: "f64" };
     }
     if (!("type" in schema)) return null;
     switch (schema.type) {
         case "number": return { kind: "scalar", scalar: schema.precision === 1 ? "f32" : "f64" };
-        case "integer": return { kind: "scalar", scalar: "format" in schema ? "f64" : integerScalar(schema) };
+        case "integer": return "format" in schema ? { kind: "scalar", scalar: "f64" } : integerShape(schema);
         case "boolean": return { kind: "scalar", scalar: "boolean" };
         case "array": {
             const length = schema.minItems;
@@ -182,14 +206,19 @@ const sameScalar = (items: readonly Shape[]): Scalar | null => {
     return items.every(item => item.kind === "scalar" && item.scalar === first.scalar) ? first.scalar : null;
 };
 
-const place = (shape: Shape, path: Path, rules: Rules): Placed => {
+/** A WebGPU vertex format takes 8 and 16-bit integers alone and in twos and fours, not threes. */
+const vertexNarrows = (shape: Shape): boolean => shape.kind !== "tuple" || shape.items.length !== 3;
+
+const place = (shape: Shape, path: Path, rules: Rules, narrows = true): Placed => {
     if (shape.kind === "scalar") {
-        const view: View = rules === "cpu" ? (shape.scalar === "boolean" ? "u8" : shape.scalar) : gpuScalar(shape.scalar, path);
+        const view: View = rules === "cpu" ? (shape.scalar === "boolean" ? "u8" : shape.narrow ?? shape.scalar)
+            : rules === "vertex" && narrows && shape.narrow !== undefined ? shape.narrow
+            : gpuScalar(shape.scalar, path);
         const size = bytesOf(view);
         return { size, align: size, leaves: [{ path, scalar: shape.scalar, view, offset: 0 }] };
     }
     const keys: readonly (number | string)[] = shape.kind === "struct" ? shape.names : shape.items.map((_, i) => i);
-    const items = shape.items.map((item, i) => place(item, [...path, keys[i]], rules));
+    const items = shape.items.map((item, i) => place(item, [...path, keys[i]], rules, vertexNarrows(shape)));
     if (rules === "storage" && shape.kind === "tuple") {
         const scalar = sameScalar(shape.items);
         const length = shape.items.length;
@@ -197,7 +226,9 @@ const place = (shape: Shape, path: Path, rules: Rules): Placed => {
         if (scalar !== null && length >= 2 && length <= 4) {
             return { size: 4 * length, align: length === 2 ? 8 : 16, leaves: items.map((item, i) => ({ ...item.leaves[0], offset: 4 * i })) };
         }
-        if (!shape.items.every(item => JSON.stringify(item) === JSON.stringify(shape.items[0]))) {
+        // Integers of every width are 32 bits here.
+        const wide = (item: Shape): string => JSON.stringify(item, (key, value: unknown) => key === "narrow" ? undefined : value);
+        if (!shape.items.every(item => wide(item) === wide(shape.items[0]))) {
             throw new Error(`${describe(path)} mixes element types, which a WGSL array can't: use a struct.`);
         }
         // WGSL array<T, N>: elements at a stride of T's size rounded up to its alignment.
@@ -208,6 +239,11 @@ const place = (shape: Shape, path: Path, rules: Rules): Placed => {
             align: element.align,
             leaves: items.flatMap((item, i) => item.leaves.map(leaf => ({ ...leaf, offset: leaf.offset + i * stride }))),
         };
+    }
+    if (rules === "vertex" && shape.kind === "tuple" && items.every(item => item.leaves.length === 1 && isNarrow(item.leaves[0].view))) {
+        // Narrow integers packed tightly, as uint8x2, uint8x4, uint16x2 and the rest are, aligned to their size up to 4.
+        const packed = pack(items, 1, 0);
+        return { ...packed, align: Math.min(4, packed.size & -packed.size) };
     }
     const align = rules === "vertex" ? 4 : Math.max(...items.map(item => item.align));
     return pack(items, align, rules === "vertex" ? 4 : 0);

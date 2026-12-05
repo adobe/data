@@ -120,7 +120,7 @@ export const createIndexReader = (setup: IndexReaderSetup, source: IndexSource, 
     };
     const encode = (values: readonly number[], targets: readonly WasmKeyValue[], at: number): number => {
         let next = at;
-        for (const target of targets) encodeScalar(target.scalar, values[next++], key, target.word);
+        for (const target of targets) encodeScalar(target, values[next++], key, target.word);
         return next;
     };
     /** The first position whose key's first `count` words are after the key's, or not before them (`bound` in `index-sorted.ts`). */

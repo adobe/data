@@ -57,6 +57,7 @@ const simd: { readonly [subopcode: number]: { readonly name: string; readonly al
     90: { name: "v128.store32_lane", align: 2, lane: true }, 91: { name: "v128.store64_lane", align: 3, lane: true },
     92: { name: "v128.load32_zero", align: 2 }, 93: { name: "v128.load64_zero", align: 3 },
     94: { name: "f32x4.demote_f64x2_zero" }, 95: { name: "f64x2.promote_low_f32x4" },
+    135: { name: "i16x8.extend_low_i8x16_s" }, 137: { name: "i16x8.extend_low_i8x16_u" }, 167: { name: "i32x4.extend_low_i16x8_s" }, 169: { name: "i32x4.extend_low_i16x8_u" },
     103: { name: "f32x4.ceil" }, 104: { name: "f32x4.floor" }, 105: { name: "f32x4.trunc" }, 106: { name: "f32x4.nearest" },
     116: { name: "f64x2.ceil" }, 117: { name: "f64x2.floor" }, 122: { name: "f64x2.trunc" }, 148: { name: "f64x2.nearest" },
     199: { name: "i64x2.extend_low_i32x4_s" }, 200: { name: "i64x2.extend_high_i32x4_s" },

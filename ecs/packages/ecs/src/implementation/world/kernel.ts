@@ -18,15 +18,15 @@ export type Column =
     | { readonly kind: "entity" }
     /** A view of one scalar leaf. Registration checks the path names a scalar leaf of the schema. */
     | { readonly kind: "field"; readonly component: Key; readonly path: Path }
-    /** Float64Array of the component's changed ticks, stamped with `tick` on each write. */
+    /** Uint32Array of the component's changed ticks, stamped with `tick` on each write. */
     | { readonly kind: "changed"; readonly component: Key }
     /**
-     * Float64Array of the component's newest changed tick per chunk of `2 ** chunkShift` rows, so change filters can
+     * Uint32Array of the component's newest changed tick per chunk of `2 ** chunkShift` rows, so change filters can
      * skip unchanged chunks. Every `changed` column is followed by one, then by its `blocks` column.
      */
     | { readonly kind: "chunks"; readonly component: Key }
     /**
-     * Float64Array of the component's newest changed tick per block of `2 ** blockShift` rows, so change filters skip
+     * Uint32Array of the component's newest changed tick per block of `2 ** blockShift` rows, so change filters skip
      * the unchanged blocks of a chunk that changed. A stamp sets all three: the row's tick, its chunk's and its block's.
      */
     | { readonly kind: "blocks"; readonly component: Key }

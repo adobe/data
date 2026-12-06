@@ -16,7 +16,7 @@ All of the runtime lives here. The only export is `create`, which moves here fro
    - Archetypes are tables keyed by component set.
    - Each linear component is a column in the arena. Each non-linear component is a JS array.
    - The entity table maps each index to its archetype, row and generation. The free list holds a freed index back until the next flush.
-   - Each row stores `added` and `changed` ticks per component, as f64 so they never wrap. U32 ticks come in phase 2.
+   - Each row stores `added` and `changed` ticks per component, as u32.
 3. **Registration.**
    - Flatten composites.
    - Check for duplicate system names and for missing schemas.

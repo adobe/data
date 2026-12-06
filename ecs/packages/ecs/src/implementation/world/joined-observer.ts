@@ -58,7 +58,7 @@ const owedWord = (observer: JoinedObserver): number => observer.pending === 0 ? 
 const ranFor = (stored: number, pending: number): boolean => pending === 0 ? stored < 0 : stored >= pending;
 /** The sync of the thread's log the post is as of, which its objects are replayed through first. */
 export const syncWord = observerLine + 4;
-/** From this f64 word of the block: the tick the post takes as its `lastRun` once it ran, then the `lastRun` it filters by. */
+/** From this f64 word of the block, two u32s: the tick the post takes as its `lastRun` once it ran, then one past the `lastRun` it filters by, so a `lastRun` of -1 is 0. */
 export const tickSlot = (observerLine + 8) / 2;
 export const observerBlockWords = tailBlockWords + lineWords;
 const observerBlockBytes = observerBlockWords * 4;
@@ -110,7 +110,7 @@ export type JoinedObserver = Copied & {
     /** Whether it has `where` and change filters, so it keeps a point per archetype there, which the world doesn't see. */
     readonly pointed: boolean;
     readonly records: readonly Record[];
-    readonly ticks: Float64Array;
+    readonly ticks: Uint32Array;
     /** For one reading only struct resources, no rows or lookups: its posts' two places. */
     readonly contained: Contained | null;
     lastRun: number;
@@ -138,7 +138,7 @@ export type JoinedObserver = Copied & {
 type Slot = {
     readonly block: number;
     readonly control: Int32Array;
-    readonly ticks: Float64Array;
+    readonly ticks: Uint32Array;
     readonly snapshot: number;
     /** Whether its snapshot is the block's own, so a post writes only its first and last lines. */
     readonly inline: boolean;
@@ -313,7 +313,7 @@ export const createJoinedObserverRunner = (state: State, leaf: Leaf, target: Obs
         slotControl[snapshotCapacityWord] = 1;
         slotControl[snapshotResourceArchetypeWord] = -1;
         return {
-            block: at, control: slotControl, ticks: new Float64Array(views, at + tickSlot * 8, 2), snapshot, inline,
+            block: at, control: slotControl, ticks: new Uint32Array(views, at + tickSlot * 8, 2), snapshot, inline,
             live: false, ahead: false, end: 0, tick: 0, flags: 0,
         };
     };
@@ -334,7 +334,7 @@ export const createJoinedObserverRunner = (state: State, leaf: Leaf, target: Obs
         lookupReads: looked.reads, watched: looked.watched,
         filtered: (components?.added?.length ?? 0) + (components?.changed?.length ?? 0) + (resources?.changed?.length ?? 0) > 0,
         pointed: components?.where !== undefined && (components.added?.length ?? 0) + (components.changed?.length ?? 0) + (resources?.changed?.length ?? 0) > 0,
-        records, ticks: contained?.slots[0].ticks ?? new Float64Array(buffer, block + tickSlot * 8, 2), contained,
+        records, ticks: contained?.slots[0].ticks ?? new Uint32Array(buffer, block + tickSlot * 8, 2), contained,
         live: false, tick: 0, copied: false, cancels: 0, pending: -1, valued: false, stopped: false, dropped: false, freed: false,
     };
     target.placed[index] = observer;
@@ -509,7 +509,7 @@ const write = (state: State, observer: JoinedObserver, tick: number): void => {
     Atomics.store(control, runsWord, owedWord(observer));
     Atomics.store(control, syncWord, observer.target.log === null ? 0 : Atomics.load(observer.target.log.header, logSyncWord));
     observer.ticks[0] = tick;
-    observer.ticks[1] = observer.lastRun;
+    observer.ticks[1] = observer.lastRun + 1;
     observer.tick = tick;
     observer.copied = false;
     observer.live = true;
@@ -550,7 +550,7 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
     control[outcomeWord] = notRun;
     control[runsWord] = owedWord(observer);
     slot.ticks[0] = tick;
-    slot.ticks[1] = observer.lastRun;
+    slot.ticks[1] = observer.lastRun + 1;
     slot.tick = tick;
     slot.flags = flags;
     slot.live = true;

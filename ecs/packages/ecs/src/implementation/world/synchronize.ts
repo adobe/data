@@ -238,7 +238,7 @@ const replicate = (words: Uint32Array, start: number, width: number, count: numb
 };
 
 /** Stamps `tick` on rows `start` to `start + count`, and their blocks and chunks, of tick columns. */
-const stampRange = (ticks: Float64Array, blocks: Float64Array, chunks: Float64Array, start: number, count: number, tick: number): void => {
+const stampRange = (ticks: Uint32Array, blocks: Uint32Array, chunks: Uint32Array, start: number, count: number, tick: number): void => {
     ticks.fill(tick, start, start + count);
     blocks.fill(tick, start >> blockShift, ((start + count - 1) >> blockShift) + 1);
     chunks.fill(tick, start >> chunkShift, ((start + count - 1) >> chunkShift) + 1);

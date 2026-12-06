@@ -17,27 +17,27 @@ export type IndexSource = {
     slots: Uint32Array; slotsBase: number; mask: number;
     records: Uint32Array; recordsBase: number;
     hashEntries: Int32Array; hashEntriesBase: number;
-    ticks: Float64Array; ticksBase: number;
+    ticks: Uint32Array; ticksBase: number;
     /** A sorted index's fences, blocks in order, lengths, entries, Fenwick tree, entry count, tick tree and its leaves. */
     fences: Uint32Array; fencesBase: number; blocks: number;
     order: Int32Array; orderBase: number;
     lengths: Int32Array; lengthsBase: number;
     sortedEntries: Uint32Array; sortedEntriesBase: number;
     counts: Int32Array; countsBase: number; size: number;
-    tree: Float64Array; treeBase: number; leaves: number;
+    tree: Uint32Array; treeBase: number; leaves: number;
     /** When a bucket or the last entry was dropped, the system's `lastRun`, and each watched component's ticks or tree. */
     cleared: number;
     since: number;
-    watched: Float64Array[]; watchedBases: number[];
+    watched: Uint32Array[]; watchedBases: number[];
 };
 
 const none = new Uint32Array(0);
 
 export const createIndexSource = (kind: "hash" | "sorted"): IndexSource => ({
     kind,
-    slots: none, slotsBase: 0, mask: 0, records: none, recordsBase: 0, hashEntries: new Int32Array(0), hashEntriesBase: 0, ticks: new Float64Array(0), ticksBase: 0,
+    slots: none, slotsBase: 0, mask: 0, records: none, recordsBase: 0, hashEntries: new Int32Array(0), hashEntriesBase: 0, ticks: new Uint32Array(0), ticksBase: 0,
     fences: none, fencesBase: 0, blocks: 0, order: new Int32Array(0), orderBase: 0, lengths: new Int32Array(0), lengthsBase: 0,
-    sortedEntries: none, sortedEntriesBase: 0, counts: new Int32Array(0), countsBase: 0, size: 0, tree: new Float64Array(0), treeBase: 0, leaves: 0,
+    sortedEntries: none, sortedEntriesBase: 0, counts: new Int32Array(0), countsBase: 0, size: 0, tree: new Uint32Array(0), treeBase: 0, leaves: 0,
     cleared: 0, since: -1, watched: [], watchedBases: [],
 });
 
@@ -45,16 +45,16 @@ export const createIndexSource = (kind: "hash" | "sorted"): IndexSource => ({
  * Points a source at an index through the whole memory's views, from its parameters as a WASM kernel takes them:
  * addresses in bytes, counts and ticks.
  */
-export const sourceFromParameters = (source: IndexSource, memory: { readonly u32: Uint32Array; readonly i32: Int32Array; readonly f64: Float64Array }, parameters: readonly number[], at: number, watched: number): void => {
-    const { u32, i32, f64 } = memory;
+export const sourceFromParameters = (source: IndexSource, memory: { readonly u32: Uint32Array; readonly i32: Int32Array }, parameters: readonly number[], at: number, watched: number): void => {
+    const { u32, i32 } = memory;
     if (source.kind === "hash") {
         source.slots = u32; source.slotsBase = parameters[at] >>> 2; source.mask = parameters[at + 1];
         source.records = u32; source.recordsBase = parameters[at + 2] >>> 2;
         source.hashEntries = i32; source.hashEntriesBase = parameters[at + 3] >>> 2;
-        source.ticks = f64; source.ticksBase = parameters[at + 4] >>> 3;
+        source.ticks = u32; source.ticksBase = parameters[at + 4] >>> 2;
         source.cleared = parameters[at + 5]; source.since = parameters[at + 6];
         source.watched.length = source.watchedBases.length = 0;
-        for (let k = 0; k < watched; k++) { source.watched.push(f64); source.watchedBases.push(parameters[at + 7 + k] >>> 3); }
+        for (let k = 0; k < watched; k++) { source.watched.push(u32); source.watchedBases.push(parameters[at + 7 + k] >>> 2); }
         return;
     }
     source.fences = u32; source.fencesBase = parameters[at] >>> 2; source.blocks = parameters[at + 1];
@@ -62,10 +62,10 @@ export const sourceFromParameters = (source: IndexSource, memory: { readonly u32
     source.lengths = i32; source.lengthsBase = parameters[at + 3] >>> 2;
     source.sortedEntries = u32; source.sortedEntriesBase = parameters[at + 4] >>> 2;
     source.counts = i32; source.countsBase = parameters[at + 5] >>> 2; source.size = parameters[at + 6];
-    source.tree = f64; source.treeBase = parameters[at + 7] >>> 3; source.leaves = parameters[at + 8];
+    source.tree = u32; source.treeBase = parameters[at + 7] >>> 2; source.leaves = parameters[at + 8];
     source.cleared = parameters[at + 9]; source.since = parameters[at + 10];
     source.watched.length = source.watchedBases.length = 0;
-    for (let k = 0; k < watched; k++) { source.watched.push(f64); source.watchedBases.push(parameters[at + 11 + k] >>> 3); }
+    for (let k = 0; k < watched; k++) { source.watched.push(u32); source.watchedBases.push(parameters[at + 11 + k] >>> 2); }
 };
 
 /** A leaf bodies read of a lookup's rows: its component, the view it's stored through, its stride and offset in elements. */
@@ -176,7 +176,7 @@ export const createIndexReader = (setup: IndexReaderSetup, source: IndexSource, 
         }
         return k;
     };
-    const treeNewer = (tree: Float64Array, base: number, low: number, high: number): boolean => {
+    const treeNewer = (tree: Uint32Array, base: number, low: number, high: number): boolean => {
         // The whole index: the tree's root.
         if (low <= 0 && high >= source.size) return tree[base + 1] > source.since;
         const last = source.size - 1;

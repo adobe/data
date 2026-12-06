@@ -47,7 +47,7 @@ export type ThreadExitedSystemsHost<A extends StopArchetype> = {
 const errorOf = (error: unknown): WorkerError =>
     error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { name: "Error", message: String(error) };
 
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 const noTags = new Uint32Array(0);
 
 /** One exited system here: what it matches and reads, its row binder, and its context. */

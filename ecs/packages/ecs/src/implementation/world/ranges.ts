@@ -5,7 +5,7 @@ import { blockShift, chunkShift } from './kernel.js';
  * One `added` or `changed` filter: per-row ticks, the newest tick of each chunk of rows, and the newest tick of each
  * block of rows within a chunk.
  */
-export type Filter = { readonly ticks: Float64Array; readonly chunks: Float64Array; readonly blocks: Float64Array };
+export type Filter = { readonly ticks: Uint32Array; readonly chunks: Uint32Array; readonly blocks: Uint32Array };
 
 /** Whether any filter's chunk tick of `chunk` is newer than `lastRun`. */
 const chunkNewer = (filters: readonly Filter[], chunk: number, lastRun: number): boolean => {
@@ -27,7 +27,7 @@ const rowNewer = (filters: readonly Filter[], row: number, lastRun: number): boo
  * Calls `each` with every row below `count` whose tick in `ticks` is newer than `since`, skipping chunks, then blocks,
  * whose ticks aren't.
  */
-export const forEachNewerRow = (ticks: Float64Array, chunks: Float64Array, blocks: Float64Array, count: number, since: number, each: (row: number) => void): void => {
+export const forEachNewerRow = (ticks: Uint32Array, chunks: Uint32Array, blocks: Uint32Array, count: number, since: number, each: (row: number) => void): void => {
     for (let chunk = 0, last = (count - 1) >> chunkShift; chunk <= last; chunk++) {
         if (!(chunks[chunk] > since)) continue;
         for (let block = chunk << (chunkShift - blockShift), end = Math.min((chunk + 1) << (chunkShift - blockShift), ((count - 1) >> blockShift) + 1); block < end; block++) {

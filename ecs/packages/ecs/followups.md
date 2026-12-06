@@ -90,6 +90,9 @@ correctness, then optimization. Remove an item once it's decided or done.
 
 ## Correctness
 
+- **Change ticks don't wrap around.** They're stored as u32, and a world's tick past `2 ** 32 - 1` stores its low 32 bits,
+  so change filters, observers and indexes compare wrongly after about 4.3 billion runs. Recommended: compare ticks by
+  age from the current tick, and clamp old ones from time to time.
 - **The guide sometimes runs a chapter it's leaving once more.** On CI's runners, about one run in three, going from
   Resources back to Systems framed Resources' run again before Systems' new one (`app.page.test.ts`, "runs a chapter
   shown again once"); it doesn't reproduce locally, even with the page throttled 12 times. The frame is replaced only

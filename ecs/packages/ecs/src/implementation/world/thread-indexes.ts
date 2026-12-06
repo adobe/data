@@ -42,12 +42,12 @@ const f64From = (buffer: ArrayBufferLike, at: number): Float64Array => new Float
 export const createThreadIndex = (rows: RowHost, archetypeAt: (id: number) => LookupArchetype | undefined, replaced: { readonly count: number }, setup: ThreadIndexSetup): ThreadIndex => {
     const { parts, words } = keyPartsOf(setup.layouts);
     const watchedPositions = Array.from({ length: setup.watched }, (_, k) => k);
-    const hashWatched = new Map<number, Float64Array>();
-    const sortedWatched = new Map<number, { tree: Float64Array }>();
+    const hashWatched = new Map<number, Uint32Array>();
+    const sortedWatched = new Map<number, { tree: Uint32Array }>();
     // The world sorts a hash index's buckets before writing its record, so this view has none unsorted.
-    const hash: HashView | null = setup.sorted ? null : { words, stride: recordKey + words, slots: none32, records: none32, ticks: none64, cleared: 0, entries: noneI32, unsorted: 0, watched: hashWatched };
+    const hash: HashView | null = setup.sorted ? null : { words, stride: recordKey + words, slots: none32, records: none32, ticks: none32, cleared: 0, entries: noneI32, unsorted: 0, watched: hashWatched };
     const sorted: SortedView | null = !setup.sorted ? null : {
-        words, stride: sortedStride(words), parts, objects: false, entries: none32, lengths: noneI32, order: noneI32, blocks: 0, counts: noneI32, tree: none64, leaves: 1,
+        words, stride: sortedStride(words), parts, objects: false, entries: none32, lengths: noneI32, order: noneI32, blocks: 0, counts: noneI32, tree: none32, leaves: 1,
         fences: none32, size: 0, cleared: 0, watched: sortedWatched,
     };
     const index: IndexView = { parts, words, unique: setup.unique, hash, sorted };
@@ -63,10 +63,10 @@ export const createThreadIndex = (rows: RowHost, archetypeAt: (id: number) => Lo
             if (hash.slots.buffer !== buffer || hash.slots.byteOffset !== slots || hash.slots.length !== length) hash.slots = new Uint32Array(buffer, slots, length);
             hash.records = spanning(hash.records, buffer, record[2], u32From);
             hash.entries = spanning(hash.entries, buffer, record[3], i32From);
-            hash.ticks = spanning(hash.ticks, buffer, record[4], f64From);
+            hash.ticks = spanning(hash.ticks, buffer, record[4], u32From);
             hash.cleared = record[5];
             since.value = record[6];
-            for (let k = 0; k < setup.watched; k++) hashWatched.set(k, spanning(hashWatched.get(k) ?? none64, buffer, record[7 + k], f64From));
+            for (let k = 0; k < setup.watched; k++) hashWatched.set(k, spanning(hashWatched.get(k) ?? none32, buffer, record[7 + k], u32From));
             return;
         }
         if (sorted === null) return;
@@ -77,15 +77,15 @@ export const createThreadIndex = (rows: RowHost, archetypeAt: (id: number) => Lo
         sorted.entries = spanning(sorted.entries, buffer, record[4], u32From);
         sorted.counts = spanning(sorted.counts, buffer, record[5], i32From);
         sorted.size = record[6];
-        sorted.tree = spanning(sorted.tree, buffer, record[7], f64From);
+        sorted.tree = spanning(sorted.tree, buffer, record[7], u32From);
         sorted.leaves = record[8];
         sorted.cleared = record[9];
         since.value = record[10];
         for (let k = 0; k < setup.watched; k++) {
             const watch = sortedWatched.get(k);
             const at = record[11 + k];
-            if (watch === undefined) sortedWatched.set(k, { tree: f64From(buffer, at) });
-            else watch.tree = spanning(watch.tree, buffer, at, f64From);
+            if (watch === undefined) sortedWatched.set(k, { tree: u32From(buffer, at) });
+            else watch.tree = spanning(watch.tree, buffer, at, u32From);
         }
     };
     return { lookup, refresh };

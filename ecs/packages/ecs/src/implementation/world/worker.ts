@@ -25,12 +25,12 @@ import {
 /** One storage's views in a worker. */
 type StorageViews = {
     readonly views: Views;
-    readonly added: Float64Array;
-    readonly changed: Float64Array;
-    readonly chunkAdded: Float64Array;
-    readonly chunkChanged: Float64Array;
-    readonly blockAdded: Float64Array;
-    readonly blockChanged: Float64Array;
+    readonly added: Uint32Array;
+    readonly changed: Uint32Array;
+    readonly chunkAdded: Uint32Array;
+    readonly chunkChanged: Uint32Array;
+    readonly blockAdded: Uint32Array;
+    readonly blockChanged: Uint32Array;
 };
 
 /** A worker's views of one archetype's columns, as of its record's `version`. */
@@ -146,7 +146,7 @@ const refreshEntities = (): EntityViews => {
 };
 
 /** The tick arrays of a component without ticks. */
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 
 const viewArchetype = (record: number, version: number): ArchetypeViews => {
     const capacity = words[record + recordCapacity];
@@ -159,12 +159,12 @@ const viewArchetype = (record: number, version: number): ArchetypeViews => {
         const ticked = (flags & tickedFlag) !== 0;
         storages.set(component, {
             views: layout.kind === "linear" && (flags & linearFlag) !== 0 ? viewsOf(memoryBuffer, words[base + storageColumn], capacity * layout.stride) : emptyViews,
-            added: ticked ? new Float64Array(memoryBuffer, words[base + storageAdded], capacity) : noTicks,
-            changed: ticked ? new Float64Array(memoryBuffer, words[base + storageChanged], capacity) : noTicks,
-            chunkAdded: ticked ? new Float64Array(memoryBuffer, words[base + storageChunkAdded], words[base + storageChunks]) : noTicks,
-            chunkChanged: ticked ? new Float64Array(memoryBuffer, words[base + storageChunkChanged], words[base + storageChunks]) : noTicks,
-            blockAdded: ticked ? new Float64Array(memoryBuffer, words[base + storageBlockAdded], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
-            blockChanged: ticked ? new Float64Array(memoryBuffer, words[base + storageBlockChanged], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
+            added: ticked ? new Uint32Array(memoryBuffer, words[base + storageAdded], capacity) : noTicks,
+            changed: ticked ? new Uint32Array(memoryBuffer, words[base + storageChanged], capacity) : noTicks,
+            chunkAdded: ticked ? new Uint32Array(memoryBuffer, words[base + storageChunkAdded], words[base + storageChunks]) : noTicks,
+            chunkChanged: ticked ? new Uint32Array(memoryBuffer, words[base + storageChunkChanged], words[base + storageChunks]) : noTicks,
+            blockAdded: ticked ? new Uint32Array(memoryBuffer, words[base + storageBlockAdded], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
+            blockChanged: ticked ? new Uint32Array(memoryBuffer, words[base + storageBlockChanged], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
         });
     }
     return { version, entities: new Float64Array(memoryBuffer, words[record + recordEntities], capacity), storages };

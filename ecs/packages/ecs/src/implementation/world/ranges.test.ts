@@ -6,10 +6,10 @@ import { forEachNewerRow, forEachPassingRange, type Filter } from "./ranges.js";
 const rows = 5000;
 
 /** A filter over `rows` rows at tick 1, with `changed` rows at tick 9, their chunks and blocks raised. */
-const filterOf = (changed: readonly number[]): { readonly ticks: Float64Array; readonly chunks: Float64Array; readonly blocks: Float64Array } => {
-    const ticks = new Float64Array(rows).fill(1);
-    const chunks = new Float64Array((rows >> chunkShift) + 1).fill(1);
-    const blocks = new Float64Array(chunks.length << (chunkShift - blockShift)).fill(1);
+const filterOf = (changed: readonly number[]): { readonly ticks: Uint32Array; readonly chunks: Uint32Array; readonly blocks: Uint32Array } => {
+    const ticks = new Uint32Array(rows).fill(1);
+    const chunks = new Uint32Array((rows >> chunkShift) + 1).fill(1);
+    const blocks = new Uint32Array(chunks.length << (chunkShift - blockShift)).fill(1);
     for (const row of changed) {
         ticks[row] = chunks[row >> chunkShift] = blocks[row >> blockShift] = 9;
     }

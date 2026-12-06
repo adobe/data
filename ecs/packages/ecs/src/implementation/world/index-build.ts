@@ -414,7 +414,7 @@ const fillPartitions = ({ u32, i32, f64 }: BuildViews, build: HashBuild, from: n
     const lengths = build.lengths >> 2;
     const records = build.records >> 2;
     const slots = build.slots >> 2;
-    const ticks = build.ticks >> 3;
+    const ticks = build.ticks >> 2;
     const table = build.table >> 2;
     const bucketOf = build.bucketOf >> 2;
     const overflow = build.overflow >> 2;
@@ -442,8 +442,8 @@ const fillPartitions = ({ u32, i32, f64 }: BuildViews, build: HashBuild, from: n
             segments[bucket] = segment;
             fills[bucket] = 0;
             segment += capacityFor(length);
-            f64[ticks + id] = tick;
-            for (let k = 0; k < watched.length; k++) f64[(watched[k] >> 3) + id] = tick;
+            u32[ticks + id] = tick;
+            for (let k = 0; k < watched.length; k++) u32[(watched[k] >> 2) + id] = tick;
             if (!placing) continue;
             let slot = hash & mask;
             while (slot < regionEnd && u32[slots + 2 * slot + 1] !== 0) slot++;

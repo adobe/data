@@ -386,7 +386,7 @@ type Sorted = { readonly lookup: IndexLookup; readonly sorted: SortedView; reado
 type SortedList = { readonly [listState]: Sorted };
 
 /** Whether a tree's ticks over the blocks around positions `low` to `high` are newer than `since`. */
-const newer = (sorted: SortedView, tree: Float64Array, low: number, high: number, since: number): boolean => {
+const newer = (sorted: SortedView, tree: Uint32Array, low: number, high: number, since: number): boolean => {
     // The whole index: the tree's root.
     if (low <= 0 && high >= sorted.size) return tree[1] > since;
     const last = sorted.size - 1;

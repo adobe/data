@@ -44,7 +44,7 @@ export type EntityViews = { cursor: Int32Array; free: Int32Array; table: Int32Ar
 /** A setup naming keys by the world's numbers, with their ids. */
 type Named = { readonly keys: readonly (readonly [number, string])[] };
 
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 const noTags = new Uint32Array(0);
 const noValues: unknown[] = [];
 
@@ -165,8 +165,8 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
         const ticked = (flags & tickedFlag) !== 0;
         const own = (flags & remoteFlag) !== 0 && flags >>> threadShift === thread;
         const chunks = words[base + storageChunks];
-        const added = ticked ? new Float64Array(buffer, words[base + storageAdded], capacity) : noTicks;
-        const changed = ticked ? new Float64Array(buffer, words[base + storageChanged], capacity) : noTicks;
+        const added = ticked ? new Uint32Array(buffer, words[base + storageAdded], capacity) : noTicks;
+        const changed = ticked ? new Uint32Array(buffer, words[base + storageChanged], capacity) : noTicks;
         return {
             component,
             layout,
@@ -180,10 +180,10 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
             added,
             // A constant's `changed` ticks are its `added` ticks.
             changed: alias(layout) ? added : changed,
-            chunkAdded: ticked ? new Float64Array(buffer, words[base + storageChunkAdded], chunks) : noTicks,
-            chunkChanged: ticked ? new Float64Array(buffer, words[alias(layout) ? base + storageChunkAdded : base + storageChunkChanged], chunks) : noTicks,
-            blockAdded: ticked ? new Float64Array(buffer, words[base + storageBlockAdded], chunks << (chunkShift - blockShift)) : noTicks,
-            blockChanged: ticked ? new Float64Array(buffer, words[alias(layout) ? base + storageBlockAdded : base + storageBlockChanged], chunks << (chunkShift - blockShift)) : noTicks,
+            chunkAdded: ticked ? new Uint32Array(buffer, words[base + storageChunkAdded], chunks) : noTicks,
+            chunkChanged: ticked ? new Uint32Array(buffer, words[alias(layout) ? base + storageChunkAdded : base + storageChunkChanged], chunks) : noTicks,
+            blockAdded: ticked ? new Uint32Array(buffer, words[base + storageBlockAdded], chunks << (chunkShift - blockShift)) : noTicks,
+            blockChanged: ticked ? new Uint32Array(buffer, words[alias(layout) ? base + storageBlockAdded : base + storageBlockChanged], chunks << (chunkShift - blockShift)) : noTicks,
         };
     };
 

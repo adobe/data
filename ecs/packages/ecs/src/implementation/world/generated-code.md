@@ -56,10 +56,10 @@ const move = System.create({ kernel: "gpu", components: { with: [velocity, posit
     // The description, with component keys bound to their names.
     const text = result.code.slice(result.code.indexOf("attachKernel$(") + 14);
     const { columns: described, program } = new Function("position", "velocity", `return ${text.slice(text.indexOf("}), {") + 3, text.lastIndexOf("});") + 1)};`)("position", "velocity");
-    // Each component is three f32 leaves of one row; tick columns are f64.
+    // Each component is three f32 leaves of one row; tick columns are u32.
     const columns: WasmColumn[] = described.map((column: { kind: string; component: string; path: number[] }) => column.kind === "field"
         ? { view: "f32", stride: 12, offset: column.path[0] * 4, boolean: false, component: column.component === "position" ? 0 : 1 }
-        : { view: "f64", stride: 8, offset: 0, boolean: false, component: -1 });
+        : { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 });
     const wgsl = generateWgsl(program, columns, () => "number");
     console.log(typeof wgsl === "string" ? wgsl : wgsl.code);
     const wasm = generateWasm(program, columns, () => "number", true);

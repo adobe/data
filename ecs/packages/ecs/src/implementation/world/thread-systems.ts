@@ -83,7 +83,7 @@ export type ThreadSystemsHost = {
 const errorOf = (error: unknown): WorkerError =>
     error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { name: "Error", message: String(error) };
 
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 const noTags = new Uint32Array(0);
 const noBatches: readonly SpawnBatch[] = [];
 
@@ -1429,9 +1429,9 @@ const localStorage = (component: number, layout: Layout, views: Views, values: u
     const blocks = ticked === 0 ? 0 : (ticked >> blockShift) + 1;
     return {
         component, layout, views, strings: layout.kind === "string" ? strings : null, values, ...writeOf(layout), tags: noTags, ticked: ticked > 0,
-        added: ticked === 0 ? noTicks : new Float64Array(ticked), changed: ticked === 0 ? noTicks : new Float64Array(ticked),
-        chunkAdded: chunks === 0 ? noTicks : new Float64Array(chunks), chunkChanged: chunks === 0 ? noTicks : new Float64Array(chunks),
-        blockAdded: blocks === 0 ? noTicks : new Float64Array(blocks), blockChanged: blocks === 0 ? noTicks : new Float64Array(blocks),
+        added: ticked === 0 ? noTicks : new Uint32Array(ticked), changed: ticked === 0 ? noTicks : new Uint32Array(ticked),
+        chunkAdded: chunks === 0 ? noTicks : new Uint32Array(chunks), chunkChanged: chunks === 0 ? noTicks : new Uint32Array(chunks),
+        blockAdded: blocks === 0 ? noTicks : new Uint32Array(blocks), blockChanged: blocks === 0 ? noTicks : new Uint32Array(blocks),
     };
 };
 

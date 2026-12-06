@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { TypedArray, View } from '../../interface/registry/layout.js';
 import { encodeScalar } from './index-keys.js';
 import type { WasmKeyValue, WasmProbe } from './wasm.js';
@@ -178,16 +179,15 @@ export const createIndexReader = (setup: IndexReaderSetup, source: IndexSource, 
     };
     const treeNewer = (tree: Uint32Array, base: number, low: number, high: number): boolean => {
         // The whole index: the tree's root.
-        if (low <= 0 && high >= source.size) return tree[base + 1] > source.since;
+        if (low <= 0 && high >= source.size) return newer(tree[base + 1], source.since);
         const last = source.size - 1;
         const from = blockAt(Math.min(last, Math.max(low - 1, 0)));
         const to = blockAt(Math.min(last, high));
-        let maximum = 0;
         for (let node = from + source.leaves, limit = to + source.leaves + 1; node < limit; node >>= 1, limit >>= 1) {
-            if ((node & 1) === 1) maximum = Math.max(maximum, tree[base + node++]);
-            if ((limit & 1) === 1) maximum = Math.max(maximum, tree[base + --limit]);
+            if ((node & 1) === 1 && newer(tree[base + node++], source.since)) return true;
+            if ((limit & 1) === 1 && newer(tree[base + --limit], source.since)) return true;
         }
-        return maximum > source.since;
+        return false;
     };
     const runChanged = (low: number, high: number): boolean => {
         if (treeNewer(source.tree, source.treeBase, low, high)) return true;
@@ -301,8 +301,8 @@ export const createIndexReader = (setup: IndexReaderSetup, source: IndexSource, 
             if (source.kind === "hash") {
                 const bucket = list.a;
                 if (bucket < 0) return source.cleared > since;
-                if (source.ticks[source.ticksBase + bucket] > since) return true;
-                for (let k = 0; k < source.watched.length; k++) if (source.watched[k][source.watchedBases[k] + bucket] > since) return true;
+                if (newer(source.ticks[source.ticksBase + bucket], since)) return true;
+                for (let k = 0; k < source.watched.length; k++) if (newer(source.watched[k][source.watchedBases[k] + bucket], since)) return true;
                 return false;
             }
             if (source.blocks === 0) return source.cleared > since;

@@ -370,6 +370,39 @@ describe("generateWasm with ticks at and above 2^31", () => {
     });
 });
 
+describe("generateWasm with ticks wrapping around 2^32", () => {
+    it("compares stored ticks by their difference, and stamps the low 32 bits, with SIMD and without", () => {
+        for (const simd of [false, true]) {
+            const columns: WasmColumn[] = [
+                { view: "f32", stride: 4, offset: 0, boolean: false, component: 0 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 },
+            ];
+            const program: Program = { locals: 0, body: [{ kind: "store", column: 0, value: { kind: "number", value: 1 } }, { kind: "stamp", column: 1, chunks: 2, blocks: 3 }] };
+            const kernel = generateWasm(program, columns, () => "number", simd, 1);
+            if (kernel === null) throw new Error("expected a kernel");
+            const rows = 64;
+            const memory = new WebAssembly.Memory({ initial: 2, maximum: 65536, shared: true });
+            const output = new Float32Array(memory.buffer, 0, rows);
+            // Rows last changed at 2^32 - 100, but three at 2^32 + 1, stored as their low 32 bits.
+            const ticks = new Uint32Array(memory.buffer, 4096, rows).fill(2 ** 32 - 100);
+            const chunks = new Uint32Array(memory.buffer, 8192, 1).fill(1);
+            const blocks = new Uint32Array(memory.buffer, 8448, 1).fill(1);
+            for (const row of [2, 17, 40]) ticks[row] = 1;
+            const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+            if (typeof run !== "function") throw new Error("no run export");
+            run(0, rows, 2 ** 32 + 3, 2 ** 32 - 5, 0, 4096, 8192, 8448, 4096, 8192, 8448);
+            expect([simd, [...output].flatMap((value, row) => value === 1 ? [row] : [])]).toEqual([simd, [2, 17, 40]]);
+            expect([ticks[2], ticks[3], chunks[0], blocks[0]]).toEqual([3, 2 ** 32 - 100, 3, 3]);
+            // A `lastRun` below 0 passes every row.
+            output.fill(0);
+            run(0, rows, 2 ** 32 + 4, -1, 0, 4096, 8192, 8448, 4096, 8192, 8448);
+            expect(output.every(value => value === 1)).toBe(true);
+        }
+    });
+});
+
 describe("generateWasm with up", () => {
     it("refuses change filters, which its runner applies by listing only passing rows", () => {
         const columns: WasmColumn[] = [{ view: "f32", stride: 4, offset: 0, boolean: false, component: 0 }];

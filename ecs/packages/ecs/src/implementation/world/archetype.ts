@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Layout, Views } from '../../interface/registry/layout.js';
 import { allocateArray, allocateViews, emptyViews, freeArray, growArray, type ArrayConstructor } from './arrays.js';
@@ -104,8 +105,8 @@ export const stampChanged = (storage: Stamped, row: number, tick: number): void 
  */
 export const raiseRange = (chunks: Uint32Array, blocks: Uint32Array, start: number, end: number, tick: number): void => {
     if (start >= end) return;
-    for (let block = start >> blockShift, last = (end - 1) >> blockShift; block <= last; block++) if (blocks[block] < tick) blocks[block] = tick;
-    for (let chunk = start >> chunkShift, last = (end - 1) >> chunkShift; chunk <= last; chunk++) if (chunks[chunk] < tick) chunks[chunk] = tick;
+    for (let block = start >> blockShift, last = (end - 1) >> blockShift; block <= last; block++) if (newer(tick, blocks[block])) blocks[block] = tick;
+    for (let chunk = start >> chunkShift, last = (end - 1) >> chunkShift; chunk <= last; chunk++) if (newer(tick, chunks[chunk])) chunks[chunk] = tick;
 };
 
 /** A table of the entities that have exactly `components`, with exactly its shared values. Rows are dense: `0` to `count`. */
@@ -358,12 +359,12 @@ const grow = (memory: Memory, archetype: Archetype, capacity = Math.max(archetyp
         const chunks = chunksFor(capacity);
         if (chunks > storage.chunkAdded.length) {
             const used = storage.chunkAdded.length;
-            storage.chunkAdded = regrow(memory, storage.chunkAdded, Uint32Array, chunks, used).fill(0, used);
-            storage.chunkChanged = aliased ? storage.chunkAdded : regrow(memory, storage.chunkChanged, Uint32Array, chunks, used).fill(0, used);
+            storage.chunkAdded = regrow(memory, storage.chunkAdded, Uint32Array, chunks, used).fill(memory.oldestTick, used);
+            storage.chunkChanged = aliased ? storage.chunkAdded : regrow(memory, storage.chunkChanged, Uint32Array, chunks, used).fill(memory.oldestTick, used);
             const blocks = blocksFor(capacity);
             const usedBlocks = storage.blockAdded.length;
-            storage.blockAdded = regrow(memory, storage.blockAdded, Uint32Array, blocks, usedBlocks).fill(0, usedBlocks);
-            storage.blockChanged = aliased ? storage.blockAdded : regrow(memory, storage.blockChanged, Uint32Array, blocks, usedBlocks).fill(0, usedBlocks);
+            storage.blockAdded = regrow(memory, storage.blockAdded, Uint32Array, blocks, usedBlocks).fill(memory.oldestTick, usedBlocks);
+            storage.blockChanged = aliased ? storage.blockAdded : regrow(memory, storage.blockChanged, Uint32Array, blocks, usedBlocks).fill(memory.oldestTick, usedBlocks);
         }
     }
     archetype.entities = regrow(memory, archetype.entities, Float64Array, capacity, count);
@@ -397,12 +398,13 @@ const reset = (memory: Memory, storage: Storage, capacity: number): void => {
         return;
     }
     // As it starts: new rows' ticks are written as they arrive.
-    storage.added = allocateArray(memory, Uint32Array, capacity).fill(0);
-    storage.changed = aliased ? storage.added : allocateArray(memory, Uint32Array, capacity).fill(0);
-    storage.chunkAdded = allocateArray(memory, Uint32Array, chunksFor(capacity)).fill(0);
-    storage.chunkChanged = aliased ? storage.chunkAdded : allocateArray(memory, Uint32Array, chunksFor(capacity)).fill(0);
-    storage.blockAdded = allocateArray(memory, Uint32Array, blocksFor(capacity)).fill(0);
-    storage.blockChanged = aliased ? storage.blockAdded : allocateArray(memory, Uint32Array, blocksFor(capacity)).fill(0);
+    const { oldestTick } = memory;
+    storage.added = allocateArray(memory, Uint32Array, capacity).fill(oldestTick);
+    storage.changed = aliased ? storage.added : allocateArray(memory, Uint32Array, capacity).fill(oldestTick);
+    storage.chunkAdded = allocateArray(memory, Uint32Array, chunksFor(capacity)).fill(oldestTick);
+    storage.chunkChanged = aliased ? storage.chunkAdded : allocateArray(memory, Uint32Array, chunksFor(capacity)).fill(oldestTick);
+    storage.blockAdded = allocateArray(memory, Uint32Array, blocksFor(capacity)).fill(oldestTick);
+    storage.blockChanged = aliased ? storage.blockAdded : allocateArray(memory, Uint32Array, blocksFor(capacity)).fill(oldestTick);
 };
 
 /**
@@ -483,11 +485,11 @@ export const copyCell = (from: Storage, fromRow: number, to: Storage, toRow: num
     to.changed[toRow] = changed;
     // A block's and a chunk's tick are the newest of their rows, so a row moving in can raise them.
     const block = toRow >> blockShift;
-    if (added > to.blockAdded[block]) to.blockAdded[block] = added;
-    if (changed > to.blockChanged[block]) to.blockChanged[block] = changed;
+    if (newer(added, to.blockAdded[block])) to.blockAdded[block] = added;
+    if (newer(changed, to.blockChanged[block])) to.blockChanged[block] = changed;
     const chunk = toRow >> chunkShift;
-    if (added > to.chunkAdded[chunk]) to.chunkAdded[chunk] = added;
-    if (changed > to.chunkChanged[chunk]) to.chunkChanged[chunk] = changed;
+    if (newer(added, to.chunkAdded[chunk])) to.chunkAdded[chunk] = added;
+    if (newer(changed, to.chunkChanged[chunk])) to.chunkChanged[chunk] = changed;
 };
 
 /** Removes a row by moving the last row into it. Returns the moved entity, or -1 if the removed row was last. */

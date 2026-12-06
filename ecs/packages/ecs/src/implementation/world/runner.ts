@@ -1,4 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
+import { advanceTick } from './clamp-ticks.js';
 import type { TablesDeclaration } from '../../interface/system/tables.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import { stampChanged, type Archetype } from './archetype.js';
@@ -372,7 +374,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
             const own = ownStamps[k];
             // Throws, as for a resource not in this world.
             if (storage === undefined) resourceCell(state, resourceChanged[k]);
-            else if ((own < 0 ? storage.changed[row] : stampedBefore[own]) > since) return true;
+            else if (newer(own < 0 ? storage.changed[row] : stampedBefore[own], since)) return true;
         }
         return false;
     };
@@ -579,7 +581,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     /** The tick an archetype's rows pass its change filters after, by its own point: -1 when a filter passes every row. */
     const pointSince = (m: number, archetype: Archetype): number => {
         // Rows moved in since its point count as changed since their old archetype's.
-        const point = debts === null ? points[m] : debts.sinceOf(archetype.id, points[m]);
+        const point = within(debts === null ? points[m] : debts.sinceOf(archetype.id, points[m]), state.tick);
         const all = (resourceChanged.length > 0 && resourcesChangedSince(point)) || (indexFiltered && indexesChangedSince(point));
         return all ? -1 : point;
     };
@@ -1265,11 +1267,12 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         }
         // A system whose conditions don't hold is skipped, successfully, and keeps its `lastRun`.
         if (conditioned && !holds()) return noChunks;
+        lastRun = within(lastRun, state.tick);
         // With points, an index changed since the oldest archetype's may pass that archetype's rows.
-        const indexesChanged = indexFiltered && indexesChangedSince(pointed ? (refreshMatches(), oldestOwed()) : lastRun);
+        const indexesChanged = indexFiltered && indexesChangedSince(pointed ? (refreshMatches(), within(oldestOwed(), state.tick)) : lastRun);
         // One filtered only by indexes, none of which changed, is skipped as when a condition fails.
         if (indexesOnly && !indexesChanged) return noChunks;
-        const tick = ++state.tick;
+        const tick = advanceTick(state);
         for (let k = 0; k < writes.length; k++) state.written[writes[k]] = tick;
         for (let k = 0; k < arrayWrites.length; k++) {
             const { storage, row } = resourceCell(state, arrayWrites[k]);

@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { buildKernel, buildViews, phases, readPlan, runBuildStep } from './index-build.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import { createBlock, endBlock, entityArchetype, entityRow, entityWords, locate, reserveFrom, tableLength, type Block } from './entities.js';
@@ -219,7 +220,7 @@ const createChangedLookup = (lookup: LookupSetup, watched: readonly number[], si
         let changed = since.value < 0;
         for (let i = 0; i < watched.length && !changed; i++) {
             const ticks = archetype.storages.get(watched[i])?.changed;
-            changed = ticks === undefined || ticks.length === 0 || ticks[row] > since.value;
+            changed = ticks === undefined || ticks.length === 0 || newer(ticks[row], since.value);
         }
         values[read.length] = changed;
         return values;

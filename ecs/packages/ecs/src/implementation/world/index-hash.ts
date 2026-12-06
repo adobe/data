@@ -166,8 +166,8 @@ export const coverBuckets = (table: HashTable, count: number): void => {
     const length = Math.max(count, 2 * capacity);
     const { memory, stride } = table;
     table.records = regrow(memory, table.records, Uint32Array, length * stride, capacity * stride, 0);
-    table.ticks = regrow(memory, table.ticks, Uint32Array, length, capacity, 0);
-    for (const [component, ticks] of table.watched) table.watched.set(component, regrow(memory, ticks, Uint32Array, length, capacity, 0));
+    table.ticks = regrow(memory, table.ticks, Uint32Array, length, capacity, memory.oldestTick);
+    for (const [component, ticks] of table.watched) table.watched.set(component, regrow(memory, ticks, Uint32Array, length, capacity, memory.oldestTick));
     table.tails = grown(table.tails, length, -1);
     table.extents = grown(table.extents, length, 0);
     table.holes = grown(table.holes, length, 0);

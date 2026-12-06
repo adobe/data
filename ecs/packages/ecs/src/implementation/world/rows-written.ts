@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { chunkShift } from './kernel.js';
 import type { SyncSystemRunner } from './sync-systems.js';
 import type { State } from './state.js';
@@ -51,7 +52,7 @@ const writtenSince = (state: State, id: number, since: number): boolean => {
         if (storage === undefined || !storage.ticked) continue;
         if (storage.columnChanged > since) return true;
         const chunks = storage.chunkChanged;
-        for (let chunk = 0, last = (archetype.count - 1) >> chunkShift; chunk <= last; chunk++) if (chunks[chunk] > since) return true;
+        for (let chunk = 0, last = (archetype.count - 1) >> chunkShift; chunk <= last; chunk++) if (newer(chunks[chunk], since)) return true;
     }
     return false;
 };

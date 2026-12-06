@@ -1,4 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick } from './clamp-ticks.js';
+import { newer, within } from './ticks.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import type { SystemLookupLists } from '../../interface/system/access.js';
 import { idOfItem, idOfKey, idOrNull, indexOfLookup, labelOf, threadOf, watchedBy, watchesEntries } from '../../interface/registry/index.js';
@@ -442,6 +444,7 @@ const holdingIn = (state: State, archetype: Archetype | undefined, row: number, 
  * ran.
  */
 const mayRun = (state: State, observer: JoinedObserver): boolean => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     const { lastRun, conditionIs, conditionNot, resourceChanged } = observer;
     if (conditionIs.length + conditionNot.length + resourceChanged.length > 0) {
         const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
@@ -452,7 +455,7 @@ const mayRun = (state: State, observer: JoinedObserver): boolean => {
         if (!observer.filtered) return true;
         for (let k = 0; k < resourceChanged.length; k++) {
             const storage = archetype?.storageById[resourceChanged[k]];
-            if (storage !== undefined && storage.changed[row] > lastRun) return true;
+            if (storage !== undefined && newer(storage.changed[row], lastRun)) return true;
         }
     }
     else if (!observer.filtered) return true;
@@ -465,13 +468,13 @@ const mayRun = (state: State, observer: JoinedObserver): boolean => {
         for (const id of observer.added) {
             const storage = archetype.storageById[id];
             if (storage === undefined) continue;
-            for (let chunk = 0; chunk < chunks; chunk++) if (storage.chunkAdded[chunk] > lastRun) return true;
+            for (let chunk = 0; chunk < chunks; chunk++) if (newer(storage.chunkAdded[chunk], lastRun)) return true;
         }
         for (const id of observer.changed) {
             const storage = archetype.storageById[id];
             if (storage === undefined) continue;
             if (storage.columnChanged > lastRun) return true;
-            for (let chunk = 0; chunk < chunks; chunk++) if (storage.chunkChanged[chunk] > lastRun) return true;
+            for (let chunk = 0; chunk < chunks; chunk++) if (newer(storage.chunkChanged[chunk], lastRun)) return true;
         }
     }
     return false;
@@ -484,6 +487,7 @@ let bytes = new Uint8Array(0);
 
 /** Writes a post into a system's block: its work's end, its filters' `lastRun`, its tick and the run it's for. */
 const write = (state: State, observer: JoinedObserver, tick: number): void => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     if (observer.contained !== null) {
         writeContained(state, observer, observer.contained, tick, headOf(state, observer));
         return;
@@ -565,6 +569,7 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
 
 /** A contained post's head flags as of this sync point: whether its conditions hold, and its filter passes. */
 const headOf = (state: State, observer: JoinedObserver): number => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
     const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
     const row = index < 0 ? 0 : entityRow(state.entities, index);
@@ -573,7 +578,7 @@ const headOf = (state: State, observer: JoinedObserver): number => {
     if (!observer.filtered) return headPasses;
     for (let k = 0; k < observer.resourceChanged.length; k++) {
         const storage = archetype?.storageById[observer.resourceChanged[k]];
-        if (storage !== undefined && storage.changed[row] > observer.lastRun) return headPasses;
+        if (storage !== undefined && newer(storage.changed[row], observer.lastRun)) return headPasses;
     }
     return headExecuted;
 };
@@ -670,7 +675,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
                 continue;
             }
         }
-        if (contained !== null && direct) writeContained(state, observer, contained, tick < 0 ? tick = ++state.tick : tick, headOf(state, observer));
+        if (contained !== null && direct) writeContained(state, observer, contained, tick < 0 ? tick = advanceTick(state) : tick, headOf(state, observer));
         else (posting ??= []).push(observer);
     }
     for (let k = 0; k < added.length; k++) {
@@ -689,7 +694,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
         }
         if (contained !== null && direct) {
             const flags = headOf(state, observer);
-            if (flags === headPasses) writeContained(state, observer, contained, tick < 0 ? tick = ++state.tick : tick, flags);
+            if (flags === headPasses) writeContained(state, observer, contained, tick < 0 ? tick = advanceTick(state) : tick, flags);
         }
         else if (mayRun(state, observer)) (posting ??= []).push(observer);
     }
@@ -701,7 +706,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
 
 /** Posts the chosen ones; `waited`: a contained one waited for is posted only if it may still run. */
 const postChosen = (state: State, chosen: readonly JoinedObserver[], waited: boolean): void => {
-    const tick = ++state.tick;
+    const tick = advanceTick(state);
     for (let k = 0; k < chosen.length; k++) {
         const observer = chosen[k];
         if (observer.live || observer.stopped || observer.target.ended) continue;

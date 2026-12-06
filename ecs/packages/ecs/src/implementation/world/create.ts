@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick, moveTicks } from './clamp-ticks.js';
 import type { Component } from '../../interface/component/component.js';
 import type { SyncSystem } from '../../interface/system/sync-system.js';
 import { definitionOf, syncSystemOf, syncSystemsOf, requireDefinition, type Definition } from '../../interface/registry/index.js';
@@ -822,7 +823,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
         const cell = findResource(state, key);
         if (cell === undefined) return;
         writeCell(cell.storage, cell.row, value);
-        stampChanged(cell.storage, cell.row, ++state.tick);
+        stampChanged(cell.storage, cell.row, advanceTick(state));
     };
 
     /**
@@ -1204,7 +1205,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     recorders.set(world, () => recorder ??= { runs: new WeakMap(), each: [], ticks: [] });
     tickers.set(world, tick => {
         if (state.tick !== 0) throw new Error("A world starts its ticks elsewhere only before it ran anything.");
-        state.tick = tick;
+        moveTicks(state, tick);
     });
     tickReaders.set(world, () => state.tick);
     return world;

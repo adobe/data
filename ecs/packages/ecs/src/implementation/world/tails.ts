@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import type { Failure } from './failures.js';
 import { declarationOf, firstKeyOf } from '../../interface/registry/index.js';
@@ -281,12 +282,13 @@ const holding = (state: State, id: number): boolean => {
 const headOf = (state: State, tail: Copied): { readonly executed: boolean; readonly ran: boolean; readonly since: number } => {
     if (!tail.conditionIs.every(id => holding(state, id)) || tail.conditionNot.some(id => holding(state, id))) return { executed: false, ran: false, since: 0 };
     let resourcesChanged = false;
+    const lastRun = within(tail.lastRun, state.tick);
     for (const id of tail.resourceChanged) {
         const cell = findResource(state, state.keys[id]);
-        if (cell !== undefined && cell.storage.changed[cell.row] > tail.lastRun) resourcesChanged = true;
+        if (cell !== undefined && newer(cell.storage.changed[cell.row], lastRun)) resourcesChanged = true;
     }
     const filtered = tail.added.length + tail.changed.length + tail.resourceChanged.length > 0;
-    const since = !filtered || resourcesChanged || tail.pointed === true ? -1 : tail.lastRun;
+    const since = !filtered || resourcesChanged || tail.pointed === true ? -1 : lastRun;
     if (!tail.query) return { executed: true, ran: since < 0, since };
     if (since >= 0 && tail.added.length + tail.changed.length === 0) return { executed: true, ran: false, since };
     return { executed: true, ran: true, since };

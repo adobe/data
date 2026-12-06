@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Commands } from '../../interface/system/commands.js';
 import type { Leaf } from '../../interface/system/leaf.js';
@@ -976,7 +977,7 @@ export const createThreadRunner = (host: RunnerHost, leaf: Leaf, records: Readon
         if (found === null) return false;
         for (const id of resourceChanged) {
             const storage = found.archetype.storageById[id];
-            if (storage !== undefined && storage.changed[found.row] > since) return true;
+            if (storage !== undefined && newer(storage.changed[found.row], since)) return true;
         }
         return false;
     };
@@ -1528,7 +1529,7 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
         let changed = since.value < 0;
         for (let i = 0; i < ids.length && !changed; i++) {
             const storage = storageById[ids[i]];
-            changed = storage === undefined || !storage.ticked || storage.changed[row] > since.value;
+            changed = storage === undefined || !storage.ticked || newer(storage.changed[row], since.value);
         }
         found.changed = changed;
         return found;

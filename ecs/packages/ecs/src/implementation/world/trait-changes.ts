@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { declaresTrait } from '../../interface/registry/names.js';
 import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { chunkShift } from './kernel.js';
@@ -27,7 +28,7 @@ export const traitChanges = (state: State, traits: readonly symbol[]): ((since: 
         if (state.resourceEntity < 0) return false;
         const index = indexOf(state.resourceEntity);
         const storage = state.archetypes[entityArchetype(state.entities, index)]?.storageById[id];
-        return storage !== undefined && storage.ticked && storage.changed[entityRow(state.entities, index)] > since;
+        return storage !== undefined && storage.ticked && newer(storage.changed[entityRow(state.entities, index)], since);
     };
     /** Whether a storage's rows were stamped added or changed after `since`. */
     const stamped = (id: number, since: number): { changed: boolean; rows: number } => {
@@ -46,7 +47,7 @@ export const traitChanges = (state: State, traits: readonly symbol[]): ((since: 
             }
             const { chunkAdded, chunkChanged } = storage;
             for (let chunk = 0, last = (archetype.count - 1) >> chunkShift; chunk <= last && !changed; chunk++) {
-                if (chunkChanged[chunk] > since || chunkAdded[chunk] > since) changed = true;
+                if (newer(chunkChanged[chunk], since) || newer(chunkAdded[chunk], since)) changed = true;
             }
         }
         return { changed, rows };

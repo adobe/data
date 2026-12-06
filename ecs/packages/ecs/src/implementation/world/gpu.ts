@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
 import { failureOf } from './failures.js';
 import type { OutOfBand } from './out-of-band.js';
 import { layout } from '../../interface/gpu/layout.js';
@@ -243,13 +244,13 @@ export const createGpu = (device: GPUDevice, outOfBand: OutOfBand): GpuEngine =>
             // A write per run of adjacent chunks stamped since the last upload or holding dirty rows. Outside the dirty
             // rows the CPU's rows are the GPU's, so writing whole chunks costs only bytes.
             const { chunkChanged } = storage;
-            const { uploaded } = resident;
+            const uploaded = within(resident.uploaded, tick);
             const chunks = (count + (1 << chunkShift) - 1) >> chunkShift;
             const dirtyFirst = low < high ? low >> chunkShift : chunks;
             const dirtyEnd = low < high ? ((high - 1) >> chunkShift) + 1 : 0;
             let first = -1;
             for (let chunk = 0; chunk < chunks; chunk++) {
-                if (chunkChanged[chunk] > uploaded || (chunk >= dirtyFirst && chunk < dirtyEnd)) {
+                if (newer(chunkChanged[chunk], uploaded) || (chunk >= dirtyFirst && chunk < dirtyEnd)) {
                     if (first < 0) first = chunk;
                 }
                 else if (first >= 0) {

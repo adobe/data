@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { blockShift, chunkShift } from './kernel.js';
 
 /**
@@ -9,17 +10,17 @@ export type Filter = { readonly ticks: Uint32Array; readonly chunks: Uint32Array
 
 /** Whether any filter's chunk tick of `chunk` is newer than `lastRun`. */
 const chunkNewer = (filters: readonly Filter[], chunk: number, lastRun: number): boolean => {
-    for (let i = 0; i < filters.length; i++) if (filters[i].chunks[chunk] > lastRun) return true;
+    for (let i = 0; i < filters.length; i++) if (newer(filters[i].chunks[chunk], lastRun)) return true;
     return false;
 };
 
 const blockNewer = (filters: readonly Filter[], block: number, lastRun: number): boolean => {
-    for (let i = 0; i < filters.length; i++) if (filters[i].blocks[block] > lastRun) return true;
+    for (let i = 0; i < filters.length; i++) if (newer(filters[i].blocks[block], lastRun)) return true;
     return false;
 };
 
 const rowNewer = (filters: readonly Filter[], row: number, lastRun: number): boolean => {
-    for (let i = 0; i < filters.length; i++) if (filters[i].ticks[row] > lastRun) return true;
+    for (let i = 0; i < filters.length; i++) if (newer(filters[i].ticks[row], lastRun)) return true;
     return false;
 };
 
@@ -29,10 +30,10 @@ const rowNewer = (filters: readonly Filter[], row: number, lastRun: number): boo
  */
 export const forEachNewerRow = (ticks: Uint32Array, chunks: Uint32Array, blocks: Uint32Array, count: number, since: number, each: (row: number) => void): void => {
     for (let chunk = 0, last = (count - 1) >> chunkShift; chunk <= last; chunk++) {
-        if (!(chunks[chunk] > since)) continue;
+        if (!newer(chunks[chunk], since)) continue;
         for (let block = chunk << (chunkShift - blockShift), end = Math.min((chunk + 1) << (chunkShift - blockShift), ((count - 1) >> blockShift) + 1); block < end; block++) {
-            if (!(blocks[block] > since)) continue;
-            for (let row = block << blockShift, rowEnd = Math.min(count, (block + 1) << blockShift); row < rowEnd; row++) if (ticks[row] > since) each(row);
+            if (!newer(blocks[block], since)) continue;
+            for (let row = block << blockShift, rowEnd = Math.min(count, (block + 1) << blockShift); row < rowEnd; row++) if (newer(ticks[row], since)) each(row);
         }
     }
 };
@@ -44,16 +45,16 @@ const forEachPassingRangeOf = (filter: Filter, lastRun: number, start: number, e
     let row = start;
     while (row < end) {
         let chunk = row >> chunkShift;
-        if (!(chunks[chunk] > lastRun)) {
-            do chunk++; while (chunk <= lastChunk && !(chunks[chunk] > lastRun));
+        if (!newer(chunks[chunk], lastRun)) {
+            do chunk++; while (chunk <= lastChunk && !newer(chunks[chunk], lastRun));
             if (chunk > lastChunk) return;
             row = chunk << chunkShift;
         }
         const chunkEnd = Math.min(end, (chunk + 1) << chunkShift);
         const lastBlock = (chunkEnd - 1) >> blockShift;
         let block = row >> blockShift;
-        if (!(blocks[block] > lastRun)) {
-            do block++; while (block <= lastBlock && !(blocks[block] > lastRun));
+        if (!newer(blocks[block], lastRun)) {
+            do block++; while (block <= lastBlock && !newer(blocks[block], lastRun));
             if (block > lastBlock) {
                 row = chunkEnd;
                 continue;
@@ -61,11 +62,11 @@ const forEachPassingRangeOf = (filter: Filter, lastRun: number, start: number, e
             row = block << blockShift;
         }
         const blockEnd = Math.min(chunkEnd, (block + 1) << blockShift);
-        while (row < blockEnd && !(ticks[row] > lastRun)) row++;
+        while (row < blockEnd && !newer(ticks[row], lastRun)) row++;
         if (row === blockEnd) continue;
         // A passing range runs on by row ticks alone, past blocks and chunks, until a row doesn't pass.
         const first = row;
-        do row++; while (row < end && ticks[row] > lastRun);
+        do row++; while (row < end && newer(ticks[row], lastRun));
         call(first, row);
     }
 };

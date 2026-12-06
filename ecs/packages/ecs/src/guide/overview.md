@@ -8,7 +8,7 @@ machine allows, on one thread, on every core or on the GPU, with the same result
   kernel reads in place, and which upload to WebGPU without conversion. Strings live in shared memory too; objects stay
   on the thread that owns them. Resources include typed arrays of a fixed length, written in place.
 - **Declarations:** each component and resource is declared once, as a TypeScript type; the build reads its schema,
-  and types such as `F32`, `I32` and `U32` give its width, precision and range.
+  and types such as `F32`, `I32`, `U32` and `U8` give its width, precision and range.
 - **Kernels:** row systems compile at build time to JavaScript, WASM and WGSL. WASM kernels run four rows at a time
   in SIMD lanes, as masks where they branch, in 32-bit integers where the types allow. Kernels a frame runs one after
   another over shared components fuse into one pass.

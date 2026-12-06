@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { declarationOf } from '../../interface/registry/index.js';
-import { layoutOf, type Layout, type Leaf, type Scalar } from '../../interface/registry/layout.js';
+import { layoutOf, type Layout, type Leaf, type Scalar, type View } from '../../interface/registry/layout.js';
 import type { Storage } from './archetype.js';
 
 /**
@@ -109,8 +109,8 @@ export const encodeStored = (part: KeyPart, storage: Storage, row: number, out: 
         const index = row * leaf.unitStride + leaf.unitOffset;
         switch (leaf.scalar) {
             case "f32": out[word++] = orderF32(views.u32[index]); break;
-            case "i32": out[word++] = orderI32(views.u32[index]); break;
-            case "u32": out[word++] = views.u32[index]; break;
+            case "i32": out[word++] = orderI32(views[leaf.view][index] >>> 0); break;
+            case "u32": out[word++] = views[leaf.view][index]; break;
             case "boolean": out[word++] = views.u8[index] === 0 ? 0 : 1; break;
             default: {
                 // An f64's unit is 8 bytes: its words are the u32 view's at twice its index, low first.
@@ -132,7 +132,7 @@ const u32 = new Uint32Array(scratch);
 const u8 = new Uint8Array(scratch);
 
 /** A leaf's value converted to its stored type, as a write stores it, encoded into `out` from `at`; returns the next word. */
-export const encodeScalar = (scalar: Scalar, value: unknown, out: Uint32Array, at: number): number => {
+export const encodeScalar = ({ scalar, view }: { readonly scalar: Scalar; readonly view: View }, value: unknown, out: Uint32Array, at: number): number => {
     const number = Number(value);
     switch (scalar) {
         case "f32":
@@ -141,10 +141,14 @@ export const encodeScalar = (scalar: Scalar, value: unknown, out: Uint32Array, a
             return at + 1;
         case "i32":
             i32[0] = number;
+            if (view === "i8") i32[0] = (i32[0] << 24) >> 24;
+            else if (view === "i16") i32[0] = (i32[0] << 16) >> 16;
             out[at] = orderI32(u32[0]);
             return at + 1;
         case "u32":
             u32[0] = number;
+            if (view === "u8") u32[0] &= 0xFF;
+            else if (view === "u16") u32[0] &= 0xFFFF;
             out[at] = u32[0];
             return at + 1;
         case "boolean":
@@ -179,11 +183,11 @@ export const encodeValue = (part: KeyPart, value: unknown, out: Uint32Array, at:
     }
     const { leaves } = part;
     if (leaves.length === 1 && leaves[0].path.length === 0) {
-        encodeScalar(leaves[0].scalar, value, out, at);
+        encodeScalar(leaves[0], value, out, at);
         return;
     }
     let word = at;
-    for (let k = 0; k < leaves.length; k++) word = encodeScalar(leaves[k].scalar, leafValue(value, leaves[k]), out, word);
+    for (let k = 0; k < leaves.length; k++) word = encodeScalar(leaves[k], leafValue(value, leaves[k]), out, word);
 };
 
 /** The id of an object part's value nothing holds: no entry has it. */

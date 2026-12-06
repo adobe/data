@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { damage, defaultVelocity, health, heroMonsterValues, player, playerSeed, position, seedRandom, sprite, velocity } from "../../../model/index.js";
+import { damage, defaultVelocity, health, heroMonsterValues, player, playerSeed, position, seedRandom, velocity } from "../../../model/index.js";
 import { gpuData } from "./component.gpu-data.js";
+import { gpuSprite } from "./component.gpu-sprite.js";
 import { GpuHeroMonster } from "./internal/archetype.gpu-hero-monster.js";
 import { defaultGpuData } from "./internal/constant.default-gpu-data.js";
 
@@ -14,7 +15,7 @@ export const createGpuUpdateEntities: System<{ readonly count: number }, readonl
     const create = commands.spawn(GpuHeroMonster, { [velocity]: defaultVelocity, [gpuData]: defaultGpuData });
     for (let i = 0; i < input.count; i++) {
         const values = heroMonsterValues(seedRandom(playerSeed(i)), null);
-        entities.push(create({ [position]: values.position, [player]: values.player, [health]: values.health, [damage]: values.damage, [sprite]: values.sprite }));
+        entities.push(create({ [position]: values.position, [player]: values.player, [health]: values.health, [damage]: values.damage, [gpuSprite]: values.sprite }));
     }
     return entities;
 });

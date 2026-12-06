@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { blockShift, chunkShift, type Program } from './kernel.js';
 import type { Reduction } from '../../interface/resource/reduction.js';
-import { bytesOf, type View } from '../../interface/registry/layout.js';
+import { bytesOf, isNarrow, isSigned, type View } from '../../interface/registry/layout.js';
 import type { TypedArrays } from '../../interface/schema/schema.js';
 import { forwardLocals } from './forward-locals.js';
 import { withoutIntrinsics } from './intrinsics.js';
@@ -62,7 +62,7 @@ export type WasmLookup = {
 };
 
 /** Where a probe's value goes in the key's words, and the stored type it's converted to first. */
-export type WasmKeyValue = { readonly word: number; readonly scalar: "f32" | "f64" | "i32" | "u32" | "boolean" };
+export type WasmKeyValue = { readonly word: number; readonly scalar: "f32" | "f64" | "i32" | "u32" | "boolean"; readonly view: View };
 
 /**
  * A call site of a lookup through an index: where its values go in the key's words, in order. A hash index takes the
@@ -194,6 +194,17 @@ const unsigned = (value: number): number[] => {
     } while (value !== 0);
     return bytes;
 };
+
+/** An integer view's load, extending to i32 by its signedness, and its alignment's log2. */
+const integerLoad = (view: View): readonly [number, number] =>
+    view === "u8" ? [op.i32Load8u, 0] : view === "i8" ? [op.i32Load8s, 0] : view === "u16" ? [op.i32Load16u, 1] : view === "i16" ? [op.i32Load16s, 1] : [op.i32Load, 2];
+
+/** An integer view's store, keeping the low bits as a typed array's does, and its alignment's log2. */
+const integerStore = (view: View): readonly [number, number] =>
+    view === "u8" || view === "i8" ? [op.i32Store8, 0] : view === "u16" || view === "i16" ? [op.i32Store16, 1] : [op.i32Store, 2];
+
+/** Whether a view holds integers. */
+const integerView = (view: View): boolean => view !== "f32" && view !== "f64";
 
 const signed = (value: number): number[] => {
     const bytes: number[] = [];
@@ -473,7 +484,7 @@ export const generateWasmOrReason = (
     const integerLocals: (IntegerKind | null | undefined)[] = new Array(program.locals);
     for (const accumulator of accumulators) integerLocals[accumulator] = null;
     const integerColumn = (column: WasmColumn | undefined): IntegerKind | null =>
-        column === undefined || column.boolean ? null : column.view === "i32" ? "i32" : column.view === "u32" || column.view === "u8" ? "u32" : null;
+        column === undefined || column.boolean || !integerView(column.view) ? null : isSigned(column.view) ? "i32" : "u32";
     /**
      * Whether a value is always a 32-bit integer, and of which signedness: bitwise results, `Math.imul` and `Math.clz32`,
      * integer column reads, integer literals within 32 bits, and locals of only those. `undefined` for a local not yet
@@ -1229,7 +1240,7 @@ export const generateWasmOrReason = (
                 if (integerColumn(column) === null) break;
                 if (fromRegister(expression.column)) return;
                 address(expression.column);
-                code.push(column.view === "u8" ? op.i32Load8u : op.i32Load, ...(column.view === "u8" ? [0] : [2]), ...unsigned(columnOffset(expression.column)));
+                code.push(...integerLoad(column.view), ...unsigned(columnOffset(expression.column)));
                 return;
             }
             case "unary":
@@ -1482,7 +1493,7 @@ export const generateWasmOrReason = (
                 const offset = expression.kind === "upLeaf" ? upColumns[expression.column].offset : columnOffset(expression.column);
                 if (expression.kind === "column" && fromRegister(expression.column)) {
                     if (boolean) code.push(op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
-                    else code.push(...view === "f32" ? [op.f64PromoteF32] : view === "i32" ? [op.f64ConvertI32S] : view === "f64" ? [] : [op.f64ConvertI32U]);
+                    else code.push(...view === "f32" ? [op.f64PromoteF32] : view === "f64" ? [] : isSigned(view) ? [op.f64ConvertI32S] : [op.f64ConvertI32U]);
                     return;
                 }
                 if (expression.kind === "upLeaf") {
@@ -1491,15 +1502,18 @@ export const generateWasmOrReason = (
                 else address(expression.column);
                 const memory = (align: number): number[] => [align, ...unsigned(offset)];
                 if (boolean) {
-                    code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, 0x47 /* i32.ne */, op.f64ConvertI32U);
+                    const [load, align] = integerLoad(view);
+                    code.push(load, ...memory(align), op.i32Const, 0, 0x47 /* i32.ne */, op.f64ConvertI32U);
                     return;
                 }
                 switch (view) {
                     case "f32": code.push(op.f32Load, ...memory(2), op.f64PromoteF32); return;
-                    case "i32": code.push(op.i32Load, ...memory(2), op.f64ConvertI32S); return;
-                    case "u32": code.push(op.i32Load, ...memory(2), op.f64ConvertI32U); return;
-                    case "u8": code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U); return;
-                    default: code.push(op.f64Load, ...memory(3)); return;
+                    case "f64": code.push(op.f64Load, ...memory(3)); return;
+                    default: {
+                        const [load, align] = integerLoad(view);
+                        code.push(load, ...memory(align), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
+                        return;
+                    }
                 }
             }
             case "unary":
@@ -1960,7 +1974,7 @@ export const generateWasmOrReason = (
         const { view } = columns[column];
         const offset = columnOffset(column);
         address(column);
-        const integer = view === "i32" || view === "u32" || view === "u8";
+        const integer = integerView(view);
         if (value === "tick") {
             code.push(op.localGet, 2);
             if (integer) emitToInt32();
@@ -1969,11 +1983,11 @@ export const generateWasmOrReason = (
         else if (view === "f32") emitF32Value(value);
         else emit(value);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        switch (view) {
-            case "f32": code.push(op.f32Store, ...memory(2)); return;
-            case "i32": case "u32": code.push(op.i32Store, ...memory(2)); return;
-            case "u8": code.push(op.i32Store8, ...memory(0)); return;
-            default: code.push(op.f64Store, ...memory(3)); return;
+        if (view === "f32") code.push(op.f32Store, ...memory(2));
+        else if (view === "f64") code.push(op.f64Store, ...memory(3));
+        else {
+            const [storeOp, align] = integerStore(view);
+            code.push(storeOp, ...memory(align));
         }
     };
 
@@ -2134,12 +2148,10 @@ export const generateWasmOrReason = (
         code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (1 + read)));
         code.push(op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, ...signed(stride), op.i32Mul, op.i32Add);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        if (boolean) code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
+        if (boolean) code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
         else if (view === "f32") code.push(op.f32Load, ...memory(2), op.f64PromoteF32);
-        else if (view === "i32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32S);
-        else if (view === "u32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32U);
-        else if (view === "u8") code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U);
-        else code.push(op.f64Load, ...memory(3));
+        else if (view === "f64") code.push(op.f64Load, ...memory(3));
+        else code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
         code.push(op.else, op.f64Const, ...float64(NaN), op.end);
         labels.pop();
     };
@@ -2154,16 +2166,16 @@ export const generateWasmOrReason = (
         labels.push("if");
         code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (1 + read)));
         code.push(op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, ...signed(stride), op.i32Mul, op.i32Add);
-        const integer = view === "i32" || view === "u32" || view === "u8";
+        const integer = integerView(view);
         if (integer) emitInteger(value);
         else if (view === "f32") emitF32Value(value);
         else emit(value);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        switch (view) {
-            case "f32": code.push(op.f32Store, ...memory(2)); break;
-            case "i32": case "u32": code.push(op.i32Store, ...memory(2)); break;
-            case "u8": code.push(op.i32Store8, ...memory(0)); break;
-            default: code.push(op.f64Store, ...memory(3)); break;
+        if (view === "f32") code.push(op.f32Store, ...memory(2));
+        else if (view === "f64") code.push(op.f64Store, ...memory(3));
+        else {
+            const [storeOp, align] = integerStore(view);
+            code.push(storeOp, ...memory(align));
         }
         labels.pop();
         code.push(op.end);
@@ -2276,13 +2288,25 @@ export const generateWasmOrReason = (
     /** Encodes the f64 on the stack, converted to `value`'s stored type as a store converts it, into the key's words where it goes. */
     const encodeKey = (lookup: number, value: WasmKeyValue): void => {
         const word = keyLocal(lookup, value.word);
+        /** The i32 on the stack wrapped to a narrow view's integers, as its typed array stores them. */
+        const narrowed = (): void => {
+            switch (value.view) {
+                case "u8": code.push(...constant(0xFF), op.i32And); return;
+                case "u16": code.push(...constant(0xFFFF), op.i32And); return;
+                case "i8": code.push(...constant(24), op.i32Shl, ...constant(24), op.i32ShrS); return;
+                case "i16": code.push(...constant(16), op.i32Shl, ...constant(16), op.i32ShrS); return;
+                default: return;
+            }
+        };
         switch (value.scalar) {
             case "i32":
                 emitToInt32();
+                narrowed();
                 code.push(...constant(0x80000000), op.i32Xor, ...put(word));
                 return;
             case "u32":
                 emitToInt32();
+                narrowed();
                 code.push(...put(word));
                 return;
             case "boolean":
@@ -2663,12 +2687,10 @@ export const generateWasmOrReason = (
         code.push(...get(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * word));
         code.push(...get(handleLocal(handle, "row")), ...constant(stride), op.i32Mul, op.i32Add);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        if (boolean) code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
+        if (boolean) code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
         else if (view === "f32") code.push(op.f32Load, ...memory(2), op.f64PromoteF32);
-        else if (view === "i32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32S);
-        else if (view === "u32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32U);
-        else if (view === "u8") code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U);
-        else code.push(op.f64Load, ...memory(3));
+        else if (view === "f64") code.push(op.f64Load, ...memory(3));
+        else code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
         code.push(op.else, op.f64Const, ...float64(NaN), op.end);
     };
 
@@ -2698,9 +2720,9 @@ export const generateWasmOrReason = (
 
     /** A column's load and store, of its element at the address on the stack, in its register type. */
     const loadOf = ({ view, offset: own }: WasmColumn, offset = own): number[] =>
-        view === "f32" ? [op.f32Load, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Load, 3, ...unsigned(offset)] : view === "u8" ? [op.i32Load8u, 0, ...unsigned(offset)] : [op.i32Load, 2, ...unsigned(offset)];
+        view === "f32" ? [op.f32Load, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Load, 3, ...unsigned(offset)] : [...integerLoad(view), ...unsigned(offset)];
     const storeOf = ({ view, offset: own }: WasmColumn, offset = own): number[] =>
-        view === "f32" ? [op.f32Store, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Store, 3, ...unsigned(offset)] : view === "u8" ? [op.i32Store8, 0, ...unsigned(offset)] : [op.i32Store, 2, ...unsigned(offset)];
+        view === "f32" ? [op.f32Store, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Store, 3, ...unsigned(offset)] : [...integerStore(view), ...unsigned(offset)];
 
     /**
      * Whether an `if` runs branch-free: each arm only stores to row columns, stamps them and assigns locals, with cheap
@@ -2852,6 +2874,7 @@ export const generateWasmOrReason = (
         f32Eq: 65, f32Ne: 66, f32Lt: 67, f32Gt: 68, f32Le: 69, f32Ge: 70,
         f64Gt: 74, not: 77, and: 78, andNot: 79, or: 80, bitselect: 82, anyTrue: 83,
         store32Lane: 90, store64Lane: 91, load32Zero: 92, load64Zero: 93,
+        i16x8ExtendLowI8x16S: 135, i16x8ExtendLowI8x16U: 137, i32x4ExtendLowI16x8S: 167, i32x4ExtendLowI16x8U: 169,
         f64Eq: 71, f64Ne: 72, f64Lt: 73, f64Le: 75, f64Ge: 76, f32DemoteF64Zero: 94, f64PromoteLowF32: 95,
         f32Ceil: 103, f32Floor: 104, f32Trunc: 105, f64Ceil: 116, f64Floor: 117, f64Trunc: 122, i64ExtendLowS: 199, i64ExtendHighS: 200,
         f32Abs: 224, f32Neg: 225, f32Sqrt: 227, f32Add: 228, f32Sub: 229, f32Mul: 230, f32Div: 231, f32Min: 232, f32Max: 233,
@@ -3361,9 +3384,14 @@ export const generateWasmOrReason = (
         }
     };
     /** Whether a column outside every span is gathered into a register when vectors read it: an integer one, not a boolean. */
+    /** Whether a column's rows are 8 or 16-bit integers next to each other, its component's only leaf. */
+    const denseNarrow = (column: number): boolean => {
+        const { view, stride, boolean } = columns[column];
+        return !boolean && isNarrow(view) && stride === bytesOf(view) && !registers.has(column);
+    };
     const gatherable = (column: number): boolean => {
         const { view, boolean, component } = columns[column];
-        return component >= 0 && !boolean && (view === "i32" || view === "u32" || view === "u8");
+        return component >= 0 && !boolean && integerView(view);
     };
     /**
      * Loads a column's four rows into a register, a lane at a time, which reads and stores of it in the group use after:
@@ -3371,8 +3399,20 @@ export const generateWasmOrReason = (
      */
     const gather = (column: number): number => {
         const register = scratch(v128Type);
-        work.spent += 8;
-        byLane(() => emitInteger({ kind: "column", column }));
+        work.spent += denseNarrow(column) ? 2 : 8;
+        if (denseNarrow(column)) {
+            // The four rows' 8 or 16-bit integers are next to each other: one load, extended to 32 bits as they're signed.
+            const { view } = columns[column];
+            const signed = isSigned(view);
+            address(column);
+            if (bytesOf(view) === 1) {
+                code.push(...simd(vop.load32Zero), 0, ...unsigned(columnOffset(column)));
+                code.push(...simd(signed ? vop.i16x8ExtendLowI8x16S : vop.i16x8ExtendLowI8x16U));
+            }
+            else code.push(...simd(vop.load64Zero), 0, ...unsigned(columnOffset(column)));
+            code.push(...simd(signed ? vop.i32x4ExtendLowI16x8S : vop.i32x4ExtendLowI16x8U));
+        }
+        else byLane(() => emitInteger({ kind: "column", column }));
         code.push(op.localSet, ...unsigned(register));
         vectorRegisters.set(column, register);
         return register;
@@ -3841,12 +3881,21 @@ export const generateWasmOrReason = (
         const register = vectorRegisters.get(column) ?? scratch(v128Type);
         code.push(op.localSet, ...unsigned(register));
         vectorRegisters.set(column, register);
-        work.spent += 4;
+        work.spent += denseNarrow(column) ? 2 : 4;
+        if (denseNarrow(column)) {
+            // The four rows' 8 or 16-bit integers are next to each other: each lane's low bytes, gathered, in one store.
+            const bytes = bytesOf(view);
+            address(column);
+            code.push(op.localGet, ...unsigned(register), op.localGet, ...unsigned(register), ...simd(vop.shuffle));
+            for (let at = 0; at < 16; at++) code.push(at < 4 * bytes ? 4 * Math.floor(at / bytes) + at % bytes : 0);
+            code.push(...simd(bytes === 1 ? vop.store32Lane : vop.store64Lane), 0, ...unsigned(columnOffset(column)), 0);
+            return;
+        }
         for (let k = 0; k < 4; k++) {
             lane = k;
             address(column);
             code.push(op.localGet, ...unsigned(register));
-            if (view === "u8") code.push(...simd(vop.i32ExtractLane), k, op.i32Store8, 0, ...unsigned(columnOffset(column)));
+            if (view !== "i32" && view !== "u32") code.push(...simd(vop.i32ExtractLane), k, ...integerStore(view), ...unsigned(columnOffset(column)));
             else code.push(...simd(vop.store32Lane), 2, ...unsigned(columnOffset(column)), k);
             lane = null;
         }

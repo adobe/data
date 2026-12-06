@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { damage, defaultPosition, defaultVelocity, health, mixedEntities, player, position, sprite, velocity } from "../../../model/index.js";
+import { damage, defaultPosition, defaultVelocity, health, mixedEntities, player, position, velocity } from "../../../model/index.js";
 import { gpuData } from "./component.gpu-data.js";
+import { gpuSprite } from "./component.gpu-sprite.js";
 import { GpuHeroMonster } from "./internal/archetype.gpu-hero-monster.js";
 import { defaultGpuData } from "./internal/constant.default-gpu-data.js";
 
@@ -11,7 +12,7 @@ export const createGpuMixedUpdateEntities: System<{ readonly count: number }, re
     const createHeroMonster = commands.spawn(GpuHeroMonster, { [velocity]: defaultVelocity, [gpuData]: defaultGpuData });
     return mixedEntities(input.count, {
         create,
-        createHeroMonster: (values) => createHeroMonster({ [position]: values.position, [player]: values.player, [health]: values.health, [damage]: values.damage, [sprite]: values.sprite }),
+        createHeroMonster: (values) => createHeroMonster({ [position]: values.position, [player]: values.player, [health]: values.health, [damage]: values.damage, [gpuSprite]: values.sprite }),
         removeOne: (entity) => commands.remove(entity, position),
         removeTwo: (entity) => commands.remove(entity, velocity),
         removeThree: (entity) => commands.remove(entity, gpuData),

@@ -11,6 +11,7 @@ import { sprite } from "../../../model/component.sprite.js";
 import { velocity } from "../../../model/component.velocity.js";
 import { frameBuffer } from "../../../model/resource.frame-buffer.js";
 import { gpuData } from "./component.gpu-data.js";
+import { gpuSprite } from "./component.gpu-sprite.js";
 import { createGpuMixedUpdateEntities, createGpuUpdateEntities, gpuComplexSystemsUpdate, gpuSystemsUpdate } from "./index.js";
 
 /** Each entity's values, in the order its world made them, data's `dingy` apart; and the frame buffer. */
@@ -18,7 +19,7 @@ const stateOf = async (world: World, entities: readonly Entity[]) => {
     const rows = new Map<Entity, { [value: string]: unknown }>();
     const row = (entity: Entity) => rows.get(entity) ?? rows.set(entity, {}).get(entity) ?? {};
     const copy = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
-    for (const [name, key] of [["position", position], ["velocity", velocity], ["player", player], ["health", health], ["damage", damage], ["sprite", sprite]] as const) {
+    for (const [name, key] of [["position", position], ["velocity", velocity], ["player", player], ["health", health], ["damage", damage], ["sprite", sprite], ["sprite", gpuSprite]] as const) {
         await world.run(System.create({ readonly: true, components: { with: [key] } }, values => { row(values.entity)[name] = copy(values[key]); }));
     }
     const dingies = new Map<Entity, number>();

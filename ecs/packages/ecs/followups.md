@@ -129,6 +129,13 @@ correctness, then optimization. Remove an item once it's decided or done.
   such as `Vec3.cross`, and loosen it where lanes still win.
 - **The JS kernel computes as written,** not at storage precision, so where WASM can't run a kernel's last bits differ
   from WASM's. Rounding each f32 step there with `Math.fround` would make them agree, at its cost in the fallback.
+- **Booleans packed into bits:** a fixed-length tuple of booleans (`boolean[]` of 32 flags, say) could take a bit each
+  rather than a byte. Before adopting it, measure it against u8 with a microbenchmark over 1M rows × 32 flags, in JS
+  and WASM: a read at a constant index, a read at a runtime index, a write, and a count. A single boolean component
+  stays a u8: rows sharing a byte would race when workers write neighbouring rows.
+- **Narrow integers packed on the GPU:** a storage layout widens each 8 and 16-bit integer to 32 bits. Packing four
+  u8s into a u32, read with WGSL's `unpack4xU8` and written with `pack4xU8`, would quarter their GPU memory and
+  upload, at the cost of converting on upload and readback.
 
 - **Owner references in bulk spawns:** `spawn tables 1M owner` takes 53 ms against 10 ms for `spawn tables 1M`, and
   `spawn owned 1M` 64 ms. What's left is per row: `commands.spawnTables` places every entity of the tables and finds

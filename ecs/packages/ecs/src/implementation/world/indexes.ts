@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { IndexDefinition } from '../../interface/registry/index.js';
 import { idOrNull, indexDefinitionOf, indexOfLookup, watchedBy, watchesEntries } from '../../interface/registry/index.js';
+import { isNarrow } from '../../interface/registry/layout.js';
 import type { Failure } from './failures.js';
 import type { SystemLookupLists } from '../../interface/system/access.js';
 import type { Archetype, Storage } from './archetype.js';
@@ -867,7 +868,7 @@ const startBuild = (state: State, index: WorldIndex, hash: HashTable, total: num
         placing,
         members,
         columns,
-        leafCodes: leaves.map(({ leaf }) => codeOf(leaf.scalar)),
+        leafCodes: leaves.map(({ leaf }) => codeOf(isNarrow(leaf.view) ? leaf.view : leaf.scalar)),
         leafStrides: leaves.map(({ leaf }) => leaf.unitStride),
         leafOffsets: leaves.map(({ leaf }) => leaf.unitOffset),
         leafWords,

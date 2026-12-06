@@ -12,16 +12,16 @@ plain OOP baseline, and against Bevy's ECS in Rust, on one thread and on many. T
 
 | Rank | Library | Score | |
 |---:|:---|---:|:---|
-| 1 | Adobe ECS, WASM | 1.18× | `████████` |
-| 2 | mustache | 1.52× (9 of 11) | `█████████` |
-| 3 | pico_ecs | 2.45× (10 of 11) | `████████████` |
-| 4 | EnTT | 2.59× | `█████████████` |
-| 5 | Flecs | 2.68× | `█████████████` |
-| 6 | Bevy | 2.77× | `█████████████` |
-| 7 | Ginseng | 3.10× (10 of 11) | `██████████████` |
-| 8 | gaia-ecs | 4.49× | `█████████████████` |
-| 9 | Adobe ECS, JS | 4.83× | `██████████████████` |
-| 10 | EntityX | 6.27× (10 of 11) | `████████████████████` |
+| 1 | Adobe ECS, WASM | 1.19× | `████████` |
+| 2 | mustache | 1.53× (9 of 11) | `█████████` |
+| 3 | pico_ecs | 2.46× (10 of 11) | `████████████` |
+| 4 | EnTT | 2.60× | `█████████████` |
+| 5 | Flecs | 2.69× | `█████████████` |
+| 6 | Bevy | 2.79× | `█████████████` |
+| 7 | Ginseng | 3.11× (10 of 11) | `██████████████` |
+| 8 | gaia-ecs | 4.51× | `█████████████████` |
+| 9 | Adobe ECS, JS | 4.86× | `██████████████████` |
+| 10 | EntityX | 6.30× (10 of 11) | `████████████████████` |
 
 A library's score is the weighted geometric mean, over the scenarios it runs, of its time ÷ the fastest time in each, so 1.00× is the fastest everywhere. Frames weigh 3 each, since an app pays for them every frame; changed components 2, also work of every frame; create, destroy, remove-and-add and each get 1. A library missing scenarios is scored over those it runs, shown as `(n of 11)`: the suite runs neither destroy nor remove-and-add on mustache, and EntityX, Ginseng and pico_ecs have no change detection of their own. The OOP baseline isn't an ECS and isn't ranked.
 
@@ -31,17 +31,17 @@ ns per entity, one thread, 1M entities. 🟢 **fastest**, 🟠 2× the fastest o
 
 | Scenario | Bevy | EntityX | EnTT | Flecs | gaia-ecs | Ginseng | mustache | OOP | pico_ecs | Adobe ECS, JS | Adobe ECS, WASM |
 |:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 7 systems, mixed entities | 🟠 9.26 | 🔴 27.9 | 🔴 15 | 3.1 | 🟠 13.7 | 🟠 8.76 | 🟢 **2.93** | – | 🟠 8.12 | 🔴 21.6 | 3.12\* |
-| 7 systems | 🟠 15.5 | 🔴 41.6 | 🔴 23.3 | 4.14 | 🔴 19.3 | 🟠 12.2 | 🟢 **3.79** | 🟠 8.85 | 🟠 10.6 | 🔴 42.4 | 4.14\*\* |
-| 2 systems, mixed entities | 1.88 | 🔴 6.98 | 2.13 | 🟢 **1.16** | 🟠 4.15 | 🟠 3.17 | 1.17 | – | 🟠 2.82 | 🔴 6.36 | 1.31\*\*\* |
-| 2 systems | 1.89 | 🔴 6.93 | 2.3 | 🟢 **1.16** | 🟠 3.19 | 🟠 3.07 | 1.17 | 🔴 9.18 | 🟠 2.82 | 🔴 6.36 | 1.32\*\*\*\* |
-| create entities | 🟠 17.2 | 🟠 37.8 | 15.8 | 🔴 108 | 🔴 51.6 | 14.7 | 🟠 27.4 | – | 16.5 | 🟢 **8.48** | 10.3 |
-| destroy entities | 🔴 20.5 | 🔴 17.1 | 🔴 16.8 | 🔴 18.8 | 🔴 61.6 | 🔴 27.2 | – | – | 🟠 6.77 | 🟢 **2.36** | 2.42 |
-| get one component | 2.1 | 🟠 2.79 | 🟢 **1.07** | 🔴 8.89 | 🟠 3.52 | 🟠 2.45 | 🟠 3.2 | – | 1.75 | 🔴 7.68 | 1.32\*\*\*\*\* |
-| get two components | 🟠 3.47 | 🟠 6.45 | 2.2 | 🔴 28.4 | 🟠 3.62 | 🟠 5.89 | 🟠 6.41 | – | 🟠 3.88 | 🔴 9.32 | 🟢 **1.47** |
-| get three components | 🟠 2.53 | 🟠 4.94 | 1.87 | 🔴 20 | 🟠 3.15 | 🟠 4.8 | 🟠 4.37 | – | 🟠 3.05 | 🔴 5.65 | 🟢 **1** |
-| remove and add a component | 🔴 66.8 | 🟠 6.94 | 🟠 10.3 | 🔴 82.3 | 🔴 58.1 | 🟠 7.08 | – | – | 4.37 | 🟢 **2.99** | 4.04 |
-| changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🟠 0.625 | 🟠 0.361\*\*\*\*\*\* |
+| 7 systems, mixed entities | 🟠 9.26 | 🔴 27.9 | 🔴 15 | 3.1 | 🟠 13.7 | 🟠 8.76 | 🟢 **2.93** | – | 🟠 8.12 | 🔴 21.8 | 3.12\* |
+| 7 systems | 🟠 15.5 | 🔴 41.6 | 🔴 23.3 | 4.14 | 🔴 19.3 | 🟠 12.2 | 🟢 **3.79** | 🟠 8.85 | 🟠 10.6 | 🔴 42.7 | 4.16\*\* |
+| 2 systems, mixed entities | 1.88 | 🔴 6.98 | 2.13 | 🟢 **1.16** | 🟠 4.15 | 🟠 3.17 | 1.17 | – | 🟠 2.82 | 🔴 6.36 | 1.32\*\*\* |
+| 2 systems | 1.89 | 🔴 6.93 | 2.3 | 🟢 **1.16** | 🟠 3.19 | 🟠 3.07 | 1.17 | 🔴 9.18 | 🟠 2.82 | 🔴 6.38 | 1.32\*\*\*\* |
+| create entities | 🟠 17.2 | 🟠 37.8 | 15.8 | 🔴 108 | 🔴 51.6 | 14.7 | 🟠 27.4 | – | 🟠 16.5 | 🟢 **8.04** | 10.5 |
+| destroy entities | 🔴 20.5 | 🔴 17.1 | 🔴 16.8 | 🔴 18.8 | 🔴 61.6 | 🔴 27.2 | – | – | 🟠 6.77 | 🟢 **2.32** | 2.44 |
+| get one component | 2.1 | 🟠 2.79 | 🟢 **1.07** | 🔴 8.89 | 🟠 3.52 | 🟠 2.45 | 🟠 3.2 | – | 1.75 | 🔴 7.71 | 1.3\*\*\*\*\* |
+| get two components | 🟠 3.47 | 🟠 6.45 | 2.2 | 🔴 28.4 | 🟠 3.62 | 🟠 5.89 | 🟠 6.41 | – | 🟠 3.88 | 🔴 9.35 | 🟢 **1.47** |
+| get three components | 🟠 2.53 | 🟠 4.94 | 1.87 | 🔴 20 | 🟠 3.15 | 🟠 4.8 | 🟠 4.37 | – | 🟠 3.05 | 🔴 5.69 | 🟢 **0.995** |
+| remove and add a component | 🔴 66.8 | 🟠 6.94 | 🟠 10.3 | 🔴 82.3 | 🔴 58.1 | 🟠 7.08 | – | – | 4.37 | 🟢 **2.98** | 4.06 |
+| changed components | 0.357 | – | 🟢 **0.18** | 🔴 0.932 | 🟠 0.599 | – | 🟠 0.575 | – | – | 🟠 0.648 | 🟠 0.375\*\*\*\*\*\* |
 
 \* **7 systems, mixed entities:** Further improvement of Adobe ECS is unlikely, for the same reasons as 7 systems: Adobe ECS is level with Flecs, and mustache's lead is native code.
 

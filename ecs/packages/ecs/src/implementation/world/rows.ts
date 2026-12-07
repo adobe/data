@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Resolved } from '../../interface/system/declaration.js';
 import type { SystemLookupLists } from '../../interface/system/access.js';
@@ -442,7 +443,7 @@ const changedAt = (archetype: Archetype, row: number, ids: readonly number[], si
     const { storageById } = archetype;
     for (let i = 0; i < ids.length; i++) {
         const storage = storageById[ids[i]];
-        if (storage === undefined || !storage.ticked || storage.changed[row] > since || storage.columnChanged > since) return true;
+        if (storage === undefined || !storage.ticked || newer(storage.changed[row], since) || storage.columnChanged > since) return true;
     }
     return false;
 };

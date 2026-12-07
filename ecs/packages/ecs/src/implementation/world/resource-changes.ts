@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { readCell } from './cells.js';
 import { indexOf, entityArchetype, entityRow } from './entities.js';
 import type { Storage } from './archetype.js';
@@ -21,14 +22,14 @@ const cellOf = (state: State, id: number): { readonly storage: Storage; readonly
 export const watchResource = (state: State, id: number): void => {
     if (state.resourcesSeen.has(id)) return;
     const cell = cellOf(state, id);
-    state.resourcesSeen.set(id, cell === null ? { value: state.starts[id], tick: 0 } : { value: readCell(cell.storage, cell.row), tick: cell.storage.changed[cell.row] });
+    state.resourcesSeen.set(id, cell === null ? { value: state.starts[id], tick: state.memory.oldestTick } : { value: readCell(cell.storage, cell.row), tick: cell.storage.changed[cell.row] });
 };
 
 /** Whether a watched resource was written since its sync systems last ran, so a sync point is due for them to see it. */
 export const resourcesWritten = (state: State): boolean => {
     for (const [id, seen] of state.resourcesSeen) {
         const cell = cellOf(state, id);
-        if (cell !== null && cell.storage.changed[cell.row] > seen.tick) return true;
+        if (cell !== null && newer(cell.storage.changed[cell.row], seen.tick)) return true;
     }
     return false;
 };
@@ -43,7 +44,7 @@ export const takeResourceChanges = (state: State): readonly ResourceChange[] => 
         const cell = cellOf(state, id);
         if (cell === null) continue;
         const tick = cell.storage.changed[cell.row];
-        if (tick <= seen.tick) continue;
+        if (!newer(tick, seen.tick)) continue;
         const next = readCell(cell.storage, cell.row);
         if (!sameValue(seen.value, next)) (changes ??= []).push({ id, previous: seen.value, next });
         state.resourcesSeen.set(id, { value: next, tick });

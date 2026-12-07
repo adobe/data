@@ -1,4 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick } from './clamp-ticks.js';
+import { newer } from './ticks.js';
 import type { Views } from '../../interface/registry/layout.js';
 import { copyValue, ensureCapacity, stampChanged, swapRemove, writeF32, writeF32Lanes, writeF64, writeI32, writeU32, type Archetype, type Storage } from './archetype.js';
 import { blockShift, chunkShift } from './kernel.js';
@@ -220,10 +222,10 @@ const copyRows = (from: Storage, to: Storage, fromStart: number, count: number, 
         const added = from.added[fromStart + k];
         const changed = from.changed[fromStart + k];
         const target = toStart + k;
-        if (added > to.blockAdded[target >> blockShift]) to.blockAdded[target >> blockShift] = added;
-        if (changed > to.blockChanged[target >> blockShift]) to.blockChanged[target >> blockShift] = changed;
-        if (added > to.chunkAdded[target >> chunkShift]) to.chunkAdded[target >> chunkShift] = added;
-        if (changed > to.chunkChanged[target >> chunkShift]) to.chunkChanged[target >> chunkShift] = changed;
+        if (newer(added, to.blockAdded[target >> blockShift])) to.blockAdded[target >> blockShift] = added;
+        if (newer(changed, to.blockChanged[target >> blockShift])) to.blockChanged[target >> blockShift] = changed;
+        if (newer(added, to.chunkAdded[target >> chunkShift])) to.chunkAdded[target >> chunkShift] = added;
+        if (newer(changed, to.chunkChanged[target >> chunkShift])) to.chunkChanged[target >> chunkShift] = changed;
     }
 };
 
@@ -238,7 +240,7 @@ const replicate = (words: Uint32Array, start: number, width: number, count: numb
 };
 
 /** Stamps `tick` on rows `start` to `start + count`, and their blocks and chunks, of tick columns. */
-const stampRange = (ticks: Float64Array, blocks: Float64Array, chunks: Float64Array, start: number, count: number, tick: number): void => {
+const stampRange = (ticks: Uint32Array, blocks: Uint32Array, chunks: Uint32Array, start: number, count: number, tick: number): void => {
     ticks.fill(tick, start, start + count);
     blocks.fill(tick, start >> blockShift, ((start + count - 1) >> blockShift) + 1);
     chunks.fill(tick, start >> chunkShift, ((start + count - 1) >> chunkShift) + 1);
@@ -943,11 +945,11 @@ const copyColumn = (from: Storage, to: Storage, plan: Plan, order: Int32Array, f
         to.changed[toRow] = changed;
         // A block's and a chunk's tick are the newest of their rows, so a row moving in can raise them.
         const block = toRow >> blockShift;
-        if (added > to.blockAdded[block]) to.blockAdded[block] = added;
-        if (changed > to.blockChanged[block]) to.blockChanged[block] = changed;
+        if (newer(added, to.blockAdded[block])) to.blockAdded[block] = added;
+        if (newer(changed, to.blockChanged[block])) to.blockChanged[block] = changed;
         const chunk = toRow >> chunkShift;
-        if (added > to.chunkAdded[chunk]) to.chunkAdded[chunk] = added;
-        if (changed > to.chunkChanged[chunk]) to.chunkChanged[chunk] = changed;
+        if (newer(added, to.chunkAdded[chunk])) to.chunkAdded[chunk] = added;
+        if (newer(changed, to.chunkChanged[chunk])) to.chunkChanged[chunk] = changed;
     }
 };
 
@@ -1215,7 +1217,7 @@ const preparePending = (state: State, queued: readonly Queued[], isolated: boole
         unused.length = 0;
         reservations = merged(state.carried, made);
         state.carried = null;
-        const tick = ++state.tick;
+        const tick = advanceTick(state);
         for (let k = 0; k < state.logs.length; k++) beginLog(state.logs[k], tick);
         const { within } = structure;
         const close = (archetype: Archetype): Archetype => closureOf(structure, archetype, (components, shared) => archetypeOf(state, components, shared), state.archetypes);

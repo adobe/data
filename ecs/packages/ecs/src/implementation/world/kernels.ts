@@ -113,11 +113,11 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
     const strides: number[] = [];
     const offsets: number[] = [];
     const wasmColumns: WasmColumn[] = [];
-    const dense = (entity = false): void => {
+    const dense = (entity = false, ticks = false): void => {
         booleans.push(false);
         strides.push(1);
         offsets.push(0);
-        wasmColumns.push({ view: "f64", stride: 8, offset: 0, boolean: false, component: -1, ...entity ? { entity } : {} });
+        wasmColumns.push(ticks ? { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 } : { view: "f64", stride: 8, offset: 0, boolean: false, component: -1, ...entity ? { entity } : {} });
     };
     const sources: Source[] = description.columns.map(column => {
         if (column.kind === "entity") {
@@ -126,7 +126,7 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         }
         const id = idOf(state, column.component);
         if (column.kind === "changed" || column.kind === "chunks" || column.kind === "blocks" || column.kind === "present") {
-            dense();
+            dense(false, column.kind !== "present");
             return { kind: column.kind, id, leaf: 0 };
         }
         const layout = state.layouts[id];
@@ -433,4 +433,4 @@ export type KernelFusion = {
 };
 
 /** The one element a muted tick column's stores land on. */
-const mutedColumn = new Float64Array(1);
+const mutedColumn = new Uint32Array(1);

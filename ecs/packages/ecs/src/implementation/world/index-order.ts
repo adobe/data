@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Archetype } from './archetype.js';
 import { allocateArray, freeArray } from './arrays.js';
 import { blockAt, blockBase, firstPosition, type SortedTable } from './index-sorted.js';
@@ -82,7 +83,7 @@ export const createOrdered = (memory: Memory): Ordered => {
         if (since < 0) return true;
         const found = filters[owner];
         if (found.length === 0) return true;
-        for (let k = 0; k < found.length; k++) if (found[k].ticks[row] > since) return true;
+        for (let k = 0; k < found.length; k++) if (newer(found[k].ticks[row], since)) return true;
         return false;
     };
 

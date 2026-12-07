@@ -90,6 +90,13 @@ correctness, then optimization. Remove an item once it's decided or done.
 
 ## Correctness
 
+- **A thread joined at a sync past `2 ** 31` runs no exited systems.** Its `ranThrough` starts at 0 and compares with
+  syncs by their difference as an i32, so from sync `2 ** 31` on, `acknowledge` never stores one, and the world's
+  `settleStops` may take a block as ran through early (`remote-exited-systems.test.ts`, "run before the index of an
+  entity they stopped is reused", fails with the world's ticks started there). Recommended: start `ranThrough`, on both
+  sides, at the sync the thread joined at.
+- **A system that hasn't run for `2 ** 29` ticks or more may find rows changed that didn't.** Clamping raises ticks
+  older than that, and such a system's `lastRun`, as Bevy does; it never misses a change. Recommended: accept.
 - **The guide sometimes runs a chapter it's leaving once more.** On CI's runners, about one run in three, going from
   Resources back to Systems framed Resources' run again before Systems' new one (`app.page.test.ts`, "runs a chapter
   shown again once"); it doesn't reproduce locally, even with the page throttled 12 times. The frame is replaced only

@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Scalar, View } from '../../interface/registry/layout.js';
 import { encodeScalar, encodeValue, hashWords, orderF32, orderF64, partWords, type KeyPart } from './index-keys.js';
 import { entryWords, findBucket, isHashTable, lengthOf, recordKey, recordLength, recordStart, sortBucket, startOf, type HashView } from './index-hash.js';
@@ -184,9 +185,12 @@ const hashChanged = function (this: HashList): boolean {
     const { bucket, hash, lookup } = this[listState];
     const since = lookup.since.value;
     if (bucket < 0) return hash.cleared > since;
-    if (hash.ticks[bucket] > since) return true;
+    if (newer(hash.ticks[bucket], since)) return true;
     const { watched } = lookup;
-    for (let k = 0; k < watched.length; k++) if ((hash.watched.get(watched[k])?.[bucket] ?? Infinity) > since) return true;
+    for (let k = 0; k < watched.length; k++) {
+        const tick = hash.watched.get(watched[k])?.[bucket];
+        if (tick === undefined || newer(tick, since)) return true;
+    }
     return false;
 };
 
@@ -386,19 +390,19 @@ type Sorted = { readonly lookup: IndexLookup; readonly sorted: SortedView; reado
 type SortedList = { readonly [listState]: Sorted };
 
 /** Whether a tree's ticks over the blocks around positions `low` to `high` are newer than `since`. */
-const newer = (sorted: SortedView, tree: Float64Array, low: number, high: number, since: number): boolean => {
+const treeNewer = (sorted: SortedView, tree: Uint32Array, low: number, high: number, since: number): boolean => {
     // The whole index: the tree's root.
-    if (low <= 0 && high >= sorted.size) return tree[1] > since;
+    if (low <= 0 && high >= sorted.size) return newer(tree[1], since);
     const last = sorted.size - 1;
-    return treeMaximum(sorted, tree, blockAt(sorted, Math.min(last, Math.max(low - 1, 0))), blockAt(sorted, Math.min(last, high))) > since;
+    return newer(treeMaximum(sorted, tree, blockAt(sorted, Math.min(last, Math.max(low - 1, 0))), blockAt(sorted, Math.min(last, high))), since);
 };
 
 const runChanged = (lookup: IndexLookup, sorted: SortedView, low: number, high: number, since: number): boolean => {
-    if (newer(sorted, sorted.tree, low, high, since)) return true;
+    if (treeNewer(sorted, sorted.tree, low, high, since)) return true;
     const { watched } = lookup;
     for (let k = 0; k < watched.length; k++) {
         const watch = sorted.watched.get(watched[k]);
-        if (watch === undefined || newer(sorted, watch.tree, low, high, since)) return true;
+        if (watch === undefined || treeNewer(sorted, watch.tree, low, high, since)) return true;
     }
     return false;
 };

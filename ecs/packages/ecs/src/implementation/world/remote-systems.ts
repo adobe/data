@@ -1,4 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick } from './clamp-ticks.js';
+import { newer, within } from './ticks.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import { entityWatchesOf, lookupComponentsOf } from './lookup-keys.js';
 import type { ExitedSystem } from '../../interface/system/sync-system.js';
@@ -322,9 +324,10 @@ export const createTaskChannel = (state: State, log: MoveLog, post: (message: To
             const system = systems[k];
             const base = payloadSystems + k * systemFields;
             payloadView[base + systemIndex] = system.index;
-            const tick = ++state.tick;
+            const tick = advanceTick(state);
             payloadView[base + systemTick] = tick;
             for (let w = 0; w < system.writes.length; w++) state.written[system.writes[w]] = tick;
+            system.lastRun = within(system.lastRun, tick);
             payloadView[base + systemLastRun] = system.lastRun;
             payloadView[base + systemTier] = tiers[k];
             payloadView[base + systemFolds] = folds;
@@ -642,7 +645,7 @@ export const liftColumns = (archetype: Archetype, ids: readonly number[], since:
         const storage = archetype.storageById[id];
         if (storage === undefined || !storage.ticked || storage.columnChanged <= since) continue;
         const stamp = storage.columnChanged;
-        for (let row = 0; row < archetype.count; row++) if (storage.changed[row] < stamp) storage.changed[row] = stamp;
+        for (let row = 0; row < archetype.count; row++) if (newer(stamp, storage.changed[row])) storage.changed[row] = stamp;
         raiseRange(storage.chunkChanged, storage.blockChanged, 0, archetype.count, stamp);
     }
 };

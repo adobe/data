@@ -693,6 +693,6 @@ export const cellOf = (mirror: Mirror, archetype: number, row: number, component
     const { words, buffer } = mirror;
     const storage = storageOf(words, recordOf(mirror, archetype), component);
     const ticked = (words[storage + storageFlags] & tickedFlag) !== 0;
-    const tickAt = (field: number): number => ticked ? new Float64Array(buffer, words[storage + field], row + 1)[row] : 0;
+    const tickAt = (field: number): number => ticked ? new Uint32Array(buffer, words[storage + field], row + 1)[row] : 0;
     return { value: column.values[row], added: tickAt(storageAdded), changed: tickAt(storageChanged) };
 };

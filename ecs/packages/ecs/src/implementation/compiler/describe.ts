@@ -263,6 +263,7 @@ export const describeSystems = async (sites: TransformedSites, format: (code: st
             return id;
         };
         const dense: WasmColumn = { view: "f64", stride: 8, offset: 0, boolean: false, component: -1 };
+        const ticks: WasmColumn = { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 };
         const field = (key: string, json: string, id: number): WasmColumn | { readonly registration: string } | { readonly none: string } => {
             const layout = layoutNamed(key);
             if (layout === undefined) return { registration: elsewhere(key) };
@@ -277,7 +278,8 @@ export const describeSystems = async (sites: TransformedSites, format: (code: st
         for (const identity of explanation.columns) {
             const [kind = "", key = "", json = "[]"] = identity.split(" ");
             if (kind !== "field") {
-                columns.push((kind === "changed" || kind === "chunks" || kind === "blocks") && !observed.has(key) ? { ...dense, muted: true } : dense);
+                const ticked = kind === "changed" || kind === "chunks" || kind === "blocks";
+                columns.push(ticked && !observed.has(key) ? { ...ticks, muted: true } : ticked ? ticks : dense);
                 continue;
             }
             const column = field(key, json, idOf(key));

@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
 import type { IndexDefinition } from '../../interface/registry/index.js';
 import { idOrNull, indexDefinitionOf, indexOfLookup, watchedBy, watchesEntries } from '../../interface/registry/index.js';
 import { isNarrow } from '../../interface/registry/layout.js';
@@ -409,7 +410,7 @@ export const mergeUses = (runners: readonly { readonly indexes: readonly IndexUs
 export const refreshIndex = (state: State, index: WorldIndex, watching: readonly number[], failures: Failure[], pool: Pool | null = null): Promise<void> | null => {
     const { journal } = state;
     const end = journalEnd(journal);
-    const since = index.refreshed;
+    const since = within(index.refreshed, state.tick);
     const tick = state.tick;
     let keyed = false;
     for (let k = 0; k < index.keys.length && !keyed; k++) keyed = writtenSince(state, index.keys[k], since);
@@ -463,7 +464,7 @@ const refresh = (state: State, index: WorldIndex, end: number, keyed: boolean, t
     let count = 0;
     for (let at = index.position; at < end; at++) count = pend(index, journal.indexes[at - journal.first], -1, 0, count);
     if (keyed) {
-        const since = index.refreshed;
+        const since = within(index.refreshed, state.tick);
         for (const archetype of index.members) {
             const rows = archetype.entities;
             const id = archetype.id;
@@ -473,14 +474,14 @@ const refresh = (state: State, index: WorldIndex, end: number, keyed: boolean, t
                 const whole = storage.columnChanged > since;
                 const { changed, chunkChanged, blockChanged } = storage;
                 for (let chunk = 0, chunks = Math.ceil(archetype.count / 2 ** chunkShift); chunk < chunks; chunk++) {
-                    if (!whole && !(chunkChanged[chunk] > since)) continue;
+                    if (!whole && !newer(chunkChanged[chunk], since)) continue;
                     for (let row = chunk << chunkShift, end = Math.min(archetype.count, (chunk + 1) << chunkShift); row < end; row++) {
                         // A block no row of which changed is passed over whole.
-                        if (!whole && (row & (2 ** blockShift - 1)) === 0 && !(blockChanged[row >> blockShift] > since)) {
+                        if (!whole && (row & (2 ** blockShift - 1)) === 0 && !newer(blockChanged[row >> blockShift], since)) {
                             row += 2 ** blockShift - 1;
                             continue;
                         }
-                        if (!whole && !(changed[row] > since)) continue;
+                        if (!whole && !newer(changed[row], since)) continue;
                         count = marking ? pend(index, rows[row] >>> 0, id, row, count) : list(index, rows[row] >>> 0, id, row, count);
                         if (count > most) return rebuildAny(state, index, tick, failures, pool);
                     }
@@ -1044,7 +1045,7 @@ const inKeyOrder = (keys: Uint32Array, count: number, words: number): boolean =>
 
 /** Stamps the buckets holding rows whose watched component changed since it was last read, with `tick`. */
 const scanWatched = (state: State, index: WorldIndex, component: number, tick: number): void => {
-    const since = index.scanned.get(component) ?? tick;
+    const since = within(index.scanned.get(component) ?? tick, state.tick);
     if (!writtenSince(state, component, since)) return;
     if (index.keys.length === 0 && index.sorted !== null) {
         scanWatchedWhole(index, index.sorted, component, since, tick);
@@ -1078,7 +1079,7 @@ const scanWatchedWhole = (index: WorldIndex, sorted: SortedTable, component: num
         if (storage === undefined || !storage.ticked) continue;
         let changed = storage.columnChanged > since;
         const { chunkChanged } = storage;
-        for (let chunk = 0, count = Math.ceil(archetype.count / 2 ** chunkShift); !changed && chunk < count; chunk++) changed = chunkChanged[chunk] > since;
+        for (let chunk = 0, count = Math.ceil(archetype.count / 2 ** chunkShift); !changed && chunk < count; chunk++) changed = newer(chunkChanged[chunk], since);
         if (!changed) continue;
         stampWatched(sorted, component, 0, tick);
         return;

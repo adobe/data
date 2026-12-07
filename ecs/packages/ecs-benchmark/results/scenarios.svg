@@ -22,7 +22,7 @@
 <rect x="690" y="86" width="74" height="24" rx="4" fill="#2da44e"/><text x="727" y="102" text-anchor="middle" font-size="12" fill="#ffffff">2.93</text>
 <rect x="768" y="86" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="102" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="86" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="102" text-anchor="middle" font-size="12" fill="#ffffff">8.12</text>
-<rect x="924" y="86" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="102" text-anchor="middle" font-size="12" fill="#ffffff">22.3</text>
+<rect x="924" y="86" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="102" text-anchor="middle" font-size="12" fill="#ffffff">21.8</text>
 <rect x="1002" y="86" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="102" text-anchor="middle" font-size="12" fill="#24292f">3.12</text>
 <text x="12" y="130" font-size="13" fill="#24292f">7 systems</text>
 <rect x="222" y="114" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="130" text-anchor="middle" font-size="12" fill="#ffffff">15.5</text>
@@ -34,8 +34,8 @@
 <rect x="690" y="114" width="74" height="24" rx="4" fill="#2da44e"/><text x="727" y="130" text-anchor="middle" font-size="12" fill="#ffffff">3.79</text>
 <rect x="768" y="114" width="74" height="24" rx="4" fill="#d4a72c"/><text x="805" y="130" text-anchor="middle" font-size="12" fill="#ffffff">8.85</text>
 <rect x="846" y="114" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="130" text-anchor="middle" font-size="12" fill="#ffffff">10.6</text>
-<rect x="924" y="114" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="130" text-anchor="middle" font-size="12" fill="#ffffff">42.3</text>
-<rect x="1002" y="114" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="130" text-anchor="middle" font-size="12" fill="#24292f">4.18</text>
+<rect x="924" y="114" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="130" text-anchor="middle" font-size="12" fill="#ffffff">42.7</text>
+<rect x="1002" y="114" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="130" text-anchor="middle" font-size="12" fill="#24292f">4.16</text>
 <text x="12" y="158" font-size="13" fill="#24292f">2 systems, mixed entities</text>
 <rect x="222" y="142" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="158" text-anchor="middle" font-size="12" fill="#24292f">1.88</text>
 <rect x="300" y="142" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="158" text-anchor="middle" font-size="12" fill="#ffffff">6.98</text>
@@ -46,7 +46,7 @@
 <rect x="690" y="142" width="74" height="24" rx="4" fill="#dafbe1"/><text x="727" y="158" text-anchor="middle" font-size="12" fill="#24292f">1.17</text>
 <rect x="768" y="142" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="158" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="142" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="158" text-anchor="middle" font-size="12" fill="#ffffff">2.82</text>
-<rect x="924" y="142" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="158" text-anchor="middle" font-size="12" fill="#ffffff">6.27</text>
+<rect x="924" y="142" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="158" text-anchor="middle" font-size="12" fill="#ffffff">6.36</text>
 <rect x="1002" y="142" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="158" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
 <text x="12" y="186" font-size="13" fill="#24292f">2 systems</text>
 <rect x="222" y="170" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="186" text-anchor="middle" font-size="12" fill="#24292f">1.89</text>
@@ -58,7 +58,7 @@
 <rect x="690" y="170" width="74" height="24" rx="4" fill="#dafbe1"/><text x="727" y="186" text-anchor="middle" font-size="12" fill="#24292f">1.17</text>
 <rect x="768" y="170" width="74" height="24" rx="4" fill="#cf222e"/><text x="805" y="186" text-anchor="middle" font-size="12" fill="#ffffff">9.18</text>
 <rect x="846" y="170" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="186" text-anchor="middle" font-size="12" fill="#ffffff">2.82</text>
-<rect x="924" y="170" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="186" text-anchor="middle" font-size="12" fill="#ffffff">6.29</text>
+<rect x="924" y="170" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="186" text-anchor="middle" font-size="12" fill="#ffffff">6.38</text>
 <rect x="1002" y="170" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="186" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
 <text x="12" y="214" font-size="13" fill="#24292f">create entities</text>
 <rect x="222" y="198" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="214" text-anchor="middle" font-size="12" fill="#ffffff">17.2</text>
@@ -70,8 +70,8 @@
 <rect x="690" y="198" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="214" text-anchor="middle" font-size="12" fill="#ffffff">27.4</text>
 <rect x="768" y="198" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="214" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="198" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="214" text-anchor="middle" font-size="12" fill="#ffffff">16.5</text>
-<rect x="924" y="198" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="214" text-anchor="middle" font-size="12" fill="#ffffff">8.11</text>
-<rect x="1002" y="198" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="214" text-anchor="middle" font-size="12" fill="#24292f">10.7</text>
+<rect x="924" y="198" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="214" text-anchor="middle" font-size="12" fill="#ffffff">8.04</text>
+<rect x="1002" y="198" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="214" text-anchor="middle" font-size="12" fill="#24292f">10.5</text>
 <text x="12" y="242" font-size="13" fill="#24292f">destroy entities</text>
 <rect x="222" y="226" width="74" height="24" rx="4" fill="#cf222e"/><text x="259" y="242" text-anchor="middle" font-size="12" fill="#ffffff">20.5</text>
 <rect x="300" y="226" width="74" height="24" rx="4" fill="#cf222e"/><text x="337" y="242" text-anchor="middle" font-size="12" fill="#ffffff">17.1</text>
@@ -82,8 +82,8 @@
 <rect x="690" y="226" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="727" y="242" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="768" y="226" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="242" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="226" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="242" text-anchor="middle" font-size="12" fill="#ffffff">6.77</text>
-<rect x="924" y="226" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="242" text-anchor="middle" font-size="12" fill="#ffffff">2.26</text>
-<rect x="1002" y="226" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="242" text-anchor="middle" font-size="12" fill="#24292f">2.41</text>
+<rect x="924" y="226" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="242" text-anchor="middle" font-size="12" fill="#ffffff">2.32</text>
+<rect x="1002" y="226" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="242" text-anchor="middle" font-size="12" fill="#24292f">2.44</text>
 <text x="12" y="270" font-size="13" fill="#24292f">get one component</text>
 <rect x="222" y="254" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="270" text-anchor="middle" font-size="12" fill="#24292f">2.1</text>
 <rect x="300" y="254" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="270" text-anchor="middle" font-size="12" fill="#ffffff">2.79</text>
@@ -94,8 +94,8 @@
 <rect x="690" y="254" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="270" text-anchor="middle" font-size="12" fill="#ffffff">3.2</text>
 <rect x="768" y="254" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="270" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="254" width="74" height="24" rx="4" fill="#dafbe1"/><text x="883" y="270" text-anchor="middle" font-size="12" fill="#24292f">1.75</text>
-<rect x="924" y="254" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="270" text-anchor="middle" font-size="12" fill="#ffffff">7.65</text>
-<rect x="1002" y="254" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="270" text-anchor="middle" font-size="12" fill="#24292f">1.32</text>
+<rect x="924" y="254" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="270" text-anchor="middle" font-size="12" fill="#ffffff">7.71</text>
+<rect x="1002" y="254" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="270" text-anchor="middle" font-size="12" fill="#24292f">1.3</text>
 <text x="12" y="298" font-size="13" fill="#24292f">get two components</text>
 <rect x="222" y="282" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="298" text-anchor="middle" font-size="12" fill="#ffffff">3.47</text>
 <rect x="300" y="282" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="298" text-anchor="middle" font-size="12" fill="#ffffff">6.45</text>
@@ -106,7 +106,7 @@
 <rect x="690" y="282" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="298" text-anchor="middle" font-size="12" fill="#ffffff">6.41</text>
 <rect x="768" y="282" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="298" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="282" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="298" text-anchor="middle" font-size="12" fill="#ffffff">3.88</text>
-<rect x="924" y="282" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="298" text-anchor="middle" font-size="12" fill="#ffffff">9.31</text>
+<rect x="924" y="282" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="298" text-anchor="middle" font-size="12" fill="#ffffff">9.35</text>
 <rect x="1002" y="282" width="74" height="24" rx="4" fill="#2da44e"/><text x="1039" y="298" text-anchor="middle" font-size="12" fill="#ffffff">1.47</text>
 <text x="12" y="326" font-size="13" fill="#24292f">get three components</text>
 <rect x="222" y="310" width="74" height="24" rx="4" fill="#d4a72c"/><text x="259" y="326" text-anchor="middle" font-size="12" fill="#ffffff">2.53</text>
@@ -118,8 +118,8 @@
 <rect x="690" y="310" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="326" text-anchor="middle" font-size="12" fill="#ffffff">4.37</text>
 <rect x="768" y="310" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="326" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="310" width="74" height="24" rx="4" fill="#d4a72c"/><text x="883" y="326" text-anchor="middle" font-size="12" fill="#ffffff">3.05</text>
-<rect x="924" y="310" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="326" text-anchor="middle" font-size="12" fill="#ffffff">5.66</text>
-<rect x="1002" y="310" width="74" height="24" rx="4" fill="#2da44e"/><text x="1039" y="326" text-anchor="middle" font-size="12" fill="#ffffff">1.01</text>
+<rect x="924" y="310" width="74" height="24" rx="4" fill="#cf222e"/><text x="961" y="326" text-anchor="middle" font-size="12" fill="#ffffff">5.69</text>
+<rect x="1002" y="310" width="74" height="24" rx="4" fill="#2da44e"/><text x="1039" y="326" text-anchor="middle" font-size="12" fill="#ffffff">0.995</text>
 <text x="12" y="354" font-size="13" fill="#24292f">remove and add a component</text>
 <rect x="222" y="338" width="74" height="24" rx="4" fill="#cf222e"/><text x="259" y="354" text-anchor="middle" font-size="12" fill="#ffffff">66.8</text>
 <rect x="300" y="338" width="74" height="24" rx="4" fill="#d4a72c"/><text x="337" y="354" text-anchor="middle" font-size="12" fill="#ffffff">6.94</text>
@@ -130,8 +130,8 @@
 <rect x="690" y="338" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="727" y="354" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="768" y="338" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="354" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="338" width="74" height="24" rx="4" fill="#dafbe1"/><text x="883" y="354" text-anchor="middle" font-size="12" fill="#24292f">4.37</text>
-<rect x="924" y="338" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="354" text-anchor="middle" font-size="12" fill="#ffffff">2.99</text>
-<rect x="1002" y="338" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="354" text-anchor="middle" font-size="12" fill="#24292f">4.03</text>
+<rect x="924" y="338" width="74" height="24" rx="4" fill="#2da44e"/><text x="961" y="354" text-anchor="middle" font-size="12" fill="#ffffff">2.98</text>
+<rect x="1002" y="338" width="74" height="24" rx="4" fill="#dafbe1"/><text x="1039" y="354" text-anchor="middle" font-size="12" fill="#24292f">4.06</text>
 <text x="12" y="382" font-size="13" fill="#24292f">changed components</text>
 <rect x="222" y="366" width="74" height="24" rx="4" fill="#dafbe1"/><text x="259" y="382" text-anchor="middle" font-size="12" fill="#24292f">0.357</text>
 <rect x="300" y="366" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="337" y="382" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
@@ -142,8 +142,8 @@
 <rect x="690" y="366" width="74" height="24" rx="4" fill="#d4a72c"/><text x="727" y="382" text-anchor="middle" font-size="12" fill="#ffffff">0.575</text>
 <rect x="768" y="366" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="805" y="382" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
 <rect x="846" y="366" width="74" height="24" rx="4" fill="#f6f8fa"/><text x="883" y="382" text-anchor="middle" font-size="12" fill="#8c959f">–</text>
-<rect x="924" y="366" width="74" height="24" rx="4" fill="#d4a72c"/><text x="961" y="382" text-anchor="middle" font-size="12" fill="#ffffff">0.59</text>
-<rect x="1002" y="366" width="74" height="24" rx="4" fill="#d4a72c"/><text x="1039" y="382" text-anchor="middle" font-size="12" fill="#ffffff">0.395</text>
+<rect x="924" y="366" width="74" height="24" rx="4" fill="#d4a72c"/><text x="961" y="382" text-anchor="middle" font-size="12" fill="#ffffff">0.648</text>
+<rect x="1002" y="366" width="74" height="24" rx="4" fill="#d4a72c"/><text x="1039" y="382" text-anchor="middle" font-size="12" fill="#ffffff">0.375</text>
 <rect x="12" y="404" width="14" height="14" rx="3" fill="#2da44e" stroke="#d0d7de"/><text x="32" y="416" font-size="12" fill="#57606a">fastest</text>
 <rect x="142" y="404" width="14" height="14" rx="3" fill="#dafbe1" stroke="#d0d7de"/><text x="162" y="416" font-size="12" fill="#57606a">under 2×</text>
 <rect x="272" y="404" width="14" height="14" rx="3" fill="#d4a72c" stroke="#d0d7de"/><text x="292" y="416" font-size="12" fill="#57606a">2× to 5×</text>

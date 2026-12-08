@@ -10,6 +10,7 @@ import { createRouter } from "./system.draw-links/function.create-router.js";
 import { exitOf } from "./system.draw-links/function.exit-of.js";
 import { lanesOf } from "./system.draw-links/function.lanes-of.js";
 import { shownOf } from "./system.draw-links/function.shown-of.js";
+import type { BoundaryPort as BoundaryPortOf } from "./system.draw-links/type.boundary-port.js";
 import type { Box } from "./system.draw-links/type.box.js";
 import { segmentsOf } from "./system.draw-links/function.segments-of.js";
 import type { LayoutBox } from "./system.draw-links/type.layout-box.js";
@@ -85,15 +86,19 @@ export const drawLinks: System = System.create({
         for (const folder of map.content.querySelectorAll("map-folder")) {
             if (!(folder instanceof MapFolder) || !visible(folder.summary)) continue;
             obstacles.push(ownedBy(boxOf(folder.summary), folder.summary));
+            // A folder inside a module, the modules it holds or one of them, is in the way where it's folded: links cross its
+            // border only into or out of its heading, which shows what it hides.
+            if ((folder.parentElement?.closest("details.module") ?? null) !== null) {
+                if (!folder.open) obstacles.push(ownedBy(boxOf(folder.firstElementChild ?? folder), folder));
+                continue;
+            }
             if (folder.variant !== "module") {
                 // A group's dashed border, which links cross but don't run along.
                 if (folder.open) borders.push(ownedBy(boxOf(folder.firstElementChild ?? folder), folder));
                 continue;
             }
-            // An outermost module is walled, open or folded: links run inside it or around it, `wallClearance` out. A folded one
-            // inside another is in the way.
-            if (folder.parentElement?.closest("details.module") === null) walls.set(`outermost ${walls.size}`, ownedBy(moduleWall(folder), folder));
-            else if (!folder.open) obstacles.push(ownedBy(boxOf(folder), folder));
+            // An outermost module is walled, open or folded: links run inside it or around it, `wallClearance` out.
+            walls.set(`outermost ${walls.size}`, ownedBy(moduleWall(folder), folder));
         }
         const boxes = new Map<string, LayoutBox>(), folders = new Map<string, MapFolder | null>();
         /** The folder of a box links' ends lie in, where it shows; its border and heading in `boxes`. */
@@ -119,7 +124,11 @@ export const drawLinks: System = System.create({
             const { element } = target;
             if (element instanceof MapFolder) return { point: sideOf(shownOf(element.summary), side), box, bundled: box !== null, lanes: [], style: { variant: "module", closed: false } };
             const shownRow = shownOf(element);
-            const point = sideOf(shownRow === element ? element.portAt(side) : shownRow, side);
+            // A row folded away under a folder's heading inside its box joins the folder's border, level with its heading.
+            const folded = shownRow === element || shownRow instanceof MapRow ? null : shownRow.parentElement;
+            const point = folded === null || folded === undefined ? sideOf(shownRow === element ? element.portAt(side) : shownRow, side)
+                : { x: side === "left" ? boxOf(folded).left : boxOf(folded).right, y: middleOf(boxOf(shownRow)) };
+            if (folded !== null && folded !== undefined) headed.add(`${side} ${point.x},${point.y}`);
             const style: PortStyle = { variant: element.parentElement instanceof MapBox ? element.parentElement.variant : "module", closed: element[side] === "closed" };
             return { point, box, bundled: folder !== null && (!folder.open || !folder.contains(shownRow)), lanes: [], style };
         };
@@ -140,14 +149,18 @@ export const drawLinks: System = System.create({
             if (facts.kind === "property" && parent !== undefined) return `${parent.tag === undefined ? parent.name : `<${parent.tag}>`}.${facts.name}`;
             return facts.name;
         };
+        /** The points, by side, where links join a folder's heading a row is folded under. */
+        const headed = new Set<string>();
         const links = new Map<string, {
             from: LayoutEnd<PortStyle>; to: LayoutEnd<PortStyle>; kind: MapLinks["links"][number]["kind"]; violation: boolean; groups: Set<string>; labels: Set<string>;
         }>();
         const join = (from: Target, to: Target, kind: MapLinks["links"][number]["kind"], violation: boolean, groups: readonly Entity[], label: string): void => {
             // Stubs of what's outside a folder shown alone link only to what's inside it.
             if (isStub(from.element) && isStub(to.element)) return;
-            // A link within the layer showing what's hidden in it is the layer's own.
+            // A link within the layer showing what's hidden in it is the layer's own, and one between rows a fold hides
+            // both of, such as a module folded inside its layer, the fold's own.
             if (from.box === to.box && (from.hidden || to.hidden)) return;
+            if (foldedTogether(from.element, to.element)) return;
             const key = `${from.place}>${to.place}:${kind}`;
             const found = links.get(key);
             if (found !== undefined) {
@@ -257,7 +270,17 @@ export const drawLinks: System = System.create({
             ...[...walls.values()].map((wall): Outline => ({ box: wall.border, kind: "wall", element: owners.get(wall) ?? null })),
             ...borders.map((box): Outline => ({ box, kind: "border", element: owners.get(box) ?? null })),
         ];
-        return { routed, ports, kept, outlines };
+        // A heading a row is folded under has a port where its links join it, as a box's border has.
+        const headings = new Map<string, BoundaryPort>();
+        drawn.forEach((link, index) => {
+            for (const [end, side] of [[link.from, "right"], [link.to, "left"]] as const) {
+                const key = `${side} ${end.point.x},${end.point.y}`;
+                if (end.bundled || !headed.has(key)) continue;
+                const port = headings.get(key) ?? { box: "", side, x: end.point.x, y: end.point.y, style: { variant: "module", closed: false }, links: [] };
+                headings.set(key, { ...port, links: [...port.links, index] });
+            }
+        });
+        return { routed, ports, kept, outlines, headings: [...headings.values()] };
     };
     // From the layout as drawn, gaps too narrow for their tracks are widened, and the links routed again on the wider
     // layout, until they hold them.
@@ -291,7 +314,7 @@ export const drawLinks: System = System.create({
     layer.width = Math.ceil(width);
     layer.height = Math.ceil(height);
     layer.links = routed;
-    layer.ports = ports.map(port => ({
+    layer.ports = [...ports, ...routing.headings].map(port => ({
         x: port.x, y: port.y, side: port.side, variant: port.style?.variant ?? "module", closed: port.style?.closed ?? false,
         links: port.links.flatMap(index => kept.get(index) ?? []),
     }));
@@ -324,6 +347,13 @@ const restingOf = (header: HTMLElement, boxOf: (element: Element) => Box): Box =
     return { ...box, top: box.top - shift, bottom: box.bottom - shift };
 };
 
+/** Whether both ends are rows a fold hides, shown by the same folded heading. */
+const foldedTogether = (from: MapRow | MapFolder, to: MapRow | MapFolder): boolean => {
+    if (!(from instanceof MapRow) || !(to instanceof MapRow)) return false;
+    const shown = shownOf(from);
+    return shown !== from && shown === shownOf(to);
+};
+
 /** Whether a row is a stub of what's outside a folder shown alone. */
 const isStub = (row: MapRow | MapFolder): boolean => row instanceof MapRow && row.parentElement instanceof MapBox && row.parentElement.variant === "outside";
 
@@ -332,6 +362,9 @@ const visible = (element: Element): boolean => element.checkVisibility();
 
 /** The height of a box's middle. */
 const middleOf = (box: Box): number => (box.top + box.bottom) / 2;
+
+/** A port on a box's border or a folded heading, as drawn. */
+type BoundaryPort = BoundaryPortOf<PortStyle>;
 
 /** How a port is styled: as the box of the row it serves, or a module's, and faint where closed. */
 type PortStyle = { readonly variant: MapLinks["ports"][number]["variant"]; readonly closed: boolean };

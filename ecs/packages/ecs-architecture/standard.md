@@ -183,6 +183,11 @@ satisfies Archetype`, and whose type is its row, `Archetype.Row<typeof component
 `commands.spawn(Todo.components)(...)`. An archetype extending another, `[...Todo.components, priority]`, is a
 TypeSpace of its own.
 
+**An archetype's components live where they're written.** A component only its TypeSpace's members write is a member
+too, reached as `Todo.done`, with its `public` trait saying what others may do: `"read"` where other modules read or
+match by it, `false` where only the TypeSpace uses it. One other modules write, or that several archetypes share, such
+as a `parent`, stays at the layer's root, which the TypeSpace's members import by its path. (check, the trait)
+
 **An archetype's TypeSpace holds its operations,** whichever feature first needed them; a later feature needing a
 general one writes it back there. A system or index whose queries, lookups and indexes use only the components of one
 archetype, and indexes its TypeSpace declares, is a member of that TypeSpace, the base's where one archetype extends

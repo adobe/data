@@ -49,17 +49,19 @@ describe("mapView", () => {
         const groups = [...model.querySelectorAll(".interface > map-box")].map(box => [box.className, ...[...box.querySelectorAll("map-row")].map(row => row.textContent)]);
         expect(groups).toEqual([
             ["components", "components", "done : boolean", "label : string"],
-            ["archetypes", "archetypes", "Todo : label, done"],
             ["resources", "resources", "shown : number"],
             ["indexes", "indexes", "byDone : [done] sorted of label"],
             ["systems", "systems", "addTodo({ label: string })", "countShown", "moveTodo(Move)"],
+            // The TypeSpace inside it, headed by its archetype's name: the archetype and its operations.
+            ["archetypes", "archetypes", "Todo : label, done"],
+            ["systems", "systems", "clear"],
         ]);
         const heading = model.querySelector<HTMLElementTagNameMap["map-row"]>("map-box.systems > map-row.heading");
         expect(heading?.querySelector(".group")?.textContent).toBe("systems");
         expect(heading?.left).toBe("none");
         // A row each system, ports on both sides; what its query matches is in its note.
         const systems = [...model.querySelectorAll<HTMLElementTagNameMap["map-row"]>("map-box.systems > map-row.system")];
-        expect(systems.map(row => [row.left, row.right])).toEqual([["open", "open"], ["open", "open"], ["open", "open"]]);
+        expect(systems.map(row => [row.left, row.right])).toEqual([["open", "open"], ["open", "open"], ["open", "open"], ["open", "open"]]);
         expect(model.querySelector("map-box.systems map-box")).toBe(null);
         const byDone = [...model.querySelectorAll("map-row")].find(row => row.textContent?.startsWith("byDone"));
         expect([byDone?.left, byDone?.right]).toEqual(["open", "open"]);
@@ -134,7 +136,7 @@ describe("mapView", () => {
     it("shows a feature's layers, its sub-features only once its button expands them", async () => {
         await using map = await mapWith(todosDocument, [MapModel.plugin, plugin]);
         const headings = (): string[] => [...document.querySelectorAll("map-folder")].map(folder => folder.heading);
-        expect(headings()).toEqual(["features", "todos", "model", "elements", "view", "test", "todos", "model"]);
+        expect(headings()).toEqual(["features", "todos", "model", "1 inside", "Todo", "elements", "view", "test", "todos", "model"]);
         const todos = folderNamed("todos");
         expect([todos.expandable, todos.expanded, folderNamed("model").expandable]).toEqual([true, false, false]);
         // The model's columns leave out toggleAll, hidden in it.
@@ -143,7 +145,7 @@ describe("mapView", () => {
         await frame();
         expect(folderNamed("todos").expanded).toBe(true);
         expect(headings()).toEqual([
-            "features", "todos", "model", "elements", "view", "features", "completion", "model", "elements", "view", "filter", "model", "generate", "ports",
+            "features", "todos", "model", "1 inside", "Todo", "elements", "view", "features", "completion", "model", "elements", "view", "filter", "model", "generate", "ports",
             "test", "todos", "model",
         ]);
         expect(texts("map-row").filter(text => text.startsWith("toggleAll"))).toEqual(["toggleAll"]);
@@ -154,7 +156,7 @@ describe("mapView", () => {
         const at = await map.world.run(entityOf);
         await map.world.run(focusFolder, { entity: at(`folder:${app}`) });
         await frame();
-        expect(headings()).toEqual(["todos", "model", "elements", "view"]);
+        expect(headings()).toEqual(["todos", "model", "1 inside", "Todo", "elements", "view"]);
         await map.world.run(toggleFeature, { entity: at(`folder:${app}`) });
         await frame();
         expect(headings()).toContain("generate");

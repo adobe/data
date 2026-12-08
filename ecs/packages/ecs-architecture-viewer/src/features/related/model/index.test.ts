@@ -43,7 +43,7 @@ describe("hover", () => {
         const done = `component:${app}/model/component.done.ts#done`;
         await hoverOn(world, at(done));
         expect((await world.run(read)).related).toEqual([
-            `archetype:${app}/model/archetype.todo.ts#Todo`, done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
+            `archetype:${app}/model/todo/components.ts#components`, done, `index:${app}/model/index.by-done.ts#byDone`, `system:${app}/features/completion/model/system.toggle-all.ts#toggleAll`,
             `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
             `system:${app}/view/plugin/system.render-rows.ts#renderRows`,
         ]);
@@ -55,10 +55,10 @@ describe("hover", () => {
             `system:${app}/features/completion/view/plugin/system.bind-completion.ts#bindCompletion`,
             `system:${app}/view/plugin/system.render-rows.ts#renderRows`,
         ]);
-        // An archetype, its components and the systems spawning it; a spawning system, the archetype among what it uses.
-        const todo = `archetype:${app}/model/archetype.todo.ts#Todo`, addTodo = `system:${app}/model/system.add-todo.ts#addTodo`;
+        // An archetype, its components, its operations and the systems spawning it; a spawning system, the archetype among what it uses.
+        const todo = `archetype:${app}/model/todo/components.ts#components`, addTodo = `system:${app}/model/system.add-todo.ts#addTodo`;
         await hoverOn(world, at(todo));
-        expect((await world.run(read)).related).toEqual([todo, done, `component:${app}/model/component.label.ts#label`, addTodo]);
+        expect((await world.run(read)).related).toEqual([todo, done, `component:${app}/model/component.label.ts#label`, addTodo, `system:${app}/model/todo/clear.ts#clear`]);
         await hoverOn(world, at(addTodo));
         expect((await world.run(read)).related).toContain(todo);
     });
@@ -77,11 +77,11 @@ describe("hover", () => {
         await world.run(loadDocument, { document: mapDocumentOf(todosDocument) });
         const of = await world.run(entities);
         const at = (id: string): Entity => of.get(id) ?? Entity.none;
-        const todo = `archetype:${app}/model/archetype.todo.ts#Todo`, field = `field:${app}/model/system.add-todo.ts#addTodo.label`;
+        const todo = `archetype:${app}/model/todo/components.ts#components`, field = `field:${app}/model/system.add-todo.ts#addTodo.label`;
         const fieldRelated = [`field:${app}/elements/element.todo-entry.ts#TodoEntry.todo-add.label`, field];
         await world.run(pin, { entity: at(field) });
         await hoverOn(world, at(todo));
-        expect((await world.run(read)).related).toEqual([...fieldRelated, todo, `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `system:${app}/model/system.add-todo.ts#addTodo`].sort());
+        expect((await world.run(read)).related).toEqual([...fieldRelated, todo, `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/todo/clear.ts#clear`].sort());
         await hoverOn(world, Entity.none);
         expect(await world.run(read)).toEqual({ hovered: null, related: fieldRelated });
         await world.run(pin, { entity: Entity.none });

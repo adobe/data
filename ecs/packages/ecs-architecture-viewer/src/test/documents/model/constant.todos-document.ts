@@ -3,7 +3,7 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 
 /**
  * A small app's document, one of each kind of node: a todos feature whose model has `label` and `done`, `byDone`, an
- * index of the labelled todos by `done`, `Todo`, an archetype of both, and `addTodo`, which reads nothing and adds both, spawning `Todo`, and `moveTodo`, its input a
+ * index of the labelled todos by `done`, `Todo`, the TypeSpace of an archetype of both with its `clear`, and `addTodo`, which reads nothing and adds both, spawning `Todo`, and `moveTodo`, its input a
  * named type, `Move`; whose elements have `<todo-entry>`, dispatching `todo-add` with a `label`, and `<todo-row>`, its
  * `label` settable; and whose view's plugin renders rows, looking up `byDone`, and listens for `todo-add`, running
  * `addTodo` with the event's label, and for `todo-delete`, running a system the document doesn't hold. Its
@@ -45,11 +45,18 @@ export const todosDocument: ArchitectureDocument = {
             doc: "Todos by whether they're done.", source: "export const byDone = Index.create({ key: [done], sorted: true, with: [label] });",
             file: "features/todos/model/index.by-done.ts", line: 6,
         },
-        "archetype:features/todos/model/archetype.todo.ts#Todo": {
-            kind: "archetype", name: "Todo", parent: "folder:features/todos/model", exported: true,
+        "folder:features/todos/model/todo": { kind: "folder", name: "todo", parent: "folder:features/todos/model", module: true, layer: false, order: 0 },
+        "archetype:features/todos/model/todo/components.ts#components": {
+            kind: "archetype", name: "Todo", parent: "folder:features/todos/model/todo", exported: true,
+            typeSpace: "folder:features/todos/model/todo", operations: ["system:features/todos/model/todo/clear.ts#clear"],
             members: ["component:features/todos/model/component.label.ts#label", "component:features/todos/model/component.done.ts#done"],
             spawnedBy: ["system:features/todos/model/system.add-todo.ts#addTodo"],
-            doc: "What a todo spawns with.", source: "export const Todo = [label, done] as const;", file: "features/todos/model/archetype.todo.ts", line: 5,
+            doc: "What a todo spawns with.", source: "export const components = [label, done] as const satisfies Archetype;", file: "features/todos/model/todo/components.ts", line: 6,
+        },
+        "system:features/todos/model/todo/clear.ts#clear": {
+            kind: "system", name: "clear", parent: "folder:features/todos/model/todo", runs: "system",
+            doc: "Deletes every todo.", source: "export const clear: System = System.create({}, () => {});",
+            file: "features/todos/model/todo/clear.ts", line: 7, reads: [], writes: [], adds: [], removes: [],
         },
         "system:features/todos/model/system.add-todo.ts#addTodo": {
             kind: "system", name: "addTodo", parent: "folder:features/todos/model", runs: "system",

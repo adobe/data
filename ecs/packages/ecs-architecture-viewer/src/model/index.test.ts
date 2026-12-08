@@ -28,7 +28,7 @@ describe("loadDocument", () => {
         expect(of("folder:.")).toEqual({ id: "folder:.", kind: "folder", parent: null, neighbours: [] });
         expect(of("folder:features/todos/model")?.parent).toBe("folder:features/todos");
         expect(of("component:features/todos/model/component.label.ts#label")?.neighbours).toEqual([
-            "archetype:features/todos/model/archetype.todo.ts#Todo",
+            "archetype:features/todos/model/todo/components.ts#components",
             "index:features/todos/model/index.by-done.ts#byDone",
             "system:features/todos/features/generate/ports/system.fetch-todos.ts#fetchTodos",
             "system:features/todos/model/system.add-todo.ts#addTodo",

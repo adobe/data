@@ -22,10 +22,10 @@ describe("subtreeOf and outsideOf", () => {
     it("give a folder's nodes, and what its links leave and enter outside it", () => {
         const model = subtreeOf(nodes, `folder:${app}/model`);
         expect([...model].sort()).toEqual([
-            `archetype:${app}/model/archetype.todo.ts#Todo`, `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `field:${app}/model/system.add-todo.ts#addTodo.label`,
+            `archetype:${app}/model/todo/components.ts#components`, `component:${app}/model/component.done.ts#done`, `component:${app}/model/component.label.ts#label`, `field:${app}/model/system.add-todo.ts#addTodo.label`,
             `field:${app}/model/system.move-todo.ts#moveTodo.by`, `field:${app}/model/system.move-todo.ts#moveTodo.index`,
-            `folder:${app}/model`, `index:${app}/model/index.by-done.ts#byDone`, `resource:${app}/model/resource.shown.ts#shown`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
-            `system:${app}/model/system.move-todo.ts#moveTodo`,
+            `folder:${app}/model`, `folder:${app}/model/todo`, `index:${app}/model/index.by-done.ts#byDone`, `resource:${app}/model/resource.shown.ts#shown`, `system:${app}/model/system.add-todo.ts#addTodo`, `system:${app}/model/system.count-shown.ts#countShown`,
+            `system:${app}/model/system.move-todo.ts#moveTodo`, `system:${app}/model/todo/clear.ts#clear`,
         ]);
         // A listener outside runs addTodo, toggleAll writes done and fetchTodos adds label; renderRows and bindCompletion read
         // them and look up byDone.
@@ -251,7 +251,7 @@ describe("toggleLayer, toggleFold and showView", () => {
         expect(shown.focus).toBe(at(`folder:${app}`));
         expect(shown.expanded).toEqual([`folder:${app}`]);
         expect(shown.closed).toEqual(["view"]);
-        expect(shown.toggled).toEqual([`folder:${app}/model`]);
+        expect(shown.toggled).toEqual([`folder:${app}/model`, `folder:${app}/model/*`]);
         await world.run(showView, { focus: "folder:.", expanded: [], closed: [], toggled: [] });
         expect((await read()).focus).toBe(null);
     });

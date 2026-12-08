@@ -382,4 +382,15 @@ describe('architectureOf', () => {
         expect(factsOf(document, 'archetype:model/big-thing/components.ts#components')).toMatchObject({ name: 'BigThing', members: [hidden, name, size], spawnedBy: [], operations: [] });
         expect(factsOf(document, size)).toMatchObject({ parent: 'folder:model', exported: false });
     });
+
+    it('takes a part named like a layer, a TypeSpace `model/model/`, for no layer', async () => {
+        const document = await architectureOf({
+            'model/index.ts': "export * from './model/model.js';\n",
+            'model/model/model.ts': "export type Model = { readonly size: number };\nexport * as Model from './index.js';\n",
+            'model/model/index.ts': "export * from './component.size.js';\n",
+            'model/model/component.size.ts': component('size', 'number'),
+        }, 'app');
+        expect(factsOf(document, 'folder:model')).toMatchObject({ layer: true });
+        expect(factsOf(document, 'folder:model/model')).toMatchObject({ module: true, layer: false });
+    });
 });

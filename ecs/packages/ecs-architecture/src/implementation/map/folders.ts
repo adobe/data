@@ -210,7 +210,8 @@ export const foldersOf = async (files: Readonly<Record<string, string>>, name: s
         childrenOf.set(parent, [...(childrenOf.get(parent) ?? []), dir]);
     }
     const layerOrder = ['model', 'ports', 'elements', 'view', ...graph.layers];
-    const isLayer = (path: string): boolean => graph.componentSet.has(path) && graph.layers.includes(basename(path));
+    /** A layer: a component outside any other, named one of the layers; a part named like one, `model/model/`, isn't. */
+    const isLayer = (path: string): boolean => graph.componentSet.has(path) && graph.componentOf(path) === undefined && graph.layers.includes(basename(path));
     /** The folders each folder's files import from, by folder: what it depends on. */
     const importsFrom = new Map<string, Set<string>>();
     for (const file of graph.tsPaths) {

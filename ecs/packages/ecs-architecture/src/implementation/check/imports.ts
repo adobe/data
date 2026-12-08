@@ -61,7 +61,7 @@ export const checkImports = ({ graph, settings, violate }: Context): Imports => 
                 if (from !== undefined && to !== undefined && to !== from) addEdge(edges, from, to);
                 // The source root's index is the package's public API: what it re-exports is used.
                 // `export *` names nothing: it passes on every name.
-                if (file === 'index.ts' && to !== undefined && target === `${to}/index.ts`) addUse(to, file, names.length === 0 ? ['*'] : names);
+                if (file === 'index.ts' && to !== undefined && (target === `${to}/index.ts` || graph.typeSpaceFile(target ?? '') !== undefined)) addUse(to, file, names.length === 0 ? ['*'] : names);
             }
             continue;
         }
@@ -95,6 +95,8 @@ export const checkImports = ({ graph, settings, violate }: Context): Imports => 
                 violate(file, 'test-feature-import', `imports \`${to}\`, a test feature, which only tests and test features of ${owner === '.' ? 'the source root' : `\`${owner}\``} may import.`,
                     `Import it only from tests, or from other test features, inside ${owner === '.' ? 'the source folder' : `${owner}/`}. If code outside tests needs it, move it out of test/ into a feature.`);
             }
+            // A TypeSpace's members use the declarations of the component holding it as its own files do: by their paths.
+            if (from !== undefined && graph.typeSpaceOf(from) !== undefined && to === graph.componentOf(from) && target !== `${to}/index.ts`) continue;
             if (from !== undefined && from.startsWith(`${to}/`)) {
                 violate(file, 'part-imports-parent', `imports its parent component \`${to}\` (${spec}).`,
                     'A part never imports its parent. Move what both need into a component of its own beside the part, and import that.');
@@ -102,7 +104,15 @@ export const checkImports = ({ graph, settings, violate }: Context): Imports => 
             }
             // A test feature reaches past an interface as a test does: by the file's path.
             const reachesLikeATest = isTestFeature(file);
-            if (target === `${to}/index.ts`) addUse(to, file, names);
+            const typeSpace = graph.typeSpaceOf(to);
+            if (typeSpace !== undefined) {
+                // A TypeSpace's public surface is its `<name>.ts`: never its index or a member's file.
+                if (target === typeSpace.file) addUse(to, file, names);
+                else if (!reachesLikeATest) {
+                    violate(file, 'typespace-import', `imports ${spec}, inside TypeSpace \`${typeSpace.name}\`.`,
+                        `Import the TypeSpace, ${relativeSpec(relative(dirname(file), typeSpace.file.replace(/\.ts$/, '.js')))}, and reach its members as ${typeSpace.name}.<member>.`);
+                }
+            } else if (target === `${to}/index.ts`) addUse(to, file, names);
             else if (!reachesLikeATest) {
                 const inside = relative(to, target);
                 violate(file, 'deep-import', `imports ${spec}, inside component \`${to}\`${inside.startsWith('internal/') ? ', in its private internal/' : ''}.`,
@@ -111,7 +121,9 @@ export const checkImports = ({ graph, settings, violate }: Context): Imports => 
             const outer = graph.topOf(to);
             if (to !== outer && !reachesLikeATest && !(from !== undefined && (from === outer || from.startsWith(`${outer}/`)))) {
                 violate(file, 'nested-import', `imports \`${to}\`, a part inside \`${outer}\`.`,
-                    `Import \`${outer}\`'s index.ts. If it doesn't export what you need, re-export it there by name: export { name } from './<part>/index.js'.`);
+                    typeSpace === undefined
+                        ? `Import \`${outer}\`'s index.ts. If it doesn't export what you need, re-export it there by name: export { name } from './<part>/index.js'.`
+                        : `Import \`${outer}\`'s index.ts. If it doesn't export ${typeSpace.name}, re-export it there: export * from './${relative(dirname(to), typeSpace.file).replace(/\.ts$/, '.js')}'.`);
             }
             if (from === undefined) continue;
             const fromFeature = graph.featureOf(from);

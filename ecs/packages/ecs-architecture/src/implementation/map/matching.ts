@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
-import { bindingOrigin } from '../check/systems.js';
+import { bindingOrigin, memberOrigin, type Origin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { textOf, walk, type Node } from '../syntax.js';
-import { keysIn } from './keys.js';
+import { keysInNode } from './keys.js';
 import { declaratorIn } from './systems.js';
 
 type ObjectExpression = Extract<Node, { readonly type: 'ObjectExpression' }>;
@@ -41,13 +41,13 @@ export const matchedBy = (graph: Graph, file: string, node: Node | null | undefi
     if (node === null || node === undefined || depth > 8) return none;
     const module = graph.moduleOf(file);
     if (node.type === 'ObjectExpression') {
-        const keysOf = keysIn(graph)(file);
+        const keysOf = keysInNode(graph);
         let found: { with: readonly string[]; not: readonly string[]; where: boolean } = { ...none };
         for (const property of node.properties) {
             if (property.type === 'SpreadElement') { found = { ...matchedBy(graph, file, property.argument, depth + 1) }; continue; }
             if (property.computed || property.key.type !== 'Identifier') continue;
             const { name } = property.key;
-            if (name === 'with' || name === 'not') found[name] = keysOf(namesIn(graph, file, property.value));
+            if (name === 'with' || name === 'not') found[name] = keysOf(file, property.value);
             else if (name === 'where') found.where = true;
         }
         return found;
@@ -62,8 +62,9 @@ export const matchedBy = (graph: Graph, file: string, node: Node | null | undefi
         if ((callee.endsWith('Query.create') || callee.endsWith('Index.create')) && first?.type === 'ObjectExpression') return matchedBy(graph, file, first, depth + 1);
         return none;
     }
-    if (node.type !== 'Identifier') return none;
-    const origin = bindingOrigin(graph, file, node.name);
+    const origin: Origin | undefined = node.type === 'Identifier' ? bindingOrigin(graph, file, node.name)
+        : node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier'
+            ? memberOrigin(graph, file, node.object.name, node.property.name) : undefined;
     const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
     return origin === undefined || declarator === undefined ? none : matchedBy(graph, origin.file, declarator.init, depth + 1);
 };

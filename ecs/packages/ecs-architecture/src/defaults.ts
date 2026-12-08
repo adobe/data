@@ -10,7 +10,7 @@ export const defaults: Required<Omit<Config, 'agents'>> = {
         ports: ['model', 'ports'],
         view: ['model', 'elements', 'view'],
     },
-    kinds: ['type', 'constant', 'component', 'resource', 'archetype', 'index', 'query', 'function', 'system', 'plugin', 'element'],
+    kinds: ['type', 'constant', 'component', 'resource', 'index', 'query', 'function', 'system', 'plugin', 'element'],
     maxLines: 400,
     headless: ['model'],
     banned: {

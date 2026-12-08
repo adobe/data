@@ -109,9 +109,13 @@ export type IndexSummary = {
     readonly line: number;
 };
 
-/** An archetype a module exports: a list of components, in an `archetype.<name>.ts` file, that entities spawn with. */
+/** An archetype: a TypeSpace whose `components` member lists the components its entities spawn with. */
 export type ArchetypeSummary = {
+    /** The TypeSpace's name, `Todo`, and the constant its components are, `components`. */
     readonly name: string;
+    readonly constant: string;
+    /** The TypeSpace's folder, by its path in the source folder. */
+    readonly typeSpace: string;
     /** Its components, in order, each by `file#name`. */
     readonly members: readonly string[];
     /** Its doc comment, and its declaration's code as written. */

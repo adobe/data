@@ -5,6 +5,7 @@ import { isEntry, isTest, isTestFeature, isWithin, type Graph } from '../graph.j
 import { declarationOf, declaredBy, exportedVariables, isLocal, lineOf, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
 import { camel, relativeSpec, type Context } from './context.js';
 import { keepUnused } from './exports.js';
+import { declaredKind } from './layout.js';
 import type { Imports } from './imports.js';
 
 
@@ -61,10 +62,21 @@ export const namespaceOrigin = (graph: Graph, file: string, namespace: string, n
     return undefined;
 };
 
-/** The declaration an identifier, or a namespace import's member, `Namespace.name`, names. */
+/** The declaration `Name.member` names where `Name` is a TypeSpace bound in `file`: the member its index exports. */
+export const typeSpaceMemberOrigin = (graph: Graph, file: string, local: string, member: string): Origin | undefined => {
+    const origin = bindingOrigin(graph, file, local);
+    const typeSpace = origin === undefined ? undefined : graph.typeSpaceFile(origin.file);
+    return typeSpace === undefined || origin?.name !== typeSpace.name ? undefined : exportOrigin(graph, `${typeSpace.component}/index.ts`, member);
+};
+
+/** The declaration a member, `Namespace.name`, names: of a namespace import, or of a TypeSpace. */
+export const memberOrigin = (graph: Graph, file: string, local: string, member: string): Origin | undefined =>
+    namespaceOrigin(graph, file, local, member) ?? typeSpaceMemberOrigin(graph, file, local, member);
+
+/** The declaration an identifier, or a namespace import's or TypeSpace's member, `Namespace.name`, names. */
 export const referenceOrigin = (graph: Graph, file: string, node: Node): Origin | undefined =>
     node.type === 'Identifier' ? bindingOrigin(graph, file, node.name)
-        : isMember(node) && node.object.type === 'Identifier' ? namespaceOrigin(graph, file, node.object.name, node.property.name) : undefined;
+        : isMember(node) && node.object.type === 'Identifier' ? memberOrigin(graph, file, node.object.name, node.property.name) : undefined;
 
 /** Whether a node reads a member by its name: `a.b`. */
 const isMember = (node: Node): node is ESTree.StaticMemberExpression => node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier';
@@ -96,7 +108,7 @@ const runSystems = (graph: Graph): Set<string> => {
     const reach = (module: Module, file: string, expression: Node): void => {
         const origin = expression.type === 'Identifier' ? (isLocal(module, expression, expression.name) ? undefined : bindingOrigin(graph, file, expression.name))
             : isMember(expression) && expression.object.type === 'Identifier' && !isLocal(module, expression, expression.object.name)
-                ? namespaceOrigin(graph, file, expression.object.name, expression.property.name) : undefined;
+                ? memberOrigin(graph, file, expression.object.name, expression.property.name) : undefined;
         if (origin !== undefined) reached.add(`${origin.file}#${origin.name}`);
     };
     const reachAll = (module: Module, file: string, list: Node): void => {
@@ -128,7 +140,9 @@ export const checkSystems = ({ graph, violate }: Context): void => {
     for (const file of graph.tsPaths) {
         const component = graph.componentOf(file);
         // A test feature's systems are run by the tests using it.
-        if (component === undefined || isTestFeature(component) || !/^system\.[a-z0-9-]+\.ts$/.test(basename(file))) continue;
+        const isSystemFile = /^system\.[a-z0-9-]+\.ts$/.test(basename(file))
+            || (graph.typeSpaceOf(dirname(file)) !== undefined && /^[a-z0-9-]+\.ts$/.test(basename(file)) && !isTest(file) && declaredKind(graph.moduleOf(file)) === 'system');
+        if (component === undefined || isTestFeature(component) || !isSystemFile) continue;
         const name = graph.exportsOf(file)[0];
         if (name === undefined || reached.has(`${file}#${name}`) || graph.textOf(file).includes(keepUnused)) continue;
         violate(file, 'unlisted-system', `system \`${name}\` isn't in a plugin's \`systems\`, a composite, or passed to run or add, so nothing runs it.`,

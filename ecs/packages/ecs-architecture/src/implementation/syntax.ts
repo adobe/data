@@ -137,11 +137,13 @@ export const exportsOf = (module: Module): string[] => {
     const names: string[] = [];
     for (const statement of module.program.body) {
         if (statement.type === 'ExportDefaultDeclaration' || statement.type === 'TSExportAssignment') names.push('default');
+        else if (statement.type === 'ExportAllDeclaration' && statement.exported !== null) names.push(nameOf(statement.exported));
         else if (statement.type !== 'ExportNamedDeclaration') continue;
         else if (statement.declaration !== null) names.push(...declaredBy(statement.declaration));
         else if (statement.source === null) for (const specifier of statement.specifiers) names.push(nameOf(specifier.exported));
     }
-    return names;
+    // A TypeSpace's type and namespace share one name.
+    return [...new Set(names)];
 };
 
 /**

@@ -180,13 +180,12 @@ const followedBy = (declaration: ObjectExpression, body: Node, module: ModuleSco
     });
     const parameters = new Set(body.params.flatMap(parameter => patternNames(parameter)));
     const isKey = (name: string): boolean => module.has(name) && !counts.has(name) && !parameters.has(name);
-    /** The key `node` names: a module-scope binding, or a namespace's member (`Shapes.circle`), as its source; null for any other. */
+    /** The key `node` names: a module-scope binding, or a namespace's member (`Shapes.circle`, `Model.Todo.done`), as its source; null for any other. */
     const keyOf = (node: Node): string | null => {
         if (node.type === "Identifier") return isKey(node.name) ? node.name : null;
-        if (node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && node.property.type === "Identifier") {
-            return isKey(node.object.name) ? `${node.object.name}.${node.property.name}` : null;
-        }
-        return null;
+        if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier") return null;
+        const object = node.object.type === "Identifier" ? (isKey(node.object.name) ? node.object.name : null) : keyOf(node.object);
+        return object === null ? null : `${object}.${node.property.name}`;
     };
     const lookups = lookupNames(declaration);
     const indexed = indexLookupNames(declaration);

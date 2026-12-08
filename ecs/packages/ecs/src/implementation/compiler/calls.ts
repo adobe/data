@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { isNamespaceMember } from './key.js';
 import type { SimpleCallExpression, Expression as SourceExpression, Node, SpreadElement, Statement as SourceStatement } from 'estree';
 import { mergeBranches } from './branches.js';
 import { bind } from './bind.js';
@@ -64,6 +65,11 @@ const commandList = (node: Node, call: string, scope: Scope): readonly string[] 
  * names it: in a helper's module, by its definition.
  */
 export const commandName = (node: Node, scope: Scope): string => {
+    if (isNamespaceMember(node, scope)) {
+        const named = scope.unit.lists.component(node, scope.module);
+        if (named.kind === "key") return named.name;
+        return fail(node, named.kind === "error" ? named.error : "commands name components by identifiers bound at module scope");
+    }
     if (node.type !== "Identifier" || findLocal(scope, node.name) !== undefined || !scope.module.bindings.has(node.name)) {
         return fail(node, "commands name components by identifiers bound at module scope");
     }

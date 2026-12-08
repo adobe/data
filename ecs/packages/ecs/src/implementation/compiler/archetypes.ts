@@ -96,15 +96,25 @@ export const archetypeInsertions = (module: Module): PassResult | null => {
         const named: string[] = [];
         for (const element of list.expression.elements) {
             if (element?.type === "Identifier" && keys.has(element.name)) named.push(element.name);
-            // A namespace's member, `Shapes.circle`, is a key of the package or a module imported.
-            else if (element?.type === "MemberExpression" && !element.computed && element.object.type === "Identifier" && element.property.type === "Identifier"
-                && module.imports.get(element.object.name)?.value === true) named.push(`${element.object.name}.${element.property.name}`);
-            else if (element?.type !== "SpreadElement" || element.argument.type !== "Identifier" || !(lists.has(element.argument.name) || module.imports.get(element.argument.name)?.value === true)) return false;
+            // A namespace's member, `Shapes.circle` or `Model.Todo.done`, is a key of the package or a module imported.
+            else if (element?.type === "MemberExpression" && importedChain(element) !== null) named.push(importedChain(element) ?? "");
+            // A spread of a list, the module's or one imported, `...Todo.components`.
+            else if (element?.type !== "SpreadElement" || !(element.argument.type === "Identifier" ? lists.has(element.argument.name) || module.imports.get(element.argument.name)?.value === true
+                : importedChain(element.argument) !== null)) return false;
         }
         const twice = named.find((member, k) => named.indexOf(member) < k);
         if (twice === undefined) return true;
         if (local.has(twice)) repeated.push({ name: twice, at: list.start });
         return false;
+    };
+    /** A member chain of identifiers rooted at an import, `Model.Todo.done`, as written; null for any other node. */
+    const importedChain = (node: unknown): string | null => {
+        if (typeof node !== "object" || node === null || !isNode(node) || node.type !== "MemberExpression" || !("object" in node) || !("property" in node) || ("computed" in node && node.computed === true)) return null;
+        const { object, property } = node;
+        if (typeof property !== "object" || property === null || !isNode(property) || property.type !== "Identifier" || !("name" in property) || typeof property.name !== "string") return null;
+        const root = typeof object === "object" && object !== null && isNode(object) && object.type === "Identifier" && "name" in object && typeof object.name === "string"
+            ? (module.imports.get(object.name)?.value === true ? object.name : null) : importedChain(object);
+        return root === null ? null : `${root}.${property.name}`;
     };
     // Lists made when the module loads: those in functions are made on every call, so they aren't indexed.
     const visit = (node: unknown, binding: string | null): void => {

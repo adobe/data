@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Entity, System } from "@adobe/ecs";
 import { setFilter } from "../../todos/features/filter/model/index.js";
 import { TodoRow } from "../../todos/elements/index.js";
-import { label, todo, Todo } from "../../todos/model/index.js";
+import { Todo } from "../../todos/model/index.js";
 import { todosOf } from "../../../test/todos/model/index.js";
 import { part } from "../../../test/dom/elements/index.js";
 import { nextTick, watchTicks } from "../../../test/ticks/model/index.js";
@@ -192,10 +192,10 @@ describe("on the page's markup", () => {
     });
 
     // It runs in the tick after the todo is added.
-    const failing = System.create({ components: { with: [todo] } }, () => {
+    const failing = System.create({ components: { with: [Todo.todo] } }, () => {
         throw new Error("a tick's system failed");
     });
-    const failingObserver = System.create({ readonly: true, components: { with: [todo, label], changed: [label] } }, () => {
+    const failingObserver = System.create({ readonly: true, components: { with: [Todo.todo, Todo.label], changed: [Todo.label] } }, () => {
         throw new Error("a tick's observer failed");
     });
     const pass = System.create({ readonly: true }, () => {});

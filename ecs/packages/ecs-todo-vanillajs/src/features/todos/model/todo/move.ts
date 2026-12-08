@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
-import { order } from "../persistent.component.order.js";
-import { todo } from "../persistent.component.todo.js";
 import { ordered } from "./ordered.js";
+import { order } from "./persistent.component.order.js";
+import { todo } from "./persistent.component.todo.js";
 
 /**
  * Moves a todo to just before `before`, or to the end for `Entity.none`, by giving it an order between its new

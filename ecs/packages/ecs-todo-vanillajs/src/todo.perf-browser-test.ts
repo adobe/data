@@ -2,7 +2,7 @@
 import { it } from "vitest";
 import { Entity, System, type World } from "@adobe/ecs";
 import { filter, setFilter } from "./features/todos/features/filter/model/index.js";
-import { done, Todo } from "./features/todos/model/index.js";
+import { Todo } from "./features/todos/model/index.js";
 import { todosOf } from "./test/todos/model/index.js";
 import { nextTick, watchTicks } from "./test/ticks/model/index.js";
 import { createApp } from "./features/main/view/function.create-app.js";
@@ -94,8 +94,8 @@ const forceLayout = (): void => {
 };
 
 /** Marks every other todo done, for filters to hide half the rows. */
-const halfDone = System.create({ components: { with: [done] } }, item => {
-    item[done] = item.entity % 2 === 0;
+const halfDone = System.create({ components: { with: [Todo.done] } }, item => {
+    item[Todo.done] = item.entity % 2 === 0;
 });
 
 const alternateFilter = (world: World) => (repeat: number) => world.run(setFilter, { filter: repeat % 2 === 0 ? "active" : "all" });

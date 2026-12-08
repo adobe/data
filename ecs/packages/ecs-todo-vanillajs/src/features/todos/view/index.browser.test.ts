@@ -7,7 +7,7 @@ import { onlyDone } from "../model/index.js";
 import { renderRows } from "./plugin/system.render-rows.js";
 import { findList } from "./plugin/system.find-list.js";
 import { TodoList, TodoRow } from "../elements/index.js";
-import { done, label, order, Todo } from "../model/index.js";
+import { Todo } from "../model/index.js";
 import { todosOf } from "../../../test/todos/model/index.js";
 
 define({ "todo-list": TodoList, "todo-row": TodoRow });
@@ -42,7 +42,7 @@ const todoAt = (element: TodoList, index: number): Entity => {
 /** Adds `count` todos labelled by their place, `t0` on, done every other one when `alternate`. */
 const addMany = System.create({}, ({ commands }, input: { readonly count: number; readonly alternate: boolean }) => {
     const spawn = commands.spawn(Todo.components);
-    for (let i = 0; i < input.count; i++) spawn({ [label]: `t${i}`, [done]: input.alternate && i % 2 === 1, [order]: i });
+    for (let i = 0; i < input.count; i++) spawn({ [Todo.label]: `t${i}`, [Todo.done]: input.alternate && i % 2 === 1, [Todo.order]: i });
 });
 
 const show = System.create({}, ({ resources }, input: { readonly only: boolean | null }) => {

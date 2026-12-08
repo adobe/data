@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { Entity, System } from "@adobe/ecs";
-import { done } from "../persistent.component.done.js";
 import { Todo } from "./todo.js";
 import { generatedLabel } from "./generate/function.generated-label.js";
 import { labelsOf, todoLabelled, todosOf, withTodos } from "../../../../test/todos/model/index.js";
+import { done } from "./persistent.component.done.js";
 
 let writes = 0;
 /** Counts the todos written since it last ran. */

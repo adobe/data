@@ -6,7 +6,7 @@ import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { byNodeId } from "../../../model/index.js";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
-import { toggleFeature } from "../../map/model/index.js";
+import { toggleFeature, toggleFold } from "../../map/model/index.js";
 import * as MapModel from "../../map/model/index.js";
 import * as MapView from "../../map/view/index.js";
 import { hover } from "../../related/model/index.js";
@@ -195,5 +195,61 @@ describe("linksView", () => {
         const addTodo = String(at(`system:${app}/model/system.add-todo.ts#addTodo`));
         const runs = document.querySelector("map-links")?.links.find(link => link.kind === "runs" && link.groups.includes(addTodo));
         expect(runs?.points[0]?.x).toBe(right);
+    });
+
+    describe("a module inside a module", () => {
+        /** The todos' document, Todo's TypeSpace, inside its model, holding `weight`, which its `clear` and the model's `countShown` read. */
+        const weight = `component:${app}/model/todo/component.weight.ts#weight`, clear = `system:${app}/model/todo/clear.ts#clear`, countShown = `system:${app}/model/system.count-shown.ts#countShown`;
+        const nested = (): ArchitectureDocument => {
+            const nodes = { ...todosDocument.nodes };
+            const clearNode = nodes[clear], countNode = nodes[countShown];
+            if (clearNode?.kind !== "system" || countNode?.kind !== "system") throw new Error("No clear or countShown.");
+            nodes[weight] = { kind: "component", name: "weight", parent: `folder:${app}/model/todo`, type: "number", public: "read", exported: true, file: `${app}/model/todo/component.weight.ts`, line: 4 };
+            nodes[clear] = { ...clearNode, reads: [weight] };
+            nodes[countShown] = { ...countNode, reads: [...countNode.reads ?? [], weight] };
+            return { ...todosDocument, nodes };
+        };
+        const origin = (): DOMRect => document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
+        /** Where each port the links layer draws is, as it's drawn. */
+        const ports = (): { readonly x: number; readonly y: number }[] => [...document.querySelectorAll("svg.ports circle")].map(circle => {
+            const rect = circle.getBoundingClientRect();
+            return { x: (rect.left + rect.right) / 2 - origin().left, y: (rect.top + rect.bottom) / 2 - origin().top };
+        });
+
+        it("draws no link between rows its fold hides, and joins the rest to the fold's border level with its heading, through a port there", async () => {
+            await using map = await mapWith(nested(), [MapModel.plugin, MapView.plugin, plugin]);
+            const at = await map.world.run(entityOf);
+            const links = document.querySelector("map-links")?.links ?? [];
+            expect(links.filter(link => link.groups.includes(String(at(clear))))).toEqual([]);
+            const read = links.find(link => link.kind === "read" && link.groups.includes(String(at(countShown))) && link.groups.includes(String(at(weight))));
+            const fold = [...document.querySelectorAll("map-folder")].find(folder => folder.variant === "modules");
+            const border = fold?.firstElementChild?.getBoundingClientRect(), heading = fold?.summary.getBoundingClientRect();
+            const start = read?.points[0];
+            expect(start?.x).toBeCloseTo((border?.right ?? 0) - origin().left, 3);
+            expect(start?.y).toBeCloseTo(((heading?.top ?? 0) + (heading?.bottom ?? 0)) / 2 - origin().top, 3);
+            expect(ports().some(port => Math.hypot(port.x - (start?.x ?? 0), port.y - (start?.y ?? 0)) < 0.5)).toBe(true);
+        });
+
+        it("sits as far in as its module's interface, leaving the gutter its links run in clear", async () => {
+            await using _map = await mapWith(nested(), [MapModel.plugin, MapView.plugin, plugin]);
+            const model = [...document.querySelectorAll("map-folder")].find(folder => folder.heading === "model");
+            const fold = [...document.querySelectorAll("map-folder")].find(folder => folder.variant === "modules");
+            const interfaceBox = model?.body.querySelector(":scope > .interface")?.getBoundingClientRect();
+            const foldBox = fold?.firstElementChild?.getBoundingClientRect(), host = fold?.getBoundingClientRect();
+            expect([foldBox?.left, foldBox?.right]).toEqual([interfaceBox?.left, interfaceBox?.right]);
+            expect([host?.left, host?.right]).toEqual([foldBox?.left, foldBox?.right]);
+        });
+
+        it("joins a link to the row inside it once its fold opens", async () => {
+            await using map = await mapWith(nested(), [MapModel.plugin, MapView.plugin, plugin]);
+            const at = await map.world.run(entityOf);
+            await map.world.run(toggleFold, { entity: at(`folder:${app}/model`), inside: true });
+            await frame();
+            const links = document.querySelector("map-links")?.links ?? [];
+            const read = links.find(link => link.kind === "read" && link.groups.includes(String(at(clear))));
+            const row = [...document.querySelectorAll("map-row")].find(each => each.textContent?.startsWith("weight"));
+            const port = row?.portAt("right").getBoundingClientRect();
+            expect(read?.points[0]?.x).toBeCloseTo((port?.right ?? 0) - origin().left, 3);
+        });
     });
 });

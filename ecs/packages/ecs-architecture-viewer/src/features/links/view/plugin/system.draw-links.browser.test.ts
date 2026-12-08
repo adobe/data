@@ -9,7 +9,7 @@ import { byNodeId } from "../../../../model/index.js";
 import { mapWith } from "../../../../test/maps/view/index.js";
 import type { root } from "../../../../view/index.js";
 import { MapBox, MapFolder } from "../../../map/elements/index.js";
-import { toggleFeature, toggleLayer } from "../../../map/model/index.js";
+import { toggleFeature, toggleFold, toggleLayer } from "../../../map/model/index.js";
 import * as MapModel from "../../../map/model/index.js";
 import * as MapView from "../../../map/view/index.js";
 import * as LinksView from "../index.js";
@@ -488,12 +488,16 @@ const zoom = async (factor: number): Promise<void> => {
 };
 
 describe("drawLinks' crossings", () => {
-    it("nests the todo sample's links out of its components' rows: \`done\`'s cross \`label\`'s only where they must, its leg straight out to its layer's port", async () => {
+    it("nests the todo sample's links out of its components' rows, in Todo's TypeSpace: \`done\`'s cross \`label\`'s only where they must", async () => {
         const text = inject("documents")["ecs-todo-vanillajs"];
         if (text === undefined) throw new Error("No document of ecs-todo-vanillajs.");
         // The document `ecs-architecture map --json` wrote.
         const document: ArchitectureDocument = JSON.parse(text);
-        await using _map = await mapWith(document, plugins);
+        await using map = await mapWith(document, plugins);
+        await frame();
+        // The components are Todo's, in its TypeSpace, a module inside the todos' model: open the modules inside it.
+        const model = (await map.world.run(entityOf))("folder:features/todos/model");
+        if (model !== undefined) await map.world.run(toggleFold, { entity: model, inside: true });
         await frame();
         const origin = globalThis.document.querySelector(".map-overlay")?.getBoundingClientRect() ?? new DOMRect();
         const rowAt = (name: string): number => {

@@ -2,7 +2,7 @@
 import { basename, dirname, relative } from '../path.js';
 import type { ESTree } from 'vite';
 import { isEntry, isTest, isTestFeature, isWithin, type Graph } from '../graph.js';
-import { declarationOf, declaredBy, exportedVariables, isLocal, lineOf, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
+import { chainOf, declarationOf, declaredBy, exportedVariables, isLocal, lineOf, membersRead, nameOf, namesOnly, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
 import { camel, relativeSpec, type Context } from './context.js';
 import { keepUnused } from './exports.js';
 import { declaredKind } from './layout.js';
@@ -69,14 +69,65 @@ export const typeSpaceMemberOrigin = (graph: Graph, file: string, local: string,
     return typeSpace === undefined || origin?.name !== typeSpace.name ? undefined : exportOrigin(graph, `${typeSpace.component}/index.ts`, member);
 };
 
-/** The declaration a member, `Namespace.name`, names: of a namespace import, or of a TypeSpace. */
-export const memberOrigin = (graph: Graph, file: string, local: string, member: string): Origin | undefined =>
-    namespaceOrigin(graph, file, local, member) ?? typeSpaceMemberOrigin(graph, file, local, member);
+/** The module a namespace bound in `file` as `local` stands for: `import * as local`, or an import of a namespace another module exports. */
+const namespaceIn = (graph: Graph, file: string, local: string): string | undefined => {
+    for (const statement of graph.moduleOf(file).program.body) {
+        if (statement.type !== 'ImportDeclaration') continue;
+        const specifier = statement.specifiers.find(each => each.local.name === local);
+        if (specifier === undefined) continue;
+        const target = graph.resolve(file, statement.source.value);
+        if (target === undefined) return undefined;
+        if (specifier.type === 'ImportNamespaceSpecifier') return target;
+        return specifier.type === 'ImportSpecifier' ? exportedNamespace(graph, target, nameOf(specifier.imported)) : undefined;
+    }
+    return undefined;
+};
 
-/** The declaration an identifier, or a namespace import's or TypeSpace's member, `Namespace.name`, names. */
-export const referenceOrigin = (graph: Graph, file: string, node: Node): Origin | undefined =>
-    node.type === 'Identifier' ? bindingOrigin(graph, file, node.name)
-        : isMember(node) && node.object.type === 'Identifier' ? memberOrigin(graph, file, node.object.name, node.property.name) : undefined;
+/** The module a module's export `name` is, where it exports a namespace: `export * as name from`, followed through re-exports. */
+const exportedNamespace = (graph: Graph, file: string, name: string, seen = new Set<string>()): string | undefined => {
+    const key = `${file}#${name}`;
+    if (seen.has(key)) return undefined;
+    seen.add(key);
+    for (const statement of graph.moduleOf(file).program.body) {
+        if (statement.type === 'ExportAllDeclaration') {
+            const target = graph.resolve(file, statement.source.value);
+            if (target === undefined) continue;
+            if (statement.exported !== null && nameOf(statement.exported) === name) return target;
+            const found = statement.exported === null ? exportedNamespace(graph, target, name, seen) : undefined;
+            if (found !== undefined) return found;
+        } else if (statement.type === 'ExportNamedDeclaration') {
+            const specifier = statement.specifiers.find(each => nameOf(each.exported) === name);
+            if (specifier === undefined) continue;
+            if (statement.source === null) return namespaceIn(graph, file, nameOf(specifier.local));
+            const target = graph.resolve(file, statement.source.value);
+            return target === undefined ? undefined : exportedNamespace(graph, target, nameOf(specifier.local), seen);
+        }
+    }
+    return undefined;
+};
+
+/**
+ * The declaration a member chain names, `Todo.done` or `Model.Todo.done`: through namespace imports, TypeSpaces and
+ * namespaces modules export, followed through re-exports; an identifier alone, its binding's.
+ */
+export const chainOrigin = (graph: Graph, file: string, names: readonly string[]): Origin | undefined => {
+    const [first, ...members] = names;
+    const last = members.at(-1);
+    if (first === undefined) return undefined;
+    if (last === undefined) return bindingOrigin(graph, file, first);
+    let module = namespaceIn(graph, file, first);
+    for (const member of members.slice(0, -1)) module = module === undefined ? undefined : exportedNamespace(graph, module, member);
+    return module === undefined ? undefined : exportOrigin(graph, module, last);
+};
+
+/** The declaration a member, `Namespace.name`, names: of a namespace import, a TypeSpace or a namespace another module exports. */
+export const memberOrigin = (graph: Graph, file: string, local: string, member: string): Origin | undefined => chainOrigin(graph, file, [local, member]);
+
+/** The declaration an identifier, or a member chain of namespaces, `Todo.done`, names. */
+export const referenceOrigin = (graph: Graph, file: string, node: Node): Origin | undefined => {
+    const names = chainOf(node);
+    return names === null ? undefined : chainOrigin(graph, file, names);
+};
 
 /** Whether a node reads a member by its name: `a.b`. */
 const isMember = (node: Node): node is ESTree.StaticMemberExpression => node.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier';
@@ -107,8 +158,7 @@ const runSystems = (graph: Graph): Set<string> => {
     const reached = new Set<string>();
     const reach = (module: Module, file: string, expression: Node): void => {
         const origin = expression.type === 'Identifier' ? (isLocal(module, expression, expression.name) ? undefined : bindingOrigin(graph, file, expression.name))
-            : isMember(expression) && expression.object.type === 'Identifier' && !isLocal(module, expression, expression.object.name)
-                ? memberOrigin(graph, file, expression.object.name, expression.property.name) : undefined;
+            : (chainOf(expression)?.[0] ?? null) !== null && !isLocal(module, expression, chainOf(expression)?.[0] ?? '') ? referenceOrigin(graph, file, expression) : undefined;
         if (origin !== undefined) reached.add(`${origin.file}#${origin.name}`);
     };
     const reachAll = (module: Module, file: string, list: Node): void => {

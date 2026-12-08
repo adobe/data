@@ -4,7 +4,7 @@ import type { AccessOf } from '../map/access.js';
 import { declarationsOf } from '../map/declarations.js';
 import { keysIn } from '../map/keys.js';
 import { isTest } from '../graph.js';
-import { walk, type Node } from '../syntax.js';
+import { chainOf, walk, type Node } from '../syntax.js';
 import type { Context } from './context.js';
 
 /** A declaration's properties that name other systems rather than what the system uses. */
@@ -16,6 +16,12 @@ const namesIn = (declaration: Node | undefined): string[] => {
     const names: string[] = [];
     const visit = (node: Node): void => {
         if (node.type === 'Property' && !node.computed && node.key.type === 'Identifier' && ordering.has(node.key.name)) return;
+        // A member chain, `Todo.done`, names one declaration, as the build names it.
+        const chain = node.type === 'MemberExpression' ? chainOf(node) : null;
+        if (chain !== null) {
+            names.push(chain.join('.'));
+            return;
+        }
         if (node.type === 'Identifier') names.push(node.name);
         for (const value of Object.values(node)) {
             if (Array.isArray(value)) { for (const item of value) if (typeof item === 'object' && item !== null && 'type' in item) visit(item); }

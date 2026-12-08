@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { IndexSummary } from './folders.js';
-import { bindingOrigin, memberOrigin } from '../check/systems.js';
+import { referenceOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
 import { keysInNode } from './keys.js';
@@ -47,9 +47,9 @@ export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableD
 export const indexesOf = (graph: Graph, file: string): IndexSummary[] =>
     exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap(declarator => indexAt(graph, file, declarator, true) ?? []));
 
-/** The index a name bound in `file`, or its member `name.member`, stands for, followed through imports, wherever it's declared; undefined when it isn't one. */
-export const indexNamed = (graph: Graph, file: string, name: string, member?: string): IndexSummary | undefined => {
-    const origin = member === undefined ? bindingOrigin(graph, file, name) : memberOrigin(graph, file, name, member);
+/** The index a name or member chain of `file`, `ordered` or `Todo.ordered`, stands for, followed through imports, wherever it's declared; undefined when it isn't one. */
+export const indexNamed = (graph: Graph, file: string, node: Node): IndexSummary | undefined => {
+    const origin = referenceOrigin(graph, file, node);
     const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
     return origin === undefined || declarator === undefined ? undefined : indexAt(graph, origin.file, declarator, false);
 };

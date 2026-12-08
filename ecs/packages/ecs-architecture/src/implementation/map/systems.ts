@@ -3,7 +3,7 @@ import type { ESTree } from 'vite';
 import type { SystemSummary } from './folders.js';
 import type { Graph } from '../graph.js';
 import { fieldsOf, namedTypeOf, plain } from './types.js';
-import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
+import { chainOf, docOf, exportedVariables, isLocal, lineOf, statementOf, textOf, topLevelNames, walk, type Module, type Node } from '../syntax.js';
 import type { AccessOf } from './access.js';
 import { declaresMatching, matchedBy } from './matching.js';
 import { indexNamed } from './indexes.js';
@@ -74,9 +74,7 @@ const lookupsOf = (graph: Graph, file: string, declaration: ObjectExpression | u
     const found = lookups.properties.flatMap(property => {
         const lookup = property.type === 'Property' ? property.value : undefined;
         const named = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'index') : undefined;
-        const index = named?.type === 'Identifier' ? indexNamed(graph, file, named.name)
-            : named?.type === 'MemberExpression' && !named.computed && named.object.type === 'Identifier' && named.property.type === 'Identifier'
-                ? indexNamed(graph, file, named.object.name, named.property.name) : undefined;
+        const index = named === undefined ? undefined : indexNamed(graph, file, named);
         const changed = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'changed') : undefined;
         return index === undefined ? [] : [{ index, changed: changed?.type === 'Literal' && changed.value === true }];
     });
@@ -91,6 +89,9 @@ const propertiesUsedIn = (module: Module, node: Node): { readonly get: string[];
     const get = new Set<string>(), set = new Set<string>();
     walk(module, each => {
         if (each.type !== 'MemberExpression' || each.computed || each.property.type !== 'Identifier') return;
+        // A member of a namespace bound at module scope, `Todo.done`, names a declaration, not an element's property.
+        const root = chainOf(each)?.[0];
+        if (root !== undefined && topLevelNames(module).has(root) && !isLocal(module, each, root)) return;
         const parent = module.parents.get(each);
         const assigned = parent?.type === 'AssignmentExpression' && parent.left === each;
         const called = parent?.type === 'CallExpression' && parent.callee === each;

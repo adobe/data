@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { isTest, isTestFeature, isWithin, type Graph } from '../graph.js';
-import { exportedVariables, isLocal, textOf, walk, type Module, type Node } from '../syntax.js';
+import { chainOf, exportedVariables, isLocal, textOf, walk, type Module, type Node } from '../syntax.js';
 import { archetypesOf } from '../map/archetypes.js';
 import { declarationsOf } from '../map/declarations.js';
 import { keysInNode } from '../map/keys.js';
 import { declaratorIn } from '../map/systems.js';
 import type { Context } from './context.js';
-import { bindingOrigin, memberOrigin, type Origin } from './systems.js';
+import { bindingOrigin, chainOrigin, type Origin } from './systems.js';
 
 /** An archetype's TypeSpace: its name and folder, its components and the indexes it declares, each by `file#name`. */
 type Owner = { readonly name: string; readonly component: string; readonly components: ReadonlySet<string>; readonly indexes: ReadonlySet<string> };
@@ -93,8 +93,9 @@ const indexesIn = (graph: Graph, file: string, module: Module, node: Node): stri
         if (ownedKind(graph.moduleOf(origin.file), declarator?.init) === 'index') found.add(`${origin.file}#${origin.name}`);
     };
     walk(module, each => {
-        if (each.type === 'MemberExpression' && !each.computed && each.object.type === 'Identifier' && each.property.type === 'Identifier') {
-            if (!isLocal(module, each, each.object.name)) add(memberOrigin(graph, file, each.object.name, each.property.name));
+        const names = each.type === 'MemberExpression' ? chainOf(each) : null;
+        if (names !== null) {
+            if (names[0] !== undefined && !isLocal(module, each, names[0])) add(chainOrigin(graph, file, names));
         } else if (each.type === 'Identifier' && !isProperty(module, each) && !isLocal(module, each, each.name)) add(bindingOrigin(graph, file, each.name));
     }, node);
     return [...found];

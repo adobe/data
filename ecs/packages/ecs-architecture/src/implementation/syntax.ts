@@ -334,3 +334,11 @@ export const namesOnly = (module: Module, node: Identifier): boolean => {
         default: return false;
     }
 };
+
+/** The names of a member chain of identifiers, `Model.Todo.done`, outermost first; null for any other node. */
+export const chainOf = (node: Node): readonly string[] | null => {
+    if (node.type === 'Identifier') return [node.name];
+    if (node.type !== 'MemberExpression' || node.computed || node.property.type !== 'Identifier') return null;
+    const object = chainOf(node.object);
+    return object === null ? null : [...object, node.property.name];
+};

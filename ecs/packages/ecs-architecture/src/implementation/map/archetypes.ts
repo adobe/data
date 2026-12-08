@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { ArchetypeSummary } from './folders.js';
-import { bindingOrigin, memberOrigin } from '../check/systems.js';
+import { referenceOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { dirname } from '../path.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
@@ -39,9 +39,7 @@ export const archetypesOf = (graph: Graph, file: string): ArchetypeSummary[] => 
 export const spawnsIn = (graph: Graph, file: string, module: Module, node: Node): string[] => {
     const spawned = new Set<string>();
     const add = (named: Node): void => {
-        const origin = named.type === 'Identifier' ? bindingOrigin(graph, file, named.name)
-            : named.type === 'MemberExpression' && !named.computed && named.object.type === 'Identifier' && named.property.type === 'Identifier'
-                ? memberOrigin(graph, file, named.object.name, named.property.name) : undefined;
+        const origin = referenceOrigin(graph, file, named);
         if (origin !== undefined) spawned.add(`${origin.file}#${origin.name}`);
     };
     walk(module, each => {

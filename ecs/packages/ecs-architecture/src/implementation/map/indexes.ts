@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { ESTree } from 'vite';
 import type { IndexSummary } from './folders.js';
-import { bindingOrigin } from '../check/systems.js';
+import { bindingOrigin, memberOrigin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
 import { docOf, exportedVariables, lineOf, statementOf, textOf, walk, type Module, type Node } from '../syntax.js';
-import { keysIn } from './keys.js';
+import { keysInNode } from './keys.js';
 import { matchedBy } from './matching.js';
 import { declaratorIn } from './systems.js';
 
@@ -25,12 +25,8 @@ const createdBy = (module: Module, value: Node | null | undefined, callee: strin
     return argument?.type === 'ObjectExpression' ? argument : undefined;
 };
 
-/** The names a node holds, in order, each once. */
-const namesIn = (module: Module, node: Node | undefined): string[] => {
-    const names: string[] = [];
-    if (node !== undefined) walk(module, each => { if (each.type === 'Identifier' && !names.includes(each.name)) names.push(each.name); }, node);
-    return names;
-};
+/** The keys an index's `key` names, in order. */
+const keyOf = (graph: Graph, file: string, node: Node | undefined): string[] => node === undefined ? [] : keysInNode(graph)(file, node);
 
 /** The index a variable of `file` declares by `Index.create`; undefined for anything else. */
 export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableDeclarator, exported: boolean): IndexSummary | undefined => {
@@ -41,7 +37,7 @@ export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableD
     const statement = statementOf(module, declarator);
     const matched = matchedBy(graph, file, declaration);
     return {
-        name: declarator.id.name, key: keysIn(graph)(file)(namesIn(module, propertyOf(declaration, 'key'))),
+        name: declarator.id.name, key: keyOf(graph, file, propertyOf(declaration, 'key')),
         query: { with: matched.with, not: matched.not }, sorted: flag('sorted'), unique: flag('unique'), exported,
         doc: docOf(module, statement), source: textOf(module, statement), file, line: lineOf(module, statement),
     };
@@ -51,9 +47,9 @@ export const indexAt = (graph: Graph, file: string, declarator: ESTree.VariableD
 export const indexesOf = (graph: Graph, file: string): IndexSummary[] =>
     exportedVariables(graph.moduleOf(file)).flatMap(variable => variable.declarations.flatMap(declarator => indexAt(graph, file, declarator, true) ?? []));
 
-/** The index a name bound in `file` stands for, followed through imports, wherever it's declared; undefined when it isn't one. */
-export const indexNamed = (graph: Graph, file: string, name: string): IndexSummary | undefined => {
-    const origin = bindingOrigin(graph, file, name);
+/** The index a name bound in `file`, or its member `name.member`, stands for, followed through imports, wherever it's declared; undefined when it isn't one. */
+export const indexNamed = (graph: Graph, file: string, name: string, member?: string): IndexSummary | undefined => {
+    const origin = member === undefined ? bindingOrigin(graph, file, name) : memberOrigin(graph, file, name, member);
     const declarator = origin === undefined ? undefined : declaratorIn(graph.moduleOf(origin.file), origin.name);
     return origin === undefined || declarator === undefined ? undefined : indexAt(graph, origin.file, declarator, false);
 };

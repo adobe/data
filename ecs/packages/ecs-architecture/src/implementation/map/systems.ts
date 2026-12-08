@@ -74,7 +74,9 @@ const lookupsOf = (graph: Graph, file: string, declaration: ObjectExpression | u
     const found = lookups.properties.flatMap(property => {
         const lookup = property.type === 'Property' ? property.value : undefined;
         const named = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'index') : undefined;
-        const index = named?.type === 'Identifier' ? indexNamed(graph, file, named.name) : undefined;
+        const index = named?.type === 'Identifier' ? indexNamed(graph, file, named.name)
+            : named?.type === 'MemberExpression' && !named.computed && named.object.type === 'Identifier' && named.property.type === 'Identifier'
+                ? indexNamed(graph, file, named.object.name, named.property.name) : undefined;
         const changed = lookup?.type === 'ObjectExpression' ? propertyOf(lookup, 'changed') : undefined;
         return index === undefined ? [] : [{ index, changed: changed?.type === 'Literal' && changed.value === true }];
     });

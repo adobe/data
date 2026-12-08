@@ -45,7 +45,8 @@ Humans own the interface and agents own the implementation: agents don't add to 
 ## Naming
 
 - **Archetypes count as types, so they're PascalCase:** `Todo`, and in a namespace `Shapes.Circle`, not
-  `Shapes.circle`. Component and resource keys, indexes and systems are camelCase values.
+  `Shapes.circle`, or a TypeSpace's `components` member, `Todo.components`, whose type is its row. Component and
+  resource keys, indexes and systems are camelCase values.
 
 ## Real-time performance
 

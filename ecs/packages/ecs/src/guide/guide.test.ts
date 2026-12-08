@@ -5,7 +5,7 @@ import { checkChapters } from "ecs-guide-checks";
 const teaches: { readonly [chapter: string]: readonly string[] } = {
     keys: ["Symbol()", "declare module \"@adobe/ecs\"", "Components", "Resources", "row[score]", "resources[bonus]", "default"],
     resources: ["Resources", "default", "World.create", "readonly: true", "run", "ReadonlyMap", "Entity"],
-    entities: ["Components", "type: true", "as const", "commands.spawn", "commands.remove", "with: [...Particle]"],
+    entities: ["Components", "type: true", "as const", "Archetype.Row", "commands.spawn", "commands.remove", "with: [...Particle]"],
     systems: ["System.create", "with", "not", "readonly: true", "optional: [velocity]"],
     ticks: ["clock", "delta", "cadence", "always", "resources: { changed: [elapsed] }", "wake", "reduce[wake]", "world.add", "world.remove"],
     scheduling: ["after", "during", "System.create([heal, hit])", "during: [update]", "before: [difficulty]"],

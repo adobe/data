@@ -42,8 +42,8 @@ export type NoCadence = Ecs.Cadence;
 export type NoFinalizer = Ecs.Finalizer;
 // @ts-expect-error queries are made by Query.create: no Rule
 export type NoRule = Ecs.Rule;
-// @ts-expect-error an archetype is a list of components declared as const
-export const noArchetype: Ecs.Archetype = [position];
+// An archetype is a list of components, declared as const.
+export const archetype: Ecs.Archetype = [position];
 // @ts-expect-error a trait's key is keyof Traits<never, never>
 export type NoTraitKey = Ecs.Trait.Key;
 // @ts-expect-error observer systems read a world: no Observe

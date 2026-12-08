@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { bindingOrigin, memberOrigin, type Origin } from '../check/systems.js';
+import { chainOrigin, type Origin } from '../check/systems.js';
 import type { Graph } from '../graph.js';
-import { walk, type Node } from '../syntax.js';
+import { chainOf, walk, type Node } from '../syntax.js';
 
 /**
  * The keys, each its declaration by `file#name`, that names bound in a file stand for: a key's `Symbol()` constant
@@ -24,16 +24,15 @@ export const keysInNode = (graph: Graph) => {
         const skipped = new Set<Node>();
         walk(module, each => {
             if (skipped.has(each)) return;
-            if (each.type === 'MemberExpression' && !each.computed && each.object.type === 'Identifier' && each.property.type === 'Identifier') {
-                const origin = memberOrigin(graph, file, each.object.name, each.property.name);
-                if (origin !== undefined) {
-                    for (const key of keysAt(origin, 2)) found.add(key);
-                    skipped.add(each.object).add(each.property);
-                    return;
-                }
-                skipped.add(each.property);
+            const names = each.type === 'MemberExpression' ? chainOf(each) : null;
+            if (names !== null) {
+                // A member chain, `Model.Todo.done`, is the key it names; its parts name nothing of their own.
+                walk(module, part => { if (part !== each) skipped.add(part); }, each);
+                const origin = chainOrigin(graph, file, names);
+                if (origin !== undefined) for (const key of keysAt(origin, 2)) found.add(key);
                 return;
             }
+            if (each.type === 'MemberExpression' && !each.computed) skipped.add(each.property);
             if (each.type === 'Identifier') for (const key of keysNamed(file, each.name, 2)) found.add(key);
         }, node);
         return [...found];
@@ -54,14 +53,17 @@ const keysOf = (graph: Graph) => {
                 const names = new Set<string>();
                 const members: Origin[] = [];
                 const skipped = new Set<Node>();
-                walk(graph.moduleOf(origin.file), node => {
+                const module = graph.moduleOf(origin.file);
+                walk(module, node => {
                     if (skipped.has(node) || node === declarator.id) return;
-                    if (node.type === 'MemberExpression' && !node.computed && node.object.type === 'Identifier' && node.property.type === 'Identifier') {
-                        const member = memberOrigin(graph, origin.file, node.object.name, node.property.name);
+                    const chain = node.type === 'MemberExpression' ? chainOf(node) : null;
+                    if (chain !== null) {
+                        walk(module, part => { if (part !== node) skipped.add(part); }, node);
+                        const member = chainOrigin(graph, origin.file, chain);
                         if (member !== undefined) members.push(member);
-                        skipped.add(node.object).add(node.property);
                         return;
                     }
+                    if (node.type === 'MemberExpression' && !node.computed) skipped.add(node.property);
                     if (node.type === 'Identifier') names.add(node.name);
                 }, init);
                 return [...[...names].flatMap(each => keysNamed(origin.file, each, depth - 1)), ...members.flatMap(member => keysAt(member, depth - 1))];
@@ -69,8 +71,9 @@ const keysOf = (graph: Graph) => {
         }
         return [];
     };
+    /** The keys a name of a file stands for: a binding, or a member chain as the build writes it, `Todo.done`. */
     const keysNamed = (file: string, local: string, depth: number): string[] => {
-        const origin = bindingOrigin(graph, file, local);
+        const origin = chainOrigin(graph, file, local.split('.'));
         return origin === undefined ? [] : keysAt(origin, depth);
     };
     return { keysAt, keysNamed };

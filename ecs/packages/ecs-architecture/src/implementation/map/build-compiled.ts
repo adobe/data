@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { loadParser } from '#parser';
 import type { CompiledForm, CompiledOf, CompiledSystem } from '../../map.js';
 import { dirname as posixDirname, join as posixJoin } from '../path.js';
-import { nameOf, parseModule, walk, type Module, type Node, type Parse } from '../syntax.js';
+import { chainOf, nameOf, parseModule, walk, type Module, type Node, type Parse } from '../syntax.js';
 import { hasCompilerModule, isFunction, loadCompilerModule } from './build-internals.js';
 
 type Language = 'js' | 'ts' | 'tsx';
@@ -146,8 +146,72 @@ const withImportedDeclarations = (parse: Parse, files: Readonly<Record<string, s
         }
         return undefined;
     };
-    /** Each import statement whose keys are declared in place, by its range, with the text left of it. */
+    /**
+     * Declares the key `local` names, as `origin` declares it, in the module: when its type names only types imported from
+     * packages, those imported beside it. Whether it did.
+     */
+    const declare = (local: string, origin: { readonly module: Module; readonly member: DeclaredKey }): boolean => {
+        const { module: declaring, member } = origin;
+        const types = new Set<string>();
+        walk(declaring, each => { if (each.type === 'TSTypeReference' && each.typeName.type === 'Identifier') types.add(each.typeName.name); }, member.annotation);
+        const packaged = packagedIn(declaring);
+        if ([...types].some(type => packaged.get(type) === undefined || (bound.has(type) && bound.get(type) !== packaged.get(type)))) return false;
+        for (const type of types) {
+            if (bound.has(type)) continue;
+            const from = packaged.get(type) ?? '';
+            bound.set(type, from);
+            typeImports.push(`import type { ${type} } from ${JSON.stringify(from)};`);
+        }
+        members[member.interface].push(`        [${local}]${member.optional ? '?' : ''}${declaring.text.slice(member.annotation.start, member.end)}`);
+        return true;
+    };
+    /** The file of the namespace an export `name` of the module at `path` is: `export * as name from`, through re-exports. */
+    const namespaceAt = (path: string, name: string, depth = 0): string | undefined => {
+        const target = depth > 8 ? undefined : moduleAt(path);
+        if (target === undefined) return undefined;
+        for (const statement of target.program.body) {
+            if (statement.type === 'ExportAllDeclaration') {
+                const next = importedFile(files, path, statement.source.value);
+                if (next === undefined) continue;
+                if (statement.exported !== null && nameOf(statement.exported) === name) return next;
+                const found = statement.exported === null ? namespaceAt(next, name, depth + 1) : undefined;
+                if (found !== undefined) return found;
+            } else if (statement.type === 'ExportNamedDeclaration' && statement.source !== null) {
+                const each = statement.specifiers.find(specifier => nameOf(specifier.exported) === name);
+                const next = each === undefined ? undefined : importedFile(files, path, statement.source.value);
+                if (each !== undefined && next !== undefined) return namespaceAt(next, nameOf(each.local), depth + 1);
+            }
+        }
+        return undefined;
+    };
+    /** Each range whose keys are declared in place, an import statement or a key named through a namespace, with the text left of it. */
     const replaced: { readonly start: number; readonly end: number; readonly text: string }[] = [];
+    // A key named through a namespace, `Todo.done` or `Model.Todo.done`, is declared in place under a name of its own.
+    const named = new Set<string>();
+    const chains: { readonly start: number; readonly end: number; readonly names: readonly string[] }[] = [];
+    walk(module, each => {
+        if (each.type !== 'MemberExpression' || chains.some(chain => chain.start <= each.start && each.end <= chain.end)) return;
+        const names = chainOf(each);
+        if (names !== null && names.length > 1) chains.push({ start: each.start, end: each.end, names });
+    });
+    for (const { start, end, names } of chains) {
+        const [first = '', ...path] = names;
+        const last = path.pop() ?? '';
+        const statement = module.program.body.find(each => each.type === 'ImportDeclaration' && each.specifiers.some(specifier => specifier.local.name === first));
+        if (statement?.type !== 'ImportDeclaration' || !statement.source.value.startsWith('.')) continue;
+        const specifier = statement.specifiers.find(each => each.local.name === first);
+        const imported = importedFile(files, file, statement.source.value);
+        let at = imported === undefined ? undefined : specifier?.type === 'ImportNamespaceSpecifier' ? imported
+            : specifier?.type === 'ImportSpecifier' ? namespaceAt(imported, nameOf(specifier.imported)) : undefined;
+        for (const member of path) at = at === undefined ? undefined : namespaceAt(at, member);
+        const origin = at === undefined ? undefined : originOf(`./${at.slice(posixDirname(at).length + 1)}`, last, at);
+        if (origin === undefined) continue;
+        const local = `${names.join('$')}$key`;
+        if (!named.has(local) && !declare(local, origin)) continue;
+        if (!named.has(local)) replaced.push({ start: module.text.length, end: module.text.length, text: `\nconst ${local} = Symbol();` });
+        named.add(local);
+        replaced.push({ start, end, text: local });
+    }
     for (const statement of module.program.body) {
         if (statement.type !== 'ImportDeclaration' || statement.importKind === 'type' || !statement.source.value.startsWith('.')
             || statement.specifiers.some(specifier => specifier.type !== 'ImportSpecifier')) continue;
@@ -155,20 +219,8 @@ const withImportedDeclarations = (parse: Parse, files: Readonly<Record<string, s
         for (const specifier of statement.specifiers) {
             if (specifier.type !== 'ImportSpecifier') continue;
             const origin = originOf(statement.source.value, nameOf(specifier.imported));
-            if (origin === undefined) continue;
-            const { module: declaring, member } = origin;
-            const types = new Set<string>();
-            walk(declaring, each => { if (each.type === 'TSTypeReference' && each.typeName.type === 'Identifier') types.add(each.typeName.name); }, member.annotation);
-            const packaged = packagedIn(declaring);
-            if ([...types].some(type => packaged.get(type) === undefined || (bound.has(type) && bound.get(type) !== packaged.get(type)))) continue;
-            for (const type of types) {
-                if (bound.has(type)) continue;
-                const from = packaged.get(type) ?? '';
-                bound.set(type, from);
-                typeImports.push(`import type { ${type} } from ${JSON.stringify(from)};`);
-            }
+            if (origin === undefined || !declare(specifier.local.name, origin)) continue;
             moved.add(specifier.local.name);
-            members[member.interface].push(`        [${specifier.local.name}]${member.optional ? '?' : ''}${declaring.text.slice(member.annotation.start, member.end)}`);
         }
         if (moved.size === 0) continue;
         const kept = statement.specifiers.filter(specifier => !moved.has(specifier.local.name)).map(specifier => text.slice(specifier.start, specifier.end));
@@ -180,7 +232,7 @@ const withImportedDeclarations = (parse: Parse, files: Readonly<Record<string, s
     }
     if (replaced.length === 0) return text;
     let declared = text;
-    for (const { start, end, text: replacement } of replaced.reverse()) declared = `${declared.slice(0, start)}${replacement}${declared.slice(end)}`;
+    for (const { start, end, text: replacement } of [...replaced].sort((a, b) => b.start - a.start)) declared = `${declared.slice(0, start)}${replacement}${declared.slice(end)}`;
     const interfaces = (['Components', 'Resources'] as const).flatMap(name => members[name].length === 0 ? [] : [`    interface ${name} {\n${members[name].join('\n')}\n    }`]);
     return `${declared}\n${typeImports.join('\n')}\ndeclare module '@adobe/ecs' {\n${interfaces.join('\n')}\n}\n`;
 };

@@ -523,8 +523,13 @@ const writtenNames = (node: Node): readonly string[] | null => {
     return names;
 };
 
-const writtenName = (node: Node): string | null => node.type === "Identifier" ? node.name
-    : node.type === "MemberExpression" && !node.computed && node.object.type === "Identifier" && node.property.type === "Identifier" ? `${node.object.name}.${node.property.name}` : null;
+/** A key as written: an identifier, or a member chain of them, `Model.Todo.done`. */
+const writtenName = (node: Node): string | null => {
+    if (node.type === "Identifier") return node.name;
+    if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier") return null;
+    const object = writtenName(node.object);
+    return object === null ? null : `${object}.${node.property.name}`;
+};
 
 /**
  * Reads what each declaration a constructor is called with in place matches, its row's, its lookups' and an exited,

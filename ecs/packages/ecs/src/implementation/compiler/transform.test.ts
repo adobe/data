@@ -1567,6 +1567,53 @@ const kernel = System.create({ kernel: true, components: { with: Computed } }, (
     });
 });
 
+describe("namespaced keys", () => {
+    const files = {
+        "/todo/done.js": `export const done = "done";\n`,
+        "/todo/weight.js": `export const weight = "weight";\n`,
+        "/todo/index.js": `export * from "./done.js";\nexport * from "./weight.js";\nexport const components = [done, weight];\nimport { done } from "./done.js";\nimport { weight } from "./weight.js";\n`,
+        "/todo/todo.js": `export * as Todo from "./index.js";\n`,
+        "/model.js": `export * from "./todo/todo.js";\nexport * as Model from "./todo/todo.js";\n`,
+    };
+    const Todo = { done: "done", weight: "weight", components: ["done", "weight"] };
+    const plain = `import { done, weight } from "./todo/index.js";
+const kernel = System.create({ kernel: true, components: { with: [mass, done, weight], changed: [weight] } }, (row) => { row[done] = row[mass] * 2 + row[weight]; });`;
+
+    test.each([
+        ["a TypeSpace's member", `import { Todo } from "./todo/todo.js";`, "Todo", { Todo }],
+        ["a member re-exported through a barrel", `import { Todo } from "./model.js";`, "Todo", { Todo }],
+        ["a member of a nested namespace", `import { Model } from "./model.js";`, "Model.Todo", { Model: { Todo } }],
+    ])("name a key by %s in declarations and bodies, compiling as its plain binding does", async (_, imports, space, imported) => {
+        const source = `${imports}
+const kernel = System.create({ kernel: true, components: { with: [mass, ${space}.done, ${space}.weight], changed: [${space}.weight] } }, (row) => { row[${space}.done] = row[mass] * 2 + row[${space}.weight]; });`;
+        const kernel = await compile(source, files, imported);
+        const reference = await compile(plain, files, { done: "done", weight: "weight" });
+        const fields = { mass: { "[]": [1, 2] }, weight: { "[]": [10, 20] }, done: { "[]": [0, 0] } };
+        expect(kernel.program).toEqual(reference.program);
+        expect(run(kernel, 2, fields).field("done")).toEqual([12, 24]);
+        expect(run(reference, 2, fields).field("done")).toEqual([12, 24]);
+    });
+
+    test("name keys by namespace members in commands' lists and values, compiling as their plain bindings do", async () => {
+        const body = (space: string) => `
+    commands.spawn([${space}done, ${space}weight])({ [${space}done]: row[mass], [${space}weight]: 2 });
+    commands.spawn(${space}components)({ [${space}done]: 3, [${space}weight]: 4 });
+    commands.add(row.entity, ${space}done, 5);
+    commands.add(row.entity, [${space}weight], { [${space}weight]: 6 });
+    commands.remove(row.entity, ${space}done);`;
+        const kernelOf = (imports: string, space: string) => `${imports}
+const kernel = System.create({ kernel: true, components: { with: [mass] } }, (row, { commands }) => {${body(space)}
+});`;
+        const kernel = await compile(kernelOf(`import { Todo } from "./todo/todo.js";`, "Todo."), files, { Todo });
+        const reference = await compile(kernelOf(`import { done, weight, components } from "./todo/index.js";`, ""), files, Todo);
+        expect(kernel.keys).toEqual(["done", "weight"]);
+        expect(kernel.keys).toEqual(reference.keys);
+        const calls = run(kernel, 1, { mass: { "[]": [7] } }, { program: false }).calls;
+        expect(calls).toEqual(run(reference, 1, { mass: { "[]": [7] } }, { program: false }).calls);
+        expect(calls).toContainEqual(["spawn", 999, 0, 7]);
+    });
+});
+
 describe("queries", () => {
     const files = {
         "/queries.js": [

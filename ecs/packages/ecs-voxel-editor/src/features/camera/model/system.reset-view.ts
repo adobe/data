@@ -6,7 +6,7 @@ import { camera } from "./resource.camera.js";
 
 /** Turns the camera back to the view the app starts with, the camera's default turn, framing the model being edited. */
 export const resetView: System = System.create({
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] } },
 }, ({ lookup, resources }) => {
     const turned = { ...resources[camera], rotation: startingRotation };
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));

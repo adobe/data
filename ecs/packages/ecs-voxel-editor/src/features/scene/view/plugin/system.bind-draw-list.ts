@@ -1,13 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
 import { Frame } from "@adobe/ecs-gpu";
-import { faces } from "../../../selection/model/index.js";
-import { editFrame, editing, Instance, instancesIn, lookupsOf, mainModel, model, placements, scale, size } from "../../../voxels/model/index.js";
+
+import { editFrame, editing, Instance, lookupsOf, mainModel, model, placements, scale, size } from "../../../voxels/model/index.js";
 import { drawnVoxels as drawn } from "./index.drawn-voxels.js";
 import { drawList } from "./resource.draw-list.js";
 import type { DrawList } from "./type.draw-list.js";
 import { addSlots } from "./system.add-slots.js";
 import { updateSlots } from "./system.update-slots.js";
+import { SelectedFace } from "../../../selection/model/index.js";
 
 /**
  * Lists what the frame draws: from the main model, or a model edited alone, down through its instances, each model's
@@ -15,7 +16,7 @@ import { updateSlots } from "./system.update-slots.js";
  * of selected faces. Replaces the list only when it changed.
  */
 export const bindDrawList: System = System.create({
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, placed: { index: instancesIn }, voxels: { index: drawn }, faces: { index: faces } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] }, placed: { index: Instance.within }, voxels: { index: drawn }, faces: { index: SelectedFace.all } },
     after: [addSlots, updateSlots],
     before: [Frame.update],
 }, ({ lookup, resources }) => {

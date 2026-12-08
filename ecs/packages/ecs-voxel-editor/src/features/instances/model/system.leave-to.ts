@@ -1,14 +1,15 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { faces } from "../../selection/model/index.js";
+
 import { chainOf, editing, editingOf, instanceOf, Instance, mainModel } from "../../voxels/model/index.js";
+import { SelectedFace } from "../../selection/model/index.js";
 
 /**
  * Leaves the instances entered for the model `depth` of them in: 0 for the root, -1 for one level out. Only the main
  * model's selection is kept: leaving any other model deselects its faces.
  */
 export const leaveTo: System<{ readonly depth: number }> = System.create({
-    lookup: { instances: { with: [...Instance] }, faces: { index: faces } },
+    lookup: { instances: { with: [...Instance.components] }, faces: { index: SelectedFace.all } },
 }, ({ lookup, resources, commands }, input: { readonly depth: number }) => {
     const current = resources[editing];
     if (current === null) return;

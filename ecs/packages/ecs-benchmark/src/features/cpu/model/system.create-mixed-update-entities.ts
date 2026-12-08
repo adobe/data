@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
 import { damage, data, defaultPosition, defaultVelocity, health, mixedEntities, player, position, sprite, velocity } from "../../../model/index.js";
-import { Full } from "./internal/archetype.full.js";
-import { HeroMonster } from "./internal/archetype.hero-monster.js";
+import { Full } from "./internal/constant.full.js";
+import { HeroMonster } from "./internal/constant.hero-monster.js";
 import { defaultData } from "./internal/constant.default-data.js";
 
 /** `BM_SystemsUpdateMixedEntities`'s entities, `createEntitiesWithMixedComponents`'s, in order. */

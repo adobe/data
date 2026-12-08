@@ -6,7 +6,7 @@ import { camera } from "./resource.camera.js";
 
 /** Aims the camera at the center of the model being edited, wherever it's placed, from far enough away to see all of it. */
 export const frameWorld: System = System.create({
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] } },
 }, ({ lookup, resources }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame !== null) resources[camera] = framing(resources[camera], frame);

@@ -1,18 +1,19 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
-import { faces } from "../../selection/model/index.js";
-import { editing, instanceOf, instancesIn, instancesOf, model, position, scale, size, voxels } from "../../voxels/model/index.js";
+
+import { editing, Instance, instanceOf, model, position, scale, size, Voxel } from "../../voxels/model/index.js";
 import { reframe } from "./function.reframe.js";
 import { reframingOf } from "./function.reframing-of.js";
 import { cameraFollows } from "./function.camera-follows.js";
+import { SelectedFace } from "../../selection/model/index.js";
 
 /**
  * Sizes a model to its contents, its voxels and the instances in it, moving them toward its origin so they run from 0 in
  * each direction; a model with none keeps its size.
  */
 export const fitModel: System<{ readonly model: Entity }> = System.create({
-    lookup: { voxels: { index: voxels }, placed: { index: instancesIn }, faces: { index: faces }, placements: { index: instancesOf }, models: { with: [model, size, scale] } },
+    lookup: { voxels: { index: Voxel.all }, placed: { index: Instance.within }, faces: { index: SelectedFace.all }, placements: { index: Instance.of }, models: { with: [model, size, scale] } },
 }, ({ lookup, commands, resources }, input: { readonly model: Entity }) => {
     const row = lookup.models(input.model);
     if (row === null) return;

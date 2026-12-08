@@ -8,7 +8,7 @@ import { editPath } from "./resource.edit-path.js";
 export const bindEditPath: System = System.create({
     readonly: true,
     resources: { is: [editPath], changed: [editing, editPath, mainModel] },
-    lookup: { models: { with: [model, modelName], optional: [source] }, instances: { with: [...Instance] }, referenced: { index: referencedModels, changed: true } },
+    lookup: { models: { with: [model, modelName], optional: [source] }, instances: { with: [...Instance.components] }, referenced: { index: referencedModels, changed: true } },
 }, ({ resources, lookup }) => {
     const current = resources[editing];
     if (current === null) return;

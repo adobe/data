@@ -1,14 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
-import { order } from "./persistent.component.order.js";
-import { todo } from "./persistent.component.todo.js";
-import { ordered } from "./index.ordered.js";
+import { order } from "../persistent.component.order.js";
+import { todo } from "../persistent.component.todo.js";
+import { ordered } from "./ordered.js";
 
 /**
  * Moves a todo to just before `before`, or to the end for `Entity.none`, by giving it an order between its new
  * neighbours'. When no number lies between them, every todo is numbered again.
  */
-export const moveTodo: System<{ readonly entity: Entity; readonly before: Entity }> = System.create({
+export const move: System<{ readonly entity: Entity; readonly before: Entity }> = System.create({
     lookup: { todos: { with: [order, todo] }, ordered: { index: ordered } },
 }, ({ lookup, commands }, input: { readonly entity: Entity; readonly before: Entity }) => {
     const { entity, before } = input;

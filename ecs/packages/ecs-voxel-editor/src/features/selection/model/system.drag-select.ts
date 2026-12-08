@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System, type Vec3 } from "@adobe/ecs";
 import { camera, type Ray } from "../../camera/model/index.js";
-import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, sizeUnlocked, voxelAt } from "../../voxels/model/index.js";
-import { SelectedFace } from "./archetype.selected-face.js";
+import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, sizeUnlocked, Voxel } from "../../voxels/model/index.js";
+import { SelectedFace } from "./selected-face/selected-face.js";
 import { faceCell } from "./component.face-cell.js";
 import { faceSide } from "./component.face-side.js";
 import { normalOf } from "./function.normal-of.js";
-import { faceAt } from "./internal/index.face-at.js";
+
 import { keyOf } from "./internal/function.key-of.js";
 import { pick } from "./internal/function.pick.js";
 import { drag } from "./internal/resource.drag.js";
@@ -20,7 +20,7 @@ import type { Face } from "./internal/type.face.js";
  * covered that this one doesn't are put back.
  */
 export const dragSelect: System<Move> = System.create({
-    lookup: { models: { with: [model, size, scale], optional: [sizeUnlocked] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
+    lookup: { models: { with: [model, size, scale], optional: [sizeUnlocked] }, instances: { with: [...Instance.components] }, voxelAt: { index: Voxel.at }, faceAt: { index: SelectedFace.at } },
 }, ({ lookup, resources, commands }, input: Move) => {
     const current = resources[drag];
     if (current === null) return;
@@ -41,7 +41,7 @@ export const dragSelect: System<Move> = System.create({
     const chosen = end === null ? painted : shapeOf(current.anchor, shape === "line", end);
     const set = (target: Face, selected: boolean): void => {
         const existing = lookup.faceAt(frame.model, target.cell, target.side);
-        if (selected && existing.length === 0) commands.spawn(SelectedFace)({ [parent]: frame.model, [faceCell]: target.cell, [faceSide]: target.side });
+        if (selected && existing.length === 0) commands.spawn(SelectedFace.components)({ [parent]: frame.model, [faceCell]: target.cell, [faceSide]: target.side });
         else if (!selected) for (let i = 0; i < existing.length; i++) commands.despawn(existing.at(i).entity);
     };
     const changed = new Map<string, Face>();

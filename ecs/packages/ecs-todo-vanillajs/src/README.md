@@ -20,7 +20,7 @@ filter, and generate 10 or 1,000 todos.
   ECS: it names the range of items it needs, dispatches `virtual-range` as scrolling or resizing changes it, and is
   given the keys of those items, here todos' entities.
   - *Rendered* by a readonly system, `renderRows`, after each run and tick: it reads the range of the todos the list
-    shows, in list order, through the sorted `ordered` index, or `byDoneInOrder` while a filter keeps some, and gives
+    shows, in list order, through the sorted `Todo.ordered` index, or `Todo.byDoneInOrder` while a filter keeps some, and gives
     the list their entities. A row keeps the todo it shows while it stays in the range, so its content is written once;
     scrolling reuses the rows of todos that left the range for those that entered, moving them by a transform, never in
     the DOM, and binds only those, attaching each to its todo (`attach`). A pass whose range and todos are those shown
@@ -34,7 +34,7 @@ filter, and generate 10 or 1,000 todos.
     `renderRows` renders only the todos it keeps.
   - *Removed* as their todos leave the range, and all of them once the plugin is disconnected.
 - **Fixed elements showing counts** are bound by a readonly system that runs only when an index's entries changed:
-  `bindCompletion` looks up `todos/byDoneInOrder` with `changed: true`, so it writes the summary and the toggle-all box
+  `bindCompletion` looks up `Todo.byDoneInOrder` with `changed: true`, so it writes the summary and the toggle-all box
   after a pass in which a todo was added, removed or toggled, and is skipped before its body otherwise.
 - **Events become runs** in each feature's plugin: its listeners on the page's root call `world.run(system, input)`
   and leave the promise; a rejected run goes unhandled, which the browser logs. An event from a row names its todo
@@ -60,12 +60,16 @@ features/
     main/view/             the app: entry.page.ts, which index.html loads, starts it on the page; createApp creates
                            the world, holding the page's element as root, and starts the todos' plugin
     todos/                 todos: model, elements and view, whose plugin composes its sub-features'
+        model/todo/        Todo, the archetype's TypeSpace: Todo.components, and every operation on a todo,
+                           Todo.add to Todo.generate, and its indexes, Todo.ordered and Todo.byDoneInOrder
         features/          filter/, completion/, generate/: what builds on todos, each with its own layers
 test/                      the app's test features: dom/elements, ticks/model, todos/model, which only tests import
 ```
 
 The features are `todos`, whose list is the foundation's `<virtual-list>`, and its sub-features `filter`, `completion` and `generate`,
-which build on it; every view builds on the root's `view`. Each feature's view exports its plugin, `plugin` in
+which build on it. A todo is an archetype, so its operations live in its TypeSpace, `Todo`, whichever feature runs
+them: completion's view runs `Todo.toggleAll` and `Todo.clearCompleted`, and generate's `Todo.generate`, so neither
+has a model of its own; every view builds on the root's `view`. Each feature's view exports its plugin, `plugin` in
 `plugin.ts`: its systems, private in `plugin/`, the first finding the view's elements within `root`, and its
 `connect`, which defines its elements and listens for their events on the root. Other modules import a view's index
 as a namespace named for its feature and layer, `import * as TodosView from "../../todos/view/index.js"`. The todos'
@@ -77,7 +81,7 @@ module imported only for that.
 
 ## Tests
 
-- `*/model/index.test.ts`, in node: each feature's model systems against a world, read back through readonly systems.
+- `*/model/index.test.ts` and `model/todo/index.test.ts`, in node: each feature's model systems, and `Todo`'s, against a world, read back through readonly systems.
 - `*/elements/index.browser.test.ts`: elements alone, with no world: properties set, the render checked, events recorded.
 - `view/index.browser.test.ts`: the entity an element was attached to, found from an event on it or
   within its open shadow root, and none for others.
@@ -132,7 +136,7 @@ What the current API does and doesn't offer the DOM path, each with the change i
 - **Readonly systems can't issue commands,** which a row held as a component needs to be created. Rows held by the
   virtual list aren't components, so `renderRows`, a readonly system, renders a new todo's row after the run that
   added it, rather than on the tick after. *No change needed.*
-- **A sorted index with a compound key lists a filtered view in order:** `byDoneInOrder`, keyed by `[done, order]`,
+- **A sorted index with a compound key lists a filtered view in order:** `Todo.byDoneInOrder`, keyed by `[done, order]`,
   gives the todos not done, or done, in list order, by a prefix of its key, and any range of them by position, so
   rendering a range costs only its rows, whatever the filter. Toggling all 10K todos, moving each within it, takes 3.5 ms for the whole run.
   *No change needed.*
@@ -163,7 +167,7 @@ What the current API does and doesn't offer the DOM path, each with the change i
   buckets, which are left unsorted, its entry leaving a hole in one and joining a tail of the other, until a list is
   read by position (`index-hash.ts`). In node, a toggle and a run reading both buckets' lengths, as the summary does,
   take 5.5, 5.3 and 5.5 µs at 1K, 10K and 100K todos (`bucket move … length`), against 9.1, 64 and 423 µs with every
-  bucket kept in entity order; reading each bucket's first rows after it, as `clearCompleted` reads the done ones,
+  bucket kept in entity order; reading each bucket's first rows after it, as `Todo.clearCompleted` reads the done ones,
   sorts both buckets first: 6.2, 12.7 and 69 µs (`bucket move … in order`), against 9.4, 65 and 418.
 - **A change filter finds one changed row by its block:** it reads the chunk's sixteen block ticks and the 64 row ticks
   of the block that changed, not the chunk's 1024. In a profile of 40,000 toggles of one todo of 10K, the change

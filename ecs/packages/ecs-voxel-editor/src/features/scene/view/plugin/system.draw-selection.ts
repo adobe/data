@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Gpu, System } from "@adobe/ecs";
 import { Cache, Frame, View } from "@adobe/ecs-gpu";
-import { faceCell, faces, faceSide } from "../../../selection/model/index.js";
+import { faceCell, faceSide, SelectedFace } from "../../../selection/model/index.js";
 import { drawList } from "./resource.draw-list.js";
 import { shaders } from "./constant.shaders.js";
 import { sceneBinding } from "./function.scene-binding.js";
@@ -14,7 +14,7 @@ import { drawScene } from "./system.draw-scene.js";
  * `faceCell` and `faceSide`: in `faces`' order, its faces a range of it.
  */
 export const drawSelection: System = System.render({
-    order: faces,
+    order: SelectedFace.all,
     shader: { group: 0, accessors: { faceCellOf: faceCell, faceSideOf: faceSide } },
     after: [drawScene],
     before: [Frame.present],

@@ -6,30 +6,28 @@ import { extrudeSelection } from "../../edit/model/index.js";
 import { recordHistory } from "../../history/model/plugin/system.record-history.js";
 import { undo } from "../../history/model/index.js";
 import { seedMaterials, selectedMaterial } from "../../materials/model/index.js";
-import { clearSelection, faceCell, faces, faceSide, SelectedFace } from "../../selection/model/index.js";
-import {
-    Instance, instance, instanceOf, instancesOf, mainModel, material, paint, paintedFaces, Model, model, modelName, newDocument, parent, position, rotation, scale, size, voxel, Voxel, voxels,
-} from "../../voxels/model/index.js";
+import { clearSelection, faceCell, faceSide, SelectedFace } from "../../selection/model/index.js";
+import { Instance, instance, instanceOf, mainModel, material, paint, paintedFaces, Model, model, modelName, newDocument, parent, position, rotation, scale, size, voxel, Voxel } from "../../voxels/model/index.js";
 import { fitModel, lockSize, resizeModel } from "./index.js";
 
 /** A main model of 8, with a voxel at `cells` each, and a model `box` holding one voxel at [3, 3, 3], placed in the main model at [1, 0, 0]. */
 const build = System.create({}, ({ commands, resources }, input: { readonly cells: readonly (readonly [number, number, number])[] }) => {
     const main = resources[mainModel];
     const filling = resources[selectedMaterial];
-    const spawnVoxel = commands.spawn(Voxel);
+    const spawnVoxel = commands.spawn(Voxel.components);
     for (const cell of input.cells) spawnVoxel({ [voxel]: true, [position]: cell, [material]: filling, [paint]: filling, [paintedFaces]: 0, [parent]: main });
-    const box = commands.spawn(Model)({ [model]: true, [modelName]: "box", [size]: [8, 8, 8], [scale]: [0.25, 0.25, 0.25] });
+    const box = commands.spawn(Model.components)({ [model]: true, [modelName]: "box", [size]: [8, 8, 8], [scale]: [0.25, 0.25, 0.25] });
     spawnVoxel({ [voxel]: true, [position]: [3, 3, 3], [material]: filling, [paint]: filling, [paintedFaces]: 0, [parent]: box });
-    commands.spawn(Instance)({ [instance]: true, [instanceOf]: box, [parent]: main, [position]: [1, 0, 0], [rotation]: Quat.identity });
+    commands.spawn(Instance.components)({ [instance]: true, [instanceOf]: box, [parent]: main, [position]: [1, 0, 0], [rotation]: Quat.identity });
     return box;
 });
 
 const selectFace = System.create({}, ({ commands, resources }, input: { readonly cell: readonly [number, number, number]; readonly side: number }) => {
-    commands.spawn(SelectedFace)({ [parent]: resources[mainModel], [faceCell]: input.cell, [faceSide]: input.side });
+    commands.spawn(SelectedFace.components)({ [parent]: resources[mainModel], [faceCell]: input.cell, [faceSide]: input.side });
 });
 
 const read = System.create({
-    lookup: { voxels: { index: voxels }, models: { with: [model, size] }, placed: { with: [...Instance] }, faces: { index: faces } },
+    lookup: { voxels: { index: Voxel.all }, models: { with: [model, size] }, placed: { with: [...Instance.components] }, faces: { index: SelectedFace.all } },
 }, ({ lookup, resources }, input: { readonly model: Entity; readonly instance: Entity | null }) => {
     const cells = (held: Entity): string[] => {
         const list = lookup.voxels(held);
@@ -49,7 +47,7 @@ const read = System.create({
 });
 
 /** The first instance placing a model. */
-const placementOf = System.create({ lookup: { placed: { index: instancesOf } } }, ({ lookup }, input: { readonly model: Entity }) => lookup.placed(input.model).at(0).entity);
+const placementOf = System.create({ lookup: { placed: { index: Instance.of } } }, ({ lookup }, input: { readonly model: Entity }) => lookup.placed(input.model).at(0).entity);
 
 const fresh = async (cells: readonly (readonly [number, number, number])[]) => {
     const world = World.create({ [workers]: 0 });

@@ -1,11 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Entity, System } from "@adobe/ecs";
-import { toggleAll } from "../../todos/features/completion/model/index.js";
 import { setFilter } from "../../todos/features/filter/model/index.js";
-import { addGenerated } from "../../todos/features/generate/model/index.js";
 import { TodoRow } from "../../todos/elements/index.js";
-import { addTodo, deleteTodo, editTodo, label, moveTodo, todo, toggleTodo } from "../../todos/model/index.js";
+import { label, todo, Todo } from "../../todos/model/index.js";
 import { todosOf } from "../../../test/todos/model/index.js";
 import { part } from "../../../test/dom/elements/index.js";
 import { nextTick, watchTicks } from "../../../test/ticks/model/index.js";
@@ -235,7 +233,7 @@ describe("on the page's markup", () => {
             };
             window.addEventListener("unhandledrejection", record);
             try {
-                // A label that isn't text fails addTodo; the run after it, adding one, goes on.
+                // A label that isn't text fails Todo.add; the run after it, adding one, goes on.
                 document.body.dispatchEvent(new CustomEvent("todo-add", { detail: { label: 7 }, bubbles: true }));
                 await type("a");
                 await new Promise(resolve => setTimeout(resolve, 20));
@@ -243,7 +241,7 @@ describe("on the page's markup", () => {
             finally {
                 window.removeEventListener("unhandledrejection", record);
             }
-            expect(unhandled).toEqual([expect.stringMatching(/^System "addTodo" .*failed: /)]);
+            expect(unhandled).toEqual([expect.stringMatching(/^System "add" .*failed: /)]);
             expect(shown()).toEqual(["- a"]);
         });
 
@@ -319,20 +317,20 @@ const workWith = async (n: number): Promise<Record<string, Work>> => {
     const app = createApp(document.body);
     await watchTicks(app.world);
     const { world } = app;
-    await world.run(addGenerated, { count: n });
+    await world.run(Todo.generate, { count: n });
     await nextTick();
     const listed = (await todosOf(world)).map(item => item.entity);
     const at = (index: number): Entity => listed[(index + n) % n] ?? Entity.none;
-    for (let i = 0; i < n; i += 2) await world.run(toggleTodo, { entity: at(i) });
+    for (let i = 0; i < n; i += 2) await world.run(Todo.toggle, { entity: at(i) });
     await nextTick();
     const rows = (): HTMLElementTagNameMap["todo-row"][] => [...document.querySelectorAll("todo-row")];
     rendered = rows().length;
     const work: Record<string, Work> = {
-        "toggle one": await workOf(() => world.run(toggleTodo, { entity: at(1) })),
-        "edit one": await workOf(() => world.run(editTodo, { entity: at(3), label: "edited" })),
-        "move one": await workOf(() => world.run(moveTodo, { entity: at(-1), before: at(0) })),
-        "add one": await workOf(() => world.run(addTodo, { label: "added" })),
-        "delete one": await workOf(() => world.run(deleteTodo, { entity: at(5) })),
+        "toggle one": await workOf(() => world.run(Todo.toggle, { entity: at(1) })),
+        "edit one": await workOf(() => world.run(Todo.edit, { entity: at(3), label: "edited" })),
+        "move one": await workOf(() => world.run(Todo.move, { entity: at(-1), before: at(0) })),
+        "add one": await workOf(() => world.run(Todo.add, { label: "added" })),
+        "delete one": await workOf(() => world.run(Todo.remove, { entity: at(5) })),
     };
     // A new filter renders the range again, with the todos it keeps.
     work["filter"] = await workOf(() => world.run(setFilter, { filter: "active" }));
@@ -340,7 +338,7 @@ const workWith = async (n: number): Promise<Record<string, Work>> => {
     await nextTick();
     // Each row marked done gets its label and done written.
     const notDone = rows().filter(row => !row.done).length;
-    work["toggle all, beyond each row marked done"] = beyond(await workOf(() => world.run(toggleAll, { done: true })), notDone, 2);
+    work["toggle all, beyond each row marked done"] = beyond(await workOf(() => world.run(Todo.toggleAll, { done: true })), notDone, 2);
     await app.dispose();
     return work;
 };

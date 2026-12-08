@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
-import { materials, name } from "../../materials/model/index.js";
-import { modelName, models, referencedModels, source } from "../../voxels/model/index.js";
+import { Material, name } from "../../materials/model/index.js";
+import { Model, modelName, referencedModels, source } from "../../voxels/model/index.js";
 import { applyPlan } from "./internal/function.apply-plan.js";
 import { parseFiles } from "./internal/function.parse-files.js";
 import { planLoad } from "./internal/function.plan-load.js";
@@ -14,7 +14,7 @@ import { document } from "./resource.document.js";
  * document references, or none, with what couldn't be read.
  */
 export const addReference: System<{ readonly path: string; readonly files: readonly (readonly [string, string])[] }, { readonly model: Entity; readonly errors: readonly string[] }> = System.create({
-    lookup: { models: { index: models }, referenced: { index: referencedModels }, materials: { index: materials } },
+    lookup: { models: { index: Model.all }, referenced: { index: referencedModels }, materials: { index: Material.all } },
 }, ({ lookup, resources, commands }, input: { readonly path: string; readonly files: readonly (readonly [string, string])[] }) => {
     const referenced = lookup.referenced();
     for (let i = 0; i < referenced.length; i++) if (referenced.at(i)[source] === input.path) return { model: referenced.at(i).entity, errors: [] };

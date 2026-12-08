@@ -2,6 +2,7 @@
 import type { WgslType } from '../../interface/math/intrinsic.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Reduction } from '../../interface/resource/reduction.js';
+import type { TypedArray } from '../../interface/registry/layout.js';
 
 type Key = string | symbol;
 
@@ -17,15 +18,15 @@ export type Column =
     | { readonly kind: "entity" }
     /** A view of one scalar leaf. Registration checks the path names a scalar leaf of the schema. */
     | { readonly kind: "field"; readonly component: Key; readonly path: Path }
-    /** Float64Array of the component's changed ticks, stamped with `tick` on each write. */
+    /** Uint32Array of the component's changed ticks, stamped with `tick` on each write. */
     | { readonly kind: "changed"; readonly component: Key }
     /**
-     * Float64Array of the component's newest changed tick per chunk of `2 ** chunkShift` rows, so change filters can
+     * Uint32Array of the component's newest changed tick per chunk of `2 ** chunkShift` rows, so change filters can
      * skip unchanged chunks. Every `changed` column is followed by one, then by its `blocks` column.
      */
     | { readonly kind: "chunks"; readonly component: Key }
     /**
-     * Float64Array of the component's newest changed tick per block of `2 ** blockShift` rows, so change filters skip
+     * Uint32Array of the component's newest changed tick per block of `2 ** blockShift` rows, so change filters skip
      * the unchanged blocks of a chunk that changed. A stamp sets all three: the row's tick, its chunk's and its block's.
      */
     | { readonly kind: "blocks"; readonly component: Key }
@@ -53,7 +54,7 @@ export type Shape = { readonly component: Key; readonly leaves: readonly Path[] 
  *   `component`, naming components by index into `keys`; a spawn calls its list's spawner with the values.
  */
 export type Kernel = (
-    columns: readonly (Float64Array | Float32Array | Int32Array | Uint32Array | Uint8Array)[],
+    columns: readonly TypedArray[],
     start: number,
     end: number,
     resources: readonly unknown[],
@@ -70,7 +71,7 @@ export type Kernel = (
     /** Each row's parent row, in the parent archetype every row of the call shares. */
     parents?: Int32Array,
     /** That archetype's columns of `KernelDescription.upColumns`, empty without a parent. */
-    upColumns?: readonly (Float64Array | Float32Array | Int32Array | Uint32Array | Uint8Array)[],
+    upColumns?: readonly TypedArray[],
     /** Whether the rows have a parent with every component `up` reads. */
     found?: boolean,
     /** The call's archetype's values of `KernelDescription.shared`, in its order. */
@@ -89,6 +90,11 @@ export type KernelCommands = {
     readonly value: (key: number, value: unknown) => void;
     /** A component for the current remove. */
     readonly component: (key: number) => void;
+    /**
+     * The same command for the entities of rows `start` to `end`, each at `row * stride + offset` of `entities`: `kind`
+     * naming components `keys`, by index into `keys`, with `values` for an add, as `begin` then `value` or `component`.
+     */
+    readonly rows: (kind: number, entities: Float64Array, start: number, end: number, stride: number, offset: number, keys: readonly number[], values: readonly unknown[]) => void;
 };
 
 /**
@@ -183,6 +189,12 @@ export namespace Program {
         /** WASM `br`/`br_if`: `depth` 0 is the innermost enclosing block or loop. */
         | { readonly kind: "branch"; readonly depth: number }
         | { readonly kind: "branchIf"; readonly depth: number; readonly test: Expression }
+        /**
+         * Stores `value` at leaf `path` of component `read` (an index into the lookup's `read` list) of the entity the
+         * last `find` into `handle` found, where it found one; `lookupStamp` stamps that row of the component changed.
+         */
+        | { readonly kind: "lookupStore"; readonly handle: number; readonly read: number; readonly path: Path; readonly value: Expression }
+        | { readonly kind: "lookupStamp"; readonly handle: number; readonly read: number }
         /** Ends the current row. */
         | { readonly kind: "next" }
         /** Looks `entity` up through lookup `lookup` (an index into `KernelDescription.lookups`), into `handle`. */
@@ -240,6 +252,8 @@ export type KernelDescription = {
     /** The shared components it reads, whose values each call takes, of its archetype, as parameters. */
     readonly shared?: readonly Key[];
     readonly lookups: readonly string[];
+    /** The whole values it writes through lookups by entity: the lookup, an index into `lookups`, the component and its leaves. */
+    readonly lookupShapes?: readonly (Shape & { readonly lookup: number })[];
     /** Each call site of a lookup through an index. */
     readonly probes?: readonly Probe[];
     /** The scalar leaves bodies read of rows lookups through indexes gave: lookup, `read` index and path. */

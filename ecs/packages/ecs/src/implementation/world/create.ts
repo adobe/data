@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick, moveTicks } from './clamp-ticks.js';
 import type { Component } from '../../interface/component/component.js';
 import type { SyncSystem } from '../../interface/system/sync-system.js';
 import { definitionOf, syncSystemOf, syncSystemsOf, requireDefinition, type Definition } from '../../interface/registry/index.js';
@@ -48,7 +49,7 @@ import { createState, defaultOf, idOf, reside, startTicking, type Key } from './
 import { asksForChanges, changesOf, resourcesWrittenBy, startRecording, takesInput } from './run-changes.js';
 import type { ChangeSet } from '../../interface/system/sync-system-body.js';
 import type { Resource } from '../../interface/resource/resource.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { touchedHeld } from './up.js';
 import { isHeld } from './transfers.js';
 import type { ReadonlyType as ReadonlyResourceType } from '../../interface/resource/value.js';
@@ -460,8 +461,8 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     /** A resource's value, as stored or its initial value, found without making its cell, since the loop reads some each tick. */
     const readResource = (key: Key): unknown => {
         const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-        const storage = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]]?.storageById[idOf(state, key)];
-        return storage === undefined ? initialOf(state, key) : readCell(storage, state.entities.row[index]);
+        const storage = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)]?.storageById[idOf(state, key)];
+        return storage === undefined ? initialOf(state, key) : readCell(storage, entityRow(state.entities, index));
     };
 
     const deviceId = idOf(state, gpuDevice);
@@ -469,8 +470,8 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     /** The `gpuDevice` resource's value, read each run, so without allocating. */
     const readDevice = (): ReadonlyResourceType<typeof gpuDevice> => {
         const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-        const storage = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]]?.storageById[deviceId];
-        const value = storage !== undefined ? readCell(storage, state.entities.row[index]) : state.initial.has(gpuDevice) ? state.initial.get(gpuDevice) : deviceDefault;
+        const storage = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)]?.storageById[deviceId];
+        const value = storage !== undefined ? readCell(storage, entityRow(state.entities, index)) : state.initial.has(gpuDevice) ? state.initial.get(gpuDevice) : deviceDefault;
         // The resource's value matches its registered schema, `GPUDevice | null`.
         return value as ReadonlyResourceType<typeof gpuDevice>;
     };
@@ -511,9 +512,9 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     const workersChanged = (): boolean => {
         if (state.resourceEntity < 0) return false;
         const index = indexOf(state.resourceEntity);
-        const storage = state.archetypes[state.entities.archetype[index]]?.storageById[workersId];
+        const storage = state.archetypes[entityArchetype(state.entities, index)]?.storageById[workersId];
         if (storage === undefined) return false;
-        const changed = storage.changed[state.entities.row[index]];
+        const changed = storage.changed[entityRow(state.entities, index)];
         if (changed === workersSeen) return false;
         workersSeen = changed;
         return true;
@@ -822,7 +823,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
         const cell = findResource(state, key);
         if (cell === undefined) return;
         writeCell(cell.storage, cell.row, value);
-        stampChanged(cell.storage, cell.row, ++state.tick);
+        stampChanged(cell.storage, cell.row, advanceTick(state));
     };
 
     /**
@@ -1204,7 +1205,7 @@ export const createWorld = (resources: InitialResources = {}, options: WorldOpti
     recorders.set(world, () => recorder ??= { runs: new WeakMap(), each: [], ticks: [] });
     tickers.set(world, tick => {
         if (state.tick !== 0) throw new Error("A world starts its ticks elsewhere only before it ran anything.");
-        state.tick = tick;
+        moveTicks(state, tick);
     });
     tickReaders.set(world, () => state.tick);
     return world;

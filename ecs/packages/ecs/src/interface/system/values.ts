@@ -61,16 +61,19 @@ type IndexLookup<D> =
             ? (...key: Prefix<KeyValues<KeyOf<D>>>) => Rows<IndexRow<D>>
             : (...key: KeyValues<KeyOf<D>>) => Rows<IndexRow<D>>;
 
-/** The components a lookup by entity requires: those in its `with` and those its `where` names. */
-type LookupRequired<L> = RequiredBy<L>;
+/** The components a lookup by entity requires: those in its `with` and `write` and those its `where` names. */
+type LookupRequired<L> = RequiredBy<L> | Listed<L, "write">;
 
 /**
- * The row a lookup by entity gives: the values of what it requires, read-only, and with `changed` declared, whether a
- * component it names may have changed in the entity since its system last ran: conservative, as `changed` filters are,
- * and true on a system's first run and in sync systems. With `changed`, valid until the lookup is called again.
+ * The row a lookup by entity gives: the values of what it requires, read-only but those in its `write`, and with
+ * `changed` declared, whether a component it names may have changed in the entity since its system last ran:
+ * conservative, as `changed` filters are, and true on a system's first run and in sync systems. With `changed` or
+ * `write`, valid until the lookup is called again.
  */
-type EntityRow<L> = {
-    readonly [K in (LookupRequired<L> & Component.Key) | (Exclude<Listed<L, "optional">, LookupRequired<L>> & Component.Key) | (L extends { readonly changed: readonly Component.Key[] } ? "changed" : never)]:
+type EntityRow<L> = [Listed<L, "write">] extends [never] ? ReadRow<L> : ReadRow<L> & { -readonly [K in Listed<L, "write"> & Component.Key]: Component<K> };
+
+type ReadRow<L> = {
+    readonly [K in (Exclude<LookupRequired<L>, Listed<L, "write">> & Component.Key) | (Exclude<Listed<L, "optional">, LookupRequired<L>> & Component.Key) | (L extends { readonly changed: readonly Component.Key[] } ? "changed" : never)]:
         // Its `optional` components are their values where the entity has them, `undefined` where it doesn't.
         K extends Component.Key ? K extends LookupRequired<L> ? Component<K> : Component<K> | undefined : boolean
 };

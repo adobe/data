@@ -1,8 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System, type World } from "@adobe/ecs";
 import {
-    complexSystems, complexSystemsUpdate, createEntities, createHalfComponentEntities, createMixedUpdateEntities, createUpdateEntities, destroyEntities,
-    destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, systemsUpdate, unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
+    complexSystems, complexSystemsUpdate, createEntities, createHalfComponentEntities, createListedEntities, createMixedUpdateEntities, createUpdateEntities,
+    destroyEntities, destroyEntitiesWhere, probeEntities, probeFullEntities, removeAddComponent, setChangedPositions, sumChangedPositions, systemsUpdate,
+    unpackOneComponent, unpackThreeComponents, unpackTwoComponents,
 } from "../../../cpu/model/index.js";
 import { createGpuMixedUpdateEntities, createGpuUpdateEntities, gpuComplexSystemsUpdate, gpuSystemsUpdate } from "../../../gpu/model/index.js";
 import { clearEntities } from "./constant.scenarios/system.clear-entities.js";
@@ -28,7 +29,7 @@ export const scenarios: readonly Scenario[] = [
         }, world => world.run(destroyEntities)),
     },
     {
-        name: "Ours_DestroyEntitiesWhere",
+        name: "AdobeECS_DestroyEntitiesWhere",
         // BM_DestroyEntities's entities despawned by one query, which empties their archetype whole.
         measure: (create, count) => measureWorlds(create, async world => {
             await world.run(createEntities, { count });
@@ -40,6 +41,21 @@ export const scenarios: readonly Scenario[] = [
     { name: "BM_UnpackTwoComponents", measure: (create, count) => gets(create(), world => world.run(createEntities, { count }), world => world.run(probeEntities), world => world.run(unpackTwoComponents)) },
     { name: "BM_UnpackThreeComponents", measure: (create, count) => gets(create(), world => world.run(createHalfComponentEntities, { count }), world => world.run(probeFullEntities), world => world.run(unpackThreeComponents)) },
     { name: "BM_RemoveAddComponent", measure: (create, count) => frames(create(), world => world.run(createEntities, { count }), world => world.run(removeAddComponent)) },
+    {
+        name: "BM_ChangedComponents",
+        // A frame sets a different 1/128 of the positions, then sums the positions changed since the sum last ran.
+        measure: (create, count) => {
+            const world = create();
+            let frame = 0;
+            return measureRuns(world, async () => {
+                await world.run(createListedEntities, { count });
+                await world.run(sumChangedPositions);
+            }, async () => {
+                await world.run(setChangedPositions, { frame: frame++ });
+                await world.run(sumChangedPositions);
+            }, 10);
+        },
+    },
     // A frame of the 7-system benchmarks' systems up to each but the last, as the C++ runs them with
     // ECS_BENCHMARK_SYSTEMS: one less the one before is what the system costs as a frame runs it, the data in the
     // state the systems before it leave.

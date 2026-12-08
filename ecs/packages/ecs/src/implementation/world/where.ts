@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import { declarationOf, labelOf } from '../../interface/registry/index.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { readCell } from './cells.js';
 import type { RowStorage } from './rows.js';
 import { resourceCell } from './resources.js';
@@ -187,11 +188,11 @@ export const createWhere = <A extends Valued>(state: State, where: { readonly [k
     const readsChanged = (since: number): boolean => {
         if (readIds.length === 0 || state.resourceEntity < 0) return false;
         const index = indexOf(state.resourceEntity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         for (let k = 0; k < readIds.length; k++) {
             const storage = archetype?.storageById[readIds[k]];
-            if (storage !== undefined && storage.changed[row] > since) return true;
+            if (storage !== undefined && newer(storage.changed[row], within(since, state.tick))) return true;
         }
         return false;
     };
@@ -303,7 +304,7 @@ export const createThreadWhere = <A extends { readonly storageById: readonly (Ro
         if (row === null) return false;
         for (const number of readNumbers) {
             const storage = row.archetype.storageById[number];
-            if (storage !== undefined && storage.changed[row.row] > since) return true;
+            if (storage !== undefined && newer(storage.changed[row.row], since)) return true;
         }
         return false;
     };

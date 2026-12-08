@@ -17,7 +17,7 @@ import type { Directory } from './directories.js';
 import type { GpuEngine } from './gpu.js';
 import type { Queued } from './synchronize.js';
 import type { IndexChanges } from './cascade.js';
-import { createEntities, type Entities, type Reserved } from './entities.js';
+import { createBlock, createEntities, type Block, type Entities, type Reserved } from './entities.js';
 import type { SyncSystemRunner, Thrown } from './sync-systems.js';
 import { createPlan, type Plan } from './plan.js';
 import { createStructure, owner, weak, type Structure } from './structure.js';
@@ -264,6 +264,8 @@ export type State = {
     } | null;
     /** Reservation positions blocks left unused since the last sync point, as start and end pairs. */
     readonly unused: number[];
+    /** The reservations this thread's spawns take, a block at a time, ended by each sync point. */
+    readonly spawning: Block;
     /** Reservations made during the last sync point's sync systems, which the next one accounts for. */
     carried: Reserved | null;
     /** While sync systems run: by batch target archetype id, the first row its batches added this sync point, which lookups don't see. */
@@ -352,9 +354,11 @@ export type State = {
 
 export const createState = (shared?: boolean, wasm = true, simd = true, gpu = false, initial: Map<Key, unknown> = new Map()): State => {
     const memory = createMemory(shared);
+    const entities = createEntities(memory);
     return {
         memory,
-        entities: createEntities(memory),
+        entities,
+        spawning: createBlock(entities),
         archetypes: [],
         bumped: [],
         replaced: { count: 0 },

@@ -1,13 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Resolved } from '../../interface/system/declaration.js';
 import type { SystemLookupLists } from '../../interface/system/access.js';
 import type { Commands } from '../../interface/system/commands.js';
-import type { Layout, TypedArray } from '../../interface/registry/layout.js';
+import { bytesOf, samePath, type Layout, type TypedArray, type View } from '../../interface/registry/layout.js';
 import { stampChanged, writeF32Lanes, writeGeneral, writeOf, type Archetype, type Storage } from './archetype.js';
 import { readCell, writeCell } from './cells.js';
 import { readString, writeString } from './strings.js';
-import { indexOf, locate } from './entities.js';
+import { archetypeWord, entityArchetype, entityRow, entityWords, generationOf, generationScale, generationWord, indexOf, locate, rowWord } from './entities.js';
 import { ownTag } from './move-log.js';
 import { resourceCell } from './resources.js';
 import { labelOf } from '../../interface/registry/names.js';
@@ -369,20 +370,43 @@ const createMatcher = (state: State, lookup: SystemLookupLists) => {
     const where = "where" in lookup ? lookup.where : undefined;
     const holds = where === undefined ? null : holdsValuesOf(state, where, true);
     if (typeof holds === "symbol") throw new Error(`A lookup's query's where names "${labelOf(holds)}", which isn't a shared component.`);
+    /** Whether an archetype matches, which holds while its generation does: the last one checked, and its answer. */
+    let checked: Archetype | null = null;
+    let checkedGeneration = -1;
+    let matched = false;
+    const matches = (archetype: Archetype): boolean => {
+        if (archetype === checked && archetype.generation === checkedGeneration) return matched;
+        const { storageById } = archetype;
+        let ok = !archetype.resource;
+        for (let i = 0; i < required.length && ok; i++) if (storageById[required[i]] === undefined) ok = false;
+        for (let i = 0; i < has.length && ok; i++) if (storageById[has[i]] === undefined) ok = false;
+        for (let i = 0; i < not.length && ok; i++) if (storageById[not[i]] !== undefined) ok = false;
+        if (ok && holds !== null && !holds(archetype)) ok = false;
+        checked = archetype;
+        checkedGeneration = archetype.generation;
+        matched = ok;
+        // A new array, so a body holding the last one's keeps it.
+        if (ok) matcher.storages = read.map(id => storageById[id]);
+        return ok;
+    };
     const matcher = {
         read,
         archetype: null as Archetype | null,
+        /** By component read, its storage in `archetype`, or undefined for an optional one it lacks. */
+        storages: read.map((): Storage | undefined => undefined) as readonly (Storage | undefined)[],
         find: (entity: Entity): number => {
-            const index = locate(state.entities, entity);
-            if (index < 0) return -1;
-            const archetype = state.archetypes[state.entities.archetype[index]];
-            if (archetype.resource) return -1;
-            const { storageById } = archetype;
-            for (let i = 0; i < required.length; i++) if (storageById[required[i]] === undefined) return -1;
-            for (let i = 0; i < has.length; i++) if (storageById[has[i]] === undefined) return -1;
-            for (let i = 0; i < not.length; i++) if (storageById[not[i]] !== undefined) return -1;
-            if (holds !== null && !holds(archetype)) return -1;
-            const row = state.entities.row[index];
+            const { entities } = state;
+            const index = indexOf(entity);
+            if (index >= entities.length) return -1;
+            const { table } = entities;
+            const word = index * entityWords;
+            const id = table[word + archetypeWord];
+            // An entity is its index plus its generation times 2^32, which one multiply tells for every whole one.
+            const generation = table[word + generationWord];
+            if (id < 0 || (generation * generationScale + index !== entity && generation !== generationOf(entity))) return -1;
+            const archetype = state.archetypes[id];
+            if (!matches(archetype)) return -1;
+            const row = table[word + rowWord];
             // While sync systems run, rows spawned in the same sync point aren't alive yet.
             if (state.born !== null && row >= (state.born.get(archetype.id) ?? Infinity)) return -1;
             matcher.archetype = archetype;
@@ -419,7 +443,7 @@ const changedAt = (archetype: Archetype, row: number, ids: readonly number[], si
     const { storageById } = archetype;
     for (let i = 0; i < ids.length; i++) {
         const storage = storageById[ids[i]];
-        if (storage === undefined || !storage.ticked || storage.changed[row] > since || storage.columnChanged > since) return true;
+        if (storage === undefined || !storage.ticked || newer(storage.changed[row], since) || storage.columnChanged > since) return true;
     }
     return false;
 };
@@ -429,6 +453,7 @@ const changedAt = (archetype: Archetype, row: number, ids: readonly number[], si
  * empty one for a lookup reading nothing, and with `changed` one row reused, its `changed` as of `since`.
  */
 export const createObjectLookup = (state: State, lookup: SystemLookupLists, since: Since) => {
+    if ("write" in lookup && lookup.write !== undefined && lookup.write.length > 0) return createWritableLookup(state, lookup, lookup.write, since);
     const matcher = createMatcher(state, lookup);
     const keys = lookup.read ?? [];
     const watched = "index" in lookup ? undefined : lookup.changed;
@@ -456,37 +481,155 @@ export const createObjectLookup = (state: State, lookup: SystemLookupLists, sinc
 };
 
 /**
+ * A lookup with `write`, for main-thread systems: the accessor row of the entity it found, one per archetype, reused,
+ * whose `write` components assign in place and stamp that row changed with the running system's tick.
+ */
+const createWritableLookup = (state: State, lookup: SystemLookupLists, writes: readonly Key[], since: Since) => {
+    const matcher = createMatcher(state, lookup);
+    const keys = lookup.read ?? [];
+    const optional = "optional" in lookup ? lookup.optional ?? [] : [];
+    const watched = "index" in lookup || lookup.changed === undefined ? null : lookup.changed.map(key => idOf(state, key));
+    /** By archetype, its row and the generation it was made for: an archetype reclaimed and used again holds others. */
+    const rows = new Map<Archetype, { readonly row: Row; readonly generation: number }>();
+    /** The last row bound, its archetype, and the tick it was bound at: storages move only between runs. */
+    let last: Row | null = null;
+    let lastArchetype: Archetype | null = null;
+    let lastTick = -1;
+    return (entity: Entity): object | null => {
+        const index = matcher.find(entity);
+        const { archetype } = matcher;
+        if (index < 0 || archetype === null) return null;
+        if (archetype === lastArchetype && state.tick === lastTick && last !== null) {
+            last.index = index;
+            if (watched !== null) Reflect.set(last.value, "changed", changedAt(archetype, index, watched, since.value));
+            return last.value;
+        }
+        const made = rows.get(archetype);
+        let row = made === undefined || made.generation !== archetype.generation ? undefined : made.row;
+        if (row === undefined) {
+            const absent = keys.map((key, i) => optional.includes(key) ? archetype.storageById[matcher.read[i]] === undefined : undefined);
+            row = createRow(state, archetype, keys, matcher.read, writes, absent);
+            if (watched !== null) Object.defineProperty(row.value, "changed", { value: false, writable: true, enumerable: true });
+            rows.set(archetype, { row, generation: archetype.generation });
+        }
+        // Storages move only at sync points, but a row outlives them, so it's bound to where they are now.
+        else row.bind(archetype);
+        row.index = index;
+        last = row;
+        lastArchetype = archetype;
+        lastTick = state.tick;
+        if (watched !== null) Reflect.set(row.value, "changed", changedAt(archetype, index, watched, since.value));
+        return row.value;
+    };
+};
+
+/**
  * A lookup returning `read` values in declared order, for kernels: a new array each call, and with `changed` one array
  * reused, whether a component it watches may have changed after `since` last.
  */
 export const createArrayLookup = (state: State, lookup: SystemLookupLists, since: Since) => {
     const watched = "index" in lookup ? undefined : lookup.changed;
-    return watched === undefined ? createPlainArrayLookup(state, lookup) : createChangedArrayLookup(state, lookup, watched.map(key => idOf(state, key)), since);
+    const writes = "write" in lookup && (lookup.write?.length ?? 0) > 0;
+    return watched === undefined ? createPlainArrayLookup(state, lookup, writes) : createChangedArrayLookup(state, lookup, watched.map(key => idOf(state, key)), since, writes);
 };
 
-const createChangedArrayLookup = (state: State, lookup: SystemLookupLists, ids: readonly number[], since: Since) => {
+/**
+ * What a kernel writes through a lookup with `write`: `store` writes leaf `path` of the `read`th component of the row a
+ * result found, which holds that row and its storages last, and `stamp` stamps it changed; `stampAt` stamps a storage's row.
+ */
+const writerOf = (state: State, read: readonly number[]) => {
+    /** By read and path, where its leaf is: found once. */
+    const places = new Map<string, LeafPlace | null>();
+    const placeOf = (index: number, path: readonly (number | string)[]): LeafPlace | null => {
+        const key = `${index}:${JSON.stringify(path)}`;
+        let place = places.get(key);
+        if (place === undefined) places.set(key, place = leafPlaceOf(state, read[index], path));
+        return place;
+    };
+    /** The row a result found, and its archetype's storages of what the lookup reads. */
+    const rowOf = (found: readonly unknown[]): number => Number(found[found.length - 2]);
+    const storageOf = (found: readonly unknown[], index: number): Storage | undefined => {
+        const storages: unknown = found[found.length - 1];
+        return Array.isArray(storages) ? storages[index] : undefined;
+    };
+    return {
+        store: (found: readonly unknown[], index: number, path: readonly (number | string)[], value: unknown): void => {
+            const storage = storageOf(found, index);
+            const place = placeOf(index, path);
+            if (storage === undefined || place === null) throw new Error("A kernel writes a value through a lookup that isn't in linear memory.");
+            storage.views[place.view][rowOf(found) * place.stride + place.offset] = Number(value);
+        },
+        stamp: (found: readonly unknown[], index: number, tick: number): void => {
+            const storage = storageOf(found, index);
+            if (storage !== undefined) stampChanged(storage, rowOf(found), tick);
+        },
+        stampAt: (storage: Storage | undefined, row: number, tick: number): void => {
+            if (storage !== undefined) stampChanged(storage, row, tick);
+        },
+    };
+};
+
+const createChangedArrayLookup = (state: State, lookup: SystemLookupLists, ids: readonly number[], since: Since, writes: boolean) => {
     const matcher = createMatcher(state, lookup);
     const { read } = matcher;
-    const values = new Array<unknown>(read.length + 1);
-    return (entity: Entity): readonly unknown[] | null => {
+    // A lookup that writes holds the row it found and its storages after its values.
+    const values = new Array<unknown>(read.length + (writes ? 3 : 1));
+    const find = (entity: Entity): readonly unknown[] | null => {
         const row = matcher.find(entity);
         const { archetype } = matcher;
         if (row < 0 || archetype === null) return null;
         for (let i = 0; i < read.length; i++) values[i] = readAt(archetype, row, read[i]);
         values[read.length] = changedAt(archetype, row, ids, since.value);
+        if (writes) {
+            values[read.length + 1] = row;
+            values[read.length + 2] = matcher.storages;
+        }
         return values;
     };
+    return writes ? Object.assign(find, writerOf(state, read)) : find;
 };
 
-const createPlainArrayLookup = (state: State, lookup: SystemLookupLists) => {
+/**
+ * Where leaf `path` of the `read`th component a lookup reads is in its storage's views: the view, and its stride and
+ * offset in its elements; null for a component not in linear memory.
+ */
+export type LeafPlace = { readonly view: View; readonly stride: number; readonly offset: number; readonly boolean: boolean };
+
+/** Where leaf `path` of component `id` is in its storage's views, or null for a component not in linear memory. */
+const leafPlaceOf = (state: State, id: number | undefined, path: readonly (number | string)[]): LeafPlace | null => {
+    const layout = id === undefined ? undefined : state.layouts[id];
+    if (layout?.kind !== "linear") return null;
+    const found = layout.leaves.find(item => samePath(item.path, path));
+    if (found === undefined) return null;
+    const bytes = bytesOf(found.view);
+    return { view: found.view, stride: layout.stride / bytes, offset: found.offset / bytes, boolean: found.scalar === "boolean" };
+};
+
+const createPlainArrayLookup = (state: State, lookup: SystemLookupLists, writes: boolean) => {
     const matcher = createMatcher(state, lookup);
     const { read } = matcher;
+    // A kernel's body printed from its program reads leaves through these, as the WASM does, rather than the values.
+    const leaf = (index: number, path: readonly (number | string)[]): LeafPlace | null => leafPlaceOf(state, read[index], path);
+    const found = Object.assign(lookupOf(matcher, read, writes), { find: matcher.find, matcher, leaf });
+    return writes ? Object.assign(found, writerOf(state, read)) : found;
+};
+
+const lookupOf = (matcher: ReturnType<typeof createMatcher>, read: readonly number[], writes: boolean) => {
     return (entity: Entity): readonly unknown[] | null => {
         const row = matcher.find(entity);
         const { archetype } = matcher;
         if (row < 0 || archetype === null) return null;
-        const values = new Array<unknown>(read.length);
-        for (let i = 0; i < read.length; i++) values[i] = readAt(archetype, row, read[i]);
+        // A lookup that writes holds the row it found and its storages after its values.
+        const values = new Array<unknown>(read.length + (writes ? 2 : 0));
+        const { storages } = matcher;
+        for (let i = 0; i < read.length; i++) {
+            const storage = storages[i];
+            values[i] = storage === undefined ? undefined : readCell(storage, row);
+        }
+        if (writes) {
+            values[read.length] = row;
+            values[read.length + 1] = storages;
+        }
         return values;
     };
 };
@@ -602,8 +745,8 @@ export const createContext = (state: State, declaration: Pick<Resolved, "lookup"
     const bind = (): void => {
         if (keys.length > 0) {
             const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-            const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-            row = index < 0 ? 0 : state.entities.row[index];
+            const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+            row = index < 0 ? 0 : entityRow(state.entities, index);
             for (let i = 0; i < keys.length; i++) storages[i] = archetype?.storageById[ids[i]];
         }
         for (let t = 0; t < targets.length; t++) reduced[t]?.fill(identityOf(targets[t].operator));

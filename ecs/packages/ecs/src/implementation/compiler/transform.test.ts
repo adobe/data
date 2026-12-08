@@ -247,6 +247,7 @@ const interpret = (program: Program, columns: readonly (Float64Array | Uint32Arr
                     return normal;
                 }
                 case "probe": case "listRow": throw new Error("lookups through indexes aren't interpreted here");
+                case "lookupStore": case "lookupStamp": throw new Error("writes through lookups aren't interpreted here");
             }
         };
         accumulators.forEach((local, k) => { locals[local] = carried[k] ?? NaN; });
@@ -301,6 +302,12 @@ const run = (description: Compiled, rows: number, fields: Fields, options: Optio
         begin: (kind: number, entity: number) => { current = [kind, entity]; calls.push(current); },
         value: (key: number, value: unknown) => { calls.push([...current, key, value]); },
         component: (key: number) => { calls.push([...current, key]); },
+        rows: (kind: number, entities: Float64Array, start: number, end: number, stride: number, offset: number, keys: readonly number[], values: readonly unknown[]) => {
+            for (let row = start; row < end; row++) {
+                commands.begin(kind, entities[row * stride + offset]);
+                keys.forEach((key, i) => kind === 3 ? commands.component(key) : commands.value(key, values[i]));
+            }
+        },
     };
     const booleans = description.columns.map(column => column.kind === "field" && (options.booleans ?? []).includes(String(column.component)));
     const [start, end] = options.range ?? [0, rows];
@@ -913,7 +920,7 @@ describe("elements held across writes", () => {
         const scoreColumn = kernel.columns.findIndex(column => column.kind === "field");
         const layout = { strides: kernel.columns.map(() => 1), offsets: kernel.columns.map(() => 0) };
         const booleans = kernel.columns.map(() => false);
-        const commands = { spawners: [], begin: () => {}, value: () => {}, component: () => {} };
+        const commands = { spawners: [], begin: () => {}, value: () => {}, component: () => {}, rows: () => {} };
         /** Runs the rows from a fresh counter, by the JS or the program: the scores and the counter after. */
         const counted = (interpreted: boolean) => {
             const columns = kernel.columns.map(column => column.kind === "changed" ? new Uint32Array(3) : new Float64Array(3));
@@ -1647,6 +1654,16 @@ describe("queries", () => {
             expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Both }, (row) => { void [row[mass], row[position]]; });`)).toBe("compiled");
             expect(await failure(`${declared}\nconst kept = System.${constructor}({ ...Heavy }, (row) => { void row[position]; });`))
                 .toBe("position isn't in with, where or optional, so the system doesn't require it: add it there to use it");
+        }
+    });
+    test("write a lookup's write components only whole, and nothing else of its rows", async () => {
+        const writing = (flag: string, statement: string) =>
+            `const kernel = System.create({ ${flag}components: { with: [target, score] }, lookup: { targets: { with: [mass], write: [position] } } }, (row, { lookup }) => { const found = lookup.targets(row[target]); if (found !== null) ${statement} });`;
+        expect(await failure(writing("kernel: true, ", "found[position] = { x: found[mass], y: row[score] };"))).toBe("compiled");
+        expect(await failure(writing("kernel: true, ", "found[position] = row[score];"))).toBe("compiled");
+        expect(await failure(writing("kernel: true, ", "found[mass] = row[score];"))).toBe("mass is not in lookup.targets write");
+        for (const flag of ["kernel: true, ", "kernel: false, "]) {
+            expect(await failure(writing(flag, "found[position].x = 1;"))).toMatch(/component values are immutable; write the whole value|changes something inside position, which a lookup writes only whole/);
         }
     });
     test("follow a lookup's query, whose rows the body reads only what it requires", async () => {

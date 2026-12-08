@@ -1,10 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { advanceTick } from './clamp-ticks.js';
+import { newer, within } from './ticks.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import type { SystemLookupLists } from '../../interface/system/access.js';
 import { idOfItem, idOfKey, idOrNull, indexOfLookup, labelOf, threadOf, watchedBy, watchesEntries } from '../../interface/registry/index.js';
 import type { Archetype } from './archetype.js';
 import { readCell } from './cells.js';
-import { indexOf } from './entities.js';
+import { indexOf, entityArchetype, entityRow } from './entities.js';
 import { readAhead } from './execute.js';
 import { refreshUses, type WorldIndex } from './indexes.js';
 import { writeIndexParameters } from './kernel-indexes.js';
@@ -58,7 +60,7 @@ const owedWord = (observer: JoinedObserver): number => observer.pending === 0 ? 
 const ranFor = (stored: number, pending: number): boolean => pending === 0 ? stored < 0 : stored >= pending;
 /** The sync of the thread's log the post is as of, which its objects are replayed through first. */
 export const syncWord = observerLine + 4;
-/** From this f64 word of the block: the tick the post takes as its `lastRun` once it ran, then the `lastRun` it filters by. */
+/** From this f64 word of the block, two u32s: the tick the post takes as its `lastRun` once it ran, then one past the `lastRun` it filters by, so a `lastRun` of -1 is 0. */
 export const tickSlot = (observerLine + 8) / 2;
 export const observerBlockWords = tailBlockWords + lineWords;
 const observerBlockBytes = observerBlockWords * 4;
@@ -110,7 +112,7 @@ export type JoinedObserver = Copied & {
     /** Whether it has `where` and change filters, so it keeps a point per archetype there, which the world doesn't see. */
     readonly pointed: boolean;
     readonly records: readonly Record[];
-    readonly ticks: Float64Array;
+    readonly ticks: Uint32Array;
     /** For one reading only struct resources, no rows or lookups: its posts' two places. */
     readonly contained: Contained | null;
     lastRun: number;
@@ -138,7 +140,7 @@ export type JoinedObserver = Copied & {
 type Slot = {
     readonly block: number;
     readonly control: Int32Array;
-    readonly ticks: Float64Array;
+    readonly ticks: Uint32Array;
     readonly snapshot: number;
     /** Whether its snapshot is the block's own, so a post writes only its first and last lines. */
     readonly inline: boolean;
@@ -313,7 +315,7 @@ export const createJoinedObserverRunner = (state: State, leaf: Leaf, target: Obs
         slotControl[snapshotCapacityWord] = 1;
         slotControl[snapshotResourceArchetypeWord] = -1;
         return {
-            block: at, control: slotControl, ticks: new Float64Array(views, at + tickSlot * 8, 2), snapshot, inline,
+            block: at, control: slotControl, ticks: new Uint32Array(views, at + tickSlot * 8, 2), snapshot, inline,
             live: false, ahead: false, end: 0, tick: 0, flags: 0,
         };
     };
@@ -334,7 +336,7 @@ export const createJoinedObserverRunner = (state: State, leaf: Leaf, target: Obs
         lookupReads: looked.reads, watched: looked.watched,
         filtered: (components?.added?.length ?? 0) + (components?.changed?.length ?? 0) + (resources?.changed?.length ?? 0) > 0,
         pointed: components?.where !== undefined && (components.added?.length ?? 0) + (components.changed?.length ?? 0) + (resources?.changed?.length ?? 0) > 0,
-        records, ticks: contained?.slots[0].ticks ?? new Float64Array(buffer, block + tickSlot * 8, 2), contained,
+        records, ticks: contained?.slots[0].ticks ?? new Uint32Array(buffer, block + tickSlot * 8, 2), contained,
         live: false, tick: 0, copied: false, cancels: 0, pending: -1, valued: false, stopped: false, dropped: false, freed: false,
     };
     target.placed[index] = observer;
@@ -442,17 +444,18 @@ const holdingIn = (state: State, archetype: Archetype | undefined, row: number, 
  * ran.
  */
 const mayRun = (state: State, observer: JoinedObserver): boolean => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     const { lastRun, conditionIs, conditionNot, resourceChanged } = observer;
     if (conditionIs.length + conditionNot.length + resourceChanged.length > 0) {
         const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-        const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-        const row = index < 0 ? 0 : state.entities.row[index];
+        const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+        const row = index < 0 ? 0 : entityRow(state.entities, index);
         for (let k = 0; k < conditionIs.length; k++) if (!holdingIn(state, archetype, row, conditionIs[k])) return false;
         for (let k = 0; k < conditionNot.length; k++) if (holdingIn(state, archetype, row, conditionNot[k])) return false;
         if (!observer.filtered) return true;
         for (let k = 0; k < resourceChanged.length; k++) {
             const storage = archetype?.storageById[resourceChanged[k]];
-            if (storage !== undefined && storage.changed[row] > lastRun) return true;
+            if (storage !== undefined && newer(storage.changed[row], lastRun)) return true;
         }
     }
     else if (!observer.filtered) return true;
@@ -465,13 +468,13 @@ const mayRun = (state: State, observer: JoinedObserver): boolean => {
         for (const id of observer.added) {
             const storage = archetype.storageById[id];
             if (storage === undefined) continue;
-            for (let chunk = 0; chunk < chunks; chunk++) if (storage.chunkAdded[chunk] > lastRun) return true;
+            for (let chunk = 0; chunk < chunks; chunk++) if (newer(storage.chunkAdded[chunk], lastRun)) return true;
         }
         for (const id of observer.changed) {
             const storage = archetype.storageById[id];
             if (storage === undefined) continue;
             if (storage.columnChanged > lastRun) return true;
-            for (let chunk = 0; chunk < chunks; chunk++) if (storage.chunkChanged[chunk] > lastRun) return true;
+            for (let chunk = 0; chunk < chunks; chunk++) if (newer(storage.chunkChanged[chunk], lastRun)) return true;
         }
     }
     return false;
@@ -484,6 +487,7 @@ let bytes = new Uint8Array(0);
 
 /** Writes a post into a system's block: its work's end, its filters' `lastRun`, its tick and the run it's for. */
 const write = (state: State, observer: JoinedObserver, tick: number): void => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     if (observer.contained !== null) {
         writeContained(state, observer, observer.contained, tick, headOf(state, observer));
         return;
@@ -509,7 +513,7 @@ const write = (state: State, observer: JoinedObserver, tick: number): void => {
     Atomics.store(control, runsWord, owedWord(observer));
     Atomics.store(control, syncWord, observer.target.log === null ? 0 : Atomics.load(observer.target.log.header, logSyncWord));
     observer.ticks[0] = tick;
-    observer.ticks[1] = observer.lastRun;
+    observer.ticks[1] = observer.lastRun + 1;
     observer.tick = tick;
     observer.copied = false;
     observer.live = true;
@@ -533,8 +537,8 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
     control[endWord] = end;
     if ((flags & headRan) !== 0 && state.resourceEntity >= 0) {
         const index = indexOf(state.resourceEntity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         if (bytes.buffer !== state.memory.memory.buffer) bytes = new Uint8Array(state.memory.memory.buffer);
         for (let k = 0; k < observer.resources.length; k++) {
             const storage = archetype?.storageById[observer.resources[k]];
@@ -550,7 +554,7 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
     control[outcomeWord] = notRun;
     control[runsWord] = owedWord(observer);
     slot.ticks[0] = tick;
-    slot.ticks[1] = observer.lastRun;
+    slot.ticks[1] = observer.lastRun + 1;
     slot.tick = tick;
     slot.flags = flags;
     slot.live = true;
@@ -565,15 +569,16 @@ const writeContained = (state: State, observer: JoinedObserver, contained: Conta
 
 /** A contained post's head flags as of this sync point: whether its conditions hold, and its filter passes. */
 const headOf = (state: State, observer: JoinedObserver): number => {
+    observer.lastRun = within(observer.lastRun, state.tick);
     const index = state.resourceEntity < 0 ? -1 : indexOf(state.resourceEntity);
-    const archetype = index < 0 ? undefined : state.archetypes[state.entities.archetype[index]];
-    const row = index < 0 ? 0 : state.entities.row[index];
+    const archetype = index < 0 ? undefined : state.archetypes[entityArchetype(state.entities, index)];
+    const row = index < 0 ? 0 : entityRow(state.entities, index);
     for (let k = 0; k < observer.conditionIs.length; k++) if (!holdingIn(state, archetype, row, observer.conditionIs[k])) return 0;
     for (let k = 0; k < observer.conditionNot.length; k++) if (holdingIn(state, archetype, row, observer.conditionNot[k])) return 0;
     if (!observer.filtered) return headPasses;
     for (let k = 0; k < observer.resourceChanged.length; k++) {
         const storage = archetype?.storageById[observer.resourceChanged[k]];
-        if (storage !== undefined && storage.changed[row] > observer.lastRun) return headPasses;
+        if (storage !== undefined && newer(storage.changed[row], observer.lastRun)) return headPasses;
     }
     return headExecuted;
 };
@@ -670,7 +675,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
                 continue;
             }
         }
-        if (contained !== null && direct) writeContained(state, observer, contained, tick < 0 ? tick = ++state.tick : tick, headOf(state, observer));
+        if (contained !== null && direct) writeContained(state, observer, contained, tick < 0 ? tick = advanceTick(state) : tick, headOf(state, observer));
         else (posting ??= []).push(observer);
     }
     for (let k = 0; k < added.length; k++) {
@@ -689,7 +694,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
         }
         if (contained !== null && direct) {
             const flags = headOf(state, observer);
-            if (flags === headPasses) writeContained(state, observer, contained, tick < 0 ? tick = ++state.tick : tick, flags);
+            if (flags === headPasses) writeContained(state, observer, contained, tick < 0 ? tick = advanceTick(state) : tick, flags);
         }
         else if (mayRun(state, observer)) (posting ??= []).push(observer);
     }
@@ -701,7 +706,7 @@ export const postObserver = (state: State, own: readonly JoinedObserver[], added
 
 /** Posts the chosen ones; `waited`: a contained one waited for is posted only if it may still run. */
 const postChosen = (state: State, chosen: readonly JoinedObserver[], waited: boolean): void => {
-    const tick = ++state.tick;
+    const tick = advanceTick(state);
     for (let k = 0; k < chosen.length; k++) {
         const observer = chosen[k];
         if (observer.live || observer.stopped || observer.target.ended) continue;

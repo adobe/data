@@ -35,7 +35,7 @@ afterAll(async () => {
 it("serves the guide from a cold start of its own dev server, its program finishing, without reloading the page to optimize late dependencies", async () => {
     const page = await browser.newPage();
     try {
-        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#3-systems`);
+        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#systems`);
         page.on("pageerror", error => logged.push(`page: ${error.message}`));
         await page.waitForFunction(() => /Finished/.test(document.querySelector("guide-status")?.shadowRoot?.querySelector("sp-status-light")?.textContent ?? ""), null, { timeout: 90000 }).catch(async (error: unknown) => { throw new Error(`${String(error)}\n${logged.join("\n")}\n${await page.evaluate(() => document.querySelector("guide-status")?.shadowRoot?.textContent ?? "no status")}`); });
         expect(logged.filter(message => /optimized dependencies changed|reloading/.test(message))).toEqual([]);
@@ -47,7 +47,7 @@ it("serves the guide from a cold start of its own dev server, its program finish
 it("doesn't reload the page as the package it reads is built again, its next load reading the new files", async () => {
     const page = await browser.newPage();
     try {
-        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#1-resources`);
+        await page.goto(`${server.resolvedUrls?.local[0] ?? ""}#resources`);
         await page.waitForFunction(() => /Finished/.test(document.querySelector("guide-status")?.shadowRoot?.querySelector("sp-status-light")?.textContent ?? ""), null, { timeout: 90000 });
         await page.evaluate(() => Reflect.set(globalThis, "unreloaded", true));
         // As the package's build writes them: its compiled modules, which the page's world and the compiler read.

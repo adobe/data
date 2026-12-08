@@ -6,7 +6,7 @@
  */
 
 /** A chapter as the navigation lists it. */
-export type NavChapter = { readonly slug: string; readonly number: number; readonly title: string; readonly part: string };
+export type NavChapter = { readonly slug: string; readonly title: string; readonly part: string };
 
 const template = document.createElement("template");
 template.innerHTML = `
@@ -16,12 +16,10 @@ template.innerHTML = `
 </style>
 <sp-sidenav label="Chapters"></sp-sidenav>`;
 
-const label = (item: NavChapter): string => item.number === 0 ? item.title : `${item.number}. ${item.title}`;
-
 const itemOf = (item: NavChapter): HTMLElement => {
     const link = document.createElement("sp-sidenav-item");
     link.setAttribute("value", item.slug);
-    link.setAttribute("label", label(item));
+    link.setAttribute("label", item.title);
     link.setAttribute("href", `#${item.slug}`);
     return link;
 };

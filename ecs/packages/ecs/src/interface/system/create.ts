@@ -20,6 +20,7 @@ import type { OneThread, ThreadedBy, ThreadsOf } from './threads.js';
 import type { HeldBy } from './values.js';
 import type { SharedOnly } from './shared-only.js';
 import type { Known } from './known.js';
+import type { Writable } from '../component/value.js';
 import type { ComponentAccess, SystemLookup } from './access.js';
 import type { TablesDeclaration } from './tables.js';
 import type { QueryChecks, RequiredBy, WhereKeysOf } from '../query/required.js';
@@ -34,8 +35,9 @@ type Lookups<D> = Property<D, "lookup">;
 type LookupChanges<D> = {
     readonly lookup?: {
         readonly [N in keyof Lookups<D>]?: Lookups<D>[N] extends { readonly index: Index<infer I> }
-            ? { readonly changed?: readonly HeldBy<I>[] | true }
-            : { readonly changed?: readonly RequiredBy<Lookups<D>[N]>[] } & Known<Lookups<D>[N], SystemLookup> & QueryChecks<Lookups<D>[N], "archetype">
+            ? { readonly changed?: readonly HeldBy<I>[] | true; readonly write?: never }
+            : { readonly changed?: readonly (RequiredBy<Lookups<D>[N]> | Listed<Lookups<D>[N], "write">)[]; readonly write?: D extends { readonly readonly: true } ? never : readonly Writable[] }
+                & Known<Lookups<D>[N], SystemLookup> & QueryChecks<Lookups<D>[N], "archetype">
     };
 };
 

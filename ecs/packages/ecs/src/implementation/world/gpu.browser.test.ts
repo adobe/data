@@ -529,10 +529,10 @@ describe("GPU kernels", () => {
     it.runIf(gpu)("refuse what they can't run, with the reason", async () => {
         const world = createWorld({ [gpuDevice]: await device() });
         await expect(world.run(entityScore)).rejects.toThrow(/can't run on the GPU: it reads an f64 value/);
-        await expect(world.run(flagScore)).rejects.toThrow(/reads a byte value/);
+        await expect(world.run(flagScore)).rejects.toThrow(/reads an 8 or 16-bit value/);
         // In a world without a GPU too: the declaration can never hold.
         const cpuWorld = createWorld({ [workers]: 0 });
-        await expect(cpuWorld.run(flagScore)).rejects.toThrow(/reads a byte value/);
+        await expect(cpuWorld.run(flagScore)).rejects.toThrow(/reads an 8 or 16-bit value/);
         await cpuWorld.dispose();
         await world.dispose();
     });

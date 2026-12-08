@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createBuffer, addCommand, pushCommand, pushComponent, removeCommand, type CommandBuffer } from "./buffer.js";
 import { readCell } from "./cells.js";
 import { createCommands } from "./commands.js";
-import { asEntity, indexOf, locate as locateHere } from "./entities.js";
+import { asEntity, entityArchetype, entityRow, indexOf, locate as locateHere } from "./entities.js";
 import { recordCount, structureWord, tableOffsetWord } from "./layout-directory.js";
 import { applying, cellOf, createMirror, nameComponent, rebuild, receive, replay, stage, waitStructure, type Mirror } from "./mirror.js";
 import { createMoveLog, logSyncWord, ownTag, slotValue, type MoveLog } from "./move-log.js";
@@ -114,7 +114,7 @@ const compare = (reference: State, world: State, mirror: Mirror): number => {
     for (const { entity, archetype, row } of liveRows(reference)) {
         const index = locateHere(world.entities, entity);
         expect(index).toBeGreaterThanOrEqual(0);
-        expect([world.entities.archetype[index], world.entities.row[index]]).toEqual([archetype, row]);
+        expect([entityArchetype(world.entities, index), entityRow(world.entities, index)]).toEqual([archetype, row]);
         const storages = reference.archetypes[archetype];
         expect(idAt(world, archetype, row)).toBe(idAt(reference, archetype, row));
         for (const key of remoteKeys) {
@@ -318,8 +318,8 @@ describe("the move log", () => {
         // A system on the thread writes the entity's label: its value there, its tag the thread's own.
         const id = idOf(state, label);
         const index = indexOf(entity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         const column = mirror.archetypes[archetype.id]?.byComponent[id];
         if (column === undefined) throw new Error("The mirror holds no labels.");
         column.values[row] = { text: "written" };
@@ -336,7 +336,7 @@ describe("the move log", () => {
         follow(mirror);
         expect(mirror.rebuilds).toBe(rebuilds + 1);
         const moved = indexOf(entity);
-        expect(cellOf(mirror, state.entities.archetype[moved], state.entities.row[moved], id)?.value).toEqual({ text: "written" });
+        expect(cellOf(mirror, entityArchetype(state.entities, moved), entityRow(state.entities, moved), id)?.value).toEqual({ text: "written" });
     });
     it("drops a staged slot whose command names an entity the sync point despawned, without a value", () => {
         const { state, mirror } = threaded(4096);

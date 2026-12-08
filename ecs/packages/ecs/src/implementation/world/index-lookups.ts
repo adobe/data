@@ -1,5 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { Scalar } from '../../interface/registry/layout.js';
+import { newer } from './ticks.js';
+import type { Scalar, View } from '../../interface/registry/layout.js';
 import { encodeScalar, encodeValue, hashWords, orderF32, orderF64, partWords, type KeyPart } from './index-keys.js';
 import { entryWords, findBucket, isHashTable, lengthOf, recordKey, recordLength, recordStart, sortBucket, startOf, type HashView } from './index-hash.js';
 import { blockAt, blockBase, bound, firstPosition, treeMaximum, type SortedView } from './index-sorted.js';
@@ -184,9 +185,12 @@ const hashChanged = function (this: HashList): boolean {
     const { bucket, hash, lookup } = this[listState];
     const since = lookup.since.value;
     if (bucket < 0) return hash.cleared > since;
-    if (hash.ticks[bucket] > since) return true;
+    if (newer(hash.ticks[bucket], since)) return true;
     const { watched } = lookup;
-    for (let k = 0; k < watched.length; k++) if ((hash.watched.get(watched[k])?.[bucket] ?? Infinity) > since) return true;
+    for (let k = 0; k < watched.length; k++) {
+        const tick = hash.watched.get(watched[k])?.[bucket];
+        if (tick === undefined || newer(tick, since)) return true;
+    }
     return false;
 };
 
@@ -222,7 +226,7 @@ const encodePart = (part: KeyPart, form: number, values: readonly unknown[], nex
         return next + Math.max(1, form);
     }
     let word = part.first;
-    for (let k = 0; k < form; k++) word = encodeScalar(part.leaves[k].scalar, values[next + k], key, word);
+    for (let k = 0; k < form; k++) word = encodeScalar(part.leaves[k], values[next + k], key, word);
     return next + form;
 };
 
@@ -233,7 +237,7 @@ const encodePart = (part: KeyPart, form: number, values: readonly unknown[], nex
 export type Site = { readonly find: (...values: unknown[]) => unknown };
 
 /** Where a site's argument goes: a scalar leaf's word, or a whole key part. */
-type Destination = { readonly part: number; readonly scalar: Scalar | null; readonly word: number };
+type Destination = { readonly part: number; readonly scalar: Scalar | null; readonly view?: View; readonly word: number };
 
 /** Where each argument of a shape goes, or null for a shape the index's parts don't take. */
 const destinationsOf = (parts: readonly KeyPart[], shape: Shape): readonly Destination[] | null => {
@@ -245,13 +249,13 @@ const destinationsOf = (parts: readonly KeyPart[], shape: Shape): readonly Desti
         if (typeof form !== "number") return null;
         if (form === 0) {
             const leaf = part.kind === "leaves" && part.leaves.length === 1 && part.leaves[0].path.length === 0 ? part.leaves[0] : null;
-            destinations.push({ part: p, scalar: leaf?.scalar ?? null, word: part.first });
+            destinations.push({ part: p, scalar: leaf?.scalar ?? null, view: leaf?.view, word: part.first });
             continue;
         }
         if (part.kind !== "leaves" || part.leaves.length !== form || part.leaves.some(leaf => leaf.path.length !== 1)) return null;
         let word = part.first;
         for (const leaf of part.leaves) {
-            destinations.push({ part: p, scalar: leaf.scalar, word });
+            destinations.push({ part: p, scalar: leaf.scalar, view: leaf.view, word });
             word += leaf.scalar === "f64" ? 2 : 1;
         }
     }
@@ -262,10 +266,10 @@ const destinationsOf = (parts: readonly KeyPart[], shape: Shape): readonly Desti
  * Statements encoding argument `a${k}` into the key's words where it goes, each word into a constant `w${word}`: a
  * scalar of one word directly, the rest through the key's array.
  */
-const encodeStatement = (parts: readonly KeyPart[]) => ({ part, scalar, word }: Destination, k: number): string => {
+const encodeStatement = (parts: readonly KeyPart[]) => ({ part, scalar, view, word }: Destination, k: number): string => {
     switch (scalar) {
-        case "i32": return `const w${word} = ((a${k} | 0) ^ 0x80000000) >>> 0;`;
-        case "u32": return `const w${word} = a${k} >>> 0;`;
+        case "i32": return `const w${word} = (${view === "i8" ? `((a${k} << 24) >> 24)` : view === "i16" ? `((a${k} << 16) >> 16)` : `(a${k} | 0)`} ^ 0x80000000) >>> 0;`;
+        case "u32": return `const w${word} = ${view === "u8" ? `a${k} & 0xFF` : view === "u16" ? `a${k} & 0xFFFF` : `a${k} >>> 0`};`;
         case "f32": return `f32[0] = a${k}; const w${word} = orderF32(u32[0]);`;
         case "f64": return `f64[0] = a${k}; orderF64(u32[1], u32[0], key, ${word}); const w${word} = key[${word}], w${word + 1} = key[${word + 1}];`;
         case "boolean": return `u8[0] = a${k}; const w${word} = u8[0] === 0 ? 0 : 1;`;
@@ -386,19 +390,19 @@ type Sorted = { readonly lookup: IndexLookup; readonly sorted: SortedView; reado
 type SortedList = { readonly [listState]: Sorted };
 
 /** Whether a tree's ticks over the blocks around positions `low` to `high` are newer than `since`. */
-const newer = (sorted: SortedView, tree: Float64Array, low: number, high: number, since: number): boolean => {
+const treeNewer = (sorted: SortedView, tree: Uint32Array, low: number, high: number, since: number): boolean => {
     // The whole index: the tree's root.
-    if (low <= 0 && high >= sorted.size) return tree[1] > since;
+    if (low <= 0 && high >= sorted.size) return newer(tree[1], since);
     const last = sorted.size - 1;
-    return treeMaximum(sorted, tree, blockAt(sorted, Math.min(last, Math.max(low - 1, 0))), blockAt(sorted, Math.min(last, high))) > since;
+    return newer(treeMaximum(sorted, tree, blockAt(sorted, Math.min(last, Math.max(low - 1, 0))), blockAt(sorted, Math.min(last, high))), since);
 };
 
 const runChanged = (lookup: IndexLookup, sorted: SortedView, low: number, high: number, since: number): boolean => {
-    if (newer(sorted, sorted.tree, low, high, since)) return true;
+    if (treeNewer(sorted, sorted.tree, low, high, since)) return true;
     const { watched } = lookup;
     for (let k = 0; k < watched.length; k++) {
         const watch = sorted.watched.get(watched[k]);
-        if (watch === undefined || newer(sorted, watch.tree, low, high, since)) return true;
+        if (watch === undefined || treeNewer(sorted, watch.tree, low, high, since)) return true;
     }
     return false;
 };
@@ -490,7 +494,7 @@ const createSortedSite = (lookup: IndexLookup, sorted: SortedView, shape: Shape)
         else if (form === 0) encodeValue(part, values[next], probe, part.first);
         else if (part.kind === "leaves" && part.leaves.length === form && simpleTuple(part)) {
             let word = part.first;
-            for (let k = 0; k < form; k++) word = encodeScalar(part.leaves[k].scalar, values[next + k], probe, word);
+            for (let k = 0; k < form; k++) word = encodeScalar(part.leaves[k], values[next + k], probe, word);
         }
         else encodeValue(part, values.slice(next, next + form), probe, part.first);
         return next + Math.max(1, form);

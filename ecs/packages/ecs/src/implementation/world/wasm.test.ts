@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { blockShift, type Program } from "./kernel.js";
 import { printWat } from "../compiler/wat.js";
 import { generateWasm, generateWasmOrReason, importsOf, signedMagic, unsignedMagic, type WasmColumn } from "./wasm.js";
+import { bytesOf, type View } from "../../interface/registry/layout.js";
 
 type Expression = Program.Expression;
 
@@ -132,21 +133,21 @@ describe("generateWasm", () => {
 describe("generateWasm with SIMD", () => {
     /** Runs a program over `rows` rows; `layout` gives each column's element stride, offset and component. */
     /** Runs at storage precision, as an explicit kernel does, its f32 lanes rounding each step. */
-    const runVector = (program: Program, columns: readonly WasmColumn[], fill: (views: Float32Array[], ticks: Float64Array) => void, rows: number, tick = 7) => {
+    const runVector = (program: Program, columns: readonly WasmColumn[], fill: (views: Float32Array[], ticks: Uint32Array) => void, rows: number, tick = 7) => {
         const kernel = generateWasm(program, columns, () => "number", true, 0, [], [], [], [], [], true);
         if (kernel === null) throw new Error("expected a kernel");
         const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
         const bases = columns.map(column => 4096 * (Math.max(0, column.component) + 1));
         const floats = columns.map((_, k) => new Float32Array(memory.buffer, bases[k], 512));
-        const ticks = new Float64Array(memory.buffer, 4096 * 8, 64);
-        const chunks = new Float64Array(memory.buffer, 4096 * 9, 4);
-        const blocks = new Float64Array(memory.buffer, 4096 * 10, 4);
+        const ticks = new Uint32Array(memory.buffer, 4096 * 8, 64);
+        const chunks = new Uint32Array(memory.buffer, 4096 * 9, 4);
+        const blocks = new Uint32Array(memory.buffer, 4096 * 10, 4);
         fill(floats, ticks);
         const runKernel: unknown = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
         if (typeof runKernel !== "function") throw new Error("no run export");
-        // f64 columns are ticks, then their chunks, then their blocks.
+        // u32 columns are ticks, then their chunks, then their blocks.
         const tickBase = (component: number): number => component === -3 ? 4096 * 10 : component === -2 ? 4096 * 9 : 4096 * 8;
-        runKernel(0, rows, tick, -1, ...bases.map((base, k) => columns[k].view !== "f64" ? base : tickBase(columns[k].component)));
+        runKernel(0, rows, tick, -1, ...bases.map((base, k) => columns[k].view !== "u32" ? base : tickBase(columns[k].component)));
         return { kernel, floats, ticks, chunks, blocks };
     };
     const column = (component: number, stride: number, offset: number): WasmColumn => ({ view: "f32", stride, offset, boolean: false, component });
@@ -224,9 +225,9 @@ describe("generateWasm with SIMD", () => {
             const columns: WasmColumn[] = [
                 ...Array.from({ length: leaves }, (_, leaf) => column(0, stride, 4 * leaf)),
                 ...Array.from({ length: leaves }, (_, leaf) => column(1, stride, 4 * leaf)),
-                { view: "f64", stride: 8, offset: 0, boolean: false, component: -1 },
-                { view: "f64", stride: 8, offset: 0, boolean: false, component: -2 },
-                { view: "f64", stride: 8, offset: 0, boolean: false, component: -3 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 },
             ];
             const kernel = generateWasm(program, columns, () => "number");
             if (kernel === null) throw new Error("expected a kernel");
@@ -234,7 +235,7 @@ describe("generateWasm with SIMD", () => {
             const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
             const p = new Float32Array(memory.buffer, 4096, 32 * leaves);
             const v = new Float32Array(memory.buffer, 8192, 32 * leaves);
-            const ticks = new Float64Array(memory.buffer, 16384, 32).fill(1);
+            const ticks = new Uint32Array(memory.buffer, 16384, 32).fill(1);
             for (let i = 0; i < p.length; i++) { p[i] = i; v[i] = 2 * i + 100; }
             const runKernel: unknown = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
             if (typeof runKernel !== "function") throw new Error("no run export");
@@ -249,9 +250,9 @@ describe("generateWasm with SIMD", () => {
     it("blends stores and tick stamps under an if, per lane", () => {
         const positive: Expression = { kind: "binary", operator: ">", left: read(0), right: { kind: "number", value: 0 } };
         const program: Program = { locals: 0, body: [{ kind: "if", test: positive, consequent: [{ kind: "store", column: 1, value: read(0) }, { kind: "stamp", column: 2, chunks: 3, blocks: 4 }], alternate: [] }] };
-        const ticksColumn: WasmColumn = { view: "f64", stride: 8, offset: 0, boolean: false, component: -1 };
-        const chunksColumn: WasmColumn = { view: "f64", stride: 8, offset: 0, boolean: false, component: -2 };
-        const blocksColumn: WasmColumn = { view: "f64", stride: 8, offset: 0, boolean: false, component: -3 };
+        const ticksColumn: WasmColumn = { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 };
+        const chunksColumn: WasmColumn = { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 };
+        const blocksColumn: WasmColumn = { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 };
         const inputs = [1, -1, 2, -2, 0, 3, NaN, 4, -5, 6];
         const { kernel, floats, ticks, chunks, blocks } = runVector(program, [column(0, 4, 0), column(1, 4, 0), ticksColumn, chunksColumn, blocksColumn], ([input, out], tickValues) => {
             input.set(inputs);
@@ -269,14 +270,14 @@ describe("generateWasm with SIMD", () => {
     const stampedFourAtATime = (start: number, end: number, positive: readonly number[]): number[] => {
         const test: Expression = { kind: "binary", operator: ">", left: read(0), right: { kind: "number", value: 0 } };
         const program: Program = { locals: 0, body: [{ kind: "if", test, consequent: [{ kind: "store", column: 1, value: read(0) }, { kind: "stamp", column: 2, chunks: 3, blocks: 4 }], alternate: [] }] };
-        const dense = (component: number): WasmColumn => ({ view: "f64", stride: 8, offset: 0, boolean: false, component });
+        const dense = (component: number): WasmColumn => ({ view: "u32", stride: 4, offset: 0, boolean: false, component });
         const kernel = generateWasm(program, [column(0, 4, 0), column(1, 4, 0), dense(-1), dense(-2), dense(-3)], () => "number");
         if (kernel === null) throw new Error("expected a kernel");
         expect(kernel.vectorized).toBe(true);
         const memory = new WebAssembly.Memory({ initial: 2, maximum: 65536, shared: true });
         const input = new Float32Array(memory.buffer, 0, 2048).fill(-1);
         for (const row of positive) input[row] = 1;
-        const blocks = new Float64Array(memory.buffer, 65536 + 1024, 32);
+        const blocks = new Uint32Array(memory.buffer, 65536 + 1024, 32);
         const runKernel = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
         if (typeof runKernel !== "function") throw new Error("no run export");
         runKernel(start, end, 7, -1, 0, 8192, 16384, 65536, 65536 + 1024);
@@ -309,9 +310,9 @@ describe("generateWasm with change filters", () => {
             const input = new Float32Array(memory.buffer, 0, rows);
             for (let row = 0; row < rows; row++) input[row] = row;
             const output = new Float32Array(memory.buffer, 16384, rows).fill(-1);
-            const ticks = new Float64Array(memory.buffer, 32768, rows);
-            const chunks = new Float64Array(memory.buffer, 65536, 3);
-            const blocks = new Float64Array(memory.buffer, 66560, 48);
+            const ticks = new Uint32Array(memory.buffer, 32768, rows);
+            const chunks = new Uint32Array(memory.buffer, 65536, 3);
+            const blocks = new Uint32Array(memory.buffer, 66560, 48);
             // Chunk 0's chunk and block ticks are stale-new (8) but its rows are old; chunk 1 has three new rows in
             // blocks marked new; chunk 2 is old throughout.
             chunks.set([8, 9, 3]);
@@ -340,6 +341,68 @@ describe("generateWasm with change filters", () => {
     });
 });
 
+describe("generateWasm with ticks at and above 2^31", () => {
+    it("compares and stamps them as unsigned 32-bit ticks, with SIMD and without", () => {
+        for (const simd of [false, true]) {
+            const columns: WasmColumn[] = [
+                { view: "f32", stride: 4, offset: 0, boolean: false, component: 0 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 },
+            ];
+            const program: Program = { locals: 0, body: [{ kind: "store", column: 0, value: { kind: "number", value: 1 } }, { kind: "stamp", column: 1, chunks: 2, blocks: 3 }] };
+            const kernel = generateWasm(program, columns, () => "number", simd, 1);
+            if (kernel === null) throw new Error("expected a kernel");
+            const rows = 64;
+            const base = 2 ** 31;
+            const memory = new WebAssembly.Memory({ initial: 2, maximum: 65536, shared: true });
+            const output = new Float32Array(memory.buffer, 0, rows);
+            const ticks = new Uint32Array(memory.buffer, 4096, rows).fill(5);
+            const chunks = new Uint32Array(memory.buffer, 8192, 1).fill(base + 9);
+            const blocks = new Uint32Array(memory.buffer, 8448, 1).fill(base + 9);
+            for (const row of [2, 17, 40]) ticks[row] = base + 9;
+            const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+            if (typeof run !== "function") throw new Error("no run export");
+            run(0, rows, 2 ** 32 - 2, base - 10, 0, 4096, 8192, 8448, 4096, 8192, 8448);
+            expect([simd, [...output].flatMap((value, row) => value === 1 ? [row] : [])]).toEqual([simd, [2, 17, 40]]);
+            expect([ticks[2], ticks[3], chunks[0], blocks[0]]).toEqual([2 ** 32 - 2, 5, 2 ** 32 - 2, 2 ** 32 - 2]);
+        }
+    });
+});
+
+describe("generateWasm with ticks wrapping around 2^32", () => {
+    it("compares stored ticks by their difference, and stamps the low 32 bits, with SIMD and without", () => {
+        for (const simd of [false, true]) {
+            const columns: WasmColumn[] = [
+                { view: "f32", stride: 4, offset: 0, boolean: false, component: 0 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 },
+                { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 },
+            ];
+            const program: Program = { locals: 0, body: [{ kind: "store", column: 0, value: { kind: "number", value: 1 } }, { kind: "stamp", column: 1, chunks: 2, blocks: 3 }] };
+            const kernel = generateWasm(program, columns, () => "number", simd, 1);
+            if (kernel === null) throw new Error("expected a kernel");
+            const rows = 64;
+            const memory = new WebAssembly.Memory({ initial: 2, maximum: 65536, shared: true });
+            const output = new Float32Array(memory.buffer, 0, rows);
+            // Rows last changed at 2^32 - 100, but three at 2^32 + 1, stored as their low 32 bits.
+            const ticks = new Uint32Array(memory.buffer, 4096, rows).fill(2 ** 32 - 100);
+            const chunks = new Uint32Array(memory.buffer, 8192, 1).fill(1);
+            const blocks = new Uint32Array(memory.buffer, 8448, 1).fill(1);
+            for (const row of [2, 17, 40]) ticks[row] = 1;
+            const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+            if (typeof run !== "function") throw new Error("no run export");
+            run(0, rows, 2 ** 32 + 3, 2 ** 32 - 5, 0, 4096, 8192, 8448, 4096, 8192, 8448);
+            expect([simd, [...output].flatMap((value, row) => value === 1 ? [row] : [])]).toEqual([simd, [2, 17, 40]]);
+            expect([ticks[2], ticks[3], chunks[0], blocks[0]]).toEqual([3, 2 ** 32 - 100, 3, 3]);
+            // A `lastRun` below 0 passes every row.
+            output.fill(0);
+            run(0, rows, 2 ** 32 + 4, -1, 0, 4096, 8192, 8448, 4096, 8192, 8448);
+            expect(output.every(value => value === 1)).toBe(true);
+        }
+    });
+});
+
 describe("generateWasm with up", () => {
     it("refuses change filters, which its runner applies by listing only passing rows", () => {
         const columns: WasmColumn[] = [{ view: "f32", stride: 4, offset: 0, boolean: false, component: 0 }];
@@ -361,9 +424,9 @@ describe("generateWasm with several change filters", () => {
             for (let row = 0; row < rows; row++) input[row] = row;
             const output = new Float32Array(memory.buffer, 16384, rows).fill(-1);
             // Each filter's rows, chunks and blocks.
-            const ticks = [new Float64Array(memory.buffer, 32768, rows).fill(1), new Float64Array(memory.buffer, 65536 + 4096, rows).fill(1)];
-            const chunks = [new Float64Array(memory.buffer, 65536, 3).fill(1), new Float64Array(memory.buffer, 65536 + 64, 3).fill(1)];
-            const blocks = [new Float64Array(memory.buffer, 65536 + 1024, 48).fill(1), new Float64Array(memory.buffer, 65536 + 2048, 48).fill(1)];
+            const ticks = [new Uint32Array(memory.buffer, 32768, rows).fill(1), new Uint32Array(memory.buffer, 65536 + 4096, rows).fill(1)];
+            const chunks = [new Uint32Array(memory.buffer, 65536, 3).fill(1), new Uint32Array(memory.buffer, 65536 + 64, 3).fill(1)];
+            const blocks = [new Uint32Array(memory.buffer, 65536 + 1024, 48).fill(1), new Uint32Array(memory.buffer, 65536 + 2048, 48).fill(1)];
             const mark = (filter: number, row: number): void => {
                 ticks[filter][row] = chunks[filter][row >> 10] = blocks[filter][row >> 6] = 9;
             };
@@ -388,19 +451,19 @@ describe("generateWasm with several change filters", () => {
 describe("generateWasm chunk and block stamps", () => {
     const columns: WasmColumn[] = [
         { view: "f32", stride: 4, offset: 0, boolean: false, component: 0 },
-        { view: "f64", stride: 8, offset: 0, boolean: false, component: -1 },
-        { view: "f64", stride: 8, offset: 0, boolean: false, component: -2 },
-        { view: "f64", stride: 8, offset: 0, boolean: false, component: -3 },
+        { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 },
+        { view: "u32", stride: 4, offset: 0, boolean: false, component: -2 },
+        { view: "u32", stride: 4, offset: 0, boolean: false, component: -3 },
     ];
     /** The blocks whose tick is 7. */
-    const stampedBlocks = (blocks: Float64Array): number[] => [...blocks].flatMap((tick, block) => tick === 7 ? [block] : []);
+    const stampedBlocks = (blocks: Uint32Array): number[] => [...blocks].flatMap((tick, block) => tick === 7 ? [block] : []);
     const run = (program: Program, start: number, end: number): { readonly chunks: number[]; readonly blocks: number[] } => {
         const kernel = generateWasm(program, columns, () => "number");
         if (kernel === null) throw new Error("expected a kernel");
         const memory = new WebAssembly.Memory({ initial: 4, maximum: 65536, shared: true });
         new Float32Array(memory.buffer, 0, 4096).fill(1);
-        const chunks = new Float64Array(memory.buffer, 65536, 4);
-        const blocks = new Float64Array(memory.buffer, 66560, 64);
+        const chunks = new Uint32Array(memory.buffer, 65536, 4);
+        const blocks = new Uint32Array(memory.buffer, 66560, 64);
         const runKernel = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
         if (typeof runKernel !== "function") throw new Error("no run export");
         runKernel(start, end, 7, -1, 0, 32768, 65536, 66560);
@@ -428,8 +491,8 @@ describe("generateWasm chunk and block stamps", () => {
         const memory = new WebAssembly.Memory({ initial: 4, maximum: 65536, shared: true });
         const values = new Float32Array(memory.buffer, 0, 4096).fill(1);
         values.fill(2, 1024, 2048);
-        const chunks = new Float64Array(memory.buffer, 65536, 4);
-        const blocks = new Float64Array(memory.buffer, 66560, 64);
+        const chunks = new Uint32Array(memory.buffer, 65536, 4);
+        const blocks = new Uint32Array(memory.buffer, 66560, 64);
         const runKernel = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
         if (typeof runKernel !== "function") throw new Error("no run export");
         runKernel(0, 3000, 7, -1, 0, 32768, 65536, 66560);
@@ -491,7 +554,7 @@ describe("generateWasm reductions", () => {
 
 describe("generateWasm with f64 lanes, as kernels computing at the body's precision run", () => {
     const column = (component: number, stride: number, offset: number): WasmColumn => ({ view: "f32", stride, offset, boolean: false, component });
-    const ticks = (component: number): WasmColumn => ({ view: "f64", stride: 8, offset: 0, boolean: false, component });
+    const ticks = (component: number): WasmColumn => ({ view: "u32", stride: 4, offset: 0, boolean: false, component });
     const read = (k: number): Expression => ({ kind: "column", column: k });
     const number = (value: number): Expression => ({ kind: "number", value });
     const binary = (operator: "+" | "-" | "*" | "/" | ">" | "<=", left: Expression, right: Expression): Expression => ({ kind: "binary", operator, left, right });
@@ -507,9 +570,9 @@ describe("generateWasm with f64 lanes, as kernels computing at the body's precis
             if (kernel === null) throw new Error("expected a kernel");
             const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
             // f32 components at 4096 × (component + 1); ticks, then their chunks, then their blocks, after them.
-            const baseOf = (info: WasmColumn): number => info.view === "f64" ? 4096 * (8 - info.component) : 4096 * (info.component + 1);
+            const baseOf = (info: WasmColumn): number => info.view === "u32" ? 4096 * (8 - info.component) : 4096 * (info.component + 1);
             const floats = [0, 1, 2].map(component => new Float32Array(memory.buffer, 4096 * (component + 1), 1024));
-            new Float64Array(memory.buffer, 4096 * 9, 1536).fill(1);
+            new Uint32Array(memory.buffer, 4096 * 9, 3072).fill(1);
             fill(floats);
             const run: unknown = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
             if (typeof run !== "function") throw new Error("no run export");
@@ -677,6 +740,24 @@ describe("generateWasm integer remainders of sums", () => {
     });
 });
 
+describe("generateWasm remainders of entities", () => {
+    it("computes an entity's remainder by a literal without the imported remainder, as JS does", () => {
+        const value: Expression = { kind: "binary", operator: "%", left: { kind: "column", column: 0 }, right: { kind: "number", value: 100 } };
+        const values = [1, 99, 100, 12345, 2 ** 32 + 7, 3 * 2 ** 32 + 4321, 0x1FFFFF * 2 ** 32 + 2 ** 32 - 1];
+        const columns: WasmColumn[] = [{ view: "f64", stride: 8, offset: 0, boolean: false, component: -1, entity: true }, dense("f64", 1)];
+        const kernel = generateWasm({ locals: 0, body: [{ kind: "store", column: 1, value }] }, columns, () => "number");
+        if (kernel === null) throw new Error("expected a kernel");
+        expect(kernel.imports).toEqual([]);
+        const memory = new WebAssembly.Memory({ initial: 1, maximum: 65536, shared: true });
+        new Float64Array(memory.buffer, 0, values.length).set(values);
+        const result = new Float64Array(memory.buffer, 4096, values.length);
+        const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
+        if (typeof run !== "function") throw new Error("no run export");
+        run(0, values.length, 0, -1, 0, 4096);
+        expect([...result]).toEqual(values.map(entity => entity % 100));
+    });
+});
+
 describe("generateWasm branch-free conditionals", () => {
     const column = (index: number): Expression => ({ kind: "column", column: index });
     const number = (value: number): Expression => ({ kind: "number", value });
@@ -758,7 +839,7 @@ describe("generateWasm branch-free conditionals", () => {
                 alternate: [],
             }],
         };
-        const ticks = (component: number): WasmColumn => ({ view: "f64", stride: 8, offset: 0, boolean: false, component });
+        const ticks = (component: number): WasmColumn => ({ view: "u32", stride: 4, offset: 0, boolean: false, component });
         const stampedColumns = [{ view: "i32", stride: 4, offset: 0, boolean: false, component: 0 } satisfies WasmColumn, ticks(-1), ticks(-1), ticks(-1)];
         const kernel = generateWasm(stamped, stampedColumns, () => "number");
         if (kernel === null) throw new Error("expected a kernel");
@@ -769,7 +850,7 @@ describe("generateWasm branch-free conditionals", () => {
             const printed = printWat(named.bytes);
             if ("failure" in printed) throw new Error(printed.failure);
             const lines = printed.wat.split("\n").map(line => line.trim());
-            const reads = lines.flatMap((line, k) => /^local\.get \$c[23]$/.test(line) && lines.slice(k + 1, k + 9).some(next => next.startsWith("f64.load")) ? [k] : []);
+            const reads = lines.flatMap((line, k) => /^local\.get \$c[23]$/.test(line) && lines.slice(k + 1, k + 9).some(next => next.startsWith("i32.load")) ? [k] : []);
             expect(reads).toEqual([]);
         }
         const rows = 2 ** blockShift * 3;
@@ -778,9 +859,9 @@ describe("generateWasm branch-free conditionals", () => {
         // Only rows of the middle block pass.
         values.fill(0);
         values.fill(5, 2 ** blockShift, 2 * 2 ** blockShift);
-        const rowTicks = new Float64Array(memory.buffer, 65536, rows).fill(3);
-        const chunkTicks = new Float64Array(memory.buffer, 2 * 65536, 4).fill(3);
-        const blockTicks = new Float64Array(memory.buffer, 3 * 65536, 4).fill(3);
+        const rowTicks = new Uint32Array(memory.buffer, 65536, rows).fill(3);
+        const chunkTicks = new Uint32Array(memory.buffer, 2 * 65536, 4).fill(3);
+        const blockTicks = new Uint32Array(memory.buffer, 3 * 65536, 4).fill(3);
         const run = new WebAssembly.Instance(new WebAssembly.Module(kernel.bytes), { env: { memory }, math: importsOf(kernel.imports) }).exports.run;
         if (typeof run !== "function") throw new Error("no run export");
         run(0, rows, 9, -1, 0, 65536, 2 * 65536, 3 * 65536);
@@ -1122,7 +1203,7 @@ describe("generateWasm interleaved rows", () => {
     const not = (operand: Expression): Expression => ({ kind: "unary", operator: "!", operand });
     const rotate = (value: Expression, bits: number): Expression => binary("|", binary("<<", value, number(bits)), binary(">>>", value, number(32 - bits)));
     const leaf = (view: WasmColumn["view"], component: number, stride: number, offset: number): WasmColumn => ({ view, stride, offset, boolean: view === "u8", component });
-    const ticks = (component: number): WasmColumn => ({ view: "f64", stride: 8, offset: 0, boolean: false, component });
+    const ticks = (component: number): WasmColumn => ({ view: "u32", stride: 4, offset: 0, boolean: false, component });
 
     /** Bytes 32-bit words of interesting values fill, the same every call. */
     const fill = (bytes: Uint8Array): void => {
@@ -1217,13 +1298,19 @@ describe("generateWasm interleaved rows", () => {
                 }],
             }],
         };
-        const { vector, scalar, wat } = bothWays(program, columns, 3, 4 * 300 + 2);
-        expect(wat).toContain("v128.bitselect");
-        expect(wat).not.toContain("v128.any_true");
-        expect([wat.split("v128.store64_lane").length - 1, wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
+        // Ticks nothing watches are muted: the arms run masked for every group.
+        const muted = columns.map((column, k) => k >= 3 ? { ...column, muted: true } : column);
+        const unwatched = bothWays(program, muted, 3, 4 * 300 + 2);
+        expect(unwatched.wat).toContain("v128.bitselect");
+        expect(unwatched.wat).not.toContain("v128.any_true");
+        expect([unwatched.wat.split("v128.store64_lane").length - 1, unwatched.wat.split("v128.store32_lane").length - 1]).toEqual([1, 1]);
         // Each test's inequality is its equality, and-not.
-        expect([wat.includes("v128.andnot"), wat.includes("i32x4.ne")]).toEqual([true, false]);
-        expect(vector).toEqual(scalar);
+        expect([unwatched.wat.includes("v128.andnot"), unwatched.wat.includes("i32x4.ne")]).toEqual([true, false]);
+        expect(unwatched.vector).toEqual(unwatched.scalar);
+        // Watched ticks stamp lane by lane under a mask, so an arm stamping them is skipped where no row of the group takes it.
+        const watched = bothWays(program, columns, 3, 4 * 300 + 2);
+        expect(watched.wat).toContain("v128.any_true");
+        expect(watched.vector).toEqual(watched.scalar);
     });
 
     it("runs an if with a long arm four rows at a time beside the lanes of whole elements, as row by row does", () => {
@@ -1273,6 +1360,25 @@ describe("generateWasm interleaved rows", () => {
         };
         const { vector, scalar, wat } = bothWays(program, columns, 1, 4 * 40 + 3);
         expect(wat).toContain("v128.bitselect");
+        expect(vector).toEqual(scalar);
+    });
+
+    it("loads and stores four rows of 8 and 16-bit integers next to each other at once, extended by their sign, as row by row does", () => {
+        const narrow = (view: View, component: number): WasmColumn => ({ view, stride: bytesOf(view), offset: 0, boolean: false, component });
+        const columns = [narrow("i8", 0), narrow("u16", 1), narrow("i16", 2), leaf("u32", 3, 4, 0), narrow("u8", 4)];
+        const program: Program = {
+            locals: 0,
+            body: [
+                { kind: "store", column: 0, value: binary("-", column(0), number(1)) },
+                { kind: "store", column: 1, value: binary("+", column(1), column(3)) },
+                { kind: "if", test: binary(">", column(2), number(0)), consequent: [{ kind: "store", column: 2, value: binary("*", column(2), number(3)) }], alternate: [] },
+                { kind: "store", column: 4, value: binary("+", column(4), column(0)) },
+            ],
+        };
+        const { vector, scalar, wat } = bothWays(program, columns, 1, 4 * 40 + 3);
+        for (const operation of ["v128.load32_zero", "v128.load64_zero", "i16x8.extend_low_i8x16_s", "i16x8.extend_low_i8x16_u", "i32x4.extend_low_i16x8_s", "i32x4.extend_low_i16x8_u", "v128.store32_lane", "v128.store64_lane"]) {
+            expect(wat).toContain(operation);
+        }
         expect(vector).toEqual(scalar);
     });
 
@@ -1919,7 +2025,7 @@ describe("generateWasm filtered rows, with SIMD and without", () => {
     /** Each filter's row ticks, then chunk and block ticks; then the stamped column's; then the components'. */
     const tickBytes = 8 * rows + 64;
     const field = (view: "f32" | "f64", component: number, stride: number, offset: number): WasmColumn => ({ view, stride, offset, boolean: false, component });
-    const ticks = (component: number): WasmColumn => ({ view: "f64", stride: 8, offset: 0, boolean: false, component });
+    const ticks = (component: number): WasmColumn => ({ view: "u32", stride: 4, offset: 0, boolean: false, component });
     const read = (k: number): Expression => ({ kind: "column", column: k });
     const args: Expression = { kind: "args", path: [] };
     const binary = (operator: "+" | "-" | "*" | ">", left: Expression, right: Expression): Expression => ({ kind: "binary", operator, left, right });
@@ -1953,13 +2059,13 @@ describe("generateWasm filtered rows, with SIMD and without", () => {
         // Each filter's ticks: a row's 9 where marked, else 1; its block and chunk 9 where a row in it is.
         const filterArrays = Array.from({ length: filters }, (_, filter) => {
             const marked = (row: number): boolean => filter === 0 ? changed(row) : row > 0 && changed(row - 1);
-            const rowTicks = allocate(tickBytes), chunks = allocate(8 * 8), blocks = allocate(8 * 64);
-            const view = new Float64Array(memory.buffer);
+            const rowTicks = allocate(tickBytes), chunks = allocate(4 * 8), blocks = allocate(4 * 64);
+            const view = new Uint32Array(memory.buffer);
             for (let row = 0; row < rows; row++) {
                 const tick = marked(row) ? 9 : 1;
-                view[rowTicks / 8 + row] = tick;
-                view[chunks / 8 + (row >> 10)] = Math.max(view[chunks / 8 + (row >> 10)] ?? 0, tick);
-                view[blocks / 8 + (row >> 6)] = Math.max(view[blocks / 8 + (row >> 6)] ?? 0, tick);
+                view[rowTicks / 4 + row] = tick;
+                view[chunks / 4 + (row >> 10)] = Math.max(view[chunks / 4 + (row >> 10)] ?? 0, tick);
+                view[blocks / 4 + (row >> 6)] = Math.max(view[blocks / 4 + (row >> 6)] ?? 0, tick);
             }
             return { rowTicks, chunks, blocks };
         });
@@ -1976,7 +2082,7 @@ describe("generateWasm filtered rows, with SIMD and without", () => {
                     if (column.view === "f64") { const view = new Float64Array(memory.buffer, base, length / 2); for (let k = 0; k < view.length; k++) view[k] = (k % 97) * 0.37 - 11; }
                     else { const view = new Float32Array(memory.buffer, base, length); for (let k = 0; k < view.length; k++) view[k] = (k % 97) * 0.37 - 11; }
                 }
-                else new Float64Array(memory.buffer, base, length / 2).fill(key === -1 ? 3 : 0);
+                else new Uint32Array(memory.buffer, base, length).fill(key === -1 ? 3 : 0);
             }
             return base;
         });
@@ -2009,7 +2115,7 @@ describe("generateWasm filtered rows, with SIMD and without", () => {
         const f32 = Math.fround;
         const initial = (k: number): number => f32((k % 97) * 0.37 - 11);
         const values = new Float32Array(memory.buffer, addresses[0], rows);
-        const rowTicks = new Float64Array(memory.buffer, addresses[2], rows);
+        const rowTicks = new Uint32Array(memory.buffer, addresses[2], rows);
         expect([...values]).toEqual(Array.from({ length: rows }, (_, row) => changed(row) ? f32(initial(row) + f32(initial(row) * f32(0.1))) : initial(row)));
         expect([...rowTicks]).toEqual(Array.from({ length: rows }, (_, row) => changed(row) ? 7 : 3));
     });

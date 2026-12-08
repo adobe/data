@@ -5,7 +5,7 @@ import type { Leaf } from '../system/leaf.js';
 import { firstItemOf } from './items.js';
 import { membersOf } from './program.js';
 import { declarationOf, firstKeyOf, labelOf, sameDeclaration } from './names.js';
-import { indexDefinitionOf, indexOfLookup, lookupKeysOf, orderKeysOf } from './indexes.js';
+import { indexDefinitionOf, indexOfLookup, lookupKeysOf, lookupWritesOf, orderKeysOf } from './indexes.js';
 
 type Key = symbol;
 
@@ -170,6 +170,8 @@ export const accessOf = (leaf: Leaf): Access => {
     for (const key of orderKeysOf(leaf.declaration)) reads.add(firstKeyOf(key));
     if (up !== undefined) for (const key of [up.through, ...up.read ?? []]) reads.add(firstKeyOf(key));
     const writes = new Set<Key>([...components?.write ?? [], ...resources?.write ?? []].map(firstKeyOf));
+    // A lookup writes what it finds wherever an entity it may find is.
+    for (const name in lookup) for (const key of lookupWritesOf(lookup[name])) writes.add(firstKeyOf(key));
     return { reads, writes, reduces: new Set(reducedBy(leaf).map(firstKeyOf)), leaf };
 };
 

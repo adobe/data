@@ -14,7 +14,7 @@ import { enteredPending } from './sync-systems.js';
 import { markRun } from './move-log.js';
 import { postTails, settleAll, settleKeys, settleRunners, tailsOf, type TailOutcome } from './tails.js';
 import { settlePosts, settleObserverKeys, settleObserverRunners } from './joined-observer.js';
-import { locate, reserved } from './entities.js';
+import { locate, entityArchetype, reserved } from './entities.js';
 import { clearBuffer, createBuffer } from './buffer.js';
 import { drainSegment, type Segment } from './command-ring.js';
 import { combine, identityOf, writeReduction, type ReductionTarget } from './reductions.js';
@@ -868,7 +868,7 @@ const disturbedBy = (state: State): { readonly archetypes: Set<Archetype>; reado
     const looked = new Set<number>();
     if (state.syncSystems.length > 0) {
         const index = state.resourceEntity < 0 ? -1 : locate(state.entities, state.resourceEntity);
-        if (index >= 0) disturbed.add(archetypes[state.entities.archetype[index]]);
+        if (index >= 0) disturbed.add(archetypes[entityArchetype(state.entities, index)]);
         for (const { syncSystem } of state.syncSystems) {
             for (const name in syncSystem.declaration.lookup) for (const key of syncSystem.declaration.lookup[name].read ?? []) looked.add(idOf(state, key));
         }
@@ -924,6 +924,12 @@ const markWrites = (state: State, gpu: GpuEngine, runners: readonly Runner[]): v
         if (runner.placement !== "cpu" || runner.writes.length === 0) continue;
         for (const archetype of runner.matched()) {
             for (const id of runner.writes) {
+                const storage = archetype.storageById[id];
+                if (storage !== undefined && !(storage.ticked && state.resident.has(id))) gpu.markCpuWrites(archetype, storage);
+            }
+        }
+        if (runner.lookupWrites.length > 0) for (const archetype of state.archetypes) {
+            for (const id of runner.lookupWrites) {
                 const storage = archetype.storageById[id];
                 if (storage !== undefined && !(storage.ticked && state.resident.has(id))) gpu.markCpuWrites(archetype, storage);
             }

@@ -1,18 +1,20 @@
 # The guide
 
 This folder teaches the ECS to someone who has just started using it, in chapters. `README.md` is its index: the
-chapters by part, in order, the unnumbered `Setup` and `Keys and declarations` first, numbered `00-`. Each chapter is
-its prose, `NN-name.md`, under a `# Title` that the index gives too, and a program, `NN-name.ts`, whose exported `main`
-runs it, and what it prints is in `NN-name.out` beside it. `Setup` has prose alone. The interactive guide, `packages/ecs-guide`, shows each chapter's prose beside its program
-in an editor, and runs it.
+chapters in order, as `- [Title](name.md)`, grouped by part under `## Part` headings, `Overview`, `Setup` and `Keys and
+declarations` before the first part. Each chapter is its prose, `name.md`, under a `# Title` that the index gives too,
+and a program, `name.ts`, whose exported `main` runs it, and what it prints is in `name.out` beside it. A chapter's
+address is its title's anchor, `#resources`. `Overview`, `Setup` and `Performance` have prose alone. The interactive
+guide, `packages/ecs-guide`, shows each chapter's prose beside its program in an
+editor, and runs it.
 
 `guide.test.ts` runs every program and compares what it logged with its `.out`, which mustn't be empty. It checks
 that every program has prose and the index lists every chapter by its title; that each chapter's prose names, as code,
-what the chapter teaches, its list in `teaches`, and its program does it, outside comments; that each link to a
+what the chapter teaches, its list in `teaches`, by the chapter's name, and its program does it, outside comments; that each link to a
 program's lines points at whole code of the chapter's own files; that code in the prose stays a line or two; and, by
 `mutations`, that taking a point a program teaches away changes what it prints, or prints the failure a broken rule
 gives. A chapter that shows a type error does
-it in `NN-name.type-test.ts`, under a `// @ts-expect-error` that the package's build checks.
+it in `name.type-test.ts`, under a `// @ts-expect-error` that the package's build checks.
 
 ## Writing the prose
 
@@ -22,9 +24,13 @@ it in `NN-name.type-test.ts`, under a `// @ts-expect-error` that the package's b
   runs when, what's kept, and what's rejected and why.
 - Code in the prose only where a sentence needs a shape: inline, or a block of a line or two. The program in the
   editor is the demonstration.
-- Link the program's lines a sentence speaks of: `[spawns an entity](02-entities.ts#L19-L22)`, or `#L17` for one line.
+- Link the program's lines a sentence speaks of: `[spawns an entity](entities.ts#L19-L22)`, or `#L17` for one line.
   On GitHub the link opens the file at those lines; in the interactive guide it selects them in the editor. A link
-  covers whole statements or whole members of a declaration. Link another chapter by its prose, `[Reductions](15-reductions.md)`.
+  covers whole statements or whole members of a declaration. Link another chapter by its prose, `[Reductions](reductions.md)`.
+- Every link out of the guide (`https://…`) MUST open with `target="_top"`: the guide is often shown in a frame, where
+  a link opening inside it fails, as most sites refuse to load in a frame. The interactive guide adds it to markdown
+  links (`packages/ecs-guide/src/features/chapters/prose.ts`, checked by `prose.test.ts`); a link written as HTML
+  gives it itself, `<a href="https://…" target="_top">`.
 - Don't repeat the output, which the run window shows; mention a line of it only where a sentence points at it.
 - Never mention `@adobe/data` or any other package that isn't this one. Describe only the current API, with no history.
 

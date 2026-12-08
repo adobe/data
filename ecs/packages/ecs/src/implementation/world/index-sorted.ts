@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, newest } from './ticks.js';
 import { allocateArray, freeArray } from './arrays.js';
 import { compareObjects, type KeyPart } from './index-keys.js';
 import type { Memory } from './memory.js';
@@ -26,7 +27,7 @@ export type SortedTable = {
     entries: Uint32Array;
     /** By block id: its length and the tick an entity last entered, left or moved in it. */
     lengths: Int32Array;
-    ticks: Float64Array;
+    ticks: Uint32Array;
     /** Block ids in key order, how many, and those freed; by block id, its position in `order`. */
     order: Int32Array;
     positions: Int32Array;
@@ -37,8 +38,8 @@ export type SortedTable = {
     /** By position in `order`: the Fenwick tree of lengths, one-based. */
     counts: Int32Array;
     /** Segment trees of ticks by position in `order`: membership, and by watched component. */
-    tree: Float64Array;
-    readonly watched: Map<number, { ticks: Float64Array; tree: Float64Array }>;
+    tree: Uint32Array;
+    readonly watched: Map<number, { ticks: Uint32Array; tree: Uint32Array }>;
     /** Leaves of the segment trees: the least power of two at least `blocks`. */
     leaves: number;
     /**
@@ -55,7 +56,7 @@ export type SortedTable = {
 
 /** What lookups read of a sorted table: on the world's thread the table, on a joined thread its views of it. */
 export type SortedView = Pick<SortedTable, "words" | "stride" | "parts" | "objects" | "entries" | "lengths" | "order" | "blocks" | "counts" | "tree" | "leaves" | "fences" | "size" | "cleared">
-    & { readonly watched: ReadonlyMap<number, { readonly tree: Float64Array }> };
+    & { readonly watched: ReadonlyMap<number, { readonly tree: Uint32Array }> };
 
 const minimumBlocks = 8;
 
@@ -73,14 +74,14 @@ export const createSortedTable = (memory: Memory, words: number, parts: readonly
     objects: parts.some(part => part.kind === "object"),
     entries: allocateArray(memory, Uint32Array, minimumBlocks * blockEntries * sortedStride(words)),
     lengths: allocateArray(memory, Int32Array, minimumBlocks).fill(0),
-    ticks: allocateArray(memory, Float64Array, minimumBlocks).fill(0),
+    ticks: allocateArray(memory, Uint32Array, minimumBlocks).fill(memory.oldestTick),
     order: allocateArray(memory, Int32Array, minimumBlocks),
     positions: allocateArray(memory, Int32Array, minimumBlocks),
     blocks: 0,
     freed: [],
     allocated: 0,
     counts: allocateArray(memory, Int32Array, minimumBlocks + 1).fill(0),
-    tree: allocateArray(memory, Float64Array, 2 * minimumBlocks).fill(0),
+    tree: allocateArray(memory, Uint32Array, 2 * minimumBlocks).fill(memory.oldestTick),
     watched: new Map(),
     leaves: minimumBlocks,
     fences: allocateArray(memory, Uint32Array, minimumBlocks * (words + 1)),
@@ -121,11 +122,11 @@ const coverBlocks = (table: SortedTable, count: number): void => {
     const { memory, stride } = table;
     table.entries = regrow(memory, table.entries, Uint32Array, length * blockEntries * stride, capacity * blockEntries * stride, 0);
     table.lengths = regrow(memory, table.lengths, Int32Array, length, capacity, 0);
-    table.ticks = regrow(memory, table.ticks, Float64Array, length, capacity, 0);
+    table.ticks = regrow(memory, table.ticks, Uint32Array, length, capacity, memory.oldestTick);
     table.order = regrow(memory, table.order, Int32Array, length, capacity, 0);
     table.positions = regrow(memory, table.positions, Int32Array, length, capacity, 0);
     table.fences = regrow(memory, table.fences, Uint32Array, length * (table.words + 1), capacity * (table.words + 1), 0);
-    for (const watch of table.watched.values()) watch.ticks = regrow(memory, watch.ticks, Float64Array, length, capacity, 0);
+    for (const watch of table.watched.values()) watch.ticks = regrow(memory, watch.ticks, Uint32Array, length, capacity, memory.oldestTick);
 };
 
 /** A new block id, its length 0 and its tick `tick`. */
@@ -168,10 +169,10 @@ const reindex = (table: SortedTable): void => {
     if (leaves !== table.leaves || table.tree.length !== 2 * leaves) {
         table.leaves = leaves;
         freeArray(table.memory, table.tree);
-        table.tree = allocateArray(table.memory, Float64Array, 2 * leaves);
+        table.tree = allocateArray(table.memory, Uint32Array, 2 * leaves);
         for (const watch of table.watched.values()) {
             freeArray(table.memory, watch.tree);
-            watch.tree = allocateArray(table.memory, Float64Array, 2 * leaves);
+            watch.tree = allocateArray(table.memory, Uint32Array, 2 * leaves);
         }
     }
     buildTree(table, table.tree, table.ticks);
@@ -208,20 +209,22 @@ const reindexFrom = (table: SortedTable, k: number, end: number): void => {
 };
 
 /** A segment tree's leaves from position `k` to before `end` again, and their ancestors. */
-const refreshTree = (table: SortedTable, tree: Float64Array, ticks: Float64Array, k: number, end: number): void => {
+const refreshTree = (table: SortedTable, tree: Uint32Array, ticks: Uint32Array, k: number, end: number): void => {
     const { leaves, blocks, order } = table;
-    for (let p = k; p < end; p++) tree[leaves + p] = p < blocks ? ticks[order[p]] : 0;
+    // Positions past the blocks hold the first block's tick, which changes no maximum.
+    for (let p = k; p < end; p++) tree[leaves + p] = ticks[order[p < blocks ? p : 0]];
     for (let low = (leaves + k) >> 1, high = (leaves + end - 1) >> 1; low >= 1; low >>= 1, high >>= 1) {
-        for (let node = low; node <= high; node++) tree[node] = Math.max(tree[2 * node], tree[2 * node + 1]);
+        for (let node = low; node <= high; node++) tree[node] = newest(tree[2 * node], tree[2 * node + 1]);
     }
 };
 
 /** A segment tree of the maximum of `ticks` by block, over positions in `order`. */
-const buildTree = (table: SortedTable, tree: Float64Array, ticks: Float64Array): void => {
+const buildTree = (table: SortedTable, tree: Uint32Array, ticks: Uint32Array): void => {
     const { leaves, blocks, order } = table;
-    tree.fill(0);
+    // Positions past the blocks hold the first block's tick, which changes no maximum.
+    tree.fill(blocks > 0 ? ticks[order[0]] : table.memory.oldestTick);
     for (let k = 0; k < blocks; k++) tree[leaves + k] = ticks[order[k]];
-    for (let node = leaves - 1; node >= 1; node--) tree[node] = Math.max(tree[2 * node], tree[2 * node + 1]);
+    for (let node = leaves - 1; node >= 1; node--) tree[node] = newest(tree[2 * node], tree[2 * node + 1]);
 };
 
 /** Copies the last entry's key and entity index of the block at position `k` into its fence. */
@@ -269,7 +272,7 @@ export const blockAt = (table: SortedView, position: number): number => {
 const stamp = (table: SortedTable, k: number, tick: number): void => {
     table.ticks[table.order[k]] = tick;
     const { tree } = table;
-    for (let node = table.leaves + k; node >= 1; node >>= 1) if (tree[node] < tick) tree[node] = tick;
+    for (let node = table.leaves + k; node >= 1; node >>= 1) if (newer(tick, tree[node])) tree[node] = tick;
 };
 
 /** Stamps a watched component's tick of the block at position `k`, and its tree. */
@@ -278,15 +281,15 @@ export const stampWatched = (table: SortedTable, component: number, k: number, t
     if (watch === undefined || k >= table.blocks) return;
     watch.ticks[table.order[k]] = tick;
     const { tree } = watch;
-    for (let node = table.leaves + k; node >= 1; node >>= 1) if (tree[node] < tick) tree[node] = tick;
+    for (let node = table.leaves + k; node >= 1; node >>= 1) if (newer(tick, tree[node])) tree[node] = tick;
 };
 
 /** The largest of a tree's ticks over positions `from` to `to`, inclusive. */
-export const treeMaximum = (table: SortedView, tree: Float64Array, from: number, to: number): number => {
-    let maximum = 0;
+export const treeMaximum = (table: SortedView, tree: Uint32Array, from: number, to: number): number => {
+    let maximum = tree[from + table.leaves];
     for (let low = from + table.leaves, high = to + table.leaves + 1; low < high; low >>= 1, high >>= 1) {
-        if ((low & 1) === 1) maximum = Math.max(maximum, tree[low++]);
-        if ((high & 1) === 1) maximum = Math.max(maximum, tree[--high]);
+        if ((low & 1) === 1) maximum = newest(maximum, tree[low++]);
+        if ((high & 1) === 1) maximum = newest(maximum, tree[--high]);
     }
     return maximum;
 };
@@ -640,8 +643,8 @@ export const loadSortedTable = (table: SortedTable, count: number, keys: Uint32A
 /** Starts keeping, by block, the newest tick a watched component may have changed in a row there, at `tick`. */
 export const watchSortedComponent = (table: SortedTable, component: number, tick: number): void => {
     if (table.watched.has(component)) return;
-    const ticks = allocateArray(table.memory, Float64Array, table.lengths.length).fill(tick);
-    const tree = allocateArray(table.memory, Float64Array, 2 * table.leaves);
+    const ticks = allocateArray(table.memory, Uint32Array, table.lengths.length).fill(tick);
+    const tree = allocateArray(table.memory, Uint32Array, 2 * table.leaves);
     const watch = { ticks, tree };
     table.watched.set(component, watch);
     buildTree(table, tree, ticks);

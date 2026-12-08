@@ -91,6 +91,24 @@ const withCommands = () => {
 };
 
 describe("spawn", () => {
+    it("gives each spawn the constants of its spawner, however spawns of the same components with others interleave", async () => {
+        const { world, run } = withCommands();
+        const spawned: [Entity, readonly number[], number][] = [];
+        await run(commands => {
+            const low = commands.spawn([position, score], { [position]: [1, 1, 1], [score]: 1 });
+            const high = commands.spawn([position, score], { [position]: [2, 2, 2] });
+            const plain = commands.spawn([position, score]);
+            const order = ["low", "low", "high", "low", "plain", "plain", "low", "high", "high", "low"];
+            order.forEach((which, i) => {
+                if (which === "low") spawned.push([low(), [1, 1, 1], 1]);
+                else if (which === "high") spawned.push([high({ [score]: 10 + i }), [2, 2, 2], 10 + i]);
+                else spawned.push([plain({ [position]: [3, 3, i], [score]: 20 + i }), [3, 3, i], 20 + i]);
+            });
+        });
+        await run(commands => { spawned.push([commands.spawn([position, score], { [position]: [4, 4, 4], [score]: 4 })(), [4, 4, 4], 4]); });
+        for (const [entity, at, value] of spawned) expect(await components(world, entity)).toEqual({ [position]: at, [score]: value });
+        await world.dispose();
+    });
     it("spawns exactly the components listed, through lists declared as const, made at runtime and inline", async () => {
         const { world, run } = withCommands();
         const plain: readonly Component.Key[] = [score, tag];

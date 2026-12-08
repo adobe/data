@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import type { Entity } from '../../interface/entity/entity.js';
 import type { Commands } from '../../interface/system/commands.js';
 import type { Leaf } from '../../interface/system/leaf.js';
@@ -15,7 +16,7 @@ import {
     startSegment, type Encoder, type Extent, type Slots,
 } from './command-ring.js';
 import { addCommand, despawnCommand, removeCommand } from './buffer.js';
-import { createBlock, endBlock, locate, reserveFrom, type Block } from './entities.js';
+import { createBlock, endBlock, entityArchetype, entityRow, locate, reserveFrom, type Block } from './entities.js';
 import { inputFor } from './input.js';
 import { protocolName, type ToWorld } from './joining.js';
 import { ownTag } from './move-log.js';
@@ -83,7 +84,7 @@ export type ThreadSystemsHost = {
 const errorOf = (error: unknown): WorkerError =>
     error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : { name: "Error", message: String(error) };
 
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 const noTags = new Uint32Array(0);
 const noBatches: readonly SpawnBatch[] = [];
 
@@ -976,7 +977,7 @@ export const createThreadRunner = (host: RunnerHost, leaf: Leaf, records: Readon
         if (found === null) return false;
         for (const id of resourceChanged) {
             const storage = found.archetype.storageById[id];
-            if (storage !== undefined && storage.changed[found.row] > since) return true;
+            if (storage !== undefined && newer(storage.changed[found.row], since)) return true;
         }
         return false;
     };
@@ -1429,9 +1430,9 @@ const localStorage = (component: number, layout: Layout, views: Views, values: u
     const blocks = ticked === 0 ? 0 : (ticked >> blockShift) + 1;
     return {
         component, layout, views, strings: layout.kind === "string" ? strings : null, values, ...writeOf(layout), tags: noTags, ticked: ticked > 0,
-        added: ticked === 0 ? noTicks : new Float64Array(ticked), changed: ticked === 0 ? noTicks : new Float64Array(ticked),
-        chunkAdded: chunks === 0 ? noTicks : new Float64Array(chunks), chunkChanged: chunks === 0 ? noTicks : new Float64Array(chunks),
-        blockAdded: blocks === 0 ? noTicks : new Float64Array(blocks), blockChanged: blocks === 0 ? noTicks : new Float64Array(blocks),
+        added: ticked === 0 ? noTicks : new Uint32Array(ticked), changed: ticked === 0 ? noTicks : new Uint32Array(ticked),
+        chunkAdded: chunks === 0 ? noTicks : new Uint32Array(chunks), chunkChanged: chunks === 0 ? noTicks : new Uint32Array(chunks),
+        blockAdded: blocks === 0 ? noTicks : new Uint32Array(blocks), blockChanged: blocks === 0 ? noTicks : new Uint32Array(blocks),
     };
 };
 
@@ -1459,14 +1460,14 @@ const lookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components } = archetype;
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
-        const row = table.row[index];
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
+        const row = entityRow(table, index);
         const values: { [key: Key]: unknown } = {};
         for (let i = 0; i < keys.length; i++) {
             const storage = archetype.storageById[read[i]];
@@ -1485,12 +1486,12 @@ const emptyLookupOf = (host: RunnerHost, lookup: SystemLookupLists) => {
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components } = archetype;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
         return emptyRow;
     };
 };
@@ -1513,14 +1514,14 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
         const table = host.refreshEntities();
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = host.archetypeAt(table.archetype[index]);
+        const archetype = host.archetypeAt(entityArchetype(table, index));
         if (archetype === undefined || archetype.resource) return null;
         const { components, storageById } = archetype;
         for (const id of required) if (!components.includes(id)) return null;
         for (const id of has) if (!components.includes(id)) return null;
         for (const id of not) if (components.includes(id)) return null;
-        if (holds !== null && !holds(table.archetype[index], archetype)) return null;
-        const row = table.row[index];
+        if (holds !== null && !holds(entityArchetype(table, index), archetype)) return null;
+        const row = entityRow(table, index);
         for (let i = 0; i < keys.length; i++) {
             const storage = storageById[read[i]];
             found[keys[i]] = storage === undefined ? undefined : readCell(storage, row);
@@ -1528,7 +1529,7 @@ const changedLookupOf = (host: RunnerHost, lookup: SystemLookupLists, watched: r
         let changed = since.value < 0;
         for (let i = 0; i < ids.length && !changed; i++) {
             const storage = storageById[ids[i]];
-            changed = storage === undefined || !storage.ticked || storage.changed[row] > since.value;
+            changed = storage === undefined || !storage.ticked || newer(storage.changed[row], since.value);
         }
         found.changed = changed;
         return found;

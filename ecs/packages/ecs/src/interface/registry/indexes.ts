@@ -26,7 +26,7 @@ export const indexDefinitionOf = (value: unknown): Created | undefined => typeof
 type Key = symbol;
 
 /** A lookup as a declaration holds it: by entity, or through an index. */
-type AnyLookup = { readonly index?: unknown; readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly changed?: readonly Key[] | true };
+type AnyLookup = { readonly index?: unknown; readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly changed?: readonly Key[] | true; readonly write?: readonly Key[] };
 
 const noKeys: readonly never[] = [];
 
@@ -35,6 +35,9 @@ export const watchedBy = <K extends PropertyKey>(lookup: { readonly changed?: re
 
 /** Whether a lookup's `changed` is true: its index's entries changing is a change filter of its system. */
 export const watchesEntries = (lookup: AnyLookup): boolean => lookup.changed === true;
+
+/** The components a lookup writes of the rows it finds: none but for a system's lookup by entity with `write`. */
+export const lookupWritesOf = (lookup: AnyLookup): readonly Key[] => lookup.write ?? noKeys;
 
 /** The index a lookup goes through, or undefined for a lookup by entity. */
 export const indexOfLookup = (lookup: AnyLookup): Created | undefined => lookup.index === undefined ? undefined : indexDefinitionOf(lookup.index);
@@ -48,6 +51,7 @@ export const lookupKeysOf = (lookup: AnyLookup): readonly Key[] => indexOfLookup
  * the index holds has, and for a `changed: true` but on a system's index lookup.
  */
 export const checkLookup = (what: "System" | "Exited system" | "Entered system" | "Changes system", name: string, lookupName: string, lookup: AnyLookup): void => {
+    if (what !== "System" && (lookup.write?.length ?? 0) > 0) throw new Error(`${what} "${name}": lookup "${lookupName}" writes, which only a system's lookup does.`);
     if (lookup.changed === true) {
         if (what !== "System") throw new Error(`${what} "${name}": lookup "${lookupName}"'s changed is true, which only a system's index lookup takes.`);
         if (lookup.index === undefined) throw new Error(`System "${name}": lookup "${lookupName}"'s changed is true, which only an index lookup takes; name the components it watches.`);

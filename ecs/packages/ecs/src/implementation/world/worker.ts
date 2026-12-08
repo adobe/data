@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer } from './ticks.js';
 import { buildKernel, buildViews, phases, readPlan, runBuildStep } from './index-build.js';
 import type { Entity } from '../../interface/entity/entity.js';
-import { createBlock, endBlock, locate, reserveFrom, tableLength, type Block } from './entities.js';
+import { createBlock, endBlock, entityArchetype, entityRow, entityWords, locate, reserveFrom, tableLength, type Block } from './entities.js';
 import { createBatch, positionalSpawner, type Positional, type SpawnBatch } from './staging.js';
 import { blockShift, chunkShift, type Kernel, type KernelCommands, type KernelModule } from './kernel.js';
 import { layoutOf, viewsOf, type Layout, type TypedArray, type Views } from '../../interface/registry/layout.js';
@@ -10,26 +11,27 @@ import { claimPiece } from './claims.js';
 import { controlWords, idleKernel, lineWords, ringBase, ringCapacity, ringCursor, ringNeeded, ringSize, taskFields, taskWords, type FromWorker, type KernelSetup, type LookupSetup, type ToWorker, type WorkerError } from './protocol.js';
 import { runWindow } from './worker-window.js';
 import { beginCommand, createRingWriter, encoderOf, endSegment, noExtent, objectStart, putComponent, putStart, putValue, startSegment, type Encoder, type Extent } from './command-ring.js';
+import { addCommand } from './buffer.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
 import { indexParameterCount, instantiateWasm, scalarValues, type WasmRun } from './wasm.js';
 import { createIndexReader, createIndexSource, sourceFromParameters, type IndexReader } from './index-readers.js';
 import { coveringBuffer, pageBytes, pagesWord } from './memory.js';
 import { endpointChannel, scopeChannel } from './port.js';
 import {
-    archetypeField, capacityField, cursorField, entitiesVersionField, entitiesWord, freeCapacityField, freeField, generationField, linearFlag,
-    recordCapacity, recordEntities, recordStorages, recordVersion, recordWords, rowField, storageAdded, storageBlockAdded, storageBlockChanged, storageChanged, storageChunkAdded,
+    capacityField, cursorField, entitiesVersionField, entitiesWord, freeCapacityField, freeField, linearFlag,
+    recordCapacity, recordEntities, recordStorages, recordVersion, recordWords, tableField, storageAdded, storageBlockAdded, storageBlockChanged, storageChanged, storageChunkAdded,
     storageChunkChanged, storageChunks, storageColumn, storageComponent, storageFlags, storageWords, tableLengthWord, tableOffsetWord, tickedFlag,
 } from './layout-directory.js';
 
 /** One storage's views in a worker. */
 type StorageViews = {
     readonly views: Views;
-    readonly added: Float64Array;
-    readonly changed: Float64Array;
-    readonly chunkAdded: Float64Array;
-    readonly chunkChanged: Float64Array;
-    readonly blockAdded: Float64Array;
-    readonly blockChanged: Float64Array;
+    readonly added: Uint32Array;
+    readonly changed: Uint32Array;
+    readonly chunkAdded: Uint32Array;
+    readonly chunkChanged: Uint32Array;
+    readonly blockAdded: Uint32Array;
+    readonly blockChanged: Uint32Array;
 };
 
 /** A worker's views of one archetype's columns, as of its record's `version`. */
@@ -39,7 +41,7 @@ type ArchetypeViews = {
     readonly storages: ReadonlyMap<number, StorageViews>;
 };
 
-type EntityViews = { cursor: Int32Array; free: Int32Array; generation: Uint32Array; archetype: Int32Array; row: Uint32Array; length: number };
+type EntityViews = { cursor: Int32Array; free: Int32Array; table: Int32Array; length: number };
 
 /** A kernel's columns, change filters and their WASM addresses in one archetype, as of `views`. */
 type Bound = {
@@ -133,9 +135,7 @@ const refreshEntities = (): EntityViews => {
         const views: EntityViews = {
             cursor: new Int32Array(memoryBuffer, words[record + cursorField], 4),
             free: new Int32Array(memoryBuffer, words[record + freeField], words[record + freeCapacityField]),
-            archetype: new Int32Array(memoryBuffer, words[record + archetypeField], capacity),
-            row: new Uint32Array(memoryBuffer, words[record + rowField], capacity),
-            generation: new Uint32Array(memoryBuffer, words[record + generationField], capacity),
+            table: new Int32Array(memoryBuffer, words[record + tableField], capacity * entityWords),
             length: 0,
         };
         if (entities === null) entities = views;
@@ -147,7 +147,7 @@ const refreshEntities = (): EntityViews => {
 };
 
 /** The tick arrays of a component without ticks. */
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 
 const viewArchetype = (record: number, version: number): ArchetypeViews => {
     const capacity = words[record + recordCapacity];
@@ -160,12 +160,12 @@ const viewArchetype = (record: number, version: number): ArchetypeViews => {
         const ticked = (flags & tickedFlag) !== 0;
         storages.set(component, {
             views: layout.kind === "linear" && (flags & linearFlag) !== 0 ? viewsOf(memoryBuffer, words[base + storageColumn], capacity * layout.stride) : emptyViews,
-            added: ticked ? new Float64Array(memoryBuffer, words[base + storageAdded], capacity) : noTicks,
-            changed: ticked ? new Float64Array(memoryBuffer, words[base + storageChanged], capacity) : noTicks,
-            chunkAdded: ticked ? new Float64Array(memoryBuffer, words[base + storageChunkAdded], words[base + storageChunks]) : noTicks,
-            chunkChanged: ticked ? new Float64Array(memoryBuffer, words[base + storageChunkChanged], words[base + storageChunks]) : noTicks,
-            blockAdded: ticked ? new Float64Array(memoryBuffer, words[base + storageBlockAdded], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
-            blockChanged: ticked ? new Float64Array(memoryBuffer, words[base + storageBlockChanged], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
+            added: ticked ? new Uint32Array(memoryBuffer, words[base + storageAdded], capacity) : noTicks,
+            changed: ticked ? new Uint32Array(memoryBuffer, words[base + storageChanged], capacity) : noTicks,
+            chunkAdded: ticked ? new Uint32Array(memoryBuffer, words[base + storageChunkAdded], words[base + storageChunks]) : noTicks,
+            chunkChanged: ticked ? new Uint32Array(memoryBuffer, words[base + storageChunkChanged], words[base + storageChunks]) : noTicks,
+            blockAdded: ticked ? new Uint32Array(memoryBuffer, words[base + storageBlockAdded], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
+            blockChanged: ticked ? new Uint32Array(memoryBuffer, words[base + storageBlockChanged], words[base + storageChunks] << (chunkShift - blockShift)) : noTicks,
         });
     }
     return { version, entities: new Float64Array(memoryBuffer, words[record + recordEntities], capacity), storages };
@@ -205,12 +205,12 @@ const createChangedLookup = (lookup: LookupSetup, watched: readonly number[], si
         const table = required(entities, "entity table");
         const index = locate(table, entity);
         if (index < 0) return null;
-        const archetype = archetypeAt(table.archetype[index]);
+        const archetype = archetypeAt(entityArchetype(table, index));
         if (archetype === undefined) return null;
         for (const id of lookup.read) if (!archetype.storages.has(id) && !lookup.optional.includes(id)) return null;
         for (const id of lookup.has) if (!archetype.storages.has(id)) return null;
         for (const id of lookup.not) if (archetype.storages.has(id)) return null;
-        const row = table.row[index];
+        const row = entityRow(table, index);
         const { read } = lookup;
         for (let i = 0; i < read.length; i++) {
             const layout = layouts[read[i]];
@@ -220,7 +220,7 @@ const createChangedLookup = (lookup: LookupSetup, watched: readonly number[], si
         let changed = since.value < 0;
         for (let i = 0; i < watched.length && !changed; i++) {
             const ticks = archetype.storages.get(watched[i])?.changed;
-            changed = ticks === undefined || ticks.length === 0 || ticks[row] > since.value;
+            changed = ticks === undefined || ticks.length === 0 || newer(ticks[row], since.value);
         }
         values[read.length] = changed;
         return values;
@@ -231,12 +231,12 @@ const createLookup = (lookup: LookupSetup) => (entity: Entity): readonly unknown
     const table = required(entities, "entity table");
     const index = locate(table, entity);
     if (index < 0) return null;
-    const archetype = archetypeAt(table.archetype[index]);
+    const archetype = archetypeAt(entityArchetype(table, index));
     if (archetype === undefined) return null;
     for (const id of lookup.read) if (!archetype.storages.has(id) && !lookup.optional.includes(id)) return null;
     for (const id of lookup.has) if (!archetype.storages.has(id)) return null;
     for (const id of lookup.not) if (archetype.storages.has(id)) return null;
-    const row = table.row[index];
+    const row = entityRow(table, index);
     return lookup.read.map(id => {
         const layout = layouts[id];
         const storage = archetype.storages.get(id);
@@ -323,6 +323,18 @@ const stagingOf = (loaded: LoadedKernel): NonNullable<LoadedKernel["staging"]> =
         begin: (kind, entity) => beginCommand(writer, kind, entity),
         value: (key, value) => value === undefined ? putStart(writer, keys[key]) : putValue(writer, keys[key], valueEncoders[key], value),
         component: key => putComponent(writer, keys[key]),
+        rows: (kind, rowEntities, start, end, stride, offset, rowKeys, values) => {
+            for (let row = start; row < end; row++) {
+                beginCommand(writer, kind, rowEntities[row * stride + offset]);
+                for (let i = 0; i < rowKeys.length; i++) {
+                    const key = rowKeys[i];
+                    const value = values[i];
+                    if (kind !== addCommand) putComponent(writer, keys[key]);
+                    else if (value === undefined) putStart(writer, keys[key]);
+                    else putValue(writer, keys[key], valueEncoders[key], value);
+                }
+            }
+        },
     };
     return loaded.staging = { batches, spawners, commands };
 };

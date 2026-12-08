@@ -41,7 +41,7 @@ export type HashTable = {
     slots: Uint32Array;
     /** By bucket id: its record, and the tick an entity last entered, left or moved in it. */
     records: Uint32Array;
-    ticks: Float64Array;
+    ticks: Uint32Array;
     /** Bucket ids in use, the ones freed, and how many are empty but kept for their ticks. */
     count: number;
     readonly freed: number[];
@@ -57,7 +57,7 @@ export type HashTable = {
     /** Entries held. */
     size: number;
     /** By component a lookup watches: by bucket, the newest tick its value may have changed in a row there. */
-    readonly watched: Map<number, Float64Array>;
+    readonly watched: Map<number, Uint32Array>;
     /** How many buckets are unsorted, and a list holding each of them once, and some sorted since; by bucket, 1 when listed. */
     unsorted: number;
     unsortedBuckets: Int32Array;
@@ -81,7 +81,7 @@ export type HashTable = {
 };
 
 /** What lookups read of a hash table: on the world's thread the table, on a joined thread its views of it. */
-export type HashView = Pick<HashTable, "words" | "stride" | "slots" | "records" | "ticks" | "cleared" | "entries" | "unsorted"> & { readonly watched: ReadonlyMap<number, Float64Array> };
+export type HashView = Pick<HashTable, "words" | "stride" | "slots" | "records" | "ticks" | "cleared" | "entries" | "unsorted"> & { readonly watched: ReadonlyMap<number, Uint32Array> };
 
 /** Whether a view is the world's table itself, whose unsorted buckets a list sorts before reading them by position. */
 export const isHashTable = (view: HashView): view is HashTable => "tails" in view;
@@ -103,7 +103,7 @@ export const createHashTable = (memory: Memory, words: number): HashTable => ({
     stride: recordKey + words,
     slots: allocateArray(memory, Uint32Array, 2 * minimumSlots).fill(0),
     records: allocateArray(memory, Uint32Array, 8 * (recordKey + words)),
-    ticks: allocateArray(memory, Float64Array, 8),
+    ticks: allocateArray(memory, Uint32Array, 8),
     count: 0,
     freed: [],
     empty: 0,
@@ -166,8 +166,8 @@ export const coverBuckets = (table: HashTable, count: number): void => {
     const length = Math.max(count, 2 * capacity);
     const { memory, stride } = table;
     table.records = regrow(memory, table.records, Uint32Array, length * stride, capacity * stride, 0);
-    table.ticks = regrow(memory, table.ticks, Float64Array, length, capacity, 0);
-    for (const [component, ticks] of table.watched) table.watched.set(component, regrow(memory, ticks, Float64Array, length, capacity, 0));
+    table.ticks = regrow(memory, table.ticks, Uint32Array, length, capacity, memory.oldestTick);
+    for (const [component, ticks] of table.watched) table.watched.set(component, regrow(memory, ticks, Uint32Array, length, capacity, memory.oldestTick));
     table.tails = grown(table.tails, length, -1);
     table.extents = grown(table.extents, length, 0);
     table.holes = grown(table.holes, length, 0);
@@ -846,7 +846,7 @@ export const loadHashTable = (table: HashTable, count: number, entries: Int32Arr
 /** Starts keeping, by bucket, the newest tick a watched component may have changed in a row there, at `tick`. */
 export const watchHashComponent = (table: HashTable, component: number, tick: number): void => {
     if (table.watched.has(component)) return;
-    table.watched.set(component, allocateArray(table.memory, Float64Array, table.ticks.length).fill(tick));
+    table.watched.set(component, allocateArray(table.memory, Uint32Array, table.ticks.length).fill(tick));
 };
 
 /** Stops keeping a watched component's ticks. */

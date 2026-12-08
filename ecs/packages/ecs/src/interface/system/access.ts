@@ -41,6 +41,12 @@ export type ComponentAccess = {
     readonly whole?: true;
 };
 
+/** A lookup by entity's query: what an entity it finds has, lacks and may have. */
+type ByEntity = {
+    readonly with?: readonly Component.Key[]; readonly not?: readonly Component.Key[]; readonly where?: ArchetypeWhere;
+    readonly optional?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never;
+};
+
 /**
  * Read-only access to other entities: by entity, those with every component in `with` and each `where` names, none in
  * `not`, and each shared value `where` gives, its `optional` components read where an entity has them; or through an
@@ -50,23 +56,26 @@ export type ComponentAccess = {
  * what it reads.
  */
 export type Lookup =
-    | {
-        readonly with?: readonly Component.Key[]; readonly not?: readonly Component.Key[]; readonly where?: ArchetypeWhere;
-        readonly optional?: readonly Component.Key[]; readonly changed?: readonly Component.Key[]; readonly index?: never;
-    }
+    | ByEntity & { readonly write?: never }
     | {
         readonly index: Index; readonly changed?: readonly Component.Key[];
-        readonly with?: never; readonly not?: never; readonly where?: never; readonly optional?: never;
+        readonly with?: never; readonly not?: never; readonly where?: never; readonly optional?: never; readonly write?: never;
     };
 
 /**
- * A system's lookup. An index lookup's `changed: true` makes the index a change filter, as a resource in `changed` is:
- * every row passes when an entity entered or left the index, or moved to another key or position in it, since the
- * system last ran. A system whose only change filters these are runs only then, skipped before its body otherwise, as
- * when a condition fails, keeping its `lastRun`. Its lists' `changed` then reports those changes alone. Only on the
- * world's thread.
+ * A system's lookup. A lookup by entity's `write` names components the row it finds holds writable, each required as
+ * `with` requires it: assigning one replaces its value in that entity and stamps only that row changed. Its system's
+ * own rows neither read nor write them, and it's ordered as writing them in every entity it may find.
+ *
+ * An index lookup's `changed: true` makes the index a change filter, as a resource in `changed` is: every row passes
+ * when an entity entered or left the index, or moved to another key or position in it, since the system last ran. A
+ * system whose only change filters these are runs only then, skipped before its body otherwise, as when a condition
+ * fails, keeping its `lastRun`. Its lists' `changed` then reports those changes alone. Only on the world's thread.
  */
-export type SystemLookup = Lookup | { readonly index: Index; readonly changed: true };
+export type SystemLookup =
+    | Lookup
+    | ByEntity & { readonly write?: readonly Component.Key[] }
+    | { readonly index: Index; readonly changed: true; readonly write?: never };
 
 /**
  * The parent each row's values flow down from: the entity its `through` reference names, read before the row. Rows
@@ -113,6 +122,8 @@ export type ComponentLists = {
 export type LookupLists =
     | {
         readonly read?: readonly Key[]; readonly has?: readonly Key[]; readonly optional?: readonly Key[]; readonly not?: readonly Key[]; readonly changed?: readonly Key[];
+        /** What it writes of the rows it finds, each in `read` too. */
+        readonly write?: readonly Key[];
         /** Whole values of shared components the archetype of an entity it finds holds. */
         readonly where?: { readonly [key: Key]: unknown };
     }

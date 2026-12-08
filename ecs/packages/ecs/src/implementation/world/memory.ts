@@ -47,6 +47,8 @@ export type Memory = {
     readonly free: (offset: number, bytes: number) => void;
     /** Bytes in blocks allocated and not freed, for tests of what a world holds. */
     readonly held: () => number;
+    /** A tick to store where none was stamped yet, as old as a `lastRun` may be (`ticks.ts`). */
+    oldestTick: number;
 };
 
 const sizeClass = (bytes: number): number => Math.max(0, Math.ceil(Math.log2(Math.max(bytes, minimumBlockBytes) / minimumBlockBytes)));
@@ -86,5 +88,5 @@ export const createMemory = (shared = sharedMemoryAvailable()): Memory => {
         (freeBlocks[size] ??= []).push(offset);
     };
 
-    return { memory, shared, header, allocate, free, held: () => held };
+    return { memory, shared, header, allocate, free, held: () => held, oldestTick: 0 };
 };

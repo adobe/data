@@ -1,10 +1,11 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { blockShift, chunkShift, type Program } from './kernel.js';
 import type { Reduction } from '../../interface/resource/reduction.js';
-import { bytesOf, type View } from '../../interface/registry/layout.js';
+import { bytesOf, isNarrow, isSigned, type View } from '../../interface/registry/layout.js';
 import type { TypedArrays } from '../../interface/schema/schema.js';
 import { forwardLocals } from './forward-locals.js';
 import { withoutIntrinsics } from './intrinsics.js';
+import { entityWords } from './entities.js';
 
 type Expression = Program.Expression;
 type Statement = Program.Statement;
@@ -14,7 +15,7 @@ export type Type = "number" | "boolean" | "mixed";
 
 /**
  * Where column `k`'s value for a row is: at its address plus `row * stride + offset` bytes, through `view`.
- * Entity and tick columns are dense f64. `boolean` columns read as 0 or 1.
+ * Entity columns are dense f64 and tick columns dense u32. `boolean` columns read as 0 or 1.
  */
 export type WasmColumn = {
     readonly view: View;
@@ -27,6 +28,8 @@ export type WasmColumn = {
     readonly muted?: boolean;
     /** The least and greatest integer an integer column's values are declared to hold; a value outside them is unspecified. */
     readonly range?: readonly [number, number];
+    /** The entity column, whose values are integers below 2^53. */
+    readonly entity?: boolean;
 };
 
 /**
@@ -52,12 +55,14 @@ export const scalarOfExpression = (expression: { readonly kind: "resource" | "sh
 export type WasmLookup = {
     readonly reads: number;
     readonly watched?: number;
+    /** The reads it writes, whose `changed`, chunk and block tick columns' addresses its records hold after the watched ones. */
+    readonly written?: readonly number[];
     readonly leaf: (read: number, path: readonly (number | string)[]) => Omit<WasmColumn, "component"> | null;
     readonly structured: (read: number) => boolean;
 };
 
 /** Where a probe's value goes in the key's words, and the stored type it's converted to first. */
-export type WasmKeyValue = { readonly word: number; readonly scalar: "f32" | "f64" | "i32" | "u32" | "boolean" };
+export type WasmKeyValue = { readonly word: number; readonly scalar: "f32" | "f64" | "i32" | "u32" | "boolean"; readonly view: View };
 
 /**
  * A call site of a lookup through an index: where its values go in the key's words, in order. A hash index takes the
@@ -165,8 +170,11 @@ const op = {
     f64Abs: 0x99, f64Neg: 0x9a, f64Ceil: 0x9b, f64Floor: 0x9c, f64Trunc: 0x9d, f64Sqrt: 0x9f,
     f64Add: 0xa0, f64Sub: 0xa1, f64Mul: 0xa2, f64Div: 0xa3, f64Min: 0xa4, f64Max: 0xa5,
     i64Add: 0x7c, i64Sub: 0x7d, i64Mul: 0x7e, i64ExtendI32S: 0xac, i64ExtendI32U: 0xad, i32RemS: 0x6f, i32RemU: 0x70,
-    i32WrapI64: 0xa7, i32GeU: 0x4f, i32Ne: 0x47, i64Const: 0x42, i64ShrS: 0x87, i64ShrU: 0x88, i64RemS: 0x81, f64ConvertI64S: 0xb9, f64Copysign: 0xa6, f32DemoteF64: 0xb6, f32Const: 0x43, f32Neg: 0x8c, f32Add: 0x92, f32Sub: 0x93, f32Mul: 0x94, f32Div: 0x95, f64ConvertI32S: 0xb7, f64ConvertI32U: 0xb8, f64PromoteF32: 0xbb,
+    i32WrapI64: 0xa7, i32GeU: 0x4f, i32Ne: 0x47, i64Const: 0x42, i64ShrS: 0x87, i64ShrU: 0x88, i64RemS: 0x81, f64ConvertI64S: 0xb9, f64ConvertI64U: 0xba, f64Copysign: 0xa6, f32DemoteF64: 0xb6, f32Const: 0x43, f32Neg: 0x8c, f32Add: 0x92, f32Sub: 0x93, f32Mul: 0x94, f32Div: 0x95, f64ConvertI32S: 0xb7, f64ConvertI32U: 0xb8, f64PromoteF32: 0xbb,
 } as const;
+/** The bytes of an entity index's record in the entity table. */
+const entityRecordBytes = 4 * entityWords;
+
 const f64Type = 0x7c;
 const i32Type = 0x7f;
 const i64Type = 0x7e;
@@ -186,6 +194,17 @@ const unsigned = (value: number): number[] => {
     } while (value !== 0);
     return bytes;
 };
+
+/** An integer view's load, extending to i32 by its signedness, and its alignment's log2. */
+const integerLoad = (view: View): readonly [number, number] =>
+    view === "u8" ? [op.i32Load8u, 0] : view === "i8" ? [op.i32Load8s, 0] : view === "u16" ? [op.i32Load16u, 1] : view === "i16" ? [op.i32Load16s, 1] : [op.i32Load, 2];
+
+/** An integer view's store, keeping the low bits as a typed array's does, and its alignment's log2. */
+const integerStore = (view: View): readonly [number, number] =>
+    view === "u8" || view === "i8" ? [op.i32Store8, 0] : view === "u16" || view === "i16" ? [op.i32Store16, 1] : [op.i32Store, 2];
+
+/** Whether a view holds integers. */
+const integerView = (view: View): boolean => view !== "f32" && view !== "f64";
 
 const signed = (value: number): number[] => {
     const bytes: number[] = [];
@@ -465,7 +484,7 @@ export const generateWasmOrReason = (
     const integerLocals: (IntegerKind | null | undefined)[] = new Array(program.locals);
     for (const accumulator of accumulators) integerLocals[accumulator] = null;
     const integerColumn = (column: WasmColumn | undefined): IntegerKind | null =>
-        column === undefined || column.boolean ? null : column.view === "i32" ? "i32" : column.view === "u32" || column.view === "u8" ? "u32" : null;
+        column === undefined || column.boolean || !integerView(column.view) ? null : isSigned(column.view) ? "i32" : "u32";
     /**
      * Whether a value is always a 32-bit integer, and of which signedness: bitwise results, `Math.imul` and `Math.clz32`,
      * integer column reads, integer literals within 32 bits, and locals of only those. `undefined` for a local not yet
@@ -584,7 +603,8 @@ export const generateWasmOrReason = (
             case "number": return Number.isInteger(expression.value) ? Math.abs(expression.value) : null;
             case "boolean": return 1;
             case "column": {
-                const { range } = columns[expression.column];
+                const { range, entity } = columns[expression.column];
+                if (entity === true) return 2 ** 53 - 1;
                 if (range !== undefined && integerKind(expression) !== null) return Math.max(Math.abs(range[0]), Math.abs(range[1]));
                 break;
             }
@@ -944,6 +964,9 @@ export const generateWasmOrReason = (
     const indexParameter = (lookup: number, index: number): number => beforeLookups + lookupParameters + indexOffsets[lookup] + index;
     const upParameter = (index: number): number => beforeLookups + lookupParameters + indexParameters + index;
     const scalarParameter = (index: number): number => beforeLookups + lookupParameters + indexParameters + upParameters + index;
+    /** i32 locals set on entry: the run's tick as stored, and `lastRun`'s threshold (`newerThreshold`). */
+    let tickLocal = 0;
+    let newerLocal = 0;
     const code: number[] = [];
     const extraLocals: number[] = [];
     /**
@@ -1063,6 +1086,7 @@ export const generateWasmOrReason = (
                 case "block": case "loop": columnsUsed(statement.body, used); break;
                 case "branchIf": read(statement.test); break;
                 case "find": read(statement.entity); break;
+                case "lookupStore": read(statement.value); break;
                 case "probe": statement.values.forEach(read); break;
                 case "listRow": read(statement.index); break;
                 case "intrinsic": statement.operands.forEach(lanes => lanes.forEach(read)); columnsUsed(statement.body, used); break;
@@ -1219,7 +1243,7 @@ export const generateWasmOrReason = (
                 if (integerColumn(column) === null) break;
                 if (fromRegister(expression.column)) return;
                 address(expression.column);
-                code.push(column.view === "u8" ? op.i32Load8u : op.i32Load, ...(column.view === "u8" ? [0] : [2]), ...unsigned(columnOffset(expression.column)));
+                code.push(...integerLoad(column.view), ...unsigned(columnOffset(expression.column)));
                 return;
             }
             case "unary":
@@ -1472,7 +1496,7 @@ export const generateWasmOrReason = (
                 const offset = expression.kind === "upLeaf" ? upColumns[expression.column].offset : columnOffset(expression.column);
                 if (expression.kind === "column" && fromRegister(expression.column)) {
                     if (boolean) code.push(op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
-                    else code.push(...view === "f32" ? [op.f64PromoteF32] : view === "i32" ? [op.f64ConvertI32S] : view === "f64" ? [] : [op.f64ConvertI32U]);
+                    else code.push(...view === "f32" ? [op.f64PromoteF32] : view === "f64" ? [] : isSigned(view) ? [op.f64ConvertI32S] : [op.f64ConvertI32U]);
                     return;
                 }
                 if (expression.kind === "upLeaf") {
@@ -1481,15 +1505,18 @@ export const generateWasmOrReason = (
                 else address(expression.column);
                 const memory = (align: number): number[] => [align, ...unsigned(offset)];
                 if (boolean) {
-                    code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, 0x47 /* i32.ne */, op.f64ConvertI32U);
+                    const [load, align] = integerLoad(view);
+                    code.push(load, ...memory(align), op.i32Const, 0, 0x47 /* i32.ne */, op.f64ConvertI32U);
                     return;
                 }
                 switch (view) {
                     case "f32": code.push(op.f32Load, ...memory(2), op.f64PromoteF32); return;
-                    case "i32": code.push(op.i32Load, ...memory(2), op.f64ConvertI32S); return;
-                    case "u32": code.push(op.i32Load, ...memory(2), op.f64ConvertI32U); return;
-                    case "u8": code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U); return;
-                    default: code.push(op.f64Load, ...memory(3)); return;
+                    case "f64": code.push(op.f64Load, ...memory(3)); return;
+                    default: {
+                        const [load, align] = integerLoad(view);
+                        code.push(load, ...memory(align), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
+                        return;
+                    }
                 }
             }
             case "unary":
@@ -1950,20 +1977,17 @@ export const generateWasmOrReason = (
         const { view } = columns[column];
         const offset = columnOffset(column);
         address(column);
-        const integer = view === "i32" || view === "u32" || view === "u8";
-        if (value === "tick") {
-            code.push(op.localGet, 2);
-            if (integer) emitToInt32();
-        }
+        const integer = integerView(view);
+        if (value === "tick") code.push(op.localGet, ...unsigned(tickLocal));
         else if (integer) emitInteger(value);
         else if (view === "f32") emitF32Value(value);
         else emit(value);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        switch (view) {
-            case "f32": code.push(op.f32Store, ...memory(2)); return;
-            case "i32": case "u32": code.push(op.i32Store, ...memory(2)); return;
-            case "u8": code.push(op.i32Store8, ...memory(0)); return;
-            default: code.push(op.f64Store, ...memory(3)); return;
+        if (view === "f32") code.push(op.f32Store, ...memory(2));
+        else if (view === "f64") code.push(op.f64Store, ...memory(3));
+        else {
+            const [storeOp, align] = integerStore(view);
+            code.push(storeOp, ...memory(align));
         }
     };
 
@@ -1995,7 +2019,7 @@ export const generateWasmOrReason = (
             code.push(op.localGet, 0, op.i32Const, ...signed(shift), op.i32ShrU, op.localSet, ...unsigned(chunk));
             code.push(op.localGet, 1, op.i32Const, 1, op.i32Sub, op.i32Const, ...signed(shift), op.i32ShrU, op.localSet, ...unsigned(last));
             code.push(op.loop, 0x40);
-            code.push(op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(chunk), op.i32Const, 3, op.i32Shl, op.i32Add, op.localGet, 2, op.f64Store, 3, 0);
+            code.push(op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(chunk), op.i32Const, 2, op.i32Shl, op.i32Add, op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0);
             code.push(op.localGet, ...unsigned(chunk), op.i32Const, 1, op.i32Add, op.localTee, ...unsigned(chunk), op.localGet, ...unsigned(last), op.i32LeS, op.brIf, 0);
             code.push(op.end, op.end);
         }
@@ -2005,6 +2029,18 @@ export const generateWasmOrReason = (
 
     /** i32 locals holding the lookup parameters, converted once per call. */
     let lookupLocals: number[] = [];
+    /** The least stored tick newer than the lookups' `lastRun`. */
+    let lookupNewer = 0;
+    /**
+     * Sets `target` from the `lastRun` f64 on the stack to the stored tick a tick is newer than when their difference is
+     * above 0 as an i32: its low 32 bits, or for one below 0, older than every stored tick.
+     */
+    const newerThreshold = (target: number): void => {
+        const since = scratch(f64Type);
+        code.push(op.localTee, ...unsigned(since), op.f64Const, ...float64(0), op.f64Lt, op.if, i32Type);
+        code.push(op.localGet, ...unsigned(tickLocal), op.i32Const, ...signed(0x7fffffff), op.i32Sub, op.else);
+        code.push(op.localGet, ...unsigned(since), ...truncations.i64TruncSatF64U, op.i32WrapI64, op.end, op.localSet, ...unsigned(target));
+    };
     const convertLookupParameters = (): void => {
         lookupLocals = [];
         // The `lastRun` lookups watching compare with stays an f64 parameter.
@@ -2013,7 +2049,13 @@ export const generateWasmOrReason = (
             code.push(op.localGet, ...unsigned(lookupParameter(index)), ...truncations.i32TruncSatF64U, op.localSet, ...unsigned(target));
             lookupLocals.push(target);
         }
+        if (watching) {
+            lookupNewer = scratch(i32Type);
+            code.push(op.localGet, ...unsigned(lookupParameter(lookupParameters - 1)));
+            newerThreshold(lookupNewer);
+        }
     };
+    /** Each lookup parameter of the entity table is a field's address in the first record; an index steps a record. */
     const entityArchetypes = (): number => lookupLocals[0];
     const entityRows = (): number => lookupLocals[1];
     const entityGenerations = (): number => lookupLocals[2];
@@ -2036,38 +2078,43 @@ export const generateWasmOrReason = (
         const record = handleLocal(handle, "record");
         const value = scratch(f64Type);
         const wide = scratch(i64Type);
-        const generation = scratch(f64Type);
+        const generation = scratch(i32Type);
+        const general = scratch(f64Type);
         const index = scratch(i32Type);
         const archetype = scratch(i32Type);
-        const words = 1 + lookups[lookup].reads + (lookups[lookup].watched ?? 0);
+        const words = 1 + lookups[lookup].reads + (lookups[lookup].watched ?? 0) + 3 * (lookups[lookup].written?.length ?? 0);
         code.push(op.i32Const, 0, op.localSet, ...unsigned(found));
         // As JS `locate`: the index is ToUint32 of the entity and the generation is floor(entity / 2^32), compared as
         // numbers, so negative, fractional and NaN entities behave exactly as they do there.
         emit(entity);
         code.push(op.localTee, ...unsigned(value));
-        // Real entities are non-negative integers: one i64 gives both parts. Anything else takes the general path.
-        code.push(...i64TruncSatF64S, op.localTee, ...unsigned(wide), op.f64ConvertI64S, op.localGet, ...unsigned(value), op.f64Eq);
-        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(0), op.f64Ge, op.i32And);
+        // Real entities are non-negative integers: one unsigned i64 gives both parts, which a negative or fractional
+        // entity doesn't convert back to. Anything else takes the general path.
+        code.push(...truncations.i64TruncSatF64U, op.localTee, ...unsigned(wide), op.f64ConvertI64U, op.localGet, ...unsigned(value), op.f64Eq);
         code.push(op.if, 0x40);
         code.push(op.localGet, ...unsigned(wide), op.i32WrapI64, op.localSet, ...unsigned(index));
-        code.push(op.localGet, ...unsigned(wide), op.i64Const, 32, op.i64ShrU, op.f64ConvertI64S, op.localSet, ...unsigned(generation));
+        code.push(op.localGet, ...unsigned(wide), op.i64Const, 32, op.i64ShrU, op.i32WrapI64, op.localSet, ...unsigned(generation));
         code.push(op.else);
         code.push(op.localGet, ...unsigned(value));
         emitToInt32();
         code.push(op.localSet, ...unsigned(index));
-        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(2 ** -32), op.f64Mul, op.f64Floor, op.localSet, ...unsigned(generation));
+        // A generation no u32 equals, NaN, negative or past 2^32, names no index: the table is shorter than 2^32 - 1.
+        code.push(op.localGet, ...unsigned(value), op.f64Const, ...float64(2 ** -32), op.f64Mul, op.f64Floor, op.localTee, ...unsigned(general));
+        code.push(...truncations.i32TruncSatF64U, op.localSet, ...unsigned(generation));
+        code.push(op.localGet, ...unsigned(general), op.f64Const, ...float64(0), op.f64Ge, op.localGet, ...unsigned(general), op.f64Const, ...float64(2 ** 32), op.f64Lt, op.i32And, op.i32Eqz);
+        code.push(op.if, 0x40, op.i32Const, ...signed(-1), op.localSet, ...unsigned(index), op.end);
         code.push(op.end);
         code.push(op.block, 0x40);
         labels.push("if");
         code.push(op.localGet, ...unsigned(index), op.localGet, ...unsigned(entityCount()), op.i32GeU, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.f64ConvertI32U);
-        code.push(op.localGet, ...unsigned(generation), op.f64Ne, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityArchetypes()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localTee, ...unsigned(archetype));
-        code.push(op.i32Const, 0, op.i32LtS, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(archetype), op.localGet, ...unsigned(directoryCount(lookup)), op.i32GeS, op.brIf, 0);
+        code.push(op.localGet, ...unsigned(entityGenerations()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0);
+        code.push(op.localGet, ...unsigned(generation), op.i32Ne, op.brIf, 0);
+        code.push(op.localGet, ...unsigned(entityArchetypes()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0, op.localTee, ...unsigned(archetype));
+        // A negative archetype, none, is past the directory as unsigned.
+        code.push(op.localGet, ...unsigned(directoryCount(lookup)), op.i32GeU, op.brIf, 0);
         code.push(op.localGet, ...unsigned(directory(lookup)), op.localGet, ...unsigned(archetype), op.i32Const, ...signed(4 * words), op.i32Mul, op.i32Add, op.localTee, ...unsigned(record));
         code.push(op.i32Load, 2, 0, op.i32Eqz, op.brIf, 0);
-        code.push(op.localGet, ...unsigned(entityRows()), op.localGet, ...unsigned(index), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localSet, ...unsigned(row));
+        code.push(op.localGet, ...unsigned(entityRows()), op.localGet, ...unsigned(index), op.i32Const, ...signed(entityRecordBytes), op.i32Mul, op.i32Add, op.i32Load, 2, 0, op.localSet, ...unsigned(row));
         code.push(op.i32Const, 1, op.localSet, ...unsigned(found));
         labels.pop();
         code.push(op.end);
@@ -2079,7 +2126,6 @@ export const generateWasmOrReason = (
      */
     const emitChanged = (handle: number, lookup: number): void => {
         const { reads, watched = 0 } = lookups[lookup];
-        const since = lookupParameter(lookupParameters - 1);
         const changed = scratch(i32Type);
         const address = scratch(i32Type);
         code.push(op.localGet, ...unsigned(handleLocal(handle, "found")), op.if, f64Type);
@@ -2091,8 +2137,8 @@ export const generateWasmOrReason = (
             labels.push("if");
             code.push(op.i32Const, 1);
             code.push(op.else);
-            code.push(op.localGet, ...unsigned(address), op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, 3, op.i32Shl, op.i32Add, op.f64Load, 3, 0);
-            code.push(op.localGet, ...unsigned(since), op.f64Gt);
+            code.push(op.localGet, ...unsigned(address), op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0);
+            code.push(op.localGet, ...unsigned(lookupNewer), op.i32Sub, op.i32Const, 0, op.i32GtS);
             code.push(op.end);
             labels.pop();
             code.push(op.localGet, ...unsigned(changed), op.i32Or, op.localSet, ...unsigned(changed));
@@ -2118,14 +2164,63 @@ export const generateWasmOrReason = (
         code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (1 + read)));
         code.push(op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, ...signed(stride), op.i32Mul, op.i32Add);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        if (boolean) code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
+        if (boolean) code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
         else if (view === "f32") code.push(op.f32Load, ...memory(2), op.f64PromoteF32);
-        else if (view === "i32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32S);
-        else if (view === "u32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32U);
-        else if (view === "u8") code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U);
-        else code.push(op.f64Load, ...memory(3));
+        else if (view === "f64") code.push(op.f64Load, ...memory(3));
+        else code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
         code.push(op.else, op.f64Const, ...float64(NaN), op.end);
         labels.pop();
+    };
+
+    /** Stores `value` at leaf `path` of read `read` of the entity `handle` found, where it found one. */
+    const emitLookupStore = (handle: number, read: number, path: readonly (number | string)[], value: Expression): void => {
+        const lookup = lookupOfHandle.get(handle);
+        const leaf = lookup === undefined ? null : lookups[lookup].leaf(read, path);
+        if (leaf === null) throw unsupported("it writes a value of a lookup that isn't a number or boolean in linear memory");
+        const { view, stride, offset } = leaf;
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "found")), op.if, 0x40);
+        labels.push("if");
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (1 + read)));
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "row")), op.i32Const, ...signed(stride), op.i32Mul, op.i32Add);
+        const integer = integerView(view);
+        if (integer) emitInteger(value);
+        else if (view === "f32") emitF32Value(value);
+        else emit(value);
+        const memory = (align: number): number[] => [align, ...unsigned(offset)];
+        if (view === "f32") code.push(op.f32Store, ...memory(2));
+        else if (view === "f64") code.push(op.f64Store, ...memory(3));
+        else {
+            const [storeOp, align] = integerStore(view);
+            code.push(storeOp, ...memory(align));
+        }
+        labels.pop();
+        code.push(op.end);
+    };
+
+    /** Stamps read `read` of the entity `handle` found changed at the run's tick, with its chunk and block, where it keeps ticks. */
+    const emitLookupStamp = (handle: number, read: number): void => {
+        const lookup = lookupOfHandle.get(handle);
+        const declared = lookup === undefined ? undefined : lookups[lookup];
+        const w = declared?.written?.indexOf(read) ?? -1;
+        if (declared === undefined || w < 0) throw unsupported("it writes a value of a lookup that doesn't list it in write");
+        const first = 1 + declared.reads + (declared.watched ?? 0) + 3 * w;
+        const address = scratch(i32Type);
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "found")), op.if, 0x40);
+        labels.push("if");
+        // A column keeping no ticks has address 0, and so do its chunks and blocks.
+        code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * first), op.localTee, ...unsigned(address));
+        code.push(op.if, 0x40);
+        labels.push("if");
+        for (const [k, shift] of [[0, 0], [1, chunkShift], [2, blockShift]] as const) {
+            if (k > 0) code.push(op.localGet, ...unsigned(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * (first + k)), op.localSet, ...unsigned(address));
+            code.push(op.localGet, ...unsigned(address), op.localGet, ...unsigned(handleLocal(handle, "row")));
+            if (shift > 0) code.push(op.i32Const, ...signed(shift), op.i32ShrU);
+            code.push(op.i32Const, 2, op.i32Shl, op.i32Add, op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0);
+        }
+        labels.pop();
+        code.push(op.end);
+        labels.pop();
+        code.push(op.end);
     };
 
     /** Whether the entity found holds optional read `read`: its record's address of it isn't 0. 0 if nothing was found. */
@@ -2161,11 +2256,14 @@ export const generateWasmOrReason = (
 
     /** By lookup through an index, its parameters as locals: addresses and counts as i32, ticks as f64. */
     let indexLocals: number[][] = [];
+    /** By lookup through an index, the least stored tick newer than its `lastRun`. */
+    let indexNewer: number[] = [];
     /** Which of a hash index's and a sorted index's parameters are f64. */
     const hashTicks = new Set([5, 6]);
     const sortedTicks = new Set([9, 10]);
     const convertIndexParameters = (): void => {
         indexLocals = [];
+        indexNewer = [];
         for (let lookup = 0; lookup < lookups.length; lookup++) {
             const index = indexLookups[lookup];
             const locals: number[] = [];
@@ -2180,6 +2278,9 @@ export const generateWasmOrReason = (
                 code.push(...put(target));
                 locals.push(target);
             }
+            indexNewer[lookup] = scratch(i32Type);
+            code.push(...get(locals[index.kind === "hash" ? 6 : 10]));
+            newerThreshold(indexNewer[lookup]);
         }
     };
     const indexLocal = (lookup: number, k: number): number => indexLocals[lookup][k];
@@ -2209,13 +2310,25 @@ export const generateWasmOrReason = (
     /** Encodes the f64 on the stack, converted to `value`'s stored type as a store converts it, into the key's words where it goes. */
     const encodeKey = (lookup: number, value: WasmKeyValue): void => {
         const word = keyLocal(lookup, value.word);
+        /** The i32 on the stack wrapped to a narrow view's integers, as its typed array stores them. */
+        const narrowed = (): void => {
+            switch (value.view) {
+                case "u8": code.push(...constant(0xFF), op.i32And); return;
+                case "u16": code.push(...constant(0xFFFF), op.i32And); return;
+                case "i8": code.push(...constant(24), op.i32Shl, ...constant(24), op.i32ShrS); return;
+                case "i16": code.push(...constant(16), op.i32Shl, ...constant(16), op.i32ShrS); return;
+                default: return;
+            }
+        };
         switch (value.scalar) {
             case "i32":
                 emitToInt32();
+                narrowed();
                 code.push(...constant(0x80000000), op.i32Xor, ...put(word));
                 return;
             case "u32":
                 emitToInt32();
+                narrowed();
                 code.push(...put(word));
                 return;
             case "boolean":
@@ -2533,14 +2646,14 @@ export const generateWasmOrReason = (
 
     const emitListRow = (row: number, list: number, index: Expression): void => emitListRowAt(row, list, () => emit(index));
 
-    /** Leaves 1 when a segment tree's ticks over the blocks around entry positions `low` to `high` (i32 locals) are newer than `since`. */
+    /** Leaves 1 when any of a segment tree's ticks over the blocks around entry positions `low` to `high` (i32 locals) is newer than `since`. */
     const emitRunChanged = (lookup: number, tree: number, low: number, high: number): void => {
         const from = scratch(i32Type);
         const to = scratch(i32Type);
         const position = scratch(i32Type);
         const node = scratch(i32Type);
         const limit = scratch(i32Type);
-        const maximum = scratch(f64Type);
+        const newer = scratch(i32Type);
         const size = indexLocal(lookup, 6);
         const leaves = indexLocal(lookup, 8);
         // Clamped to the entries: max(low - 1, 0) and min(high, size - 1), then their blocks.
@@ -2549,19 +2662,19 @@ export const generateWasmOrReason = (
         emitBlockAt(lookup, position, from);
         code.push(...get(high), ...get(size), ...constant(1), op.i32Sub, ...get(high), ...get(size), ...constant(1), op.i32Sub, op.i32LtS, op.select, ...put(position));
         emitBlockAt(lookup, position, to);
-        code.push(op.f64Const, ...float64(0), ...put(maximum));
+        code.push(...constant(0), ...put(newer));
         code.push(...get(from), ...get(leaves), op.i32Add, ...put(node), ...get(to), ...get(leaves), op.i32Add, ...constant(1), op.i32Add, ...put(limit));
         code.push(op.block, 0x40, op.loop, 0x40);
         code.push(...get(node), ...get(limit), op.i32GeU, op.brIf, 1);
         code.push(...get(node), ...constant(1), op.i32And, op.if, 0x40);
-        code.push(...get(maximum), ...get(tree), ...get(node), ...constant(3), op.i32Shl, op.i32Add, op.f64Load, 3, 0, op.f64Max, ...put(maximum), ...get(node), ...constant(1), op.i32Add, ...put(node));
+        code.push(...get(newer), ...get(tree), ...get(node), ...constant(2), op.i32Shl, op.i32Add, op.i32Load, 2, 0, ...get(indexNewer[lookup]), op.i32Sub, op.i32Const, 0, op.i32GtS, op.i32Or, ...put(newer), ...get(node), ...constant(1), op.i32Add, ...put(node));
         code.push(op.end);
         code.push(...get(limit), ...constant(1), op.i32And, op.if, 0x40);
-        code.push(...get(limit), ...constant(1), op.i32Sub, ...tee(limit), ...constant(3), op.i32Shl, ...get(tree), op.i32Add, op.f64Load, 3, 0, ...get(maximum), op.f64Max, ...put(maximum));
+        code.push(...get(limit), ...constant(1), op.i32Sub, ...tee(limit), ...constant(2), op.i32Shl, ...get(tree), op.i32Add, op.i32Load, 2, 0, ...get(indexNewer[lookup]), op.i32Sub, op.i32Const, 0, op.i32GtS, ...get(newer), op.i32Or, ...put(newer));
         code.push(op.end);
         code.push(...get(node), ...constant(1), op.i32ShrU, ...put(node), ...get(limit), ...constant(1), op.i32ShrU, ...put(limit), op.br, 0);
         code.push(op.end, op.end);
-        code.push(...get(maximum), ...get(indexLocal(lookup, 10)), op.f64Gt);
+        code.push(...get(newer));
     };
 
     /** Whether a list changed since its system last ran, as an f64 of 0 or 1. */
@@ -2571,8 +2684,8 @@ export const generateWasmOrReason = (
             const bucket = listLocal(list, "bucket");
             const since = indexLocal(lookup, 6);
             code.push(...get(bucket), ...constant(0), op.i32LtS, op.if, i32Type, ...get(indexLocal(lookup, 5)), ...get(since), op.f64Gt, op.else);
-            code.push(...get(indexLocal(lookup, 4)), ...get(bucket), ...constant(3), op.i32Shl, op.i32Add, op.f64Load, 3, 0, ...get(since), op.f64Gt);
-            for (let k = 0; k < index.watched; k++) code.push(...get(indexLocal(lookup, 7 + k)), ...get(bucket), ...constant(3), op.i32Shl, op.i32Add, op.f64Load, 3, 0, ...get(since), op.f64Gt, op.i32Or);
+            code.push(...get(indexLocal(lookup, 4)), ...get(bucket), ...constant(2), op.i32Shl, op.i32Add, op.i32Load, 2, 0, ...get(indexNewer[lookup]), op.i32Sub, op.i32Const, 0, op.i32GtS);
+            for (let k = 0; k < index.watched; k++) code.push(...get(indexLocal(lookup, 7 + k)), ...get(bucket), ...constant(2), op.i32Shl, op.i32Add, op.i32Load, 2, 0, ...get(indexNewer[lookup]), op.i32Sub, op.i32Const, 0, op.i32GtS, op.i32Or);
             code.push(op.end, op.f64ConvertI32U);
             return;
         }
@@ -2596,12 +2709,10 @@ export const generateWasmOrReason = (
         code.push(...get(handleLocal(handle, "record")), op.i32Load, 2, ...unsigned(4 * word));
         code.push(...get(handleLocal(handle, "row")), ...constant(stride), op.i32Mul, op.i32Add);
         const memory = (align: number): number[] => [align, ...unsigned(offset)];
-        if (boolean) code.push(view === "u8" ? op.i32Load8u : op.i32Load, ...memory(view === "u8" ? 0 : 2), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
+        if (boolean) code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), op.i32Const, 0, op.i32Ne, op.f64ConvertI32U);
         else if (view === "f32") code.push(op.f32Load, ...memory(2), op.f64PromoteF32);
-        else if (view === "i32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32S);
-        else if (view === "u32") code.push(op.i32Load, ...memory(2), op.f64ConvertI32U);
-        else if (view === "u8") code.push(op.i32Load8u, ...memory(0), op.f64ConvertI32U);
-        else code.push(op.f64Load, ...memory(3));
+        else if (view === "f64") code.push(op.f64Load, ...memory(3));
+        else code.push(integerLoad(view)[0], ...memory(integerLoad(view)[1]), isSigned(view) ? op.f64ConvertI32S : op.f64ConvertI32U);
         code.push(op.else, op.f64Const, ...float64(NaN), op.end);
     };
 
@@ -2626,14 +2737,14 @@ export const generateWasmOrReason = (
         if (columns[dense].muted === true || everyRow.has(dense)) return;
         code.push(op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(rowLocal));
         if (rowOffset !== 0) code.push(op.i32Const, ...signed(rowOffset), op.i32Add);
-        code.push(op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 3, op.i32Shl, op.i32Add, op.localGet, 2, op.f64Store, 3, 0);
+        code.push(op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 2, op.i32Shl, op.i32Add, op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0);
     };
 
     /** A column's load and store, of its element at the address on the stack, in its register type. */
     const loadOf = ({ view, offset: own }: WasmColumn, offset = own): number[] =>
-        view === "f32" ? [op.f32Load, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Load, 3, ...unsigned(offset)] : view === "u8" ? [op.i32Load8u, 0, ...unsigned(offset)] : [op.i32Load, 2, ...unsigned(offset)];
+        view === "f32" ? [op.f32Load, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Load, 3, ...unsigned(offset)] : [...integerLoad(view), ...unsigned(offset)];
     const storeOf = ({ view, offset: own }: WasmColumn, offset = own): number[] =>
-        view === "f32" ? [op.f32Store, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Store, 3, ...unsigned(offset)] : view === "u8" ? [op.i32Store8, 0, ...unsigned(offset)] : [op.i32Store, 2, ...unsigned(offset)];
+        view === "f32" ? [op.f32Store, 2, ...unsigned(offset)] : view === "f64" ? [op.f64Store, 3, ...unsigned(offset)] : [...integerStore(view), ...unsigned(offset)];
 
     /**
      * Whether an `if` runs branch-free: each arm only stores to row columns, stamps them and assigns locals, with cheap
@@ -2685,11 +2796,11 @@ export const generateWasmOrReason = (
                 // The tick, or the one there where the predicate doesn't hold, at the row, which is this call's alone.
                 const stampAt = (emitAddress: () => void): void => {
                     emitAddress();
-                    code.push(op.localGet, 2);
+                    code.push(op.localGet, ...unsigned(tickLocal));
                     emitAddress();
-                    code.push(op.f64Load, 3, 0);
+                    code.push(op.i32Load, 2, 0);
                     emitPredicate();
-                    code.push(op.select, op.f64Store, 3, 0);
+                    code.push(op.select, op.i32Store, 2, 0);
                 };
                 if (columns[inner.column].muted !== true) stampAt(() => address(inner.column));
                 // A block or chunk is other workers' rows' too, so where the predicate holds it's written the tick, and
@@ -2697,8 +2808,8 @@ export const generateWasmOrReason = (
                 for (const [dense, shift] of [[inner.blocks, blockShift], [inner.chunks, chunkShift]] as const) {
                     if (columns[dense].muted === true || everyRow.has(dense)) continue;
                     emitPredicate();
-                    code.push(op.if, 0x40, op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(rowLocal), op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 3, op.i32Shl, op.i32Add);
-                    code.push(op.localGet, 2, op.f64Store, 3, 0, op.end);
+                    code.push(op.if, 0x40, op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(rowLocal), op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 2, op.i32Shl, op.i32Add);
+                    code.push(op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0, op.end);
                 }
             }
         }
@@ -2765,6 +2876,8 @@ export const generateWasmOrReason = (
                 return;
             case "next": code.push(op.br, ...unsigned(labels.length - 1 - labels.lastIndexOf("next"))); return;
             case "find": return emitFind(current.handle, current.lookup, current.entity);
+            case "lookupStore": return emitLookupStore(current.handle, current.read, current.path, current.value);
+            case "lookupStamp": return emitLookupStamp(current.handle, current.read);
             case "probe": return emitProbe(current.list, current.first, current.probe, current.values);
             case "listRow": return emitListRow(current.row, current.list, current.index);
         }
@@ -2783,6 +2896,7 @@ export const generateWasmOrReason = (
         f32Eq: 65, f32Ne: 66, f32Lt: 67, f32Gt: 68, f32Le: 69, f32Ge: 70,
         f64Gt: 74, not: 77, and: 78, andNot: 79, or: 80, bitselect: 82, anyTrue: 83,
         store32Lane: 90, store64Lane: 91, load32Zero: 92, load64Zero: 93,
+        i16x8ExtendLowI8x16S: 135, i16x8ExtendLowI8x16U: 137, i32x4ExtendLowI16x8S: 167, i32x4ExtendLowI16x8U: 169,
         f64Eq: 71, f64Ne: 72, f64Lt: 73, f64Le: 75, f64Ge: 76, f32DemoteF64Zero: 94, f64PromoteLowF32: 95,
         f32Ceil: 103, f32Floor: 104, f32Trunc: 105, f64Ceil: 116, f64Floor: 117, f64Trunc: 122, i64ExtendLowS: 199, i64ExtendHighS: 200,
         f32Abs: 224, f32Neg: 225, f32Sqrt: 227, f32Add: 228, f32Sub: 229, f32Mul: 230, f32Div: 231, f32Min: 232, f32Max: 233,
@@ -2868,14 +2982,14 @@ export const generateWasmOrReason = (
      */
     let filtered: { readonly pending: Map<number, { readonly local: number; readonly shift: number }> } | null = null;
     /**
-     * Eight rows' masks from the row local, where any filter's row tick is newer than `lastRun`, as f64x2 vectors of two
+     * Eight rows' masks from the row local, where any filter's row tick is newer than `lastRun`, as i32x4 vectors of four
      * rows each; then an `if` that runs what follows only where one of them passes, which the caller ends.
      */
     const filterEight = (): number[] => {
-        const halves = [0, 1, 2, 3].map(half => {
+        const quarters = [0, 1].map(half => {
             for (let filter = 0; filter < filters; filter++) {
-                code.push(op.localGet, ...unsigned(filterRowParameter(filter)), op.localGet, ...unsigned(rowLocal), op.i32Const, 3, op.i32Shl, op.i32Add);
-                code.push(...simd(vop.load), 3, ...unsigned(16 * half), op.localGet, 3, ...simd(vop.f64Splat), ...simd(vop.f64Gt));
+                code.push(op.localGet, ...unsigned(filterRowParameter(filter)), op.localGet, ...unsigned(rowLocal), op.i32Const, 2, op.i32Shl, op.i32Add);
+                code.push(...simd(vop.load), 2, ...unsigned(16 * half), op.localGet, ...unsigned(newerLocal), ...simd(vop.i32Splat), ...simd(vop.i32Sub), op.i32Const, 0, ...simd(vop.i32Splat), ...simd(vop.i32GtS));
                 if (filter > 0) code.push(...simd(vop.or));
             }
             const vector = scratch(v128Type);
@@ -2883,19 +2997,20 @@ export const generateWasmOrReason = (
             return vector;
         });
         // Eight rows none of passes are skipped whole: a branch rows mostly take the same way, where changes are dense or sparse.
-        code.push(op.localGet, ...unsigned(halves[0]));
-        for (const half of halves.slice(1)) code.push(op.localGet, ...unsigned(half), ...simd(vop.or));
+        code.push(op.localGet, ...unsigned(quarters[0]), op.localGet, ...unsigned(quarters[1]), ...simd(vop.or));
         code.push(...simd(vop.anyTrue), op.if, 0x40);
-        return halves;
+        return quarters;
     };
     /** The masks of `count` rows from the `first` of eight, as vectors of rows: f32 lanes' four rows in one, f64 lanes' two rows a vector. */
-    const groupMasks = (halves: readonly number[], first: number, count: number): number[] => {
-        const own = halves.slice(first / 2, (first + count) / 2);
-        if (wide) return own;
-        // Each row's 64-bit lane to a 32-bit one.
-        const rows = scratch(v128Type);
-        code.push(op.localGet, ...unsigned(own[0]), op.localGet, ...unsigned(own[1]), ...simd(vop.shuffle), 0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27, op.localSet, ...unsigned(rows));
-        return [rows];
+    const groupMasks = (quarters: readonly number[], first: number, count: number): number[] => {
+        const own = quarters[first >> 2];
+        if (!wide) return [own];
+        // Each row's 32-bit lane to a 64-bit one.
+        return Array.from({ length: count / 2 }, (_, k) => {
+            const rows = scratch(v128Type);
+            code.push(op.localGet, ...unsigned(own), ...simd(((first & 3) >> 1) + k === 0 ? vop.i64ExtendLowS : vop.i64ExtendHighS), op.localSet, ...unsigned(rows));
+            return rows;
+        });
     };
     /** Eight rows from the row local, a group of `count` at a time by `group`, under the masks of the rows that pass. */
     const filteredEight = (count: number, group: (masks: readonly number[]) => void): void => {
@@ -3040,22 +3155,33 @@ export const generateWasmOrReason = (
                 return;
             }
             case "stamp": {
-                // Ticks are dense f64: each two rows are an f64x2 store; a chunk column stays when its row column is muted.
-                // f64 lanes' masks are already a lane per row; f32 lanes' are extended, two rows a store.
+                // Ticks are dense u32: f32 lanes' four rows are an i32x4 store, f64 lanes' two rows an i64 lane store;
+                // a chunk column stays when its row column is muted.
                 if (columns[current.column].muted !== true) {
-                    for (let half = 0; half < groupRows / 2; half++) {
-                        const address = (): void => { code.push(op.localGet, ...unsigned(columnParameter(current.column)), op.localGet, ...unsigned(rowLocal), op.i32Const, 3, op.i32Shl, op.i32Add); };
+                    const address = (): void => { code.push(op.localGet, ...unsigned(columnParameter(current.column)), op.localGet, ...unsigned(rowLocal), op.i32Const, 2, op.i32Shl, op.i32Add); };
+                    if (groupRows === 4) {
                         address();
-                        code.push(op.localGet, 2, ...simd(vop.f64Splat));
+                        code.push(op.localGet, ...unsigned(tickLocal), ...simd(vop.i32Splat));
                         if (mask !== null) {
                             address();
-                            code.push(...simd(vop.load), 3, ...unsigned(16 * half));
-                            // f64 lanes' masks are a lane per row, the second two rows' in `maskHigh`; f32 lanes' are extended.
-                            if (wide) code.push(op.localGet, ...unsigned(half === 1 && maskHigh !== null ? maskHigh : mask));
-                            else code.push(op.localGet, ...unsigned(mask), ...simd(half === 0 ? vop.i64ExtendLowS : vop.i64ExtendHighS));
+                            code.push(...simd(vop.load), 2, 0);
+                            // f64 lanes' masks are a 64-bit lane per row, narrowed to one 32-bit lane each.
+                            if (wide) code.push(op.localGet, ...unsigned(mask), op.localGet, ...unsigned(maskHigh ?? mask), ...simd(vop.shuffle), 0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27);
+                            else code.push(op.localGet, ...unsigned(mask));
                             code.push(...simd(vop.bitselect));
                         }
-                        code.push(...simd(vop.store), 3, ...unsigned(16 * half));
+                        code.push(...simd(vop.store), 2, 0);
+                    }
+                    else {
+                        address();
+                        code.push(op.localGet, ...unsigned(tickLocal), ...simd(vop.i32Splat));
+                        if (mask !== null) {
+                            address();
+                            code.push(...simd(vop.load64Zero), 3, 0);
+                            code.push(op.localGet, ...unsigned(mask), op.localGet, ...unsigned(mask), ...simd(vop.shuffle), 0, 1, 2, 3, 8, 9, 10, 11, 0, 1, 2, 3, 8, 9, 10, 11);
+                            code.push(...simd(vop.bitselect));
+                        }
+                        code.push(...simd(vop.store64Lane), 3, 0, 0);
                     }
                 }
                 // Under a filter, groups lie in one block, whose block and chunk are stamped once the block's groups are
@@ -3292,9 +3418,14 @@ export const generateWasmOrReason = (
         }
     };
     /** Whether a column outside every span is gathered into a register when vectors read it: an integer one, not a boolean. */
+    /** Whether a column's rows are 8 or 16-bit integers next to each other, its component's only leaf. */
+    const denseNarrow = (column: number): boolean => {
+        const { view, stride, boolean } = columns[column];
+        return !boolean && isNarrow(view) && stride === bytesOf(view) && !registers.has(column);
+    };
     const gatherable = (column: number): boolean => {
         const { view, boolean, component } = columns[column];
-        return component >= 0 && !boolean && (view === "i32" || view === "u32" || view === "u8");
+        return component >= 0 && !boolean && integerView(view);
     };
     /**
      * Loads a column's four rows into a register, a lane at a time, which reads and stores of it in the group use after:
@@ -3302,8 +3433,20 @@ export const generateWasmOrReason = (
      */
     const gather = (column: number): number => {
         const register = scratch(v128Type);
-        work.spent += 8;
-        byLane(() => emitInteger({ kind: "column", column }));
+        work.spent += denseNarrow(column) ? 2 : 8;
+        if (denseNarrow(column)) {
+            // The four rows' 8 or 16-bit integers are next to each other: one load, extended to 32 bits as they're signed.
+            const { view } = columns[column];
+            const signed = isSigned(view);
+            address(column);
+            if (bytesOf(view) === 1) {
+                code.push(...simd(vop.load32Zero), 0, ...unsigned(columnOffset(column)));
+                code.push(...simd(signed ? vop.i16x8ExtendLowI8x16S : vop.i16x8ExtendLowI8x16U));
+            }
+            else code.push(...simd(vop.load64Zero), 0, ...unsigned(columnOffset(column)));
+            code.push(...simd(signed ? vop.i32x4ExtendLowI16x8S : vop.i32x4ExtendLowI16x8U));
+        }
+        else byLane(() => emitInteger({ kind: "column", column }));
         code.push(op.localSet, ...unsigned(register));
         vectorRegisters.set(column, register);
         return register;
@@ -3772,12 +3915,21 @@ export const generateWasmOrReason = (
         const register = vectorRegisters.get(column) ?? scratch(v128Type);
         code.push(op.localSet, ...unsigned(register));
         vectorRegisters.set(column, register);
-        work.spent += 4;
+        work.spent += denseNarrow(column) ? 2 : 4;
+        if (denseNarrow(column)) {
+            // The four rows' 8 or 16-bit integers are next to each other: each lane's low bytes, gathered, in one store.
+            const bytes = bytesOf(view);
+            address(column);
+            code.push(op.localGet, ...unsigned(register), op.localGet, ...unsigned(register), ...simd(vop.shuffle));
+            for (let at = 0; at < 16; at++) code.push(at < 4 * bytes ? 4 * Math.floor(at / bytes) + at % bytes : 0);
+            code.push(...simd(bytes === 1 ? vop.store32Lane : vop.store64Lane), 0, ...unsigned(columnOffset(column)), 0);
+            return;
+        }
         for (let k = 0; k < 4; k++) {
             lane = k;
             address(column);
             code.push(op.localGet, ...unsigned(register));
-            if (view === "u8") code.push(...simd(vop.i32ExtractLane), k, op.i32Store8, 0, ...unsigned(columnOffset(column)));
+            if (view !== "i32" && view !== "u32") code.push(...simd(vop.i32ExtractLane), k, ...integerStore(view), ...unsigned(columnOffset(column)));
             else code.push(...simd(vop.store32Lane), 2, ...unsigned(columnOffset(column)), k);
             lane = null;
         }
@@ -3826,20 +3978,18 @@ export const generateWasmOrReason = (
         }
     };
 
-    /** Stamps the group's four rows' ticks where the mask is set, two rows a store, and their blocks and chunks. */
+    /** Stamps the group's four rows' ticks where the mask is set, in one store, and their blocks and chunks. */
 
     const stampGroup = (current: Extract<Statement, { kind: "stamp" }>): void => {
         if (columns[current.column].muted !== true) {
-            for (let half = 0; half < 2; half++) {
-                const tickAddress = (): void => { code.push(op.localGet, ...unsigned(columnParameter(current.column)), op.localGet, ...unsigned(rowLocal), op.i32Const, 3, op.i32Shl, op.i32Add); };
+            const tickAddress = (): void => { code.push(op.localGet, ...unsigned(columnParameter(current.column)), op.localGet, ...unsigned(rowLocal), op.i32Const, 2, op.i32Shl, op.i32Add); };
+            tickAddress();
+            code.push(op.localGet, ...unsigned(tickLocal), ...simd(vop.i32Splat));
+            if (mask !== null) {
                 tickAddress();
-                code.push(op.localGet, 2, ...simd(vop.f64Splat));
-                if (mask !== null) {
-                    tickAddress();
-                    code.push(...simd(vop.load), 3, ...unsigned(16 * half), op.localGet, ...unsigned(mask), ...simd(half === 0 ? vop.i64ExtendLowS : vop.i64ExtendHighS), ...simd(vop.bitselect));
-                }
-                code.push(...simd(vop.store), 3, ...unsigned(16 * half));
+                code.push(...simd(vop.load), 2, 0, op.localGet, ...unsigned(mask), ...simd(vop.bitselect));
             }
+            code.push(...simd(vop.store), 2, 0);
         }
         // The group may straddle two blocks or chunks. Under a mask each row whose lane is set stamps its own: a block or
         // chunk is other workers' rows' too, so it's only ever written the tick, never written back what was read.
@@ -3855,8 +4005,8 @@ export const generateWasmOrReason = (
             for (let k = 0; k < 4; k++) {
                 maskLane(k);
                 code.push(op.if, 0x40);
-                code.push(op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(rowLocal), op.i32Const, k, op.i32Add, op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 3, op.i32Shl, op.i32Add);
-                code.push(op.localGet, 2, op.f64Store, 3, 0, op.end);
+                code.push(op.localGet, ...unsigned(columnParameter(dense)), op.localGet, ...unsigned(rowLocal), op.i32Const, k, op.i32Add, op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 2, op.i32Shl, op.i32Add);
+                code.push(op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0, op.end);
             }
         }
     };
@@ -3926,8 +4076,9 @@ export const generateWasmOrReason = (
                     code.push(op.localSet, ...unsigned(inner));
                     mask = inner;
                     // A few operations run for every group, as branching to skip them mispredicts on mixed rows; an arm
-                    // of more is skipped where no row of the group takes it, as rows taking one way together do.
-                    const skippable = statementsSize(statements) > armsBudget;
+                    // of more is skipped where no row of the group takes it, as rows taking one way together do. So is
+                    // one stamping ticks something watches, whose stamps under a mask are a row's lanes one at a time.
+                    const skippable = statementsSize(statements) > armsBudget || stampsWatched(statements);
                     const registered = new Set(vectorRegisters.keys());
                     if (skippable) code.push(op.localGet, ...unsigned(inner), ...simd(vop.anyTrue), op.if, 0x40);
                     const own = skippable ? armSpans?.get(statements) : undefined;
@@ -3973,6 +4124,11 @@ export const generateWasmOrReason = (
 
     /** The operations an `if` arm of the interleaved loop runs for every group, past which it's skipped where no row takes it. */
     const armsBudget = 40;
+    /** Whether statements stamp a tick column, or its blocks or chunks, that isn't muted. */
+    const stampsWatched = (statements: readonly Statement[]): boolean => statements.some(statement =>
+        statement.kind === "stamp" ? [statement.column, statement.blocks, statement.chunks].some(column => columns[column].muted !== true)
+            : statement.kind === "if" ? stampsWatched(statement.consequent) || stampsWatched(statement.alternate)
+                : statement.kind === "block" || statement.kind === "loop" ? stampsWatched(statement.body) : false);
 
     /**
      * Rows from `start` in groups of four, up to the last whole group, interleaved; leaves the row local at the first row
@@ -4267,6 +4423,7 @@ export const generateWasmOrReason = (
                     case "store": countExpression(statement.value); break;
                     case "branchIf": countExpression(statement.test); break;
                     case "find": countExpression(statement.entity); break;
+                    case "lookupStore": countExpression(statement.value); break;
                     case "if": countExpression(statement.test); countStatements(statement.consequent); countStatements(statement.alternate); break;
                     case "block": case "loop": countStatements(statement.body); break;
                     default: break;
@@ -4544,6 +4701,7 @@ export const generateWasmOrReason = (
                 case "block": case "loop": hoist(current.body); break;
                 case "branchIf": visit(current.test); break;
                 case "find": visit(current.entity); break;
+                case "lookupStore": visit(current.value); break;
                 case "probe": current.values.forEach(visit); break;
                 case "listRow": visit(current.index); break;
                 case "intrinsic":
@@ -4835,12 +4993,12 @@ export const generateWasmOrReason = (
     try {
         const parameterCount = beforeLookups + lookupParameters + indexParameters + upParameters;
         collectFinds(program.body);
-        /** Leaves 1 if any filter's tick at `(row >> shift) * 8` in its `parameter` array is newer than `lastRun`. */
+        /** Leaves 1 if any filter's tick at `(row >> shift) * 4` in its `parameter` array is newer than `lastRun`. */
         const anyNewer = (parameter: (filter: number) => number, shift: number): void => {
             for (let filter = 0; filter < filters; filter++) {
                 code.push(op.localGet, ...unsigned(parameter(filter)), op.localGet, ...unsigned(rowLocal));
                 if (shift > 0) code.push(op.i32Const, ...signed(shift), op.i32ShrU);
-                code.push(op.i32Const, 3, op.i32Shl, op.i32Add, op.f64Load, 3, 0, op.localGet, 3, op.f64Gt);
+                code.push(op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localGet, ...unsigned(newerLocal), op.i32Sub, op.i32Const, 0, op.i32GtS);
                 if (filter > 0) code.push(op.i32Or);
             }
         };
@@ -4886,7 +5044,7 @@ export const generateWasmOrReason = (
             for (let block = 0; block < blocksPerChunk; block++) {
                 for (let filter = 0; filter < filters; filter++) {
                     code.push(...get(filterBlockParameter(filter)), ...get(rowLocal), op.i32Const, ...signed(chunkShift), op.i32ShrU, op.i32Const, ...signed(chunkShift - blockShift), op.i32Shl);
-                    code.push(op.i32Const, ...signed(block), op.i32Add, op.i32Const, 3, op.i32Shl, op.i32Add, op.f64Load, 3, 0, op.localGet, 3, op.f64Gt);
+                    code.push(op.i32Const, ...signed(block), op.i32Add, op.i32Const, 2, op.i32Shl, op.i32Add, op.i32Load, 2, 0, op.localGet, ...unsigned(newerLocal), op.i32Sub, op.i32Const, 0, op.i32GtS);
                     if (filter > 0) code.push(op.i32Or);
                 }
                 if (block > 0) code.push(op.i32Const, ...signed(block), op.i32Shl, ...get(passingBlocks), op.i32Or);
@@ -4908,20 +5066,20 @@ export const generateWasmOrReason = (
             // A row moved to a later block goes round the outer loop, which checks it against `end`.
             code.push(...get(skipped), op.brIf, 0);
         };
-        /** Rows an eight-row skip checks at once: four f64x2 loads of each filter's row ticks. */
+        /** Rows an eight-row skip checks at once: two i32x4 loads of each filter's row ticks. */
         const eightRows = 8;
         /**
          * With SIMD, at a row that's a multiple of `eightRows`, skips that many rows when none passes a filter, testing
-         * two ticks per comparison. Only aligned rows check, so rows that do pass pay one check per eight.
+         * four ticks per comparison. Only aligned rows check, so rows that do pass pay one check per eight.
          */
         const skipEights = (): void => {
             code.push(op.localGet, ...unsigned(rowLocal), op.i32Const, eightRows - 1, op.i32And, op.i32Eqz);
             code.push(op.localGet, ...unsigned(rowLocal), op.i32Const, eightRows, op.i32Add, op.localGet, 1, op.i32LeS, op.i32And, op.if, 0x40);
             for (let filter = 0; filter < filters; filter++) {
-                for (let pair = 0; pair < eightRows / 2; pair++) {
-                    code.push(op.localGet, ...unsigned(filterRowParameter(filter)), op.localGet, ...unsigned(rowLocal), op.i32Const, 3, op.i32Shl, op.i32Add);
-                    code.push(...simd(vop.load), 3, ...unsigned(16 * pair), op.localGet, 3, ...simd(vop.f64Splat), ...simd(vop.f64Gt));
-                    if (filter > 0 || pair > 0) code.push(...simd(vop.or));
+                for (let quad = 0; quad < eightRows / 4; quad++) {
+                    code.push(op.localGet, ...unsigned(filterRowParameter(filter)), op.localGet, ...unsigned(rowLocal), op.i32Const, 2, op.i32Shl, op.i32Add);
+                    code.push(...simd(vop.load), 2, ...unsigned(16 * quad), op.localGet, ...unsigned(newerLocal), ...simd(vop.i32Splat), ...simd(vop.i32Sub), op.i32Const, 0, ...simd(vop.i32Splat), ...simd(vop.i32GtS));
+                    if (filter > 0 || quad > 0) code.push(...simd(vop.or));
                 }
             }
             code.push(...simd(vop.anyTrue), op.i32Eqz, op.if, 0x40);
@@ -4945,6 +5103,16 @@ export const generateWasmOrReason = (
             localBase = partialsParameter + (accumulators.length > 0 ? 1 : 0);
             rowLocal = scratch(i32Type);
             code.push(op.localGet, 0, op.localSet, ...unsigned(rowLocal));
+            // The run's tick, as stored: its low 32 bits.
+            if (filters > 0 || watching || indexParameters > 0 || columns.some(column => column.component < 0 && column.view === "u32") || lookups.some(lookup => (lookup.written?.length ?? 0) > 0)) {
+                tickLocal = scratch(i32Type);
+                code.push(op.localGet, 2, ...truncations.i64TruncSatF64U, op.i32WrapI64, op.localSet, ...unsigned(tickLocal));
+            }
+            if (filters > 0) {
+                newerLocal = scratch(i32Type);
+                code.push(op.localGet, 3);
+                newerThreshold(newerLocal);
+            }
             f32Scalars.clear();
             f32ScalarsAt = code.length;
             hoisted.clear();
@@ -5050,7 +5218,7 @@ export const generateWasmOrReason = (
                     code.push(...get(rowLocal), op.i32Const, count, op.i32Add, ...get(blockEnd), op.i32GtS, op.i32Or, op.if, 0x40);
                     for (const [dense, { local: pending, shift }] of filtered.pending) {
                         code.push(...get(pending), op.if, 0x40);
-                        code.push(op.localGet, ...unsigned(columnParameter(dense)), ...get(rowLocal), op.i32Const, 1, op.i32Sub, op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 3, op.i32Shl, op.i32Add, op.localGet, 2, op.f64Store, 3, 0);
+                        code.push(op.localGet, ...unsigned(columnParameter(dense)), ...get(rowLocal), op.i32Const, 1, op.i32Sub, op.i32Const, ...signed(shift), op.i32ShrU, op.i32Const, 2, op.i32Shl, op.i32Add, op.localGet, ...unsigned(tickLocal), op.i32Store, 2, 0);
                         code.push(op.i32Const, 0, op.localSet, ...unsigned(pending), op.end);
                     }
                     code.push(op.end);

@@ -43,7 +43,7 @@ export type Local = {
 };
 
 /** A block the world posts an observer system into: its views, and the last post of it this thread handled. */
-type Block = { readonly control: Int32Array; readonly ticks: Float64Array; handled: number };
+type Block = { readonly control: Int32Array; readonly ticks: Uint32Array; handled: number };
 
 /**
  * An observer system the world placed here: its blocks' views, two for one reading only struct resources, whose posts
@@ -110,7 +110,7 @@ export const createThreadObserver = (host: ThreadObserverHost) => {
         for (const { index, local, id, block, spare, indexes } of systems) {
             const records = new Map(indexes);
             const blocks = (spare === null ? [block] : [block, spare]).map((at): Block => ({
-                control: new Int32Array(buffer, at, observerBlockWords), ticks: new Float64Array(buffer, at + tickSlot * 8, 2), handled: 0,
+                control: new Int32Array(buffer, at, observerBlockWords), ticks: new Uint32Array(buffer, at + tickSlot * 8, 2), handled: 0,
             }));
             const contained = spare !== null;
             if (local !== null) {
@@ -217,7 +217,7 @@ export const createThreadObserver = (host: ThreadObserverHost) => {
         directory.rows.tick = block.ticks[0];
         // Read first: the world may write its next post here once this one says what it did.
         const runs = Atomics.load(control, runsWord);
-        const outcome = runner.runTail(block.ticks[1], undefined, control, sync, 0, noStamps, claimed, outcomeWord);
+        const outcome = runner.runTail(block.ticks[1] - 1, undefined, control, sync, 0, noStamps, claimed, outcomeWord);
         // A post owed to this thread's own runs settles them with what it returned or threw.
         if (own !== undefined && runs > 0) {
             own.ran = Math.max(own.ran, runs);

@@ -68,6 +68,12 @@ export const kernelMismatch = (leaf: Leaf, description: KernelDescription): stri
         if (!exactly(layoutOfKey(shape.component), shape.leaves)) return `a whole-value write of "${labelOf(shape.component)}" doesn't match its schema.`;
     }
     for (const lookupName of description.lookups) if (lookup?.[lookupName] === undefined) return `unknown lookup "${lookupName}".`;
+    for (const shape of description.lookupShapes ?? []) {
+        const name = description.lookups[shape.lookup];
+        const declared = name === undefined ? undefined : lookup?.[name];
+        if (declared === undefined || !("write" in declared) || !(declared.write ?? []).some(key => key === shape.component)) return `writes "${labelOf(shape.component)}" through lookup "${name ?? shape.lookup}", which isn't in its write.`;
+        if (!exactly(layoutOfKey(shape.component), shape.leaves)) return `a whole-value write of "${labelOf(shape.component)}" through a lookup doesn't match its schema.`;
+    }
     if ((description.up === true) !== (up !== undefined)) return description.up === true ? "reads up, which its declaration doesn't declare." : "its declaration declares up, which it doesn't read.";
     const upReadable = new Set<Key>(up?.read);
     for (const column of description.upColumns ?? []) {

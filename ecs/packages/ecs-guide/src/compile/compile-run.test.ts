@@ -6,7 +6,7 @@ import { instantiate as instantiateTransformer } from "@oxc-transform/binding-wa
 import { beforeAll, expect, it } from "vitest";
 import { createMemoryCompiler, type MemoryCompiler } from "../../../ecs/src/implementation/compiler/memory-compiler.js";
 import { oxcParse, oxcStrip } from "../../../ecs/src/implementation/compiler/oxc.js";
-import { chapters, numbered } from "../content/guide.js";
+import { chapters, chapterAt } from "../content/guide.js";
 import { compileRun } from "./compile-run.js";
 import { protect } from "./protect.js";
 import type { CompileRequest } from "./messages.js";
@@ -26,7 +26,7 @@ beforeAll(async () => {
     guard = code => protect(code, source => parse(source, { lang: "js" }));
 });
 
-const core = numbered(1)?.package ?? "";
+const core = chapterAt("resources")?.package ?? "";
 const request = (files: CompileRequest["files"], owner = core): CompileRequest => ({ kind: "compile", run: 1, package: owner, files, runs: "https://guide/run/", runtime: "https://guide/runtime.js", packages: [{ name: owner, names: ["System"] }] });
 
 it("compiles every chapter's files without a diagnostic, their kernels inlined, their ids naming the package", async () => {
@@ -46,12 +46,12 @@ it("compiles every chapter's files without a diagnostic, their kernels inlined, 
             if (module.text.includes("identify$(")) expect(module.text).toContain(`"${chapter.package}@`);
         }
     }
-    expect(kernels).toBe(33);
+    expect(kernels).toBe(34);
 });
 
 it("reports what the build rejects as a diagnostic located in the file, and gives no run", async () => {
-    const systems = numbered(3)?.files[0];
-    if (systems === undefined) throw new Error("no 03-systems.ts");
+    const systems = chapterAt("systems")?.files[0];
+    if (systems === undefined) throw new Error("no systems.ts");
     const edited = systems.source.replace("(row, { resources }) => {\n    // Values", "async (row, { resources }) => {\n    // Values");
     const { diagnostics, files } = await compileRun(compiler, request([{ name: systems.name, code: edited }]), guard);
     expect(files).toBeNull();
@@ -77,7 +77,7 @@ it("describes each system of every chapter, at its call in the file as given, wi
     expect(counts.compiled).toBeGreaterThan(30);
     expect(counts.eligible).toBeGreaterThan(3);
     expect(counts.none).toBeGreaterThan(100);
-    const kernels = chapters.find(chapter => chapter.slug.startsWith("14-"));
+    const kernels = chapterAt("kernels");
     const { systems } = await compileRun(compiler, request(kernels?.files.map(file => ({ name: file.name, code: file.source })) ?? []), guard);
     expect(systems[0]?.systems.map(system => [system.binding, system.js.kind, system.wasm.kind, system.wgsl.kind])).toEqual([
         ["move", "compiled", "compiled", "eligible"],
@@ -91,8 +91,8 @@ it("describes each system of every chapter, at its call in the file as given, wi
 });
 
 it("compiles a kernel whose body loops, its kernel holding no loop protection", async () => {
-    const kernels = numbered(14)?.files[0];
-    if (kernels === undefined) throw new Error("no 14-kernels.ts");
+    const kernels = chapterAt("kernels")?.files[0];
+    if (kernels === undefined) throw new Error("no kernels.ts");
     const edited = kernels.source.replace("    row[position] = Vec3.add(row[position], row[velocity]);", "    for (let i = 0; i < 2; i++) row[position] = Vec3.add(row[position], row[velocity]);");
     expect(edited).not.toBe(kernels.source);
     const { diagnostics, files } = await compileRun(compiler, request([{ name: kernels.name, code: edited }]), guard);

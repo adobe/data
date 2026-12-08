@@ -6,7 +6,7 @@ is named by its folder (`index.html` lists them, and `browser.test.ts` checks th
 
 The server's root is the folder of packages: this page is at `/ecs-sample-browser/` and frames each sample's at
 `/<package>/src/`, cross-origin isolated for shared memory. A hash names a sample's tab, and what follows a `/` in it
-is the sample's own: `#ecs-guide/1-resources` opens the guide at its chapter.
+is the sample's own: `#ecs-guide/resources` opens the guide at its chapter.
 
 A sample with an architecture map, which its build writes to its `dist/architecture/`, has an App / Architecture
 switch beside "Open alone". `#<package>/architecture` shows the map, and what follows is the map's own query:

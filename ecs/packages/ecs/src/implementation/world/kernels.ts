@@ -113,20 +113,20 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
     const strides: number[] = [];
     const offsets: number[] = [];
     const wasmColumns: WasmColumn[] = [];
-    const dense = (): void => {
+    const dense = (entity = false, ticks = false): void => {
         booleans.push(false);
         strides.push(1);
         offsets.push(0);
-        wasmColumns.push({ view: "f64", stride: 8, offset: 0, boolean: false, component: -1 });
+        wasmColumns.push(ticks ? { view: "u32", stride: 4, offset: 0, boolean: false, component: -1 } : { view: "f64", stride: 8, offset: 0, boolean: false, component: -1, ...entity ? { entity } : {} });
     };
     const sources: Source[] = description.columns.map(column => {
         if (column.kind === "entity") {
-            dense();
+            dense(true);
             return column;
         }
         const id = idOf(state, column.component);
         if (column.kind === "changed" || column.kind === "chunks" || column.kind === "blocks" || column.kind === "present") {
-            dense();
+            dense(false, column.kind !== "present");
             return { kind: column.kind, id, leaf: 0 };
         }
         const layout = state.layouts[id];
@@ -213,6 +213,7 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         lookups: declaredLookups.map((declared): LookupSetup => ({
             read: ids(declared.read), has: ids("has" in declared ? declared.has : undefined), optional: ids("optional" in declared ? declared.optional : undefined), not: ids("not" in declared ? declared.not : undefined),
             changed: "index" in declared || declared.changed === undefined ? null : ids(declared.changed),
+            write: ids("write" in declared ? declared.write : undefined),
         })),
         indexes: indexes.flatMap(bound => bound === null ? [] : [{ lookup: bound.lookup, reader: bound.reader, watched: bound.watched.length }]),
         keys,
@@ -304,10 +305,11 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         : scalar.index < description.resources.length ? leafType(state.layouts[idOf(state, description.resources[scalar.index])], scalar.path) : null;
     const useWasm = state.wasm && state.memory.shared && description.program !== null;
     // A lookup through an index's directory also holds each archetype's entities, which its rows' `entity` reads.
-    const directories = useWasm ? setup.lookups.map((lookupSetup, k) => createDirectory(state, lookupSetup.read, lookupSetup.has, lookupSetup.not, indexes[k] !== null, lookupSetup.changed ?? [], lookupSetup.optional)) : [];
+    const directories = useWasm ? setup.lookups.map((lookupSetup, k) => createDirectory(state, lookupSetup.read, lookupSetup.has, lookupSetup.not, indexes[k] !== null, lookupSetup.changed ?? [], lookupSetup.optional, lookupSetup.write)) : [];
     const wasmLookups: WasmLookup[] = setup.lookups.map((lookupSetup, k) => ({
         reads: lookupSetup.read.length + (indexes[k] === null ? 0 : 1),
         watched: lookupSetup.changed?.length ?? 0,
+        written: lookupSetup.write.map(component => lookupSetup.read.indexOf(component)),
         leaf: (read, path) => {
             const component = lookupSetup.read[read];
             const layout = component === undefined ? undefined : state.layouts[component];
@@ -431,4 +433,4 @@ export type KernelFusion = {
 };
 
 /** The one element a muted tick column's stores land on. */
-const mutedColumn = new Float64Array(1);
+const mutedColumn = new Uint32Array(1);

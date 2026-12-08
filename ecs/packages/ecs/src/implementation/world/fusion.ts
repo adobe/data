@@ -78,7 +78,7 @@ const fusible = (runner: Runner, leaf: Leaf): boolean => {
 /** Whether statements only compute their row: no early end, lookups, lists or input. */
 const rowsOnly = (statements: readonly Statement[]): boolean => statements.every(statement => {
     switch (statement.kind) {
-        case "next": case "find": case "probe": case "listRow": return false;
+        case "next": case "find": case "probe": case "listRow": case "lookupStore": case "lookupStamp": return false;
         case "set": case "store": return pure(statement.value);
         case "resourceStore": return false;
         case "if": return pure(statement.test) && rowsOnly(statement.consequent) && rowsOnly(statement.alternate);

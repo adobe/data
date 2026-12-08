@@ -5,6 +5,7 @@ import { pushReleased, type Released } from './entities.js';
 import type { Memory } from './memory.js';
 import type { StringStore } from './strings.js';
 import { logRanThroughWord, logStopsWord, type MoveLog } from './move-log.js';
+import { entityWords, rowWord } from './entities.js';
 
 // Stop lists (threads.md, "Exited systems on other threads"): what a joined thread's exited systems need of the entities a sync
 // point stops, written by the world's thread before it applies, one block per sync point with stops, which the thread
@@ -171,7 +172,8 @@ export type StopSource = {
     readonly from: Int32Array;
     readonly despawned: Uint8Array;
     readonly archetypes: readonly { readonly storageById: readonly (Copied | undefined)[] }[];
-    readonly row: Uint32Array;
+    /** The entity table, `entityWords` words a record. */
+    readonly table: Int32Array;
     readonly holds: Holds;
     readonly resourceArchetype: number;
     readonly resourceRow: number;
@@ -200,7 +202,7 @@ export const writeStops = (writer: StopWriter, sync: number, source: StopSource)
     u32[(offset >> 2) + blockGroupsWord] = staged.length;
     u32[(offset >> 2) + blockBytesWord] = bytes;
     let group = offset + blockHeaderBytes;
-    const { entity, from, despawned, archetypes, row: rows, holds } = source;
+    const { entity, from, despawned, archetypes, table, holds } = source;
     for (const stops of staged) {
         const { entries, objects, linear, strides, copies, stringResources, linearResources, resourceStrides, resourceOffsets } = stops;
         const count = entries.length;
@@ -208,16 +210,16 @@ export const writeStops = (writer: StopWriter, sync: number, source: StopSource)
         u32[(group >> 2) + groupIndexWord] = stops.index;
         u32[(group >> 2) + groupCountWord] = count;
         u32[(group >> 2) + groupBytesWord] = size;
-        const entityWords = entitiesAt(group) >> 3;
+        const entityAt = entitiesAt(group) >> 3;
         const archetypeWords = archetypesAt(group, count) >> 2;
         const rowWords = rowsAt(group, count) >> 2;
         for (let i = 0; i < count; i++) {
             const entry = entries[i];
             const stoppedEntity = entity[entry];
             const index = stoppedEntity >>> 0;
-            f64[entityWords + i] = stoppedEntity;
+            f64[entityAt + i] = stoppedEntity;
             u32[archetypeWords + i] = from[entry];
-            u32[rowWords + i] = rows[index];
+            u32[rowWords + i] = table[index * entityWords + rowWord];
             if (despawned[entry] === 1) {
                 hold(holds, index);
                 held.push(index);

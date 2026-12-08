@@ -148,6 +148,7 @@ export const componentLists = (what: string, components: ComponentAccess, used: 
  */
 export const lookupLists = (what: string, lookup: SystemLookup | Lookup, reads: readonly Key[] | null): SystemLookupLists => {
     if (lookup.index !== undefined) {
+        if ((Reflect.get(lookup, "write") ?? []).length > 0) throw new Error(`${what} goes through an index, whose rows are read-only: write what an index lookup finds through a lookup by entity.`);
         const index = indexDefinitionOf(lookup.index)?.declaration;
         // A key may be listed in `with` too; each is read once.
         const read = reads ?? [...new Set([...index?.key ?? [], ...index?.components?.has ?? []])];
@@ -155,11 +156,13 @@ export const lookupLists = (what: string, lookup: SystemLookup | Lookup, reads: 
         return changed === true ? { index: lookup.index, read, changed } : compact({ index: lookup.index, read, changed });
     }
     const query = archetypeQueryIn(what, lookup);
-    const required = requiredBy(query);
+    // What it writes, each required, is read too: its row holds it.
+    const write = "write" in lookup ? lookup.write ?? [] : [];
+    const required = [...new Set([...requiredBy(query), ...write])];
     // Its optional components are read where an entity has them and never required.
     const optional = without(lookup.optional ?? [], required);
-    const read = reads ?? [...required, ...optional];
-    const lists = compact({ read, has: without(required, read), optional, not: query?.not, changed: lookup.changed });
+    const read = reads === null ? [...required, ...optional] : [...new Set([...reads, ...write])];
+    const lists = compact({ read, write, has: without(required, read), optional, not: query?.not, changed: lookup.changed });
     return query === undefined || Object.getOwnPropertySymbols(query.where).length === 0 ? lists : { ...lists, where: query.where };
 };
 

@@ -1,4 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { newer, within } from './ticks.js';
+import { advanceTick } from './clamp-ticks.js';
 import type { TablesDeclaration } from '../../interface/system/tables.js';
 import type { Leaf } from '../../interface/system/leaf.js';
 import { stampChanged, type Archetype } from './archetype.js';
@@ -13,7 +15,7 @@ import { maximumScalars, type KernelSetup } from './protocol.js';
 import type { Segment } from './command-ring.js';
 import { createBuffer, createKernelCommands, emptyBuffer, stage, type CommandBuffer } from './buffer.js';
 import { createBatch, positionalSpawner, type SpawnBatch } from './staging.js';
-import { createBlock, endBlock, indexOf, locate, reserveFrom } from './entities.js';
+import { createBlock, indexOf, locate, endBlock, entityArchetype, entityRow, reserveFrom } from './entities.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
 import { resourceArchetype, resourceCell } from './resources.js';
 import { createContext, parentBinder, rowBinder } from './rows.js';
@@ -30,11 +32,12 @@ import { combine, identityOf, reductionTargets, type ReductionTarget } from './r
 import { samePath, type TypedArray } from '../../interface/registry/layout.js';
 import { inputFor } from './input.js';
 import { createUp, type Run } from './up.js';
-import { labelOf } from '../../interface/registry/index.js';
+import { labelOf, lookupWritesOf } from '../../interface/registry/index.js';
 import type { RemoteSystem } from './remote-systems.js';
 import type { JoinedObserver } from './joined-observer.js';
 import { releaseDirectory, type Directory } from './directories.js';
 import type { GpuEngine } from './gpu.js';
+import { splitOf } from './split.js';
 import { acquireLookups, type IndexLookups, type IndexUse } from './indexes.js';
 import { createOrdered, type Ordered, type Passing } from './index-order.js';
 import { blockBase, type SortedTable } from './index-sorted.js';
@@ -87,6 +90,8 @@ export type Runner = {
     readonly touches: readonly number[];
     readonly writes: readonly number[];
     readonly looks: readonly number[];
+    /** Component ids its lookups write, in any archetype. */
+    readonly lookupWrites: readonly number[];
     /** Resource ids it writes or reduces into, which a tail reading them waits for (`tails.ts`). */
     readonly resourceWrites: readonly number[];
     /** Resource ids it reads, writes or holds conditions on, whose GPU writes come back before it runs on the CPU. */
@@ -283,7 +288,11 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     const orderedRender = leaf.kind !== "render" || indexLookups.ordered === null || ordered === null ? null
         : createOrderedRender(indexLookups.ordered, ordered, accessors.map(accessor => idOf(state, accessor.component)), declaration.shader?.group ?? 0, `${leafNumber}:`);
     const touches = [...new Set([...query?.read ?? [], ...query?.write ?? []])].map(key => idOf(state, key));
-    const writes = (query?.write ?? []).map(key => idOf(state, key));
+    /** What its lookups write, in any archetype. */
+    const lookupWrites = Object.values(declaration.lookup ?? {}).flatMap(lookupWritesOf).map(key => idOf(state, key));
+    const writes = [...new Set([...(query?.write ?? []).map(key => idOf(state, key)), ...lookupWrites])];
+    /** Whether its rows may be split across workers. */
+    const split = splitOf(leaf);
     /** The typed array resources it writes, whose elements change in place, stamped changed once each run. */
     const arrayWrites = (declaration.resources?.write ?? []).filter(key => {
         const layout = state.layouts[idOf(state, key)];
@@ -358,14 +367,14 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     const ownStamps = resourceChangedIds.map(id => arrayWrites.findIndex(key => idOf(state, key) === id));
     const resourcesChangedSince = (since: number): boolean => {
         const index = indexOf(state.resourceEntity);
-        const archetype = state.archetypes[state.entities.archetype[index]];
-        const row = state.entities.row[index];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
+        const row = entityRow(state.entities, index);
         for (let k = 0; k < resourceChangedIds.length; k++) {
             const storage = archetype?.storageById[resourceChangedIds[k]];
             const own = ownStamps[k];
             // Throws, as for a resource not in this world.
             if (storage === undefined) resourceCell(state, resourceChanged[k]);
-            else if ((own < 0 ? storage.changed[row] : stampedBefore[own]) > since) return true;
+            else if (newer(own < 0 ? storage.changed[row] : stampedBefore[own], since)) return true;
         }
         return false;
     };
@@ -572,7 +581,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     /** The tick an archetype's rows pass its change filters after, by its own point: -1 when a filter passes every row. */
     const pointSince = (m: number, archetype: Archetype): number => {
         // Rows moved in since its point count as changed since their old archetype's.
-        const point = debts === null ? points[m] : debts.sinceOf(archetype.id, points[m]);
+        const point = within(debts === null ? points[m] : debts.sinceOf(archetype.id, points[m]), state.tick);
         const all = (resourceChanged.length > 0 && resourcesChangedSince(point)) || (indexFiltered && indexesChangedSince(point));
         return all ? -1 : point;
     };
@@ -639,10 +648,10 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         if (typeof entity !== "number") return;
         const index = locate(state.entities, entity);
         if (index < 0) return;
-        const archetype = state.archetypes[state.entities.archetype[index]];
+        const archetype = state.archetypes[entityArchetype(state.entities, index)];
         if (archetype === undefined || !matches.includes(archetype)) return;
         const row = bindRow(archetype);
-        row.index = state.entities.row[index];
+        row.index = entityRow(state.entities, index);
         targetRan = true;
         const returned = system.body(row.value, context.value, runInput);
         if (returned !== undefined) noPromise(returned);
@@ -1240,7 +1249,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
     };
 
     const start = (input: unknown, offered: Workers | null, index: number, role: FusionRole | null = null): readonly Chunk[] => {
-        const workers = contended ? null : offered;
+        const workers = contended || !split ? null : offered;
         ran = false;
         result = undefined;
         // A fused group runs while every member lives; its last member runs the archetypes every member matches.
@@ -1258,11 +1267,12 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         }
         // A system whose conditions don't hold is skipped, successfully, and keeps its `lastRun`.
         if (conditioned && !holds()) return noChunks;
+        lastRun = within(lastRun, state.tick);
         // With points, an index changed since the oldest archetype's may pass that archetype's rows.
-        const indexesChanged = indexFiltered && indexesChangedSince(pointed ? (refreshMatches(), oldestOwed()) : lastRun);
+        const indexesChanged = indexFiltered && indexesChangedSince(pointed ? (refreshMatches(), within(oldestOwed(), state.tick)) : lastRun);
         // One filtered only by indexes, none of which changed, is skipped as when a condition fails.
         if (indexesOnly && !indexesChanged) return noChunks;
-        const tick = ++state.tick;
+        const tick = advanceTick(state);
         for (let k = 0; k < writes.length; k++) state.written[writes[k]] = tick;
         for (let k = 0; k < arrayWrites.length; k++) {
             const { storage, row } = resourceCell(state, arrayWrites[k]);
@@ -1439,6 +1449,7 @@ export const createRunner = (state: State, leaf: Leaf, since = 0): Runner => {
         touches,
         writes,
         looks,
+        lookupWrites,
         resourceWrites: resourceWritesOf(state, declaration),
         resourceUses: resourceUsesOf(state, declaration),
         matched: () => {
@@ -1484,6 +1495,7 @@ export const removedRunner: Runner = {
     touches: nothing,
     writes: nothing,
     looks: nothing,
+    lookupWrites: nothing,
     resourceWrites: nothing,
     resourceUses: nothing,
     matched: () => nothing,

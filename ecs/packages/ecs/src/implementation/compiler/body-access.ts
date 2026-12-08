@@ -16,6 +16,8 @@ export type Used = {
     readonly lookups: ReadonlyMap<string, ReadonlySet<string> | null> | null;
     /** The components read from `up`. */
     readonly up: ReadonlySet<string> | null;
+    /** Where the body changes something inside a component a lookup writes, which it writes only whole. */
+    readonly lookupChanged?: { readonly at: Node; readonly key: string };
     /**
      * What its commands name, by kind: keys and lists of keys, as their module-scope bindings; whether it despawns.
      * Null where the body passes its commands on, aliases them, or names what they take otherwise.
@@ -111,6 +113,21 @@ const lookupNames = (declaration: ObjectExpression): readonly string[] | null =>
     return names.every(name => name !== null) ? names.filter(name => name !== null) : null;
 };
 
+/** By lookup, the names in its `write`, where it's an array literal of identifiers. */
+const lookupWrites = (declaration: ObjectExpression): ReadonlyMap<string, ReadonlySet<string>> => {
+    const lookup = declaration.properties.find(property =>
+        property.type === "Property" && !property.computed && property.key.type === "Identifier" && property.key.name === "lookup");
+    const writes = new Map<string, ReadonlySet<string>>();
+    if (lookup?.type !== "Property" || lookup.value.type !== "ObjectExpression") return writes;
+    for (const property of lookup.value.properties) {
+        if (property.type !== "Property" || property.computed || property.key.type !== "Identifier" || property.value.type !== "ObjectExpression") continue;
+        const write = property.value.properties.find(field => field.type === "Property" && !field.computed && field.key.type === "Identifier" && field.key.name === "write");
+        if (write?.type !== "Property" || write.value.type !== "ArrayExpression") continue;
+        writes.set(property.key.name, new Set(write.value.elements.flatMap(element => element?.type === "Identifier" ? [element.name] : [])));
+    }
+    return writes;
+};
+
 /** The names of a declaration's lookups through an index: those declared as an object literal with `index`. */
 const indexLookupNames = (declaration: ObjectExpression): ReadonlySet<string> => {
     const lookup = declaration.properties.find(property =>
@@ -144,9 +161,10 @@ const isGroup = (name: string): name is Group => name === "resources" || name ==
  */
 export const usedBy = (declaration: ObjectExpression, body: Node, module: ModuleScope, positions: { readonly row: number; readonly context: number }): Used => {
     const used = followedBy(declaration, body, module, positions);
-    if (takesRowWhole(declaration)) return { query: null, resources: used.resources, lookups: used.lookups, up: used.up, commands: used.commands };
+    const changed = used.lookupChanged === undefined ? {} : { lookupChanged: used.lookupChanged };
+    if (takesRowWhole(declaration)) return { query: null, resources: used.resources, lookups: used.lookups, up: used.up, commands: used.commands, ...changed };
     // A body without a row loses none.
-    return positions.row < 0 && used.rowLost !== undefined ? { query: used.query, resources: used.resources, lookups: used.lookups, up: used.up, commands: used.commands } : used;
+    return positions.row < 0 && used.rowLost !== undefined ? { query: used.query, resources: used.resources, lookups: used.lookups, up: used.up, commands: used.commands, ...changed } : used;
 };
 
 const followedBy = (declaration: ObjectExpression, body: Node, module: ModuleScope, positions: { readonly row: number; readonly context: number }): Used => {
@@ -172,6 +190,8 @@ const followedBy = (declaration: ObjectExpression, body: Node, module: ModuleSco
     };
     const lookups = lookupNames(declaration);
     const indexed = indexLookupNames(declaration);
+    const written = lookupWrites(declaration);
+    let lookupChanged: { readonly at: Node; readonly key: string } | undefined;
 
     const query = { read: new Set<string>(), write: new Set<string>(), mutate: new Set<string>() };
     const resources = { read: new Set<string>(), write: new Set<string>(), mutate: new Set<string>(), reduce: new Set<string>() };
@@ -271,7 +291,10 @@ const followedBy = (declaration: ObjectExpression, body: Node, module: ModuleSco
         const parent = ancestors[at];
         if (parent?.type === "MemberExpression" && parent.object === value) {
             const key = parent.computed ? keyOf(parent.property) : null;
-            if (key !== null) lookupReads.get(lookup)?.add(key);
+            if (key !== null) {
+                lookupReads.get(lookup)?.add(key);
+                if (written.get(lookup)?.has(key) === true && deepUseOf(parent, ancestors, at - 1)?.mutate === true) lookupChanged ??= { at: parent, key };
+            }
             // A row's `changed` says whether what its lookup watches changed; an index's rows name their entity.
             else if (!(!parent.computed && parent.property.type === "Identifier"
                 && (parent.property.name === "changed" || (indexed.has(lookup) && parent.property.name === "entity")))) unknownLookup(lookup);
@@ -520,5 +543,6 @@ const followedBy = (declaration: ObjectExpression, body: Node, module: ModuleSco
         lookups: lookupsKnown ? lookupReads : null,
         up: upKnown ? up : null,
         commands: commandsKnown ? commands : null,
+        ...lookupChanged === undefined ? {} : { lookupChanged },
     };
 };

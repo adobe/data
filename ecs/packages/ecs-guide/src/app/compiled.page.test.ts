@@ -12,9 +12,9 @@ afterAll(async () => {
     await browser.close();
 });
 
-const slugOf = (prefix: string): string => {
-    const found = chapters.find(chapter => chapter.slug.startsWith(prefix));
-    if (found === undefined) throw new Error(`no chapter ${prefix}`);
+const slugOf = (slug: string): string => {
+    const found = chapters.find(chapter => chapter.slug === slug);
+    if (found === undefined) throw new Error(`no chapter ${slug}`);
     return found.slug;
 };
 
@@ -75,8 +75,8 @@ const expandedOf = (page: Page): Promise<readonly { readonly name: string; reado
 
 const chipLabels = ["JS · WASM · WGSL", "JS · WASM · WGSL", "as written · WGSL", "JS · WASM · WGSL", "as written", "as written", "as written"];
 
-it("marks each of chapter 14's systems above its call with what it compiles to, its tooltip saying why a backend gives none", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("14-")}`, "dark");
+it("marks each of the Kernels chapter's systems above its call with what it compiles to, its tooltip saying why a backend gives none", async () => {
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("kernels")}`, "dark");
     try {
         await statusOf(page);
         const lenses = await lensesReading(page, chipLabels);
@@ -97,7 +97,7 @@ it("marks each of chapter 14's systems above its call with what it compiles to, 
 });
 
 it("opens a system in the Compiled tab from its mark, by click or by keyboard, at its WASM, and shows a per-run system's reason", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("14-")}`);
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("kernels")}`);
     try {
         await statusOf(page);
         await lensesReading(page, chipLabels);
@@ -124,7 +124,7 @@ it("opens a system in the Compiled tab from its mark, by click or by keyboard, a
 });
 
 it("marks an edit that adds kernel: false as written, with its reason, and keeps the last marks stale while an edit doesn't compile", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("14-")}`);
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("kernels")}`);
     try {
         await statusOf(page);
         await lensesReading(page, chipLabels);
@@ -146,8 +146,8 @@ it("marks an edit that adds kernel: false as written, with its reason, and keeps
     }
 });
 
-it("opens chapter 16's GPU kernel at its WGSL", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("16-")}`);
+it("opens the GPU chapter's GPU kernel at its WGSL", async () => {
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("gpu-kernels-and-render-systems")}`);
     try {
         await statusOf(page);
         await lensesReading(page, ["JS · WASM · WGSL", "as written", "as written", "as written"]);
@@ -161,7 +161,7 @@ it("opens chapter 16's GPU kernel at its WGSL", async () => {
 });
 
 it("selects a system's backend by its badge, which expands a collapsed row at it, the tabs taking arrows, each controlling its panel", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("14-")}`);
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("kernels")}`);
     try {
         await statusOf(page);
         await lensesReading(page, chipLabels);
@@ -188,7 +188,7 @@ it("selects a system's backend by its badge, which expands a collapsed row at it
 });
 
 it("keeps each lens above its line through an edit replacing the whole text, until the edit's build places it again", async () => {
-    const { page } = await open(browser, `${inject("guide")}#${slugOf("14-")}`);
+    const { page } = await open(browser, `${inject("guide")}#${slugOf("kernels")}`);
     try {
         await statusOf(page);
         const before = await lensesReading(page, chipLabels);
@@ -202,8 +202,8 @@ it("keeps each lens above its line through an edit replacing the whole text, unt
     }
 });
 
-it("shows chapter 20's kernel reading a shared component taking its archetype's value as a parameter of each call", async () => {
-    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("20-")}`);
+it("shows the Shared components chapter's kernel reading a shared component taking its archetype's value as a parameter of each call", async () => {
+    const { page, errors } = await open(browser, `${inject("guide")}#${slugOf("shared-components-and-where")}`);
     try {
         await statusOf(page);
         await (await chipOf(page, "place")).click();
@@ -228,7 +228,7 @@ it("compiles and marks a chapter's systems where the guide's service worker can'
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
     try {
-        await page.goto(`${inject("guide")}#${slugOf("14-")}`);
+        await page.goto(`${inject("guide")}#${slugOf("kernels")}`);
         expect(await statusOf(page, /Compiled|Finished|Failed|rejected|failed/)).toBe("Compiled: this host can't run examples");
         await lensesReading(page, chipLabels);
         expect(errors).toEqual([]);

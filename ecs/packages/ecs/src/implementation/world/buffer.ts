@@ -36,6 +36,8 @@ export type CommandBuffer = {
     named: number;
     ids: Int32Array;
     readonly values: unknown[];
+    /** Values past this are `undefined`: those up to it are let go of when the buffer is cleared. */
+    valued: number;
     /** For a drained buffer, where its values' bytes are; null for a buffer of values alone. */
     bytes: Views | null;
     /** With `bytes`, by component named: its value's first byte there, or -1 for a value in `values`. */
@@ -43,6 +45,23 @@ export type CommandBuffer = {
     /** The first `stagedCount` entries are this buffer's; the rest are kept for reuse. */
     readonly staged: Staged[];
     stagedCount: number;
+    /**
+     * Runs of commands alike but for their entities, as `rows` issues, five numbers each: its first command, the one
+     * after its last, the row its first entity was read at in its source, `runSources`' entry, for a source read at
+     * stride 1 alone, its kind, and while its commands past the first are yet to be written, the one component it names,
+     * or -2 for none, else -1. Their entities are written, and the first's kind, component and where its components start and end;
+     * `expandRuns` writes the rest, before anything but planning them as a block reads them.
+     */
+    readonly runs: number[];
+    /** How many runs have commands yet to be written. */
+    pending: number;
+    /** By run: the array its entities were read from, row by row, or null. */
+    readonly runSources: (Float64Array | null)[];
+    /**
+     * Values a run gives all its commands, not yet written to `values`: each the first component it names, the one
+     * after its last, and the value. `writeDeferred` writes them, before anything but an alike block reads `values`.
+     */
+    readonly deferred: unknown[];
 };
 
 export const createBuffer = (capacity = 16): CommandBuffer => ({
@@ -54,10 +73,15 @@ export const createBuffer = (capacity = 16): CommandBuffer => ({
     named: 0,
     ids: new Int32Array(capacity * 4),
     values: [],
+    valued: 0,
     bytes: null,
     offsets: new Int32Array(0),
     staged: [],
     stagedCount: 0,
+    runs: [],
+    pending: 0,
+    runSources: [],
+    deferred: [],
 });
 
 /** No commands; never written. */
@@ -65,11 +89,34 @@ export const emptyBuffer: CommandBuffer = createBuffer(0);
 
 export const clearBuffer = (buffer: CommandBuffer): void => {
     // Releases values for collection; the arrays keep their storage for the next run.
-    buffer.values.fill(undefined, 0, buffer.named);
+    buffer.values.fill(undefined, 0, buffer.valued);
+    buffer.valued = 0;
     buffer.bytes = null;
     buffer.count = 0;
     buffer.named = 0;
     buffer.stagedCount = 0;
+    buffer.runs.length = 0;
+    buffer.pending = 0;
+    buffer.runSources.length = 0;
+    buffer.deferred.length = 0;
+};
+
+/** Writes the values runs deferred. */
+export const writeDeferred = (buffer: CommandBuffer): void => {
+    const { deferred, values } = buffer;
+    for (let d = 0; d < deferred.length; d += 3) {
+        const end = Number(deferred[d + 1]);
+        values.fill(deferred[d + 2], Number(deferred[d]), end);
+        if (end > buffer.valued) buffer.valued = end;
+    }
+    deferred.length = 0;
+};
+
+/** Component `k`'s value, deferred or written. */
+export const deferredValueAt = (buffer: CommandBuffer, k: number): unknown => {
+    const { deferred } = buffer;
+    for (let d = 0; d < deferred.length; d += 3) if (Number(deferred[d]) <= k && k < Number(deferred[d + 1])) return deferred[d + 2];
+    return buffer.values[k];
 };
 
 /** Adds rows `start` to `end` of a batch to the buffer's staged spawns. */
@@ -118,6 +165,7 @@ export const pushComponent = (buffer: CommandBuffer, id: number, value: unknown)
     buffer.ids[buffer.named] = id;
     buffer.values[buffer.named] = value;
     buffer.named++;
+    if (value !== undefined) buffer.valued = buffer.named;
 };
 
 /** A component value read out of bytes in a general layout, copied to row 0 here first; grown for larger layouts. */
@@ -140,6 +188,64 @@ export const valueAt = (buffer: CommandBuffer, k: number, layouts: readonly Layo
 export const referenceAt = (buffer: CommandBuffer, k: number): number => {
     const { bytes } = buffer;
     return bytes === null || buffer.offsets[k] < 0 ? Number(buffer.values[k]) : bytes.f64[buffer.offsets[k] >> 3];
+};
+
+/** Run fields, `CommandBuffer.runs`. */
+const runFields = 5;
+
+/** The end of the run of commands alike `command` is in, or -1 outside any. */
+export const runEndOf = (buffer: CommandBuffer, command: number): number => {
+    const { runs } = buffer;
+    for (let r = 0; r < runs.length; r += runFields) if (runs[r] <= command && command < runs[r + 1]) return runs[r + 1];
+    return -1;
+};
+
+/** Whether `command` is the first of a run whose commands are yet to be written. */
+export const pendingRunAt = (buffer: CommandBuffer, command: number): boolean => {
+    const { runs } = buffer;
+    for (let r = 0; r < runs.length; r += runFields) if (runs[r] === command) return runs[r + 4] !== -1;
+    return false;
+};
+
+/** The first command after `command` that begins a run whose commands are yet to be written, or the buffer's count. */
+export const nextPendingRun = (buffer: CommandBuffer, command: number): number => {
+    const { runs } = buffer;
+    let next = buffer.count;
+    for (let r = 0; r < runs.length; r += runFields) if (runs[r + 4] !== -1 && runs[r] > command && runs[r] < next) next = runs[r];
+    return next;
+};
+
+/** Writes the commands of runs yet to be written. */
+export const expandRuns = (buffer: CommandBuffer): void => {
+    const { runs, kinds, shapes, starts, ids } = buffer;
+    for (let r = 0; r < runs.length; r += runFields) {
+        const id = runs[r + 4];
+        if (id === -1) continue;
+        const first = runs[r];
+        const end = runs[r + 1];
+        const named = starts[first];
+        kinds.fill(runs[r + 3], first, end);
+        shapes.fill(-1, first, end);
+        if (id === -2) starts.fill(named, first, end);
+        else {
+            for (let k = first, at = named; k < end; k++, at++) starts[k] = at;
+            ids.fill(id, named, named + end - first);
+        }
+        runs[r + 4] = -1;
+    }
+    buffer.pending = 0;
+};
+
+/**
+ * Whether `command`'s run read its entities from `source` row by row, its entity there at `row`: then its commands
+ * name `source`'s rows in order from `row`, which no sync point has moved since.
+ */
+export const runReadFrom = (buffer: CommandBuffer, command: number, source: Float64Array, row: number): boolean => {
+    const { runs } = buffer;
+    for (let r = 0; r < runs.length; r += runFields) {
+        if (runs[r] <= command && command < runs[r + 1]) return buffer.runSources[r / runFields] === source && runs[r + 2] + command - runs[r] === row;
+    }
+    return false;
 };
 
 export const endOf = (buffer: CommandBuffer, command: number): number =>
@@ -170,7 +276,7 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         if (named === buffer.ids.length) growIds(buffer);
         buffer.ids[named] = ids[key];
         buffer.values[named] = value === undefined ? starts[key] : value;
-        buffer.named = named + 1;
+        buffer.named = buffer.valued = named + 1;
     },
     component: key => {
         const buffer = target.buffer;
@@ -179,5 +285,67 @@ export const createKernelCommands = (target: { readonly buffer: CommandBuffer },
         buffer.ids[named] = ids[key];
         buffer.values[named] = undefined;
         buffer.named = named + 1;
+    },
+    rows: (kind, entities, start, end, stride, offset, keys, values) => {
+        const buffer = target.buffer;
+        const count = end - start;
+        if (count <= 0) return;
+        const width = keys.length;
+        const first = buffer.count;
+        const named = buffer.named;
+        while (first + count > buffer.kinds.length) growCommands(buffer);
+        while (named + count * width > buffer.ids.length) growIds(buffer);
+        if (stride === 1) buffer.entities.set(entities.subarray(start + offset, end + offset), first);
+        else for (let k = 0; k < count; k++) buffer.entities[first + k] = entities[(start + k) * stride + offset];
+        const commandStarts = buffer.starts;
+        const bufferIds = buffer.ids;
+        const bufferValues = buffer.values;
+        let pendingId = -1;
+        if (width === 0) {
+            buffer.kinds[first] = kind;
+            buffer.shapes[first] = -1;
+            commandStarts[first] = named;
+            if (count > 1) {
+                commandStarts[first + 1] = named;
+                pendingId = -2;
+                buffer.pending++;
+            }
+        }
+        else if (width === 1) {
+            const id = ids[keys[0]];
+            const value = values[0] === undefined && kind === addCommand ? starts[keys[0]] : values[0];
+            // The first command is written, and where its one component ends; the rest wait for `expandRuns`.
+            buffer.kinds[first] = kind;
+            buffer.shapes[first] = -1;
+            commandStarts[first] = named;
+            if (count > 1) commandStarts[first + 1] = named + 1;
+            bufferIds[named] = id;
+            if (count > 1) {
+                pendingId = id;
+                buffer.pending++;
+            }
+            // Appended past where the array reaches, so it stays packed. A value is deferred, as most are only read once;
+            // undefined is filled only where `valued` says the array may hold something else.
+            for (let at = bufferValues.length; at < named + count; at++) bufferValues.push(undefined);
+            if (value !== undefined) buffer.deferred.push(named, named + count, value);
+            else if (buffer.valued > named) bufferValues.fill(undefined, named, Math.min(buffer.valued, named + count));
+        }
+        else {
+            buffer.kinds.fill(kind, first, first + count);
+            buffer.shapes.fill(-1, first, first + count);
+            for (let k = first, at = named; k < first + count; k++, at += width) commandStarts[k] = at;
+            const given = keys.map((key, i) => values[i] === undefined && kind === addCommand ? starts[key] : values[i]);
+            for (let k = 0, at = named; k < count; k++) {
+                for (let i = 0; i < width; i++, at++) {
+                    bufferIds[at] = ids[keys[i]];
+                    bufferValues[at] = given[i];
+                }
+            }
+            buffer.valued = named + count * width;
+        }
+        buffer.count = first + count;
+        buffer.named = named + count * width;
+        buffer.runs.push(first, first + count, start + offset, kind, pendingId);
+        buffer.runSources.push(stride === 1 ? entities : null);
     },
 });

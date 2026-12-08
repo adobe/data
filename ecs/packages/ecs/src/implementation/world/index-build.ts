@@ -1,6 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { capacityFor, entryWords, recordCapacity, recordHash, recordKey, recordLength, recordStart } from './index-hash.js';
 import { hashWords, orderF32, orderF64 } from './index-keys.js';
+import { entityWords } from './entities.js';
 
 // A hash index built again across the pool (design.md, "Indexes"): in steps over fixed pieces of entity indexes and
 // fixed partitions of the slot table, each step's pieces or partitions claimed by workers, so what's built doesn't
@@ -19,7 +20,7 @@ export type Phase = "count" | "list" | "group" | "fill";
 export const phases: readonly Phase[] = ["count", "list", "group", "fill"];
 
 /** A leaf's stored type, as a number a plan carries. */
-export const scalarCodes = { f32: 0, i32: 1, u32: 2, boolean: 3, f64: 4 } satisfies { readonly [scalar: string]: number };
+export const scalarCodes = { f32: 0, i32: 1, u32: 2, boolean: 3, f64: 4, u8: 5, i8: 6, u16: 7, i16: 8 } satisfies { readonly [scalar: string]: number };
 
 /**
  * A build's plan: byte offsets into the memory of what it reads and writes, and small arrays. `members` is by
@@ -122,9 +123,9 @@ export const readPlan = (f64: Float64Array, address: number): HashBuild => {
 };
 
 /** Views of the memory a step reads and writes through. */
-export type BuildViews = { readonly u8: Uint8Array; readonly u32: Uint32Array; readonly i32: Int32Array; readonly f64: Float64Array };
+export type BuildViews = { readonly u8: Uint8Array; readonly i8: Int8Array; readonly u16: Uint16Array; readonly i16: Int16Array; readonly u32: Uint32Array; readonly i32: Int32Array; readonly f64: Float64Array };
 
-export const buildViews = (buffer: ArrayBufferLike): BuildViews => ({ u8: new Uint8Array(buffer), u32: new Uint32Array(buffer), i32: new Int32Array(buffer), f64: new Float64Array(buffer) });
+export const buildViews = (buffer: ArrayBufferLike): BuildViews => ({ u8: new Uint8Array(buffer), i8: new Int8Array(buffer), u16: new Uint16Array(buffer), i16: new Int16Array(buffer), u32: new Uint32Array(buffer), i32: new Int32Array(buffer), f64: new Float64Array(buffer) });
 
 /** Scratch of the thread running steps: a piece's partition offsets, a partition's table of buckets, and its buckets' starts and fills. */
 const scratch: { offsets: Int32Array; table: Int32Array; hashes: Int32Array; firsts: Int32Array; counts: Int32Array; starts: Int32Array; fills: Int32Array } = {
@@ -173,6 +174,10 @@ const keyStatements = (build: HashBuild): string => {
             case 1: lines.push(`const k${word} = (u32[(c${leaf} >> 2) + ${index}] ^ 0x80000000) >>> 0;`); break;
             case 2: lines.push(`const k${word} = u32[(c${leaf} >> 2) + ${index}];`); break;
             case 3: lines.push(`const k${word} = u8[c${leaf} + ${index}] === 0 ? 0 : 1;`); break;
+            case 5: lines.push(`const k${word} = u8[c${leaf} + ${index}];`); break;
+            case 6: lines.push(`const k${word} = (i8[c${leaf} + ${index}] ^ 0x80000000) >>> 0;`); break;
+            case 7: lines.push(`const k${word} = u16[(c${leaf} >> 1) + ${index}];`); break;
+            case 8: lines.push(`const k${word} = (i16[(c${leaf} >> 1) + ${index}] ^ 0x80000000) >>> 0;`); break;
             default: lines.push(`orderF64(u32[(c${leaf} >> 2) + 2 * (${index}) + 1], u32[(c${leaf} >> 2) + 2 * (${index})], pair, 0);`, `const k${word} = pair[0], k${word + 1} = pair[1];`);
         }
     }
@@ -196,11 +201,11 @@ const pieceSource = (build: HashBuild): string => {
         "}",
     ].join("\n");
     const member = [
-        "const archetype = i32[archetypes + entity];",
+        `const archetype = i32[archetypes + entity * ${entityWords}];`,
         "if (archetype < 0 || archetype >= known) continue;",
         "const slot = members[archetype];",
         "if (slot < 0) continue;",
-        "const row = u32[rows + entity];",
+        `const row = u32[rows + entity * ${entityWords}];`,
         keyStatements(build),
     ];
     const count = loop([
@@ -224,8 +229,8 @@ const pieceSource = (build: HashBuild): string => {
     ]);
     return [
         "return {",
-        `count: ({ u8, u32, i32 }, build, from, to, pair, orderF32, orderF64) => {\n${count}\n},`,
-        `list: ({ u8, u32, i32 }, build, from, to, pair, orderF32, orderF64, offsets) => {\n${list}\n},`,
+        `count: ({ u8, i8, u16, i16, u32, i32 }, build, from, to, pair, orderF32, orderF64) => {\n${count}\n},`,
+        `list: ({ u8, i8, u16, i16, u32, i32 }, build, from, to, pair, orderF32, orderF64, offsets) => {\n${list}\n},`,
         "};",
     ].join("\n");
 };
@@ -254,7 +259,7 @@ const piecesOf = (build: HashBuild): PieceSteps => {
 };
 
 /** A member's key words into `key` from its columns at `row`, and their hash. */
-const keyOf = ({ u8, u32 }: BuildViews, build: HashBuild, slot: number, row: number, key: Uint32Array): number => {
+const keyOf = ({ u8, i8, u16, i16, u32 }: BuildViews, build: HashBuild, slot: number, row: number, key: Uint32Array): number => {
     const { columns, leafCodes, leafStrides, leafOffsets, leafWords, words } = build;
     const leaves = leafCodes.length;
     for (let leaf = 0; leaf < leaves; leaf++) {
@@ -266,6 +271,10 @@ const keyOf = ({ u8, u32 }: BuildViews, build: HashBuild, slot: number, row: num
         else if (code === 1) key[word] = (u32[(column >> 2) + index] ^ 0x80000000) >>> 0;
         else if (code === 0) key[word] = orderF32(u32[(column >> 2) + index]);
         else if (code === 3) key[word] = u8[column + index] === 0 ? 0 : 1;
+        else if (code === 5) key[word] = u8[column + index];
+        else if (code === 6) key[word] = (i8[column + index] ^ 0x80000000) >>> 0;
+        else if (code === 7) key[word] = u16[(column >> 1) + index];
+        else if (code === 8) key[word] = (i16[(column >> 1) + index] ^ 0x80000000) >>> 0;
         else orderF64(u32[(column >> 2) + 2 * index + 1], u32[(column >> 2) + 2 * index], key, word);
     }
     return hashWords(key, 0, words);
@@ -286,9 +295,9 @@ const genericCount: PieceSteps["count"] = (views, build, from, to) => {
         for (let q = 0; q < partitions; q++) i32[counted + q] = 0;
         for (let entity = Math.max(1, piece * pieceEntities), end = Math.min(build.entityEnd, (piece + 1) * pieceEntities); entity < end; entity++) {
             i32[bucketOf + entity] = -1;
-            const archetype = i32[archetypes + entity];
+            const archetype = i32[archetypes + entity * entityWords];
             if (archetype < 0 || archetype >= members.length || members[archetype] < 0) continue;
-            const hash = keyOf(views, build, members[archetype], u32[rows + entity], key);
+            const hash = keyOf(views, build, members[archetype], u32[rows + entity * entityWords], key);
             i32[counted + ((hash & mask) >>> shift)]++;
         }
     }
@@ -308,9 +317,9 @@ const genericList: PieceSteps["list"] = (views, build, from, to, _pair, _orderF3
         const counted = (build.histogram >> 2) + piece * partitions;
         for (let q = 0; q < partitions; q++) offsets[q] = i32[counted + q];
         for (let entity = Math.max(1, piece * pieceEntities), end = Math.min(build.entityEnd, (piece + 1) * pieceEntities); entity < end; entity++) {
-            const archetype = i32[archetypes + entity];
+            const archetype = i32[archetypes + entity * entityWords];
             if (archetype < 0 || archetype >= members.length || members[archetype] < 0) continue;
-            const row = u32[rows + entity];
+            const row = u32[rows + entity * entityWords];
             const hash = keyOf(views, build, members[archetype], row, key);
             const position = offsets[(hash & mask) >>> shift]++;
             u32[groupedHashes + position] = hash;
@@ -405,7 +414,7 @@ const fillPartitions = ({ u32, i32, f64 }: BuildViews, build: HashBuild, from: n
     const lengths = build.lengths >> 2;
     const records = build.records >> 2;
     const slots = build.slots >> 2;
-    const ticks = build.ticks >> 3;
+    const ticks = build.ticks >> 2;
     const table = build.table >> 2;
     const bucketOf = build.bucketOf >> 2;
     const overflow = build.overflow >> 2;
@@ -433,8 +442,8 @@ const fillPartitions = ({ u32, i32, f64 }: BuildViews, build: HashBuild, from: n
             segments[bucket] = segment;
             fills[bucket] = 0;
             segment += capacityFor(length);
-            f64[ticks + id] = tick;
-            for (let k = 0; k < watched.length; k++) f64[(watched[k] >> 3) + id] = tick;
+            u32[ticks + id] = tick;
+            for (let k = 0; k < watched.length; k++) u32[(watched[k] >> 2) + id] = tick;
             if (!placing) continue;
             let slot = hash & mask;
             while (slot < regionEnd && u32[slots + 2 * slot + 1] !== 0) slot++;

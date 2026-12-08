@@ -34,6 +34,7 @@ const statements = (body: readonly Statement[]): Statement[] => body.flatMap((no
         case "block": case "loop": return [{ ...node, body: statements(node.body) }];
         case "branchIf": return [{ ...node, test: expression(node.test) }];
         case "find": return [{ ...node, entity: expression(node.entity) }];
+        case "lookupStore": return [{ ...node, value: expression(node.value) }];
         default: return [node];
     }
 });

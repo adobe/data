@@ -1,7 +1,7 @@
 {
   "name": "ecs-benchmark",
   "version": "0.0.0",
-  "description": "The scenarios of the ecs_benchmark suite on the ECS, against the suite's C++ ECS libraries, on one thread and on many",
+  "description": "The scenarios of the ecs_benchmark suite on the ECS, against the suite's C++ ECS libraries and Bevy, on one thread and on many",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -22,8 +22,9 @@
     "bench:full": "node scripts/ours.mjs --full",
     "bench:record": "node scripts/ours.mjs --record",
     "bench:cpp": "node scripts/cpp.mjs",
+    "bench:bevy": "node scripts/bevy.mjs",
     "bench:gpu": "node scripts/gpu.mjs",
-    "bench:all": "node scripts/cpp.mjs && node scripts/ours.mjs --full --through && node scripts/compare.mjs",
+    "bench:all": "node scripts/cpp.mjs && node scripts/bevy.mjs && node scripts/ours.mjs --full --through && node scripts/compare.mjs",
     "compare": "node scripts/compare.mjs"
   },
   "dependencies": {

@@ -14,7 +14,7 @@ import { gpu } from "../world/gpu.test-helper.js";
 
 const root = "/node_modules/@adobe/ecs";
 const sources: { readonly [path: string]: string } = import.meta.glob(["../../index.ts", "../../interface/**/*.ts", "!../../**/*.test.ts", "!../../**/*.type-test.ts"], { query: "?raw", import: "default", eager: true });
-const guide: { readonly [path: string]: string } = import.meta.glob("../../guide/[0-9]*.ts", { query: "?raw", import: "default", eager: true });
+const guide: { readonly [path: string]: string } = import.meta.glob(["../../guide/*.ts", "!../../guide/*.test.ts"], { query: "?raw", import: "default", eager: true });
 
 /** The package's files in memory: each path relative to `src/implementation/compiler`, at the package's `src`. */
 const files = new Map<string, string>([
@@ -35,12 +35,12 @@ const compiled = async (file: string, code: string): Promise<MemoryCompiled> =>
     (await (loading ??= compilerOf())).compile(file, code, index => JSON.stringify(`kernel:${index}`));
 
 it("compiles a guide module's kernels, keys and systems, from files in memory", async () => {
-    const file = `${root}/src/guide/14-kernels.ts`;
+    const file = `${root}/src/guide/kernels.ts`;
     const result = await compiled(file, files.get(file) ?? "");
     if ("failure" in result) throw new Error(result.failure);
     expect(result.kernels).toHaveLength(3);
-    expect(result.code).toContain(`"@adobe/ecs@0.0.0/src/guide/14-kernels.ts#position"`);
-    expect(result.code).toContain(`"@adobe/ecs@0.0.0/src/guide/14-kernels.ts#drift"`);
+    expect(result.code).toContain(`"@adobe/ecs@0.0.0/src/guide/kernels.ts#position"`);
+    expect(result.code).toContain(`"@adobe/ecs@0.0.0/src/guide/kernels.ts#drift"`);
     expect(result.code).toContain(`from "${root}/dist/implementation/world/attach-kernel.js"`);
     expect(result.code).toContain(`url: "kernel:1"`);
     // Each kernel's module runs as a module of its own.
@@ -51,7 +51,7 @@ it("compiles a guide module's kernels, keys and systems, from files in memory", 
 });
 
 it("fails a body the build rejects, located in the module's source", async () => {
-    const file = `${root}/src/guide/03-systems.ts`;
+    const file = `${root}/src/guide/systems.ts`;
     const source = files.get(file) ?? "";
     const edited = source.replace("(row, { resources }) => {\n    // Values", "async (row, { resources }) => {\n    // Values");
     const result = await compiled(file, edited);
@@ -65,7 +65,7 @@ it("fails a module that doesn't parse, at the error", async () => {
 
 it.runIf(gpu)("describes the systems of the kernel chapters, their WGSL a shader module the GPU compiles without an error", async () => {
     const shaders: string[] = [];
-    for (const chapter of ["14-kernels", "16-gpu"]) {
+    for (const chapter of ["kernels", "gpu"]) {
         const file = `${root}/src/guide/${chapter}.ts`;
         const result = await (loading ??= compilerOf()).then(compiler => compiler.compile(file, files.get(file) ?? "", index => JSON.stringify(`kernel:${index}`), { describe: true }));
         if ("failure" in result) throw new Error(result.failure);

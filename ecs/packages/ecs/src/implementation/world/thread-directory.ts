@@ -5,11 +5,11 @@ import { alias, writeOf } from './archetype.js';
 import { parseShared } from './shared.js';
 import { emptyViews } from './arrays.js';
 import { arrivalsWord, viewInMemory, type ArrivalsView } from './arrivals.js';
-import { tableLength } from './entities.js';
+import { entityArchetype, entityRow, entityWords, tableLength } from './entities.js';
 import {
-    archetypeField, capacityField, cursorField, entitiesVersionField, entitiesWord, freeCapacityField, freeField, generationField, linearFlag,
+    capacityField, cursorField, entitiesVersionField, entitiesWord, freeCapacityField, freeField, linearFlag,
     reclaimedFlag, recordCapacity, recordCount, recordEntities, recordFlags, recordGeneration, recordStorages, recordVersion, recordWords, remoteFlag, replacedWord, resourceEntityWord, resourceFlag,
-    rowField, storageAdded, storageBlockAdded, storageBlockChanged, storageChanged, storageChunkAdded, storageChunkChanged, storageChunks, storageColumn,
+    tableField, storageAdded, storageBlockAdded, storageBlockChanged, storageChanged, storageChunkAdded, storageChunkChanged, storageChunks, storageColumn,
     storageComponent, storageFlags, storageWords, tableLengthWord, tableOffsetWord, threadShift, tickedFlag, sharedFlag,
 } from './layout-directory.js';
 import { blockShift, chunkShift } from './kernel.js';
@@ -39,12 +39,12 @@ export type ThreadArchetype = RowArchetype & {
     readonly storageById: readonly (ThreadStorage | undefined)[];
 };
 
-export type EntityViews = { cursor: Int32Array; free: Int32Array; generation: Uint32Array; archetype: Int32Array; row: Uint32Array; length: number };
+export type EntityViews = { cursor: Int32Array; free: Int32Array; table: Int32Array; length: number };
 
 /** A setup naming keys by the world's numbers, with their ids. */
 type Named = { readonly keys: readonly (readonly [number, string])[] };
 
-const noTicks = new Float64Array(0);
+const noTicks = new Uint32Array(0);
 const noTags = new Uint32Array(0);
 const noValues: unknown[] = [];
 
@@ -125,9 +125,7 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
             const views: EntityViews = {
                 cursor: new Int32Array(buffer, words[record + cursorField], 4),
                 free: new Int32Array(buffer, words[record + freeField], words[record + freeCapacityField]),
-                archetype: new Int32Array(buffer, words[record + archetypeField], capacity),
-                row: new Uint32Array(buffer, words[record + rowField], capacity),
-                generation: new Uint32Array(buffer, words[record + generationField], capacity),
+                table: new Int32Array(buffer, words[record + tableField], capacity * entityWords),
                 length: 0,
             };
             if (entities === null) entities = views;
@@ -167,8 +165,8 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
         const ticked = (flags & tickedFlag) !== 0;
         const own = (flags & remoteFlag) !== 0 && flags >>> threadShift === thread;
         const chunks = words[base + storageChunks];
-        const added = ticked ? new Float64Array(buffer, words[base + storageAdded], capacity) : noTicks;
-        const changed = ticked ? new Float64Array(buffer, words[base + storageChanged], capacity) : noTicks;
+        const added = ticked ? new Uint32Array(buffer, words[base + storageAdded], capacity) : noTicks;
+        const changed = ticked ? new Uint32Array(buffer, words[base + storageChanged], capacity) : noTicks;
         return {
             component,
             layout,
@@ -182,10 +180,10 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
             added,
             // A constant's `changed` ticks are its `added` ticks.
             changed: alias(layout) ? added : changed,
-            chunkAdded: ticked ? new Float64Array(buffer, words[base + storageChunkAdded], chunks) : noTicks,
-            chunkChanged: ticked ? new Float64Array(buffer, words[alias(layout) ? base + storageChunkAdded : base + storageChunkChanged], chunks) : noTicks,
-            blockAdded: ticked ? new Float64Array(buffer, words[base + storageBlockAdded], chunks << (chunkShift - blockShift)) : noTicks,
-            blockChanged: ticked ? new Float64Array(buffer, words[alias(layout) ? base + storageBlockAdded : base + storageBlockChanged], chunks << (chunkShift - blockShift)) : noTicks,
+            chunkAdded: ticked ? new Uint32Array(buffer, words[base + storageChunkAdded], chunks) : noTicks,
+            chunkChanged: ticked ? new Uint32Array(buffer, words[alias(layout) ? base + storageChunkAdded : base + storageChunkChanged], chunks) : noTicks,
+            blockAdded: ticked ? new Uint32Array(buffer, words[base + storageBlockAdded], chunks << (chunkShift - blockShift)) : noTicks,
+            blockChanged: ticked ? new Uint32Array(buffer, words[alias(layout) ? base + storageBlockAdded : base + storageBlockChanged], chunks << (chunkShift - blockShift)) : noTicks,
         };
     };
 
@@ -238,8 +236,8 @@ export const createThreadDirectory = (memory: WebAssembly.Memory, mirror: Mirror
         if (word === 0) return null;
         const table = refreshEntities();
         const index = word - 1;
-        const archetype = archetypeAt(table.archetype[index]);
-        return archetype === undefined ? null : { archetype, row: table.row[index] };
+        const archetype = archetypeAt(entityArchetype(table, index));
+        return archetype === undefined ? null : { archetype, row: entityRow(table, index) };
     };
 
     const tableCount = (): number => Atomics.load(viewed.words, tableLengthWord);

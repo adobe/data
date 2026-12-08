@@ -32,7 +32,7 @@ const valuesOf = (paths: readonly Path[], part: WorldIndex["parts"][number], fai
     const values: WasmKeyValue[] = [];
     let word = part.first;
     for (const leaf of leaves) {
-        values.push({ word, scalar: leaf.scalar });
+        values.push({ word, scalar: leaf.scalar, view: leaf.view });
         word += leaf.scalar === "f64" ? 2 : 1;
     }
     return values;
@@ -153,7 +153,7 @@ export const refreshSource = (source: IndexSource, bound: KernelIndex, since: nu
         source.cleared = hash.cleared;
         source.watched.length = source.watchedBases.length = 0;
         for (const component of bound.watched) {
-            source.watched.push(hash.watched.get(component) ?? new Float64Array(0));
+            source.watched.push(hash.watched.get(component) ?? new Uint32Array(0));
             source.watchedBases.push(0);
         }
         return;
@@ -168,7 +168,7 @@ export const refreshSource = (source: IndexSource, bound: KernelIndex, since: nu
     source.cleared = sorted.cleared;
     source.watched.length = source.watchedBases.length = 0;
     for (const component of bound.watched) {
-        source.watched.push(sorted.watched.get(component)?.tree ?? new Float64Array(0));
+        source.watched.push(sorted.watched.get(component)?.tree ?? new Uint32Array(0));
         source.watchedBases.push(0);
     }
 };

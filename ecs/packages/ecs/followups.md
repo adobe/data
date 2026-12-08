@@ -90,6 +90,13 @@ correctness, then optimization. Remove an item once it's decided or done.
 
 ## Correctness
 
+- **A thread joined at a sync past `2 ** 31` runs no exited systems.** Its `ranThrough` starts at 0 and compares with
+  syncs by their difference as an i32, so from sync `2 ** 31` on, `acknowledge` never stores one, and the world's
+  `settleStops` may take a block as ran through early (`remote-exited-systems.test.ts`, "run before the index of an
+  entity they stopped is reused", fails with the world's ticks started there). Recommended: start `ranThrough`, on both
+  sides, at the sync the thread joined at.
+- **A system that hasn't run for `2 ** 29` ticks or more may find rows changed that didn't.** Clamping raises ticks
+  older than that, and such a system's `lastRun`, as Bevy does; it never misses a change. Recommended: accept.
 - **The guide sometimes runs a chapter it's leaving once more.** On CI's runners, about one run in three, going from
   Resources back to Systems framed Resources' run again before Systems' new one (`app.page.test.ts`, "runs a chapter
   shown again once"); it doesn't reproduce locally, even with the page throttled 12 times. The frame is replaced only
@@ -119,11 +126,23 @@ correctness, then optimization. Remove an item once it's decided or done.
 
 ## Optimization
 
+- **Structural changes on the threads lane:** at 1M entities in ecs-benchmark, `DestroyEntities` takes 7.11 ns per
+  entity on 16 threads against 2.41 on one, and `RemoveAddComponent` 17 against 4.07. Part of it may be the machine:
+  the M4 Max has 12 performance cores and 4 efficiency cores, so a pool of 16 puts work on the slower cores. Measure
+  with the pool at 12 and at 1, then profile the threaded sync point (command buffers from many workers, the merge,
+  posting moves to workers) for what remains.
 - **The interleaved loop's cost gate** (`work.spent > 0.7 × 4 × statements` in `interleavedGroups`) was tuned before
   lanes across whole elements existed; measure it against one row at a time over 1M rows for bodies that mix leaves,
   such as `Vec3.cross`, and loosen it where lanes still win.
 - **The JS kernel computes as written,** not at storage precision, so where WASM can't run a kernel's last bits differ
   from WASM's. Rounding each f32 step there with `Math.fround` would make them agree, at its cost in the fallback.
+- **Booleans packed into bits:** a fixed-length tuple of booleans (`boolean[]` of 32 flags, say) could take a bit each
+  rather than a byte. Before adopting it, measure it against u8 with a microbenchmark over 1M rows × 32 flags, in JS
+  and WASM: a read at a constant index, a read at a runtime index, a write, and a count. A single boolean component
+  stays a u8: rows sharing a byte would race when workers write neighbouring rows.
+- **Narrow integers packed on the GPU:** a storage layout widens each 8 and 16-bit integer to 32 bits. Packing four
+  u8s into a u32, read with WGSL's `unpack4xU8` and written with `pack4xU8`, would quarter their GPU memory and
+  upload, at the cost of converting on upload and readback.
 
 - **Owner references in bulk spawns:** `spawn tables 1M owner` takes 53 ms against 10 ms for `spawn tables 1M`, and
   `spawn owned 1M` 64 ms. What's left is per row: `commands.spawnTables` places every entity of the tables and finds
@@ -138,7 +157,7 @@ correctness, then optimization. Remove an item once it's decided or done.
   `row.entity`: the build issues one command per call for its rows, the worker's included, which plans as a block
   without a check per row. Also, entries' passes trimmed further for conditional commands, which blocks don't take.
 - **f64 SIMD for `Vec3` bodies:** automatic kernels' f64x2 lanes run only across dense single-f32 columns, so a body
-  over `Vec3` components, as chapter 14's `move`, runs in WASM a row at a time. Measure lanes within a row's leaves.
+  over `Vec3` components, as the Kernels chapter's `move`, runs in WASM a row at a time. Measure lanes within a row's leaves.
 - Index step 5 items.
 - Starting the pool for large index builds.
 - `order` on workers.

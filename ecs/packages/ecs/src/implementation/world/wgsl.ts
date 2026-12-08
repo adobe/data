@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import { isNarrow } from '../../interface/registry/layout.js';
 import { laneCount } from './intrinsics.js';
 import type { Program } from './kernel.js';
 import { scalarOfExpression, type WasmArray, type WasmColumn, type WasmScalar } from './wasm.js';
@@ -230,7 +231,7 @@ export const generateWgsl = (
 
     /** A 4-byte element of a column, of the row's or, for `up`, of its parent's, at `index`. */
     const readElement = ({ view, boolean }: WasmColumn, address: () => string): Value => {
-        if (view === "u8") return fail("it reads a byte value, such as a boolean in the CPU layout; give the component a \"storage\" layout");
+        if (isNarrow(view)) return fail("it reads an 8 or 16-bit value, such as a boolean or a narrow integer in the CPU layout; give the component a \"storage\" layout");
         const element = `memory[${address()}]`;
         if (boolean) return bool(`${element} != 0u`);
         switch (view) {
@@ -256,7 +257,7 @@ export const generateWgsl = (
         switch (view) {
             case "f32": return `${target} = bitcast<u32>(${asNumber(value)});`;
             case "u32": case "i32": return `${target} = ${asUint(value)};`;
-            default: return fail("it writes an f64 or byte value");
+            default: return fail(isNarrow(view) ? "it writes an 8 or 16-bit value, such as a narrow integer in the CPU layout; give the component a \"storage\" layout" : "it writes an f64 value");
         }
     };
 

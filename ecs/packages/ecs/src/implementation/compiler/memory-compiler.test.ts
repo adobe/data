@@ -57,7 +57,7 @@ describe("the memory compiler", () => {
     });
 
     test("compiles a module that isn't among its files as one that is, reading what the module declares from the code given", async () => {
-        const file = `${root}/src/guide/15-reductions.ts`;
+        const file = `${root}/src/guide/reductions.ts`;
         const elsewhere = new Map([...files].filter(([path]) => path !== file));
         const { parse, strip } = await wasmHost();
         const compiled = await createMemoryCompiler({ files: elsewhere, packageRoot: root, parse, strip }).compile(file, files.get(file) ?? "", index => JSON.stringify(`kernel:${index}`));
@@ -68,7 +68,7 @@ describe("the memory compiler", () => {
     });
 
     test("compiles a module of the package again after an edit from its new code, not the syntax it last parsed", async () => {
-        const file = `${root}/src/guide/13-indexes.ts`;
+        const file = `${root}/src/guide/indexes.ts`;
         const source = files.get(file) ?? "";
         const { parse, strip } = await wasmHost();
         const again = createMemoryCompiler({ files, packageRoot: root, parse, strip });
@@ -82,7 +82,7 @@ describe("the memory compiler", () => {
     });
 
     test("locates a failure after text beyond ASCII at its column, as the editor counts it", async () => {
-        const file = `${root}/src/guide/03-systems.ts`;
+        const file = `${root}/src/guide/systems.ts`;
         const source = files.get(file) ?? "";
         const edited = source.replace("}, (row, { resources }) => {\n    // Values", "}, /* résumé — naïve 😀 */ async (row, { resources }) => {\n    // Values");
         const lines = edited.split("\n");
@@ -94,12 +94,12 @@ describe("the memory compiler", () => {
     test("gives a failure, as data, when its parser or type stripper throws", async () => {
         const { parse } = await wasmHost();
         const panicking = createMemoryCompiler({ files, packageRoot: root, parse, strip: () => { throw new Error("unreachable executed"); } });
-        const file = `${root}/src/guide/14-kernels.ts`;
+        const file = `${root}/src/guide/kernels.ts`;
         expect(await panicking.compile(file, files.get(file) ?? "", index => JSON.stringify(`kernel:${index}`))).toEqual({ failure: "The compiler failed: unreachable executed", location: null });
     });
 
     test("fails a module the build rejects, with the plugin's message, located in its source", async () => {
-        const file = `${root}/src/guide/03-systems.ts`;
+        const file = `${root}/src/guide/systems.ts`;
         const source = files.get(file) ?? "";
         let edited = source;
         const editing = await createServer({

@@ -88,6 +88,10 @@ export type Unit = {
     readonly rowLeaves: string[];
     /** Locals holding lists and rows of lookups through indexes, which are handles each kernel instance makes once. */
     readonly handles: Set<number>;
+    /** By local holding what a lookup by entity found, its lookup. */
+    readonly found: Map<number, number>;
+    /** The whole values written through lookups, as `KernelDescription.lookupShapes` lists them, as source text. */
+    readonly lookupShapes: Set<string>;
     /** Helpers and constants being inlined, to reject recursion. */
     readonly active: Set<string>;
     readonly next: () => number;
@@ -103,7 +107,7 @@ export const createUnit = (signature: Signature, module: Module, lists: Lists, e
     return {
         signature, module, lists, link, packages, target, tried, columns: [], columnIndex: new Map(), chunks: new Set(), blocks: new Set(), stampedPerCall: new Map(), booleans: new Set(), resourceWrites: new Set(), readInPlace, optionalColumns: new Map(), presences: new Map(), presentAs: null, assignments: new Map(), observed: new Set(), names, shapes: new Set(), reducedShapes: new Set(), keys: [], structuredValues: new Set(), spawns: [], accumulators: [], active: new Set(),
         used: { read: new Set(), write: new Set(), resources: new Set(), lookups: new Map(), up: new Set() },
-        up, upColumns: [], upColumnIndex: new Map(), upBooleans: new Set(), probes: [], rowLeaves: [], handles: new Set(),
+        up, upColumns: [], upColumnIndex: new Map(), upBooleans: new Set(), probes: [], rowLeaves: [], handles: new Set(), found: new Map(), lookupShapes: new Set(),
         next: () => counter++, expression, statement,
     };
 };

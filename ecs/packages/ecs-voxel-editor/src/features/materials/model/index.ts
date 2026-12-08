@@ -1,12 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-export * from "./archetype.material.js";
+export * from "./material/material.js";
 export * from "./component.base-color.js";
 export * from "./component.is-paint.js";
 export * from "./component.metallic.js";
 export * from "./component.name.js";
 export * from "./component.roughness.js";
-export * from "./index.material-named.js";
-export * from "./index.materials.js";
 export * from "./resource.layer.js";
 export * from "./resource.materials-revision.js";
 export * from "./resource.selected-material.js";

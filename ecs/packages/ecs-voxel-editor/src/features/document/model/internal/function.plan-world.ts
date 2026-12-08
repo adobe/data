@@ -6,12 +6,12 @@ import type { Plan } from "./type.plan.js";
 
 /** What `applyPlan` spawns through, from a system's `commands`, merging into the document's `materials`. */
 export const planWorld = (commands: System.Commands, materials: readonly { readonly name: string; readonly entity: Entity }[]) => {
-    const spawnMaterial = commands.spawn(Material);
-    const spawnPaint = commands.spawn([...Material, isPaint]);
-    const spawnLocal = commands.spawn(Model);
-    const spawnReferenced = commands.spawn([...Model, source]);
-    const spawnVoxel = commands.spawn(Voxel);
-    const spawnInstance = commands.spawn(Instance);
+    const spawnMaterial = commands.spawn(Material.components);
+    const spawnPaint = commands.spawn([...Material.components, isPaint]);
+    const spawnLocal = commands.spawn(Model.components);
+    const spawnReferenced = commands.spawn([...Model.components, source]);
+    const spawnVoxel = commands.spawn(Voxel.components);
+    const spawnInstance = commands.spawn(Instance.components);
     return {
         materials,
         spawnMaterial: (each: Plan["materials"][number]): Entity => {

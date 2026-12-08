@@ -1,11 +1,11 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { baseColor, materials, metallic, roughness } from "../../../materials/model/index.js";
+import { baseColor, Material, metallic, roughness } from "../../../materials/model/index.js";
 import { materialTable } from "./resource.material-table.js";
 
 /** Gives each material a slot in the table the GPU reads, with its color, metallic and roughness, as materials change. */
 export const bindMaterialTable: System = System.create({
-    lookup: { materials: { index: materials, changed: true } },
+    lookup: { materials: { index: Material.all, changed: true } },
 }, ({ lookup, resources }) => {
     const all = lookup.materials();
     const slots = new Map<Entity, number>();

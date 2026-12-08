@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { byDoneInOrder } from "../../../model/index.js";
+import { byDoneInOrder } from "./by-done-in-order.js";
 
 /** Deletes the todos that are done. */
 export const clearCompleted: System = System.create({

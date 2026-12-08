@@ -7,7 +7,7 @@ world presents to, sized as it's laid out, spawns a view of the whole of it, and
   the eye, and the root model's size and scale, each only as it changes.
 - `drawScene` and `drawSelection` are render systems. They draw the voxels and selected faces straight from the GPU
   copy of their components, `position`, `faceCell` and `faceSide`, which the world uploads from storage as rows change,
-  with no copy made per frame. Each draws in a sorted index's order, `drawnVoxels` and `faces`, keyed by model, so a
+  with no copy made per frame. Each draws in a sorted index's order, `drawnVoxels` and `SelectedFace.all`, keyed by model, so a
   model's rows are one range of it.
 - `bindDrawList` lists what a frame draws, `drawList`: from the main model, or a model edited alone, down through its
   instances, each model's range of voxels once per place it appears with the matrix taking it to the world, which the

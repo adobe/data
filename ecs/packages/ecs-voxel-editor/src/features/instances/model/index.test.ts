@@ -4,25 +4,22 @@ import { type Entity, Quat, System, workers, World } from "@adobe/ecs";
 import { frameWorld, viewCamera } from "../../camera/model/index.js";
 import { extrudeSelection } from "../../edit/model/index.js";
 import { seedMaterials, selectedMaterial } from "../../materials/model/index.js";
-import { faces, pressSelect, releaseSelect } from "../../selection/model/index.js";
-import {
-    editing, Instance, instance, instanceOf, instancesIn, lookupsOf, mainModel, material, paint, paintedFaces, Model, model, modelName, newDocument, parent, placements,
-    position, rotation, scale, size, voxel, Voxel, voxels,
-} from "../../voxels/model/index.js";
+import { pressSelect, releaseSelect, SelectedFace } from "../../selection/model/index.js";
+import { editing, Instance, instance, instanceOf, lookupsOf, mainModel, material, paint, paintedFaces, Model, model, modelName, newDocument, parent, placements, position, rotation, scale, size, voxel, Voxel } from "../../voxels/model/index.js";
 import { deleteInstanceAt, enterInstanceAt, leaveTo } from "./index.js";
 
 /** A box model, 2 voxels a side each half the main model's, filled at its lowest cell, placed twice in the main model's middle row. */
 const place = System.create({}, ({ commands, resources }) => {
-    const box = commands.spawn(Model)({ [model]: true, [modelName]: "box", [size]: [2, 2, 2], [scale]: [0.5, 0.5, 0.5] });
-    commands.spawn(Voxel)({ [voxel]: true, [position]: [0, 0, 0], [material]: resources[selectedMaterial], [paint]: resources[selectedMaterial], [paintedFaces]: 0, [parent]: box });
-    const spawn = commands.spawn(Instance);
+    const box = commands.spawn(Model.components)({ [model]: true, [modelName]: "box", [size]: [2, 2, 2], [scale]: [0.5, 0.5, 0.5] });
+    commands.spawn(Voxel.components)({ [voxel]: true, [position]: [0, 0, 0], [material]: resources[selectedMaterial], [paint]: resources[selectedMaterial], [paintedFaces]: 0, [parent]: box });
+    const spawn = commands.spawn(Instance.components);
     spawn({ [instance]: true, [instanceOf]: box, [parent]: resources[mainModel], [position]: [3.75, 3.75, 4], [rotation]: Quat.identity });
     spawn({ [instance]: true, [instanceOf]: box, [parent]: resources[mainModel], [position]: [0, 0, 4], [rotation]: Quat.identity });
 });
 
 const read = System.create({
     readonly: true,
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, placed: { index: instancesIn }, voxels: { index: voxels }, faces: { index: faces }, names: { with: [modelName] } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] }, placed: { index: Instance.within }, voxels: { index: Voxel.all }, faces: { index: SelectedFace.all }, names: { with: [modelName] } },
 }, ({ lookup, resources }) => {
     const current = resources[editing];
     const edited = current === null ? "none" : lookup.names(current.model)?.[modelName] ?? "?";

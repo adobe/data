@@ -3,7 +3,7 @@ import { type Entity, System } from "@adobe/ecs";
 import { damage, defaultVelocity, health, heroMonsterValues, player, playerSeed, position, seedRandom, velocity } from "../../../model/index.js";
 import { gpuData } from "./component.gpu-data.js";
 import { gpuSprite } from "./component.gpu-sprite.js";
-import { GpuHeroMonster } from "./internal/archetype.gpu-hero-monster.js";
+import { GpuHeroMonster } from "./internal/constant.gpu-hero-monster.js";
 import { defaultGpuData } from "./internal/constant.default-gpu-data.js";
 
 /**

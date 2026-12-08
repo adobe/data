@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { faceCell, faces, faceSide } from "../../../selection/model/index.js";
-import { instanceOf, instancesIn, mainModel, material, models, paint, paintedFaces, parent, position, rotation, size, voxels } from "../../../voxels/model/index.js";
+import { faceCell, faceSide, SelectedFace } from "../../../selection/model/index.js";
+import { Instance, instanceOf, mainModel, material, Model, paint, paintedFaces, parent, position, rotation, size, Voxel } from "../../../voxels/model/index.js";
 import { snapshotOf } from "./function.snapshot-of.js";
 import { history } from "../resource.history.js";
 
@@ -12,7 +12,7 @@ import { history } from "../resource.history.js";
  * new history.
  */
 export const recordHistory: System = System.create({
-    lookup: { models: { index: models }, voxels: { index: voxels }, faces: { index: faces }, instances: { index: instancesIn } },
+    lookup: { models: { index: Model.all }, voxels: { index: Voxel.all }, faces: { index: SelectedFace.all }, instances: { index: Instance.within } },
 }, ({ lookup, resources }) => {
     const shown = lookup.voxels();
     const placed = lookup.instances();

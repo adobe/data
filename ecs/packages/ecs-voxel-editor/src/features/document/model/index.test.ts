@@ -1,32 +1,28 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { describe, expect, it } from "vitest";
 import { type Entity, Quat, System, workers, World } from "@adobe/ecs";
-import { name } from "../../materials/model/index.js";
-import { materials, seedMaterials, selectedMaterial } from "../../materials/model/index.js";
+import { Material, name, seedMaterials, selectedMaterial } from "../../materials/model/index.js";
 import { faceCell, faceSide, namedSelections, SelectedFace, saveSelection } from "../../selection/model/index.js";
-import {
-    Instance, instance, instanceOf, instancesIn, mainModel, material, paint, paintedFaces, Model, model, modelName, models, newDocument, parent, position, rotation, scale, size,
-    source, voxel, Voxel, voxels,
-} from "../../voxels/model/index.js";
+import { Instance, instance, instanceOf, mainModel, material, paint, paintedFaces, Model, model, modelName, newDocument, parent, position, rotation, scale, size, source, voxel, Voxel } from "../../voxels/model/index.js";
 import { loadDocument, serializeDocument } from "./index.js";
 
 /** A document: a main model with two stone voxels and a window model, placed once, holding a voxel; its main model's face selected and saved as "front". */
 const build = System.create({}, ({ commands, resources }) => {
     const main = resources[mainModel];
     const stone = resources[selectedMaterial];
-    const window = commands.spawn(Model)({ [model]: true, [modelName]: "window", [size]: [2, 2, 1], [scale]: [0.5, 0.5, 0.5] });
-    const spawnVoxel = commands.spawn(Voxel);
+    const window = commands.spawn(Model.components)({ [model]: true, [modelName]: "window", [size]: [2, 2, 1], [scale]: [0.5, 0.5, 0.5] });
+    const spawnVoxel = commands.spawn(Voxel.components);
     spawnVoxel({ [voxel]: true, [position]: [0, 0, 0], [material]: stone, [paint]: stone, [paintedFaces]: 0, [parent]: main });
     spawnVoxel({ [voxel]: true, [position]: [1, 0, 0], [material]: stone, [paint]: stone, [paintedFaces]: 0, [parent]: main });
     spawnVoxel({ [voxel]: true, [position]: [1, 1, 0], [material]: stone, [paint]: stone, [paintedFaces]: 0, [parent]: window });
-    commands.spawn(Instance)({ [instance]: true, [instanceOf]: window, [parent]: main, [position]: [2, 0, 0], [rotation]: Quat.identity });
-    commands.spawn(SelectedFace)({ [parent]: main, [faceCell]: [0, 0, 0], [faceSide]: 4 });
+    commands.spawn(Instance.components)({ [instance]: true, [instanceOf]: window, [parent]: main, [position]: [2, 0, 0], [rotation]: Quat.identity });
+    commands.spawn(SelectedFace.components)({ [parent]: main, [faceCell]: [0, 0, 0], [faceSide]: 4 });
 });
 
 /** The document as text: each model, its source, voxels and instances, and the saved selections' names. */
 const read = System.create({
     readonly: true,
-    lookup: { models: { index: models }, sources: { with: [source] }, voxels: { index: voxels }, placed: { index: instancesIn }, names: { with: [modelName] }, materials: { with: [name] } },
+    lookup: { models: { index: Model.all }, sources: { with: [source] }, voxels: { index: Voxel.all }, placed: { index: Instance.within }, names: { with: [modelName] }, materials: { with: [name] } },
 }, ({ lookup, resources }) => {
     const all = lookup.models();
     const described: string[] = [];
@@ -44,7 +40,7 @@ const read = System.create({
     return { models: described.sort(), main: nameOf(resources[mainModel]), selections: [...resources[namedSelections]?.keys() ?? []] };
 });
 
-const readMaterials = System.create({ readonly: true, lookup: { materials: { index: materials } } }, ({ lookup }) => {
+const readMaterials = System.create({ readonly: true, lookup: { materials: { index: Material.all } } }, ({ lookup }) => {
     const all = lookup.materials();
     const names: string[] = [];
     for (let i = 0; i < all.length; i++) names.push(all.at(i)[name]);

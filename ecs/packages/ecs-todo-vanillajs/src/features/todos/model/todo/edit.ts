@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { label } from "./persistent.component.label.js";
-import { todo } from "./persistent.component.todo.js";
+import { label } from "../persistent.component.label.js";
+import { todo } from "../persistent.component.todo.js";
 
 /** Gives a todo a new label, trimmed; a blank one deletes it. */
-export const editTodo: System<{ readonly entity: Entity; readonly label: string }> = System.create({
+export const edit: System<{ readonly entity: Entity; readonly label: string }> = System.create({
     target: "entity",
     components: { with: [label, todo] },
 }, (row, { commands }, input: { readonly entity: Entity; readonly label: string }) => {

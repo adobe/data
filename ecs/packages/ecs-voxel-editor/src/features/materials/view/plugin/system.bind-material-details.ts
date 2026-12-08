@@ -1,14 +1,13 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { layer, Material, materials, materialsRevision, selectedMaterial, selectedPaint } from "../../model/index.js";
-import { baseColor, metallic, name, roughness } from "../../model/index.js";
+import { baseColor, layer, Material, materialsRevision, metallic, name, roughness, selectedMaterial, selectedPaint } from "../../model/index.js";
 import { materialDetails } from "./resource.material-details.js";
 
 /** Writes the selected material's properties, or in paint mode the selected paint's, to the details, as the selection, a material or the materials change. */
 export const bindMaterialDetails: System = System.create({
     readonly: true,
     resources: { is: [materialDetails], changed: [materialDetails, selectedMaterial, selectedPaint, layer, materialsRevision] },
-    lookup: { material: { with: [...Material] }, all: { index: materials, changed: true } },
+    lookup: { material: { with: [...Material.components] }, all: { index: Material.all, changed: true } },
 }, ({ resources, lookup }) => {
     const selected = resources[layer] === "paint" ? resources[selectedPaint] : resources[selectedMaterial];
     const row = lookup.material(selected);

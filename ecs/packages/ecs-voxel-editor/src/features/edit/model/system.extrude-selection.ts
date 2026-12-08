@@ -2,12 +2,9 @@
 import { Entity, Quat, System, type Vec3 } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
 import { layer, selectedMaterial, selectedPaint } from "../../materials/model/index.js";
-import { faceCell, faces, faceSide, normalOf } from "../../selection/model/index.js";
+import { faceCell, faceSide, normalOf, SelectedFace } from "../../selection/model/index.js";
 import { cameraFollows, reframe, reframingOf } from "../../sizing/model/index.js";
-import {
-    contains, editFrame, editing, Instance, instance, instanceOf, instancesIn, instancesOf, lookupsOf, mainModel, material, model, paint, paintedFaces, parent,
-    position, rotation, scale, size, sizeUnlocked, Voxel, voxel, voxelAt, voxels,
-} from "../../voxels/model/index.js";
+import { contains, editFrame, editing, Instance, instance, instanceOf, lookupsOf, mainModel, material, model, paint, paintedFaces, parent, position, rotation, scale, size, sizeUnlocked, Voxel, voxel } from "../../voxels/model/index.js";
 import { paintModel } from "./resource.paint-model.js";
 
 /**
@@ -20,7 +17,7 @@ import { paintModel } from "./resource.paint-model.js";
  * has none, painted on every side with the selected paint.
  */
 export const extrudeSelection: System = System.create({
-    lookup: { models: { with: [model, size, scale], optional: [sizeUnlocked] }, instances: { with: [...Instance] }, placed: { index: instancesIn }, placements: { index: instancesOf }, voxels: { index: voxels }, voxelAt: { index: voxelAt }, faces: { index: faces } },
+    lookup: { models: { with: [model, size, scale], optional: [sizeUnlocked] }, instances: { with: [...Instance.components] }, placed: { index: Instance.within }, placements: { index: Instance.of }, voxels: { index: Voxel.all }, voxelAt: { index: Voxel.at }, faces: { index: SelectedFace.all } },
 }, ({ lookup, resources, commands }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame === null) return;
@@ -74,8 +71,8 @@ export const extrudeSelection: System = System.create({
         resources[camera] = cameraFollows(resources[camera], resources[editing], frame.model, shift, frame.scale);
     }
     const moved = (cell: Vec3.I32): [number, number, number] => [cell[0] + shift[0], cell[1] + shift[1], cell[2] + shift[2]];
-    const spawnVoxel = commands.spawn(Voxel);
-    const spawnInstance = commands.spawn(Instance);
+    const spawnVoxel = commands.spawn(Voxel.components);
+    const spawnInstance = commands.spawn(Instance.components);
     const filling = new Set<string>();
     for (const each of fills) {
         const key = `${each.at[0]},${each.at[1]},${each.at[2]}`;

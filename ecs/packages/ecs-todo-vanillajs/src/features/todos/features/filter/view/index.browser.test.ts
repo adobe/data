@@ -5,7 +5,7 @@ import { define, entityOfElement, root } from "../../../../../view/index.js";
 import { settled, watchTicks } from "../../../../../test/ticks/model/index.js";
 import * as TodosView from "../../../view/index.js";
 import { TodoList, TodoRow } from "../../../elements/index.js";
-import { addTodo, toggleTodo } from "../../../model/index.js";
+import { Todo } from "../../../model/index.js";
 import { TodoFilters } from "../elements/index.js";
 import { setFilter } from "../model/index.js";
 
@@ -23,8 +23,8 @@ const createDriven = async (buttons: TodoFilters | null = null): Promise<{ reado
     const world = World.create({ [workers]: 0, [root]: document.body });
     await watchTicks(world);
     for (const system of TodosView.plugin.systems) world.add(system);
-    for (const text of ["a", "b", "c"]) await world.run(addTodo, { label: text });
-    await settled(world.run(addTodo, { label: "d" }));
+    for (const text of ["a", "b", "c"]) await world.run(Todo.add, { label: text });
+    await settled(world.run(Todo.add, { label: "d" }));
     return { world, list };
 };
 
@@ -44,7 +44,7 @@ it("shows the filter on its buttons, and only the todos it keeps in the list", a
     const buttons = document.createElement("todo-filters");
     const { world, list } = await createDriven(buttons);
     await using _ = world;
-    await settled(world.run(toggleTodo, { entity: entityAt(list, 1) }));
+    await settled(world.run(Todo.toggle, { entity: entityAt(list, 1) }));
     expect(shown(list)).toBe("a xb c d");
     await settled(world.run(setFilter, { filter: "active" }));
     expect(buttons.filter).toBe("active");
@@ -53,7 +53,7 @@ it("shows the filter on its buttons, and only the todos it keeps in the list", a
     expect(shown(list)).toBe("xb");
     expect(list.count).toBe(1);
     // A todo that changes leaves or enters the list as the filter has it.
-    await settled(world.run(toggleTodo, { entity: entityAt(list, 0) }));
+    await settled(world.run(Todo.toggle, { entity: entityAt(list, 0) }));
     expect(shown(list)).toBe("");
     await settled(world.run(setFilter, { filter: "active" }));
     expect(shown(list)).toBe("a b c d");
@@ -65,13 +65,13 @@ it("moves focus off a row whose todo it leaves out, to the row at its place", as
     const { world, list } = await createDriven();
     await using _ = world;
     const [a, b, c, d] = [0, 1, 2, 3].map(index => list.elementAt(index));
-    await world.run(toggleTodo, { entity: entityOfElement(b ?? null) });
-    await settled(world.run(toggleTodo, { entity: entityOfElement(c ?? null) }));
+    await world.run(Todo.toggle, { entity: entityOfElement(b ?? null) });
+    await settled(world.run(Todo.toggle, { entity: entityOfElement(c ?? null) }));
     // Filtered out: b's place is d's, after c, which is left out too.
     b?.focus();
     await settled(world.run(setFilter, { filter: "active" }));
     expect(document.activeElement).toBe(d);
     // Toggled out from under the filter: d has no row after it, so a, before it, gets the focus.
-    await settled(world.run(toggleTodo, { entity: entityOfElement(d ?? null) }));
+    await settled(world.run(Todo.toggle, { entity: entityOfElement(d ?? null) }));
     expect(document.activeElement).toBe(a);
 });

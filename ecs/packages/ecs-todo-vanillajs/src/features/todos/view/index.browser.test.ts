@@ -7,7 +7,7 @@ import { onlyDone } from "../model/index.js";
 import { renderRows } from "./plugin/system.render-rows.js";
 import { findList } from "./plugin/system.find-list.js";
 import { TodoList, TodoRow } from "../elements/index.js";
-import { addTodo, deleteTodo, done, editTodo, label, moveTodo, order, Todo, toggleTodo } from "../model/index.js";
+import { done, label, order, Todo } from "../model/index.js";
 import { todosOf } from "../../../test/todos/model/index.js";
 
 define({ "todo-list": TodoList, "todo-row": TodoRow });
@@ -41,7 +41,7 @@ const todoAt = (element: TodoList, index: number): Entity => {
 
 /** Adds `count` todos labelled by their place, `t0` on, done every other one when `alternate`. */
 const addMany = System.create({}, ({ commands }, input: { readonly count: number; readonly alternate: boolean }) => {
-    const spawn = commands.spawn(Todo);
+    const spawn = commands.spawn(Todo.components);
     for (let i = 0; i < input.count; i++) spawn({ [label]: `t${i}`, [done]: input.alternate && i % 2 === 1, [order]: i });
 });
 
@@ -67,8 +67,8 @@ describe("the todos feature's DOM systems", () => {
     it("give each todo a row, in list order, once its run passed", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        await world.run(addTodo, { label: "milk" });
-        await world.run(addTodo, { label: "eggs" });
+        await world.run(Todo.add, { label: "milk" });
+        await world.run(Todo.add, { label: "eggs" });
         expect(shown(element)).toEqual(["- milk", "- eggs"]);
         expect(element.count).toBe(2);
     });
@@ -76,8 +76,8 @@ describe("the todos feature's DOM systems", () => {
     it("write only the rows whose todo changed", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        for (const text of ["a", "b", "c"]) await world.run(addTodo, { label: text });
-        await world.run(addTodo, { label: "d" });
+        for (const text of ["a", "b", "c"]) await world.run(Todo.add, { label: text });
+        await world.run(Todo.add, { label: "d" });
         const rows = rowsOf(element);
         const records: MutationRecord[] = [];
         const observer = new MutationObserver(delivered => records.push(...delivered));
@@ -85,8 +85,8 @@ describe("the todos feature's DOM systems", () => {
             observer.observe(row, { attributes: true });
             if (row.shadowRoot !== null) observer.observe(row.shadowRoot, { subtree: true, childList: true, characterData: true, attributes: true });
         }
-        await world.run(toggleTodo, { entity: todoAt(element, 1) });
-        await world.run(editTodo, { entity: todoAt(element, 2), label: "C" });
+        await world.run(Todo.toggle, { entity: todoAt(element, 1) });
+        await world.run(Todo.edit, { entity: todoAt(element, 2), label: "C" });
         records.push(...observer.takeRecords());
         const changed = new Set(records.map(record => {
             const node = record.target.getRootNode();
@@ -100,14 +100,14 @@ describe("the todos feature's DOM systems", () => {
     it("remove a deleted todo's row, moving those after it up", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        for (const text of ["a", "b"]) await world.run(addTodo, { label: text });
-        await world.run(addTodo, { label: "c" });
+        for (const text of ["a", "b"]) await world.run(Todo.add, { label: text });
+        await world.run(Todo.add, { label: "c" });
         const [a, removed, c] = rowsOf(element);
-        await world.run(deleteTodo, { entity: todoAt(element, 1) });
+        await world.run(Todo.remove, { entity: todoAt(element, 1) });
         expect(shown(element)).toEqual(["- a", "- c"]);
         expect(removed?.isConnected).toBe(false);
         expect(rowsOf(element)).toEqual([a, c]);
-        await world.run(editTodo, { entity: todoAt(element, 0), label: " " });
+        await world.run(Todo.edit, { entity: todoAt(element, 0), label: " " });
         expect(shown(element)).toEqual(["- c"]);
         expect(element.children).toHaveLength(1);
     });
@@ -115,25 +115,25 @@ describe("the todos feature's DOM systems", () => {
     it("move a todo by moving the rows whose place changed, never in the DOM", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        for (const text of ["a", "b", "c"]) await world.run(addTodo, { label: text });
-        await world.run(addTodo, { label: "d" });
+        for (const text of ["a", "b", "c"]) await world.run(Todo.add, { label: text });
+        await world.run(Todo.add, { label: "d" });
         const [a, b, c, d] = rowsOf(element);
-        expect(await changesOf(element, () => world.run(moveTodo, { entity: todoAt(element, 3), before: todoAt(element, 1) }))).toEqual({ childList: 0, moved: [d, b, c] });
+        expect(await changesOf(element, () => world.run(Todo.move, { entity: todoAt(element, 3), before: todoAt(element, 1) }))).toEqual({ childList: 0, moved: [d, b, c] });
         expect(shown(element)).toEqual(["- a", "- d", "- b", "- c"]);
         expect(rowsOf(element)).toEqual([a, d, b, c]);
-        expect(await changesOf(element, () => world.run(moveTodo, { entity: todoAt(element, 0), before: Entity.none }))).toEqual({ childList: 0, moved: [d, b, c, a] });
+        expect(await changesOf(element, () => world.run(Todo.move, { entity: todoAt(element, 0), before: Entity.none }))).toEqual({ childList: 0, moved: [d, b, c, a] });
         expect(shown(element)).toEqual(["- d", "- b", "- c", "- a"]);
     });
 
     it("keep a moved row focused, so it can be moved again by keyboard", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        for (const text of ["a", "b"]) await world.run(addTodo, { label: text });
-        await world.run(addTodo, { label: "c" });
+        for (const text of ["a", "b"]) await world.run(Todo.add, { label: text });
+        await world.run(Todo.add, { label: "c" });
         const moved = rowsOf(element)[2];
         moved?.focus();
         expect(document.activeElement).toBe(moved);
-        await world.run(moveTodo, { entity: todoAt(element, 2), before: todoAt(element, 0) });
+        await world.run(Todo.move, { entity: todoAt(element, 2), before: todoAt(element, 0) });
         expect(shown(element)).toEqual(["- c", "- a", "- b"]);
         expect(document.activeElement).toBe(moved);
     });
@@ -142,29 +142,29 @@ describe("the todos feature's DOM systems", () => {
         await using world = World.create({ [workers]: 0, [root]: document.body });
         for (const system of plugin.systems) world.add(system);
         await world.run(findList);
-        await world.run(addTodo, { label: "a" });
+        await world.run(Todo.add, { label: "a" });
         expect(document.querySelectorAll("todo-row")).toHaveLength(0);
     });
 
     it("show what several runs before one tick changed", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        await world.run(addTodo, { label: "a" });
+        await world.run(Todo.add, { label: "a" });
         const [added] = await todosOf(world);
         const entity = added?.entity ?? Entity.none;
-        await world.run(toggleTodo, { entity });
-        await world.run(editTodo, { entity, label: "A" });
+        await world.run(Todo.toggle, { entity });
+        await world.run(Todo.edit, { entity, label: "A" });
         expect(shown(element)).toEqual(["x A"]);
     });
 
     it("place the rows of todos added together in list order", async () => {
         const { world, element } = await createDriven();
         await using _ = world;
-        await world.run(addTodo, { label: "a" });
-        await world.run(addTodo, { label: "b" });
-        await world.run(moveTodo, { entity: todoAt(element, 1), before: todoAt(element, 0) });
-        for (const text of ["c", "d"]) await world.run(addTodo, { label: text });
-        await world.run(addTodo, { label: "e" });
+        await world.run(Todo.add, { label: "a" });
+        await world.run(Todo.add, { label: "b" });
+        await world.run(Todo.move, { entity: todoAt(element, 1), before: todoAt(element, 0) });
+        for (const text of ["c", "d"]) await world.run(Todo.add, { label: text });
+        await world.run(Todo.add, { label: "e" });
         expect(shown(element)).toEqual(["- b", "- a", "- c", "- d", "- e"]);
     });
 
@@ -225,7 +225,7 @@ describe("the todos feature's DOM systems", () => {
         expect(document.activeElement).toBe(focused);
         expect(focused?.label).toBe("t1");
         expect(element.indexOf(focused ?? element)).toBe(1);
-        await world.run(moveTodo, { entity: entityOfElement(focused ?? null), before: Entity.none });
+        await world.run(Todo.move, { entity: entityOfElement(focused ?? null), before: Entity.none });
         expect(element.indexOf(focused ?? element)).toBe(999);
     });
 });

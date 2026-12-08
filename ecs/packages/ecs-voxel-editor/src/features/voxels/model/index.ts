@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-export * from "./archetype.instance.js";
-export * from "./archetype.model.js";
-export * from "./archetype.voxel.js";
+export * from "./instance/instance.js";
+export * from "./model/model.js";
+export * from "./voxel/voxel.js";
 export * from "./component.instance-of.js";
 export * from "./component.instance.js";
 export * from "./component.material.js";
@@ -26,14 +26,8 @@ export * from "./function.instance-matrix.js";
 export * from "./function.lookups-of.js";
 export * from "./function.placements.js";
 export * from "./function.ray-into.js";
-export * from "./index.instances-in.js";
-export * from "./index.instances-of.js";
-export * from "./index.model-named.js";
-export * from "./index.models.js";
 export * from "./index.referenced-models.js";
 export * from "./index.unlocked-models.js";
-export * from "./index.voxel-at.js";
-export * from "./index.voxels.js";
 export * from "./resource.editing.js";
 export * from "./resource.main-model.js";
 export * from "./system.new-document.js";

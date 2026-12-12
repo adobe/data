@@ -46,18 +46,126 @@ const CombinedBlobRefSchema = {
 } as const satisfies Schema;
 type CombinedBlobRef = Schema.ToType<typeof CombinedBlobRefSchema>;
 
-// Each `oneOf` member forbids the other's extra key, so a value matches exactly
-// one shape: remote-only, local-only, or combined (both keys present).
+const CustomBlobRefSchema = {
+  required: ["customBlobRef"],
+  properties: {
+    customBlobRef: { type: "string" },
+  },
+} as const satisfies Schema;
+export type CustomBlobRef = Schema.ToType<typeof CustomBlobRefSchema>;
+
+// Each `oneOf` member matches a disjoint shape: remote-only, local-only,
+// combined (both keys present), or an externally registered custom ref.
 export const BlobRefSchema = {
-  oneOf: [RemoteBlobRefSchema, LocalBlobRefSchema, CombinedBlobRefSchema],
+  oneOf: [
+    RemoteBlobRefSchema,
+    LocalBlobRefSchema,
+    CombinedBlobRefSchema,
+    CustomBlobRefSchema,
+  ],
 } as const satisfies Schema;
 
 /**
  * Represents a reference to a blob as a plain JSON object.
- * Do NOT create this type directly.
- * Use the BlobStore to create and manage blob references.
+ * Do NOT create built-in refs directly; use the BlobStore or a registered
+ * custom BlobRef type.
  */
 export type BlobRef = Schema.ToType<typeof BlobRefSchema>;
+
+/**
+ * Definition for an externally registered custom {@link BlobRef} type.
+ */
+export interface CustomBlobRefHandler<T extends CustomBlobRef = CustomBlobRef> {
+  /**
+   * Unique name identifying this custom BlobRef type.
+   */
+  readonly name: string;
+  /**
+   * Predicate type guard that checks whether an unknown value is a valid
+   * instance of this custom BlobRef type.
+   */
+  readonly is: (value: unknown) => value is T;
+  /**
+   * Asynchronously loads (or generates) the Blob for this custom BlobRef.
+   */
+  readonly load: (ref: T) => Promise<Blob | null>;
+  /**
+   * Optional availability check. Defaults to `true` when omitted.
+   */
+  readonly hasBlob?: (ref: T) => Promise<boolean> | boolean;
+  /**
+   * Optional canonical identity key for deduplication and URL borrow tracking.
+   * Defaults to `JSON.stringify(ref)` when omitted.
+   */
+  readonly toKey?: (ref: T) => string;
+  /**
+   * Optional cleanup invoked by {@link BlobStore.releaseBlob}.
+   */
+  readonly release?: (ref: T) => Promise<void> | void;
+}
+
+interface RegisteredCustomBlobRefHandler {
+  readonly name: string;
+  readonly is: (value: unknown) => value is CustomBlobRef;
+  readonly load: (ref: unknown) => Promise<Blob | null>;
+  readonly hasBlob: (ref: unknown) => Promise<boolean> | boolean;
+  readonly toKey: (ref: unknown) => string;
+  readonly release: (ref: unknown) => Promise<void> | void;
+}
+
+const customBlobRefHandlers = new Map<string, RegisteredCustomBlobRefHandler>();
+
+function findCustomBlobRefHandler(
+  value: unknown
+): RegisteredCustomBlobRefHandler | undefined {
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  for (const handler of customBlobRefHandlers.values()) {
+    if (handler.is(value)) {
+      return handler;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Registers a custom {@link BlobRef} type so {@link isBlobRef}, `getBlobRefs`,
+ * and {@link BlobStore} recognize and resolve refs of that type.
+ * Returns an idempotent unregister function.
+ */
+export function registerBlobRefType<T extends CustomBlobRef>(
+  handler: CustomBlobRefHandler<T>
+): () => void {
+  if (!handler.name) {
+    throw new Error("Custom BlobRef type name must be non-empty");
+  }
+  if (customBlobRefHandlers.has(handler.name)) {
+    throw new Error(
+      `Custom BlobRef type "${handler.name}" is already registered`
+    );
+  }
+  const entry: RegisteredCustomBlobRefHandler = {
+    name: handler.name,
+    is: (value): value is CustomBlobRef => handler.is(value),
+    load: (ref) =>
+      handler.is(ref) ? handler.load(ref) : Promise.resolve(null),
+    hasBlob: (ref) =>
+      handler.is(ref) ? (handler.hasBlob ? handler.hasBlob(ref) : true) : false,
+    toKey: (ref) =>
+      handler.is(ref) && handler.toKey
+        ? handler.toKey(ref)
+        : JSON.stringify(ref),
+    release: (ref) =>
+      handler.is(ref) && handler.release ? handler.release(ref) : undefined,
+  };
+  customBlobRefHandlers.set(handler.name, entry);
+  return () => {
+    if (customBlobRefHandlers.get(handler.name) === entry) {
+      customBlobRefHandlers.delete(handler.name);
+    }
+  };
+}
 
 // A ref carrying a content hash (local-only or combined) / a remote URL
 // (remote-only or combined). The guards narrow to these so a combined ref keeps
@@ -76,22 +184,27 @@ function isLocalBlobRef(ref: unknown): ref is WithLocalRef {
 }
 
 export function isBlobRef(value: unknown): value is BlobRef {
-  return isRemoteBlobRef(value) || isLocalBlobRef(value);
+  return (
+    isRemoteBlobRef(value) ||
+    isLocalBlobRef(value) ||
+    findCustomBlobRefHandler(value) !== undefined
+  );
 }
 
 /**
  * Namespaced surface for {@link BlobRef}, mirroring `BlobHandle` / `BlobMeta`
- * in `../blob/`. Lets consumers reach the schema and guard through the type's
- * own name — `BlobRef.schema`, `BlobRef.is(x)` — instead of importing the
- * standalone `BlobRefSchema` / `isBlobRef`. An ECS component that stores a
- * BlobRef has no natural empty value, so model the column as
- * `Nullable(BlobRef.schema)` with a `null` default (no cast) rather than a
- * `null as unknown as BlobRef` placeholder.
+ * in `../blob/`. Lets consumers reach the schema, guard, and custom type
+ * registration through the type's own name — `BlobRef.schema`, `BlobRef.is(x)`,
+ * `BlobRef.register(handler)`. An ECS component that stores a BlobRef has no
+ * natural empty value, so model the column as `Nullable(BlobRef.schema)` with
+ * a `null` default (no cast) rather than a `null as unknown as BlobRef`
+ * placeholder.
  */
 // eslint-disable-next-line @typescript-eslint/no-namespace
 export namespace BlobRef {
   export const schema = BlobRefSchema;
   export const is = isBlobRef;
+  export const register = registerBlobRefType;
 }
 
 function isRemoteUrl(url: string): url is RemoteUrl {
@@ -106,9 +219,17 @@ function toRequest(ref: WithLocalRef) {
 // combined ref and a local-only ref with the same hash canonicalize equal and
 // share borrow/dedup state; a promotion (adding a URL) does not change identity.
 function toRefKey(ref: BlobRef): string {
-  return isLocalBlobRef(ref)
-    ? `local:${ref.localBlobRef}`
-    : `remote:${ref.remoteBlobRef}`;
+  if (isLocalBlobRef(ref)) {
+    return `local:${ref.localBlobRef}`;
+  }
+  if (isRemoteBlobRef(ref)) {
+    return `remote:${ref.remoteBlobRef}`;
+  }
+  const customHandler = findCustomBlobRefHandler(ref);
+  if (customHandler) {
+    return `custom:${customHandler.name}:${customHandler.toKey(ref)}`;
+  }
+  return `custom:${JSON.stringify(ref)}`;
 }
 
 /**
@@ -245,13 +366,23 @@ export function createBlobStore(options: BlobStoreOptions = {}) {
     return (await cachePromise()).match(toRequest(r));
   }
 
-  async function hasBlob(r: BlobRef): Promise<boolean> {
+  async function hasBlob(r: BlobRef | null): Promise<boolean> {
+    if (!r) {
+      return false;
+    }
     // Local hit is authoritative and cheap. A remote URL is assumed available
     // (remote content is contractually immutable), so mirror that here.
     if (isLocalBlobRef(r) && (await getLocalResponse(r)) !== undefined) {
       return true;
     }
-    return isRemoteBlobRef(r);
+    if (isRemoteBlobRef(r)) {
+      return true;
+    }
+    const customHandler = findCustomBlobRefHandler(r);
+    if (customHandler) {
+      return Boolean(await customHandler.hasBlob(r));
+    }
+    return false;
   }
 
   async function getBlob(r?: BlobRef | null): Promise<Blob | null> {
@@ -293,6 +424,10 @@ export function createBlobStore(options: BlobStoreOptions = {}) {
       }
       return blob;
     }
+    const customHandler = findCustomBlobRefHandler(r);
+    if (customHandler) {
+      return customHandler.load(r);
+    }
     return null;
   }
 
@@ -300,6 +435,11 @@ export function createBlobStore(options: BlobStoreOptions = {}) {
     if (isLocalBlobRef(r)) {
       const cache = await cachePromise();
       await cache.delete(toRequest(r));
+      return;
+    }
+    const customHandler = findCustomBlobRefHandler(r);
+    if (customHandler) {
+      await customHandler.release(r);
     }
   }
 
@@ -321,6 +461,17 @@ export function createBlobStore(options: BlobStoreOptions = {}) {
     // Otherwise defer to the remote URL directly (the browser fetches/caches it).
     if (isRemoteBlobRef(r)) {
       return { url: r.remoteBlobRef, count: 0 };
+    }
+    const customHandler = findCustomBlobRefHandler(r);
+    if (customHandler) {
+      const blob = await customHandler.load(r);
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const existing = { url, count: 0 };
+        borrowedUrls.set(key, existing);
+        urlToKey.set(url, key);
+        return existing;
+      }
     }
     return null;
   });

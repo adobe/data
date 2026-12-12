@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
 import { damage, data, defaultVelocity, health, heroMonsterValues, player, playerSeed, position, seedRandom, sprite, velocity } from "../../../model/index.js";
-import { HeroMonster } from "./internal/archetype.hero-monster.js";
+import { HeroMonster } from "./internal/constant.hero-monster.js";
 import { defaultData } from "./internal/constant.default-data.js";
 
 /**

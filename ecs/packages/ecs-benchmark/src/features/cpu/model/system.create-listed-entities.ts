@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
 import { defaultPosition, defaultVelocity, position, velocity } from "../../../model/index.js";
-import { Minimal } from "./internal/archetype.minimal.js";
+import { Minimal } from "./internal/constant.minimal.js";
 import { listedEntities } from "./internal/resource.listed-entities.js";
 
 /** `BM_ChangedComponents`' entities: `createMinimal` `count` times, each listed in order. */

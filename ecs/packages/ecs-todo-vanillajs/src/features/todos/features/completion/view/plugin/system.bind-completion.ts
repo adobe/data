@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { byDoneInOrder } from "../../../../model/index.js";
+import { Todo } from "../../../../model/index.js";
 import { summary } from "./resource.summary.js";
 import { toggleAllBox } from "./resource.toggle-all-box.js";
 
@@ -11,7 +11,7 @@ import { toggleAllBox } from "./resource.toggle-all-box.js";
 export const bindCompletion: System = System.create({
     readonly: true,
     resources: { is: [summary, toggleAllBox] },
-    lookup: { byDone: { index: byDoneInOrder, changed: true } },
+    lookup: { byDone: { index: Todo.byDoneInOrder, changed: true } },
 }, ({ resources, lookup }) => {
     const remaining = lookup.byDone(false).length;
     const completed = lookup.byDone(true).length;

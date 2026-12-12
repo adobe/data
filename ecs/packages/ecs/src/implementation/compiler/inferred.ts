@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { ArrayExpression, Expression, Identifier, MemberExpression, ObjectExpression, Pattern, Property, SpreadElement } from 'estree';
+import type { Node, ArrayExpression, Expression, Identifier, MemberExpression, ObjectExpression, Pattern, Property, SpreadElement } from 'estree';
 import type { Used } from './body-access.js';
 
 /** An object literal's plain-named properties; none for anything else. */
@@ -111,12 +111,12 @@ export const accessText = (used: Used, at: string, where?: ReadonlySet<string> |
 /** A declaration's parts the build makes, located at `at`, so a failure in them points at the declaration. */
 const made = (at: { readonly start: number; readonly end: number }) => {
     const identifier = (name: string): Identifier => ({ type: "Identifier", name, start: at.start, end: at.end });
-    /** A key as the body named it: a binding, or a namespace's member. */
+    /** A key as the body named it: a binding, or a namespace's member, `Model.Todo.done`. */
     const key = (name: string): Identifier | MemberExpression => {
-        const [object, member] = name.split(".");
-        return member === undefined || object === undefined ? identifier(name) : {
-            type: "MemberExpression", object: identifier(object), property: identifier(member), computed: false, optional: false, start: at.start, end: at.end,
-        };
+        const [first = name, ...members] = name.split(".");
+        return members.reduce<Identifier | MemberExpression>((object, member) => ({
+            type: "MemberExpression", object, property: identifier(member), computed: false, optional: false, start: at.start, end: at.end,
+        }), identifier(first));
     };
     const array = (names: Iterable<string>): ArrayExpression => ({ type: "ArrayExpression", elements: [...names].map(key), start: at.start, end: at.end });
     const property = (name: string, value: Expression): Property => ({
@@ -147,8 +147,16 @@ const valueOf = (property: Property | undefined): Expression | undefined =>
 /** The names an array literal of keys lists: bindings, or namespaces' members (`Shapes.circle`). */
 const namesIn = (node: Expression | undefined): readonly string[] => node?.type !== "ArrayExpression" ? [] :
     node.elements.flatMap(element => element?.type === "Identifier" ? [element.name]
-        : element?.type === "MemberExpression" && !element.computed && element.object.type === "Identifier" && element.property.type === "Identifier" ? [`${element.object.name}.${element.property.name}`]
+        : element?.type === "MemberExpression" ? chainOf(element)
         : []);
+
+/** A member chain of identifiers, `Model.Todo.done`, as its source; none for any other node. */
+const chainOf = (node: Node): readonly string[] => {
+    if (node.type === "Identifier") return [node.name];
+    if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier") return [];
+    const object = chainOf(node.object);
+    return object.length === 0 ? [] : [`${object[0]}.${node.property.name}`];
+};
 
 /**
  * A kernel's declaration as the compiler reads it, from the declaration written and what the build inferred its body

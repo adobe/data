@@ -1,10 +1,10 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
 import { editing, mainModel, parent } from "../../voxels/model/index.js";
-import { SelectedFace } from "./archetype.selected-face.js";
+import { SelectedFace } from "./selected-face/selected-face.js";
 import { faceCell } from "./component.face-cell.js";
 import { faceSide } from "./component.face-side.js";
-import { faces } from "./index.faces.js";
+
 import { keyOf } from "./internal/function.key-of.js";
 import { namedSelections } from "./resource.named-selections.js";
 
@@ -13,7 +13,7 @@ import { namedSelections } from "./resource.named-selections.js";
  * name not saved, or while another model is being edited.
  */
 export const restoreSelection: System<{ readonly name: string; readonly add: boolean }> = System.create({
-    lookup: { faces: { index: faces } },
+    lookup: { faces: { index: SelectedFace.all } },
 }, ({ lookup, resources, commands }, input: { readonly name: string; readonly add: boolean }) => {
     const main = resources[mainModel];
     const saved = resources[namedSelections]?.get(input.name);
@@ -25,7 +25,7 @@ export const restoreSelection: System<{ readonly name: string; readonly add: boo
         if (input.add) present.add(keyOf({ cell: row[faceCell], side: row[faceSide] }));
         else commands.despawn(row.entity);
     }
-    const spawn = commands.spawn(SelectedFace);
+    const spawn = commands.spawn(SelectedFace.components);
     for (const [x, y, z, side] of saved) {
         if (present.has(keyOf({ cell: [x, y, z], side }))) continue;
         spawn({ [parent]: main, [faceCell]: [x, y, z], [faceSide]: side });

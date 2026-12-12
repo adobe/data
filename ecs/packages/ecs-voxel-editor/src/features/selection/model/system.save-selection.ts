@@ -3,12 +3,13 @@ import { System } from "@adobe/ecs";
 import { mainModel } from "../../voxels/model/index.js";
 import { faceCell } from "./component.face-cell.js";
 import { faceSide } from "./component.face-side.js";
-import { faces } from "./index.faces.js";
+
 import { namedSelections } from "./resource.named-selections.js";
+import { SelectedFace } from "./selected-face/selected-face.js";
 
 /** Saves the main model's selection under a name, replacing any saved under it; a blank name saves nothing. */
 export const saveSelection: System<{ readonly name: string }> = System.create({
-    lookup: { faces: { index: faces } },
+    lookup: { faces: { index: SelectedFace.all } },
 }, ({ lookup, resources }, input: { readonly name: string }) => {
     const name = input.name.trim();
     if (name === "") return;

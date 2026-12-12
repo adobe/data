@@ -137,11 +137,13 @@ export const exportsOf = (module: Module): string[] => {
     const names: string[] = [];
     for (const statement of module.program.body) {
         if (statement.type === 'ExportDefaultDeclaration' || statement.type === 'TSExportAssignment') names.push('default');
+        else if (statement.type === 'ExportAllDeclaration' && statement.exported !== null) names.push(nameOf(statement.exported));
         else if (statement.type !== 'ExportNamedDeclaration') continue;
         else if (statement.declaration !== null) names.push(...declaredBy(statement.declaration));
         else if (statement.source === null) for (const specifier of statement.specifiers) names.push(nameOf(specifier.exported));
     }
-    return names;
+    // A TypeSpace's type and namespace share one name.
+    return [...new Set(names)];
 };
 
 /**
@@ -331,4 +333,12 @@ export const namesOnly = (module: Module, node: Identifier): boolean => {
             return parent.id === node;
         default: return false;
     }
+};
+
+/** The names of a member chain of identifiers, `Model.Todo.done`, outermost first; null for any other node. */
+export const chainOf = (node: Node): readonly string[] | null => {
+    if (node.type === 'Identifier') return [node.name];
+    if (node.type !== 'MemberExpression' || node.computed || node.property.type !== 'Identifier') return null;
+    const object = chainOf(node.object);
+    return object === null ? null : [...object, node.property.name];
 };

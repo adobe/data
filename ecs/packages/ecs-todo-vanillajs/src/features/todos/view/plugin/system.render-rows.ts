@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { byDoneInOrder, done, label, order, ordered } from "../../model/index.js";
+import { Todo } from "../../model/index.js";
 import { attach, entityOfElement } from "../../../../view/index.js";
 import { list } from "./resource.list.js";
 import { onlyDone } from "../../model/index.js";
@@ -13,7 +13,7 @@ import { onlyDone } from "../../model/index.js";
 export const renderRows: System = System.create({
     readonly: true,
     resources: { is: [list] },
-    lookup: { all: { index: ordered }, some: { index: byDoneInOrder }, allBefore: { index: ordered }, someBefore: { index: byDoneInOrder }, todos: { with: [label, done, order] } },
+    lookup: { all: { index: Todo.ordered }, some: { index: Todo.byDoneInOrder }, allBefore: { index: Todo.ordered }, someBefore: { index: Todo.byDoneInOrder }, todos: { with: [Todo.label, Todo.done, Todo.order] } },
 }, ({ resources, lookup }) => {
     const element = resources[list];
     const only = resources[onlyDone];
@@ -28,12 +28,12 @@ export const renderRows: System = System.create({
         const values = entity === undefined ? null : lookup.todos(entity);
         if (entity === undefined || values === null) return;
         attach(row, entity);
-        row.label = values[label];
-        row.done = values[done];
+        row.label = values[Todo.label];
+        row.done = values[Todo.done];
     }, row => {
         const values = lookup.todos(entityOfElement(row));
-        if (values === null || (only !== null && values[done] !== only)) return -1;
-        return only === null ? lookup.allBefore({ "<": values[order] }).length : lookup.someBefore(only, { "<": values[order] }).length;
+        if (values === null || (only !== null && values[Todo.done] !== only)) return -1;
+        return only === null ? lookup.allBefore({ "<": values[Todo.order] }).length : lookup.someBefore(only, { "<": values[Todo.order] }).length;
     });
 });
 

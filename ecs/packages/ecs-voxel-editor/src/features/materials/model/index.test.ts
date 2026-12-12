@@ -1,9 +1,9 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { expect, it } from "vitest";
 import { System, workers, World } from "@adobe/ecs";
-import { baseColor, copyMaterial, materials, materialsRevision, metallic, name, renameMaterial, seedMaterials, selectedMaterial, updateMaterial } from "./index.js";
+import { baseColor, copyMaterial, Material, materialsRevision, metallic, name, renameMaterial, seedMaterials, selectedMaterial, updateMaterial } from "./index.js";
 
-const read = System.create({ readonly: true, lookup: { materials: { index: materials } } }, ({ lookup, resources }) => {
+const read = System.create({ readonly: true, lookup: { materials: { index: Material.all } } }, ({ lookup, resources }) => {
     const all = lookup.materials();
     const found: { name: string; metallic: number; red: number; selected: boolean }[] = [];
     for (let i = 0; i < all.length; i++) {

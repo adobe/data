@@ -6,8 +6,9 @@ import { checkExports } from './implementation/check/exports.js';
 import { checkImports } from './implementation/check/imports.js';
 import { checkPublic } from './implementation/check/public.js';
 import { checkConnect } from './implementation/check/connect.js';
+import { checkArchetypeOwnership } from './implementation/check/archetypes.js';
 import type { AccessOf } from './implementation/map/access.js';
-import { checkComponents, checkFiles, checkFolders, checkPrivateFolders, checkRoot, checkTests } from './implementation/check/layout.js';
+import { checkComponents, checkFiles, checkFolders, checkPrivateFolders, checkRoot, checkTests, checkTypeSpaces } from './implementation/check/layout.js';
 import { checkInternal, checkLength, checkLoadOrder, checkParts, checkPluginImports, checkPlugins, checkPluginSystems, checkQueriesInPlace, checkSideEffects, checkSystems, checkTestFiles } from './implementation/check/systems.js';
 import { analyze, settingsOf } from './implementation/graph.js';
 import type { Violation } from './violation.js';
@@ -24,6 +25,7 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     checkFolders(context);
     checkComponents(context);
     checkFiles(context);
+    checkTypeSpaces(context);
     checkPrivateFolders(context);
     checkTests(context);
     const imports = checkImports(context);
@@ -41,5 +43,6 @@ export const check = async (files: Readonly<Record<string, string>>, config?: Co
     checkExports(context, imports);
     checkPublic(context, accessOf);
     checkConnect(context);
+    checkArchetypeOwnership(context);
     return violations;
 };

@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System } from "@adobe/ecs";
-import { baseColor, isPaint, Material, materials, metallic, name, roughness } from "../../materials/model/index.js";
+import { baseColor, isPaint, Material, metallic, name, roughness } from "../../materials/model/index.js";
 import { namedSelections } from "../../selection/model/index.js";
-import { instanceOf, instancesIn, mainModel, material, modelName, models, paint, paintedFaces, position, rotation, scale, size, sizeUnlocked, source, voxels } from "../../voxels/model/index.js";
+import { Instance, instanceOf, mainModel, material, Model, modelName, paint, paintedFaces, position, rotation, scale, size, sizeUnlocked, source, Voxel } from "../../voxels/model/index.js";
 import { encodeRuns } from "./system.serialize-document/function.encode-runs.js";
 import type { VoxelFile } from "./type.voxel-file.js";
 
@@ -16,7 +16,7 @@ export const serializeDocument: System<
     { readonly path: string; readonly standalone: boolean; readonly thumbnails: readonly (readonly [string, string])[] },
     readonly { readonly path: string; readonly text: string }[]
 > = System.create({
-    lookup: { models: { index: models }, sources: { with: [source] }, unlocked: { with: [sizeUnlocked] }, voxels: { index: voxels }, placed: { index: instancesIn }, materials: { with: [...Material], optional: [isPaint] }, allMaterials: { index: materials } },
+    lookup: { models: { index: Model.all }, sources: { with: [source] }, unlocked: { with: [sizeUnlocked] }, voxels: { index: Voxel.all }, placed: { index: Instance.within }, materials: { with: [...Material.components], optional: [isPaint] }, allMaterials: { index: Material.all } },
 }, ({ lookup, resources }, input: { readonly path: string; readonly standalone: boolean; readonly thumbnails: readonly (readonly [string, string])[] }) => {
     const own = input.path;
     const thumbnails = new Map(input.thumbnails);

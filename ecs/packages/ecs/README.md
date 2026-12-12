@@ -15,6 +15,8 @@ A high-performance, multithreaded Entity Component System for web-based applicat
   - Objects and other variable-length values on the thread that owns them
 - **Declarations**
   - Components and resources declared once, as TypeScript types; the build registers them
+  - Archetypes, `as const` lists of the components an entity spawns with, `satisfies Archetype`, whose rows
+    `Archetype.Row` types
   - Named types such as `F32`, `U32` and your own `Schema.Type`s give storage precision, width and bounds
 - **Systems**
   - Plain TypeScript bodies, whose reads and writes the build infers

@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import type { Plugin } from "@adobe/ecs";
 import { todosElements } from "../elements/index.js";
-import { addTodo, deleteTodo, editTodo, moveTodo, toggleTodo } from "../model/index.js";
+import { Todo } from "../model/index.js";
 import { all, define, entityOf, entityOfElement, on, root } from "../../../view/index.js";
 import { findList } from "./plugin/system.find-list.js";
 import { renderRows } from "./plugin/system.render-rows.js";
@@ -23,11 +23,11 @@ export const plugin: Plugin<typeof root> = {
         return all(
             ...[FilterView.plugin, CompletionView.plugin, GenerateView.plugin].map(sub => sub.connect?.(world, { [root]: page }) ?? (() => {})),
             on(page, "virtual-range", () => void world.run(renderRows)),
-            on(page, "todo-add", event => void world.run(addTodo, { label: event.detail.label })),
-            on(page, "todo-toggle", event => void world.run(toggleTodo, { entity: entityOf(event) })),
-            on(page, "todo-edit", event => void world.run(editTodo, { entity: entityOf(event), label: event.detail.label })),
-            on(page, "todo-delete", event => void world.run(deleteTodo, { entity: entityOf(event) })),
-            on(page, "todo-move", event => void world.run(moveTodo, { entity: entityOfElement(event.detail.item), before: entityOfElement(event.detail.before) })),
+            on(page, "todo-add", event => void world.run(Todo.add, { label: event.detail.label })),
+            on(page, "todo-toggle", event => void world.run(Todo.toggle, { entity: entityOf(event) })),
+            on(page, "todo-edit", event => void world.run(Todo.edit, { entity: entityOf(event), label: event.detail.label })),
+            on(page, "todo-delete", event => void world.run(Todo.remove, { entity: entityOf(event) })),
+            on(page, "todo-move", event => void world.run(Todo.move, { entity: entityOfElement(event.detail.item), before: entityOfElement(event.detail.before) })),
             () => element?.render(0, [], () => {}),
         );
     },

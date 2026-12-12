@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+import type { Archetype } from '../archetype/archetype.js';
 import type { Component } from '../component/component.js';
 import type { Entity } from '../entity/entity.js';
 import type { Shared } from '../component/value.js';
@@ -60,7 +61,7 @@ export type Commands = {
      * rest, or nothing once none of them is required, each component's value from one of the two, never both, which
      * fails the system; it returns a real entity immediately, alive at the sync point.
      */
-    spawn<const C extends readonly Component.Key[], const P extends Preset<C> = {}>(
+    spawn<const C extends Archetype, const P extends Preset<C> = {}>(
         components: Spawned<C, P>,
         ...constant: RequiresPreset<C> extends true ? [constant?: P & SharedPreset<C> & Named<C, P>] : [constant?: P & Named<C, P>]
     ): (...values: SpawnValues<C, P>) => Entity;

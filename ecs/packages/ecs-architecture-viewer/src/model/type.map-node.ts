@@ -33,6 +33,9 @@ export type MapNode = {
     /** An archetype's components, in order, and the systems spawning it. */
     readonly members?: readonly string[];
     readonly spawnedBy?: readonly string[];
+    /** An archetype's TypeSpace, the folder holding it, and its operations, the systems and indexes the TypeSpace declares. */
+    readonly typeSpace?: string;
+    readonly operations?: readonly string[];
     /**
      * A system's: how it runs, what it matches, each part as written, a query it spreads by its name, the indexes it
      * looks up, each `changed` where it watches it, its group's members and input's fields, and what it uses. An index's

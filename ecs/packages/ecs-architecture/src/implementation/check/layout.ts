@@ -112,6 +112,8 @@ export const checkComponents = ({ graph, settings, violate }: Context): void => 
             const exported = isReExport(statement)
                 ? { spec: statement.source.value, all: statement.type === 'ExportAllDeclaration' && statement.exported === null } : undefined;
             if (exported?.all === true && /^\.\/[^/]+\.js$/.test(exported.spec)) reexported.add(exported.spec.slice(2, -3));
+            // A TypeSpace in the component passes on through its `<name>.ts`: `export * from './todo/todo.js'`.
+            else if (exported?.all === true && isTypeSpaceSpec(graph, indexPath, exported.spec)) continue;
             else if (isEmptyExport(statement) && hasEntry(component)) continue;
             else if (exported !== undefined && isSubFeatureLayer(component, exported.spec)) continue;
             else if (!(exported?.all === false && /^\.\/[^/]+\/index\.js$/.test(exported.spec))) {
@@ -123,13 +125,41 @@ export const checkComponents = ({ graph, settings, violate }: Context): void => 
         const bases = new Set(roots.map(file => file.slice(component.length + 1, -3)));
         for (const file of roots) {
             const base = file.slice(component.length + 1, -3);
-            checkDeclarationFile({ graph, settings, violate }, file, base);
+            checkDeclarationFile({ graph, settings, violate }, file, base, graph.typeSpaceOf(component) !== undefined);
             if (!reexported.has(base)) violate(indexPath, 'index-exports-root-files', `index.ts doesn't re-export \`${base}.ts\`.`, `Add: export * from './${base}.js';`);
         }
         for (const name of reexported) {
             if (bases.has(name)) continue;
             violate(indexPath, 'index-exports-root-files', `index.ts re-exports './${name}.js', which isn't a declaration file in the component's root.`,
                 'Re-export only root files (export * from), or a part by name: export { name } from \'./part/index.js\';');
+        }
+    }
+};
+
+/** Whether an index's re-export names a TypeSpace's `<name>.ts`. */
+const isTypeSpaceSpec = (graph: Context['graph'], index: string, spec: string): boolean => {
+    const target = graph.resolve(index, spec);
+    return target !== undefined && graph.typeSpaceFile(target) !== undefined;
+};
+
+/**
+ * A TypeSpace's `<name>.ts` exports its type and its index as a namespace under one name, and nothing else; its
+ * members are one declaration a file, which its index re-exports.
+ */
+export const checkTypeSpaces = ({ graph, violate }: Context): void => {
+    for (const component of graph.components) {
+        const typeSpace = graph.typeSpaceOf(component);
+        if (typeSpace === undefined) continue;
+        const module = graph.moduleOf(typeSpace.file);
+        const fix = `${basename(typeSpace.file)} holds only \`export type ${typeSpace.name} = ...\` and \`export * as ${typeSpace.name} from "./index.js"\`: give each member a file of its own, re-exported by index.ts.`;
+        for (const statement of module.program.body) {
+            if (statement.type === 'ImportDeclaration' || (statement.type === 'ExportAllDeclaration' && statement.exported !== null)) continue;
+            const isType = statement.type === 'ExportNamedDeclaration' && statement.declaration?.type === 'TSTypeAliasDeclaration' && statement.declaration.id.name === typeSpace.name;
+            if (isType) continue;
+            violate(typeSpace.file, 'typespace-file', `\`${basename(typeSpace.file)}\` has a statement that isn't its type or namespace: ${firstLine(module, statement)}`, fix);
+        }
+        if (!graph.exportsOf(typeSpace.file).every(name => name === typeSpace.name)) {
+            violate(typeSpace.file, 'typespace-file', `\`${basename(typeSpace.file)}\` exports [${graph.exportsOf(typeSpace.file).join(', ')}]; a TypeSpace exports only ${typeSpace.name}.`, fix);
         }
     }
 };
@@ -166,20 +196,41 @@ export const checkTests = ({ graph, violate }: Context): void => {
     }
 };
 
+/** The kind a module's first exported constant is by its declaration: `system` for a `System`, `query` for a `Query.create` or `Query.and`, else `constant`. */
+export const declaredKind = (module: Module): string => {
+    const declarator = exportedVariables(module)[0]?.declarations[0];
+    const annotation = declarator?.id.typeAnnotation;
+    if (annotation !== undefined && annotation !== null && /^System(<|$)/.test(textOf(module, annotation.typeAnnotation))) return 'system';
+    const init = declarator?.init;
+    const callee = init?.type === 'CallExpression' ? textOf(module, init.callee) : '';
+    if (/(^|\.)System\.(create|render|entered|exited)$/.test(callee)) return 'system';
+    if (/(^|\.)Query\.(create|and)$/.test(callee)) return 'query';
+    if (/(^|\.)Index\.create$/.test(callee)) return 'index';
+    return 'constant';
+};
+
 /** What a module exports: its declarations' names, and the first line of each re-export. */
 const exportedNames = (module: Module, declared: readonly string[]): string[] =>
-    [...declared, ...module.program.body.filter(isReExport).map(statement => firstLine(module, statement))];
+    [...declared, ...module.program.body.filter(statement => isReExport(statement) && !(statement.type === 'ExportAllDeclaration' && statement.exported !== null))
+        .map(statement => firstLine(module, statement))];
 
 /** A file declaring an export: named for its kind and export, which it exports alone and first, a system typed as its interface and a query left inferred. */
-const checkDeclarationFile = ({ graph, settings, violate }: Context, file: string, base: string): void => {
+const checkDeclarationFile = ({ graph, settings, violate }: Context, file: string, base: string, member = false): void => {
     // Any modifiers, then the kind, then the name: `persistent.component.done`. Modifiers are the app's own, for grouping.
-    // A layer's one plugin is named for its kind alone: `plugin.ts`, exporting `plugin`.
-    const match = base === 'plugin' ? ['plugin', 'plugin', 'plugin'] : /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)*([a-z]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(base);
+    // A layer's one plugin is named for its kind alone: `plugin.ts`, exporting `plugin`. A TypeSpace's member may be
+    // named for its export alone, `add.ts`, its kind read from its declaration.
+    const plain = member && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(base) ? [base, declaredKind(graph.moduleOf(file)), base] : undefined;
+    const match = base === 'plugin' ? ['plugin', 'plugin', 'plugin'] : plain ?? /^(?:[a-z0-9]+(?:-[a-z0-9]+)*\.)*([a-z]+)\.([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(base);
     const kind = match?.[1];
     const name = match?.[2];
-    if (kind === undefined || name === undefined || !settings.kinds.includes(kind)) {
+    if (kind === 'archetype' && name !== undefined && !settings.kinds.includes(kind)) {
+        violate(file, 'archetype-typespace', `\`${base}.ts\` declares an archetype, which is a TypeSpace.`,
+            `Make it a TypeSpace: ${name}/${name}.ts holding \`export type ${camel(name).replace(/^./, letter => letter.toUpperCase())} = Archetype.Row<typeof components>;\` and \`export * as ... from "./index.js";\`, and ${name}/components.ts the list, \`export const components = [...] as const satisfies Archetype;\`.`);
+        return;
+    }
+    if (kind === undefined || name === undefined || (plain === undefined && !settings.kinds.includes(kind))) {
         violate(file, 'file-name', `\`${base}.ts\` isn't named <kind>.<name>.ts with a known kind.`,
-            `Rename it <kind>.<kebab-name>.ts, after any modifiers of the app's own (<modifier>.<kind>.<kebab-name>.ts), with its kind one of: ${settings.kinds.join(', ')}; a layer's plugin is plugin.ts. A file exports one declaration: give each other export a file of its own, in a folder without an index.ts if it's private.`);
+            `Rename it <kind>.<kebab-name>.ts, after any modifiers of the app's own (<modifier>.<kind>.<kebab-name>.ts), with its kind one of: ${settings.kinds.join(', ')}; a layer's plugin is plugin.ts; a TypeSpace's member may be <kebab-name>.ts. A file exports one declaration: give each other export a file of its own, in a folder without an index.ts if it's private.`);
         return;
     }
     const exported = camel(name);

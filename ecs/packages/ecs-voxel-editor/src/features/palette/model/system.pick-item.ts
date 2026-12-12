@@ -1,15 +1,15 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
 import { paintModel } from "../../edit/model/index.js";
-import { isPaint, materialNamed, selectedMaterial, selectedPaint } from "../../materials/model/index.js";
-import { modelNamed } from "../../voxels/model/index.js";
+import { isPaint, Material, selectedMaterial, selectedPaint } from "../../materials/model/index.js";
+import { Model } from "../../voxels/model/index.js";
 
 /**
  * Picks what extruding fills with, by a palette item's key: a material, `material:<name>`, to fill voxels of, or a
  * model, `model:<name>`, to place instances of; or, for a paint's key, what painting coats voxels with.
  */
 export const pickItem: System<{ readonly key: string }> = System.create({
-    lookup: { materials: { index: materialNamed }, paints: { with: [isPaint] }, models: { index: modelNamed } },
+    lookup: { materials: { index: Material.named }, paints: { with: [isPaint] }, models: { index: Model.named } },
 }, ({ lookup, resources }, input: { readonly key: string }) => {
     const [kind, ...rest] = input.key.split(":");
     const name = rest.join(":");

@@ -1,7 +1,7 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
-import { faceCell, faces, faceSide, normalOf } from "../../selection/model/index.js";
-import { editFrame, editing, Instance, lookupsOf, mainModel, model, scale, size, voxelAt } from "../../voxels/model/index.js";
+import { faceCell, faceSide, normalOf, SelectedFace } from "../../selection/model/index.js";
+import { editFrame, editing, Instance, lookupsOf, mainModel, model, scale, size, Voxel } from "../../voxels/model/index.js";
 
 /**
  * Empties the cell behind every selected face of the model being edited, despawning its voxel, and moves the face back
@@ -9,7 +9,7 @@ import { editFrame, editing, Instance, lookupsOf, mainModel, model, scale, size,
  * staying a face of its own. A face of the model's walls stays.
  */
 export const deleteSelection: System = System.create({
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faces: { index: faces } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] }, voxelAt: { index: Voxel.at }, faces: { index: SelectedFace.all } },
 }, ({ lookup, commands, resources }) => {
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
     if (frame === null) return;

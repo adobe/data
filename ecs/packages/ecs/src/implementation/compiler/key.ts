@@ -21,11 +21,28 @@ const keyOf = (node: Node, computed: boolean, scope: Scope, out: Out): Key => {
     if (node.type === "Identifier" && findLocal(scope, node.name) === undefined && scope.module === scope.unit.module && scope.module.bindings.has(node.name)) {
         return { kind: "binding", name: node.name };
     }
+    if (computed && isNamespaceMember(node, scope)) {
+        // A key named through a namespace, `row[Todo.done]`, is the key it resolves to.
+        const named = scope.unit.lists.component(node, scope.module);
+        if (named.kind === "key") return { kind: "binding", name: named.name };
+        if (named.kind === "error") return fail(node, named.error);
+    }
     if (node.type === "PrivateIdentifier") return fail(node, "private names are not in the kernel subset");
     const value = scope.unit.expression(node, scope, out);
     const expression = value.kind === "scalar" ? value.expression : undefined;
     if (expression?.kind === "number" || expression?.kind === "string") return { kind: "static", name: expression.value };
     return { kind: "value", value };
+};
+
+/** Whether a node is a member chain, `A.B.C`, of identifiers, the first bound at module scope and not the body's own. */
+export const isNamespaceMember = (node: Node, scope: Scope): boolean => {
+    let at = node;
+    if (at.type !== "MemberExpression") return false;
+    while (at.type === "MemberExpression") {
+        if (at.computed || at.property.type !== "Identifier") return false;
+        at = at.object;
+    }
+    return at.type === "Identifier" && findLocal(scope, at.name) === undefined && scope.module.bindings.has(at.name);
 };
 
 export const memberKey = (node: MemberExpression, scope: Scope, out: Out): Key => keyOf(node.property, node.computed, scope, out);

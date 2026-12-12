@@ -956,3 +956,65 @@ describe('main, plugins and private folders', () => {
         expect(await rules({ ...valid(), 'index.ts': 'export {};\n' })).toEqual([]);
     });
 });
+
+describe('TypeSpaces', () => {
+    const component = (name: string): string =>
+        `/** A ${name}. */\nexport const ${name} = Symbol();\n\ndeclare module '@adobe/ecs' {\n    interface Components {\n        [${name}]: { type: number };\n    }\n}\n`;
+    /** A model holding the `Item` TypeSpace over `size` and `weight`, its `grow` system, and a view running it. */
+    const app = (members: Files = {}, model: Files = {}): Files => ({
+        ...valid(),
+        'features/thing/model/index.ts': "export * from './component.thing.js';\nexport * from './component.size.js';\nexport * from './component.weight.js';\nexport * from './item/item.js';\n",
+        'features/thing/model/component.size.ts': component('size'),
+        'features/thing/model/component.weight.ts': component('weight'),
+        'features/thing/model/item/item.ts':
+            "import type { Archetype } from '@adobe/ecs';\nimport type { components } from './components.js';\n\nexport type Item = Archetype.Row<typeof components>;\nexport * as Item from './index.js';\n",
+        'features/thing/model/item/index.ts': ["components", "grow", ...Object.keys(members).map(path => path.slice(path.lastIndexOf('/') + 1, -3))]
+            .map(name => `export * from './${name}.js';\n`).join(''),
+        'features/thing/model/item/components.ts':
+            "import type { Archetype } from '@adobe/ecs';\nimport { size } from '../component.size.js';\nimport { weight } from '../component.weight.js';\n\n/** What an item spawns with. */\nexport const components = [size, weight] as const satisfies Archetype;\n",
+        'features/thing/model/item/grow.ts':
+            "import { System } from '@adobe/ecs';\nimport { size } from '../component.size.js';\nimport { components } from './components.js';\n\n/** Grows items, and adds one. */\nexport const grow: System = System.create({ components: { with: [size] } }, (row, { commands }) => {\n    row[size] += 1;\n    commands.spawn(components)({ [size]: 1, [weight]: 1 });\n});\n",
+        ...members,
+        ...model,
+        ...use("import { Item, size, weight } from './features/thing/model/index.js';\nimport { World } from '@adobe/ecs';\n\nvoid World.create().run(Item.grow);\nvoid [size, weight, Item.components];\n"),
+    });
+
+    it('follows the standard: a type and its index as a namespace in <name>.ts, members re-exported by its index, reached as Item.grow', async () => {
+        expect(await rules(app())).toEqual([]);
+    });
+
+    it('lets a member be named <kind>.<name>.ts or <name>.ts', async () => {
+        const shrink = "import { System } from '@adobe/ecs';\nimport { size } from '../component.size.js';\n\n/** Shrinks items. */\nexport const shrink: System = System.create({ components: { with: [size] } }, row => {\n    row[size] -= 1;\n});\n";
+        const run = use("import { Item, size, weight } from './features/thing/model/index.js';\nimport { World } from '@adobe/ecs';\n\nvoid World.create().run(Item.grow);\nvoid World.create().run(Item.shrink);\nvoid [size, weight, Item.components];\n");
+        expect(await rules({ ...app({ 'features/thing/model/item/system.shrink.ts': shrink }), ...run })).toEqual([]);
+        expect(await rules({ ...app({ 'features/thing/model/item/shrink.ts': shrink }), ...run })).toEqual([]);
+    });
+
+    it('reports a member nothing reaches as Item.<member>', async () => {
+        const shrink = "import { System } from '@adobe/ecs';\nimport { size } from '../component.size.js';\n\n/** Shrinks items. */\nexport const shrink: System = System.create({ components: { with: [size] } }, row => {\n    row[size] -= 1;\n});\n";
+        expect(await rules(app({ 'features/thing/model/item/shrink.ts': shrink }))).toEqual(['unlisted-system', 'unused-export']);
+    });
+
+    it('is imported only by its <name>.ts', async () => {
+        const deep = { 'features/thing/model/function.items.ts': "import { Item } from './item/index.js';\n\n/** Items. */\nexport const items = (): unknown => Item;\n" };
+        const index = "export * from './component.thing.js';\nexport * from './component.size.js';\nexport * from './component.weight.js';\nexport * from './item/item.js';\nexport * from './function.items.js';\n";
+        expect(await rules({ ...app({}, { ...deep, 'features/thing/model/index.ts': index }), ...use("import { items } from './features/thing/model/index.js';\nvoid items;\nimport { Item } from './features/thing/model/index.js';\nimport { World } from '@adobe/ecs';\nvoid World.create().run(Item.grow);\nvoid Item.components;\n") })).toContain('typespace-import');
+    });
+
+    it('holds only its type and namespace in <name>.ts', async () => {
+        const file = app()['features/thing/model/item/item.ts'];
+        expect(await rules({ ...app(), 'features/thing/model/item/item.ts': `${file}export const extra = 1;\n` })).toContain('typespace-file');
+    });
+
+    it('owns the systems and indexes using only its components and indexes', async () => {
+        const outside = {
+            'features/thing/model/index.ts': "export * from './component.thing.js';\nexport * from './component.size.js';\nexport * from './component.weight.js';\nexport * from './item/item.js';\nexport * from './system.weigh.js';\nexport * from './system.mark.js';\n",
+            'features/thing/model/system.weigh.ts': "import { System } from '@adobe/ecs';\nimport { weight } from './component.weight.js';\nimport { size } from './component.size.js';\n\n/** Weighs items. */\nexport const weigh: System = System.create({ components: { with: [size, weight] } }, row => {\n    row[weight] = row[size];\n});\n",
+            'features/thing/model/system.mark.ts': "import { System } from '@adobe/ecs';\nimport { thing } from './component.thing.js';\nimport { size } from './component.size.js';\n\n/** Marks things. */\nexport const mark: System = System.create({ components: { with: [size, thing] } }, () => {});\n",
+        };
+        const run = use("import { Item, weigh, mark } from './features/thing/model/index.js';\nimport { World } from '@adobe/ecs';\nvoid World.create().run(Item.grow);\nvoid World.create().run(weigh);\nvoid World.create().run(mark);\nvoid Item.components;\nimport { size, weight } from './features/thing/model/index.js';\nvoid [size, weight];\n");
+        const violations = await check({ ...app({}, outside), ...run });
+        expect(violations.map(violation => [violation.file, violation.rule])).toEqual([['features/thing/model/system.weigh.ts', 'archetype-owns']]);
+        expect(violations[0]?.fix).toContain('Move it to `Item`');
+    });
+});

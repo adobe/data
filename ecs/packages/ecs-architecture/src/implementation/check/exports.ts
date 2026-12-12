@@ -1,7 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { dirname, join, normalize } from '../path.js';
-import { nameOf } from '../syntax.js';
-import { isEntry } from '../graph.js';
+import { isLocal, nameOf, walk } from '../syntax.js';
+import { isEntry, isTest } from '../graph.js';
+import { typeSpaceMemberOrigin } from './systems.js';
 import type { Context } from './context.js';
 import type { Imports } from './imports.js';
 
@@ -45,6 +46,17 @@ export const checkExports = ({ graph, violate }: Context, { uses }: Imports): vo
             if (target !== undefined) enteredFiles.add(target);
         }
     }
+    // A TypeSpace's members are used by name, `Todo.add`, from outside the TypeSpace.
+    const membersUsed = new Set<string>();
+    for (const file of graph.tsPaths) {
+        if (isTest(file)) continue;
+        const module = graph.moduleOf(file);
+        walk(module, node => {
+            if (node.type !== 'MemberExpression' || node.computed || node.object.type !== 'Identifier' || node.property.type !== 'Identifier' || isLocal(module, node, node.object.name)) return;
+            const origin = typeSpaceMemberOrigin(graph, file, node.object.name, node.property.name);
+            if (origin !== undefined && graph.componentOf(origin.file) !== graph.componentOf(file)) membersUsed.add(`${origin.file}#${origin.name}`);
+        });
+    }
     for (const component of graph.components) {
         const declared: { readonly name: string; readonly file: string }[] = [];
         for (const statement of graph.moduleOf(`${component}/index.ts`).program.body) {
@@ -54,10 +66,10 @@ export const checkExports = ({ graph, violate }: Context, { uses }: Imports): vo
         }
         for (const name of partExports(component).keys()) declared.push({ name, file: `${component}/index.ts` });
         /** Whether another of the component's public declarations, one used outside it, imports `name`: its interface names it. */
-        const namedByUsed = (name: string, file: string): boolean => declared.some(other => other.file !== file && usedOutside(component, other.name)
+        const namedByUsed = (name: string, file: string): boolean => declared.some(other => other.file !== file && (usedOutside(component, other.name) || membersUsed.has(`${other.file}#${other.name}`))
             && graph.importsOf(other.file).some(use => use.names.includes(name) && graph.resolve(other.file, use.spec) === file));
         for (const { name, file } of declared) {
-            if (usedOutside(component, name) || enteredFiles.has(file) || namedByUsed(name, file) || graph.textOf(file).includes(keepUnused)) continue;
+            if (usedOutside(component, name) || membersUsed.has(`${file}#${name}`) || enteredFiles.has(file) || namedByUsed(name, file) || graph.textOf(file).includes(keepUnused)) continue;
             violate(file, 'unused-export', `\`${name}\` is exported by \`${component}\` but nothing outside the component imports it.`,
                 `Make it private and drop it from index.ts: move it into the folder of the one declaration using it, named for that declaration (system.<name>/), or into ${component}/internal/ when several use it. If it must stay public (a type for outside implementers), write "// ${keepUnused} <reason>" in its file.`);
         }

@@ -1,13 +1,14 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { type Entity, System, type Vec3 } from "@adobe/ecs";
-import { faces } from "../../selection/model/index.js";
-import { instancesIn, instancesOf, model, scale, size, voxels } from "../../voxels/model/index.js";
+
+import { Instance, model, scale, size, Voxel } from "../../voxels/model/index.js";
 import { reframe } from "./function.reframe.js";
 import { reframingOf } from "./function.reframing-of.js";
+import { SelectedFace } from "../../selection/model/index.js";
 
 /** Sizes a model again, `size` voxels each way, from 1 to 256, its contents where they are; voxels left outside it go. */
 export const resizeModel: System<{ readonly model: Entity; readonly size: Vec3.I32 }> = System.create({
-    lookup: { voxels: { index: voxels }, placed: { index: instancesIn }, faces: { index: faces }, placements: { index: instancesOf }, models: { with: [model, size, scale] } },
+    lookup: { voxels: { index: Voxel.all }, placed: { index: Instance.within }, faces: { index: SelectedFace.all }, placements: { index: Instance.of }, models: { with: [model, size, scale] } },
 }, ({ lookup, commands }, input: { readonly model: Entity; readonly size: Vec3.I32 }) => {
     const row = lookup.models(input.model);
     if (row === null) return;

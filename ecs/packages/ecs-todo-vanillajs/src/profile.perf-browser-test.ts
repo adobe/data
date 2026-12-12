@@ -6,10 +6,9 @@ import { Entity, System, workers, World } from "@adobe/ecs";
 import { bindCompletion } from "./features/todos/features/completion/view/plugin/system.bind-completion.js";
 import { bindFilters } from "./features/todos/features/filter/view/plugin/system.bind-filters.js";
 import { filterRows } from "./features/todos/features/filter/view/plugin/system.filter-rows.js";
-import { addGenerated } from "./features/todos/features/generate/model/index.js";
 import { bindRows } from "./features/todos/view/plugin/system.bind-rows.js";
 import { renderRows } from "./features/todos/view/plugin/system.render-rows.js";
-import { toggleTodo } from "./features/todos/model/index.js";
+import { Todo } from "./features/todos/model/index.js";
 import { todosOf } from "./test/todos/model/index.js";
 import { createApp } from "./features/main/view/function.create-app.js";
 import type { App } from "./features/main/view/function.create-app/type.app.js";
@@ -44,7 +43,7 @@ const markup = "<todo-toggle-all></todo-toggle-all><todo-list></todo-list><todo-
 const appWith = async (n: number): Promise<{ readonly app: App; readonly listed: readonly Entity[] }> => {
     document.body.innerHTML = markup;
     const app = createApp(document.body);
-    await app.world.run(addGenerated, { count: n });
+    await app.world.run(Todo.generate, { count: n });
     return { app, listed: (await todosOf(app.world)).map(item => item.entity) };
 };
 
@@ -84,7 +83,7 @@ it("profiles a run's fixed cost", async () => {
     for (const n of [1000, 10000, 100000]) {
         const { app, listed } = await appWith(n);
         lines.push(`| app with ${n} todos, a run that changes nothing | ${await timeRuns(() => app.world.run(nothing), 1001)} |`);
-        lines.push(`| app with ${n} todos, toggle one | ${await timeRuns(repeat => app.world.run(toggleTodo, { entity: listed[(repeat * 7) % n] ?? Entity.none }), 1001)} |`);
+        lines.push(`| app with ${n} todos, toggle one | ${await timeRuns(repeat => app.world.run(Todo.toggle, { entity: listed[(repeat * 7) % n] ?? Entity.none }), 1001)} |`);
         await app.dispose();
     }
     console.log(lines.join("\n"));
@@ -94,7 +93,7 @@ it("profiles a run's fixed cost", async () => {
     await session.send("Profiler.enable");
     await session.send("Profiler.setSamplingInterval", { interval: 50 });
     await session.send("Profiler.start");
-    for (let i = 0; i < 4000; i++) await app.world.run(toggleTodo, { entity: listed[(i * 7) % listed.length] ?? Entity.none });
+    for (let i = 0; i < 4000; i++) await app.world.run(Todo.toggle, { entity: listed[(i * 7) % listed.length] ?? Entity.none });
     const { profile } = await session.send("Profiler.stop");
     console.log(["Toggling one of 10K, self time by function:", ...selfTimes(profile)].join("\n"));
     await app.dispose();

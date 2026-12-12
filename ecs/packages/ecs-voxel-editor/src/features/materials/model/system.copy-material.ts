@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
-import { Material } from "./archetype.material.js";
+import { Material } from "./material/material.js";
 import { baseColor } from "./component.base-color.js";
 import { isPaint } from "./component.is-paint.js";
 import { metallic } from "./component.metallic.js";
 import { name } from "./component.name.js";
 import { roughness } from "./component.roughness.js";
-import { materials } from "./index.materials.js";
+
 import { nameProblem } from "./internal/function.name-problem.js";
 import { selectedMaterial } from "./resource.selected-material.js";
 import { selectedPaint } from "./resource.selected-paint.js";
@@ -16,7 +16,7 @@ import { selectedPaint } from "./resource.selected-paint.js";
  * it, so a new material starts from one like it, a paint's copy a paint; returns it, or none for an entity that isn't a material.
  */
 export const copyMaterial: System<{ readonly entity: Entity }, Entity> = System.create({
-    lookup: { materials: { index: materials }, material: { with: [...Material], optional: [isPaint] } },
+    lookup: { materials: { index: Material.all }, material: { with: [...Material.components], optional: [isPaint] } },
 }, ({ lookup, commands, resources }, input: { readonly entity: Entity }) => {
     const source = lookup.material(input.entity);
     if (source === null) return Entity.none;
@@ -28,7 +28,7 @@ export const copyMaterial: System<{ readonly entity: Entity }, Entity> = System.
     for (let n = 2; nameProblem(wanted, taken) !== null; n++) wanted = `${base} ${n}`;
     const values = { [name]: wanted, [baseColor]: source[baseColor], [metallic]: source[metallic], [roughness]: source[roughness] };
     const paint = source[isPaint] === true;
-    const copy = paint ? commands.spawn([...Material, isPaint])({ ...values, [isPaint]: true }) : commands.spawn(Material)(values);
+    const copy = paint ? commands.spawn([...Material.components, isPaint])({ ...values, [isPaint]: true }) : commands.spawn(Material.components)(values);
     if (paint) resources[selectedPaint] = copy;
     else resources[selectedMaterial] = copy;
     return copy;

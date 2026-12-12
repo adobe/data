@@ -166,3 +166,43 @@ describe("a module's systems described", () => {
         expect(again.kernels).toEqual(compiled.kernels);
     });
 });
+
+describe("keys named through a namespace", () => {
+    /** The helper's systems again, in a module of their own, naming each key by `space`: `""` for its binding, `"Keys."` for its namespace member. */
+    const module = (space: string): string => `import { System, Vec2, Vec3 } from "../../index.js";
+${space === "" ? `import { aim, delta, drift, flag, position, score, spot, target, total, velocity } from "./describe.test-helper.js";` : `import * as Keys from "./describe.test-helper.js";`}
+export const moved = System.create({ components: { with: [${space}velocity, ${space}position] } }, (row, { resources }) => {
+    row[${space}position] = Vec3.add(row[${space}position], Vec3.scale(row[${space}velocity], resources[${space}delta]));
+});
+export const shaded = System.create({ kernel: "gpu", components: { with: [${space}drift, ${space}spot] } }, row => {
+    row[${space}spot] = Vec2.add(row[${space}spot], row[${space}drift]);
+});
+export const filtered = System.create({ components: { with: [${space}score], changed: [${space}score], where: { [${space}score]: { ">": 0 } } } }, row => {
+    row[${space}score] = Math.max(row[${space}score], 0) % 7;
+});
+export const looked = System.create({ components: { with: [${space}target, ${space}aim] }, lookup: { other: { with: [${space}score, ${space}flag], changed: [${space}score] } } }, (row, { lookup }) => {
+    const found = lookup.other(row[${space}target]);
+    row[${space}aim] = found === null ? 0 : found[${space}flag] ? found[${space}score] : -found[${space}score];
+});
+export const summed = System.create({ components: { with: [${space}score] } }, (row, { reduce }) => {
+    reduce[${space}total](row[${space}score]);
+});
+`;
+    const describe = async (space: string): Promise<ReadonlyMap<string | null, SystemDescription>> => {
+        const file = `${root}/src/implementation/compiler/namespaced.ts`;
+        const compiled = await compiler.compile(file, module(space), index => JSON.stringify(`kernel:${index}`), { describe: true });
+        if ("failure" in compiled) throw new Error(compiled.failure);
+        return new Map((compiled.systems ?? []).map(system => [system.binding, system]));
+    };
+    /** A system's compiled forms, each key named as its binding would name it, so a reason naming `Keys.velocity` reads `velocity`. */
+    const compiledForms = (system: SystemDescription | undefined) => system === undefined ? undefined
+        : JSON.parse(JSON.stringify({ kind: system.kind, kernel: system.kernel, runs: system.runs, js: system.js, wasm: system.wasm, wgsl: system.wgsl }).replaceAll("Keys.", ""));
+
+    it("compiles each system to the same JS, WASM and WGSL as its keys' bindings do", async () => {
+        const plain = await describe("");
+        const namespaced = await describe("Keys.");
+        expect([...namespaced.keys()]).toEqual([...plain.keys()]);
+        for (const binding of plain.keys()) expect([binding, compiledForms(namespaced.get(binding))]).toEqual([binding, compiledForms(plain.get(binding))]);
+        expect(namespaced.get("moved")).toMatchObject({ js: { kind: "compiled" } });
+    }, 60000);
+});

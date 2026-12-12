@@ -50,6 +50,6 @@ it in `name.type-test.ts`, under a `// @ts-expect-error` that the package's buil
 - What it prints is deterministic: no timings or random values, and rows in an order the API doesn't define are sorted
   before they're printed.
 - Keys are `Symbol()` with no description: the build's id names each by its binding.
-- Archetypes are types, so their names are PascalCase: `const Particle = [position, velocity] as const`.
+- Archetypes are types, so their names are PascalCase: `const Particle = [position, velocity] as const satisfies Archetype`.
 - Use the public API only, as a consumer imports it, not internal modules. Read a world through readonly systems.
 - Lines change as code does: the test of links fails on any that no longer covers whole code, so move them with it.

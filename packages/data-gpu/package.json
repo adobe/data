@@ -27,20 +27,20 @@
   },
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./graphics": {
-      "import": "./dist/graphics/index.js",
-      "types": "./dist/graphics/index.d.ts"
+      "types": "./dist/graphics/index.d.ts",
+      "import": "./dist/graphics/index.js"
     },
     "./physics": {
-      "import": "./dist/physics/index.js",
-      "types": "./dist/physics/index.d.ts"
+      "types": "./dist/physics/index.d.ts",
+      "import": "./dist/physics/index.js"
     },
     "./material": {
-      "import": "./dist/material/index.js",
-      "types": "./dist/material/index.d.ts"
+      "types": "./dist/material/index.d.ts",
+      "import": "./dist/material/index.js"
     }
   },
   "files": [

@@ -142,64 +142,64 @@
   },
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
     },
     "./functions": {
-      "import": "./dist/functions/index.js",
-      "types": "./dist/functions/index.d.ts"
+      "types": "./dist/functions/index.d.ts",
+      "import": "./dist/functions/index.js"
     },
     "./blob": {
-      "import": "./dist/blob/index.js",
-      "types": "./dist/blob/index.d.ts"
+      "types": "./dist/blob/index.d.ts",
+      "import": "./dist/blob/index.js"
     },
     "./cache": {
-      "import": "./dist/cache/index.js",
-      "types": "./dist/cache/index.d.ts"
+      "types": "./dist/cache/index.d.ts",
+      "import": "./dist/cache/index.js"
     },
     "./schema": {
-      "import": "./dist/schema/index.js",
-      "types": "./dist/schema/index.d.ts"
+      "types": "./dist/schema/index.d.ts",
+      "import": "./dist/schema/index.js"
     },
     "./types": {
-      "import": "./dist/types/index.js",
-      "types": "./dist/types/index.d.ts"
+      "types": "./dist/types/index.d.ts",
+      "import": "./dist/types/index.js"
     },
     "./observe": {
-      "import": "./dist/observe/index.js",
-      "types": "./dist/observe/index.d.ts"
+      "types": "./dist/observe/index.d.ts",
+      "import": "./dist/observe/index.js"
     },
     "./ecs": {
-      "import": "./dist/ecs/index.js",
-      "types": "./dist/ecs/index.d.ts"
+      "types": "./dist/ecs/index.d.ts",
+      "import": "./dist/ecs/index.js"
     },
     "./old-ecs": {
-      "import": "./dist/old-ecs/index.js",
-      "types": "./dist/old-ecs/index.d.ts"
+      "types": "./dist/old-ecs/index.d.ts",
+      "import": "./dist/old-ecs/index.js"
     },
     "./service": {
-      "import": "./dist/service/index.js",
-      "types": "./dist/service/index.d.ts"
+      "types": "./dist/service/index.d.ts",
+      "import": "./dist/service/index.js"
     },
     "./table": {
-      "import": "./dist/table/index.js",
-      "types": "./dist/table/index.d.ts"
+      "types": "./dist/table/index.d.ts",
+      "import": "./dist/table/index.js"
     },
     "./typed-buffer": {
-      "import": "./dist/typed-buffer/index.js",
-      "types": "./dist/typed-buffer/index.d.ts"
+      "types": "./dist/typed-buffer/index.d.ts",
+      "import": "./dist/typed-buffer/index.js"
     },
     "./math": {
-      "import": "./dist/math/index.js",
-      "types": "./dist/math/index.d.ts"
+      "types": "./dist/math/index.d.ts",
+      "import": "./dist/math/index.js"
     },
     "./signals": {
-      "import": "./dist/signals/index.js",
-      "types": "./dist/signals/index.d.ts"
+      "types": "./dist/signals/index.d.ts",
+      "import": "./dist/signals/index.js"
     },
     "./equals-shallow": {
-      "import": "./dist/equals-shallow.js",
-      "types": "./dist/equals-shallow.d.ts"
+      "types": "./dist/equals-shallow.d.ts",
+      "import": "./dist/equals-shallow.js"
     }
   }
 }

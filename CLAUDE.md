@@ -63,6 +63,13 @@ explicitly — an absent `private` means "publishable" to npm, which we forbid s
 nothing ships by accident. `scripts/check-workspace-conventions.mjs` (run in CI
 via `pnpm run check:workspace`) enforces both rules.
 
+A publishable package lists what it ships in `files` (e.g. `["dist",
+"README.md", "LICENSE"]`): without it, packing falls back to the root
+`.gitignore`, which ignores `dist`. After the build, `pnpm run check:publish`
+(`scripts/check-publish.mjs`, publint) checks every `private: false` package:
+each entry its `package.json` names is in the packed tarball, and `exports` list
+`types` first. CI runs it, and `pnpm publish` runs it before publishing.
+
 `ecs/` is also a workspace of its own, with its own lockfile. Every package it
 lists is listed in this `pnpm-workspace.yaml` too, the tools both build with are
 pinned alike in both files' `overrides`, and both lockfiles must resolve them to

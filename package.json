@@ -1,6 +1,6 @@
 {
   "name": "data-monorepo",
-  "version": "0.10.38",
+  "version": "0.10.39",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -8,6 +8,7 @@
   "packageManager": "pnpm@11.28.12",
   "scripts": {
     "build": "pnpm -r run build",
+    "check:publish": "node scripts/check-publish.mjs",
     "test": "pnpm -r run test",
     "clean": "rm -rf node_modules/.vitest-cache */node_modules/.vitest-cache",
     "fresh": "git checkout main && git pull && pnpm install && pnpm build && pnpm clean && pnpm test",
@@ -19,13 +20,14 @@
     "dev:data": "pnpm --filter @adobe/data run dev",
     "dev-gpu": "pnpm --parallel --filter @adobe/data --filter @adobe/data-gpu --filter data-gpu-samples run dev",
     "link": "pnpm -r --filter @adobe/data* run link",
-    "publish": "sh -c 'for x in \"$@\"; do OTP=\"$x\"; done; export NPM_CONFIG_OTP=\"$OTP\"; pnpm -r run build && pnpm -r publish --no-git-checks --access public' sh",
+    "publish": "sh -c 'for x in \"$@\"; do OTP=\"$x\"; done; export NPM_CONFIG_OTP=\"$OTP\"; pnpm -r run build && pnpm run check:publish && pnpm -r publish --no-git-checks --access public' sh",
     "bump": "node scripts/bump.mjs",
     "release": "pnpm bump && pnpm publish",
     "bp": "pnpm bump && pnpm run publish"
   },
   "devDependencies": {
-    "@types/node": "^25.6.0"
+    "@types/node": "^25.6.0",
+    "publint": "^0.3.25"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org/",

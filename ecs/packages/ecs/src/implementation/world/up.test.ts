@@ -289,7 +289,7 @@ describe("up", () => {
         const definition = definitionOf(propagateKernel);
         const description = kernelOf(propagateKernel);
         if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
         const results = await Promise.all([true, false].map(async wasm => {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
             await ecs.run(spawnMixed);

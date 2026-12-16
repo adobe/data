@@ -5,11 +5,18 @@ import { Todo } from "./todo.js";
 import { generatedLabel } from "./generate/function.generated-label.js";
 import { labelsOf, todoLabelled, todosOf, withTodos } from "../../../../test/todos/model/index.js";
 import { done } from "./persistent.component.done.js";
+import { order } from "./persistent.component.order.js";
 
 let writes = 0;
-/** Counts the todos written since it last ran. */
+/** Counts the todos whose `done` changed since it last ran. */
 const countWrites = System.create({ readonly: true, components: { with: [done], changed: [done] } }, () => {
     writes += 1;
+});
+
+let orderWrites = 0;
+/** Counts the todos whose `order` changed since it last ran. */
+const countOrderWrites = System.create({ readonly: true, components: { with: [order], changed: [order] } }, () => {
+    orderWrites += 1;
 });
 
 describe("Todo", () => {
@@ -118,4 +125,72 @@ describe("Todo", () => {
         expect([...orders].sort((a, b) => a - b)).toEqual(orders);
         expect(generatedLabel(0)).toBe("Buy milk #1");
     });
+
+    it("preserves exact order across many same-spot moves and random moves", async () => {
+        await using world = await withTodos();
+        await world.run(Todo.generate, { count: 200 });
+        const initial = await todosOf(world);
+        const expected = initial.map(item => item.entity);
+        const target = expected[100];
+
+        // 150 same-spot moves: move items from the back to right before `target`, exhausting gaps many times.
+        for (let i = 0; i < 150; i++) {
+            const moved = expected[expected.length - 1];
+            if (moved === undefined || moved === target) break;
+            expected.pop();
+            const at = expected.indexOf(target);
+            expected.splice(at, 0, moved);
+            await world.run(Todo.move, { entity: moved, before: target });
+        }
+        expect((await todosOf(world)).map(item => item.entity)).toEqual(expected);
+
+        // 400 deterministic pseudo-random moves (including moves to front and end).
+        let seed = 0x12345678;
+        const next = (): number => {
+            seed ^= seed << 13;
+            seed ^= seed >>> 17;
+            seed ^= seed << 5;
+            return seed >>> 0;
+        };
+        for (let i = 0; i < 400; i++) {
+            const from = next() % expected.length;
+            const to = next() % (expected.length + 1);
+            const moved = expected[from];
+            const before = to === expected.length ? Entity.none : expected[to];
+            if (moved !== before && (from + 1 !== to)) {
+                expected.splice(from, 1);
+                const insertAt = before === Entity.none ? expected.length : expected.indexOf(before);
+                expected.splice(insertAt, 0, moved);
+            }
+            await world.run(Todo.move, { entity: moved, before });
+        }
+        const after = await todosOf(world);
+        expect(after.map(item => item.entity)).toEqual(expected);
+        for (let i = 1; i < after.length; i++) expect(after[i].order).toBeGreaterThan(after[i - 1].order);
+    });
+
+    it("rebalances locally in amortized O(log n) writes across 10,000 same-spot moves", async () => {
+        const count = 10_000;
+        await using world = await withTodos();
+        await world.run(Todo.generate, { count: count + 2 });
+        const initial = await todosOf(world);
+        const target = initial[1].entity;
+        const moving = initial.slice(2).map(item => item.entity);
+        // Drain initial spawn changes so only move writes are counted.
+        await world.run(countOrderWrites);
+        orderWrites = 0;
+
+        for (let i = 0; i < moving.length; i++) {
+            await world.run(Todo.move, { entity: moving[i], before: target });
+            await world.run(countOrderWrites);
+        }
+
+        const after = await todosOf(world);
+        expect(after[0].entity).toBe(initial[0].entity);
+        expect(after[after.length - 1].entity).toBe(target);
+        expect(after.slice(1, -1).map(item => item.entity)).toEqual(moving);
+        for (let i = 1; i < after.length; i++) expect(after[i].order).toBeGreaterThan(after[i - 1].order);
+        // Full renumbering would rewrite O(n^2) rows (~50,000,000); localized rebalance stays O(n log n).
+        expect(orderWrites).toBeLessThan(count * Math.log2(count) * 10);
+    }, 30000);
 });

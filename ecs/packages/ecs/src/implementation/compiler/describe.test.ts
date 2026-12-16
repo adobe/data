@@ -146,14 +146,15 @@ describe("a module's systems described", () => {
         const kernels = { automatic: fixture.automatic, asserted: fixture.asserted, shaded: fixture.shaded, optional: fixture.optional, filtered: fixture.filtered, looked: fixture.looked, summed: fixture.summed, inputs: fixture.inputs, hypotenuse: fixture.hypotenuse };
         for (const [binding, system] of Object.entries(kernels)) {
             const kernel = bound(system);
+            const generated = await kernel.generateWasm();
             const { wasm } = described(binding);
-            if (kernel.wasm === null) {
+            if (generated === null) {
                 expect(wasm.kind, binding).toBe("none");
                 continue;
             }
-            expect(await canonical(await assembled(codeOf(wasm))), binding).toBe(await canonical(kernel.wasm.bytes));
+            expect(await canonical(await assembled(codeOf(wasm))), binding).toBe(await canonical(generated.bytes));
         }
-        const shader = bound(fixture.shaded).gpu();
+        const shader = await bound(fixture.shaded).gpu();
         expect(codeOf(described("shaded").wgsl)).toBe(typeof shader === "string" ? shader : shader.code);
     });
 

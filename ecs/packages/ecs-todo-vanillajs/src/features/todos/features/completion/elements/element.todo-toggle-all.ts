@@ -11,8 +11,7 @@ export class TodoToggleAll extends HTMLElement {
 
     constructor() {
         super();
-        const root = this.attachShadow({ mode: "open" });
-        root.append(template.content.cloneNode(true));
+        const root = this.shadowRoot ?? attach(this);
         const input = root.querySelector("input");
         if (input === null) throw new Error("todo-toggle-all's template has no input.");
         this.#input = input;
@@ -47,6 +46,12 @@ export class TodoToggleAll extends HTMLElement {
         this.toggleAttribute("empty", value);
     }
 }
+
+const attach = (host: HTMLElement): ShadowRoot => {
+    const root = host.attachShadow({ mode: "open" });
+    root.append(template.content.cloneNode(true));
+    return root;
+};
 
 const template = document.createElement("template");
 template.innerHTML = `

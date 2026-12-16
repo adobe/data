@@ -2,7 +2,11 @@
 import { isNarrow } from '../../interface/registry/layout.js';
 import { laneCount } from './intrinsics.js';
 import type { Program } from './kernel.js';
-import { scalarOfExpression, type WasmArray, type WasmColumn, type WasmScalar } from './wasm.js';
+import { maximumWorkgroups, workgroupSize } from './workgroups.js';
+import { scalarOfExpression, type WasmColumn, type WasmScalar } from './wasm-runtime.js';
+import type { WasmArray } from './wasm.js';
+
+export { maximumWorkgroups, workgroupSize };
 
 type Expression = Program.Expression;
 type Statement = Program.Statement;
@@ -65,10 +69,6 @@ const usedLocals = (body: readonly Statement[], into: Set<number> = new Set()): 
 
 const regionsOf = (body: readonly Statement[]): Region[] => body.flatMap(statement =>
     statement.kind === "intrinsic" ? [statement] : statement.kind === "if" ? [...regionsOf(statement.consequent), ...regionsOf(statement.alternate)] : []);
-
-/** Rows per workgroup, and workgroups per dispatch dimension: WebGPU's default limit. */
-export const workgroupSize = 64;
-export const maximumWorkgroups = 65535;
 
 /** Thrown to end generation with the reason a kernel can't run on the GPU. */
 type Unsupported = { readonly unsupported: string };

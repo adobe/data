@@ -10,6 +10,7 @@ import { isolation } from "./isolation.ts";
  */
 export default defineConfig({
     root: fileURLToPath(new URL("src", import.meta.url)),
+    publicDir: fileURLToPath(new URL("public", import.meta.url)),
     plugins: [Architecture.plugin(), isolation],
-    build: { outDir: fileURLToPath(new URL("dist", import.meta.url)), emptyOutDir: true },
+    build: { outDir: fileURLToPath(new URL("dist", import.meta.url)), emptyOutDir: true, sourcemap: true },
 });

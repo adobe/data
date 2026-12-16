@@ -15,11 +15,11 @@ const expected = (steps: number, looked: boolean) => Array.from({ length: rows }
 });
 
 describe("narrow integers", () => {
-    it("compile to WASM", () => {
+    it("compile to WASM", async () => {
         const definition = definitionOf(stepKernel);
         const description = kernelOf(stepKernel);
         if (definition?.kind !== "system" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
     });
 
     for (const wasm of [true, false]) {

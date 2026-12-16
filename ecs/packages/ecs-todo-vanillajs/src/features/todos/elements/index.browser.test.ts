@@ -217,4 +217,31 @@ describe("todo-entry", () => {
         expect(seen).toEqual([]);
         expect(input.value).toBe("牛乳");
     });
+
+    it("hydrates declarative shadow DOM without duplicating markup", () => {
+        const host = document.createElement("div");
+        host.setHTMLUnsafe(`
+            <todo-entry>
+                <template shadowrootmode="open" shadowrootdelegatesfocus>
+                    <input placeholder="What needs to be done?" aria-label="New todo">
+                </template>
+            </todo-entry>
+            <todo-list>
+                <template shadowrootmode="open">
+                    <div class="spacer"><slot><p class="empty">Nothing to do.</p></slot></div>
+                </template>
+            </todo-list>
+        `);
+        document.body.append(host);
+        const entry = host.querySelector("todo-entry");
+        const list = host.querySelector("todo-list");
+        if (entry === null || list === null) throw new Error("missing elements");
+        expect(entry.shadowRoot?.querySelectorAll("input")).toHaveLength(1);
+        expect(list.shadowRoot?.querySelectorAll(".empty")).toHaveLength(1);
+        const seen = record(document.body, "todo-add");
+        const input = part(entry, "input", HTMLInputElement);
+        input.value = "Hydrated";
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+        expect(seen).toEqual([{ type: "todo-add", detail: { label: "Hydrated" }, target: entry }]);
+    });
 });

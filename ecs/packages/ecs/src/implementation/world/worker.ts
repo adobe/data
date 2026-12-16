@@ -13,7 +13,7 @@ import { runWindow } from './worker-window.js';
 import { beginCommand, createRingWriter, encoderOf, endSegment, noExtent, objectStart, putComponent, putStart, putValue, startSegment, type Encoder, type Extent } from './command-ring.js';
 import { addCommand } from './buffer.js';
 import { forEachPassingRange, type Filter } from './ranges.js';
-import { indexParameterCount, instantiateWasm, scalarValues, type WasmRun } from './wasm.js';
+import { indexParameterCount, instantiateWasm, scalarValues, type WasmRun } from './wasm-runtime.js';
 import { createIndexReader, createIndexSource, sourceFromParameters, type IndexReader } from './index-readers.js';
 import { coveringBuffer, pageBytes, pagesWord } from './memory.js';
 import { endpointChannel, scopeChannel } from './port.js';

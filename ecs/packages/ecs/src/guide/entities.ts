@@ -1,5 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
-import { System, Vec3, World } from "../index.js";
+import { type Archetype, System, Vec3, World } from "../index.js";
 
 export const position = Symbol();
 export const velocity = Symbol();
@@ -14,11 +14,12 @@ declare module "@adobe/ecs" {
     }
 }
 
-export const Particle = [position, velocity] as const;
+export const Particle = [position, velocity] as const satisfies Archetype;
+const launched: Archetype.Row<typeof Particle> = { [position]: [0, 0, 0], [velocity]: [1, 0, 0] };
 
 export const spawn = System.create(({ commands }) => {
     commands.spawn([position, enemy])({ [position]: [0, 10, 0] });
-    commands.spawn(Particle)({ [position]: [0, 0, 0], [velocity]: [1, 0, 0] });
+    commands.spawn(Particle)(launched);
 });
 
 export const defeat = System.create({ components: { with: [enemy] } }, (row, { commands }) => {

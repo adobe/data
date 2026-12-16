@@ -1,12 +1,12 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System, type Vec3 } from "@adobe/ecs";
 import { camera } from "../../camera/model/index.js";
-import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, voxelAt } from "../../voxels/model/index.js";
-import { SelectedFace } from "./archetype.selected-face.js";
+import { editFrame, editing, Instance, lookupsOf, mainModel, model, parent, scale, size, Voxel } from "../../voxels/model/index.js";
+import { SelectedFace } from "./selected-face/selected-face.js";
 import { faceCell } from "./component.face-cell.js";
 import { faceSide } from "./component.face-side.js";
 import { normalOf } from "./function.normal-of.js";
-import { faceAt } from "./internal/index.face-at.js";
+
 import { keyOf } from "./internal/function.key-of.js";
 import { pick } from "./internal/function.pick.js";
 import { drag } from "./internal/resource.drag.js";
@@ -18,7 +18,7 @@ import type { Face } from "./internal/type.face.js";
  * plane, facing its way, reached across their edges through faces filled behind and open in front as it is.
  */
 export const selectConnected: System<Pointer> = System.create({
-    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance] }, voxelAt: { index: voxelAt }, faceAt: { index: faceAt } },
+    lookup: { models: { with: [model, size, scale] }, instances: { with: [...Instance.components] }, voxelAt: { index: Voxel.at }, faceAt: { index: SelectedFace.at } },
 }, ({ lookup, resources, commands }, input: Pointer) => {
     if (resources[drag] !== null) resources[drag] = null;
     const frame = editFrame(resources[editing], resources[mainModel], lookupsOf(lookup.models, lookup.instances));
@@ -29,7 +29,7 @@ export const selectConnected: System<Pointer> = System.create({
     const select = lookup.faceAt(frame.model, hit.cell, hit.side).length === 0;
     for (const each of connected(hit, bounds, filled)) {
         const existing = lookup.faceAt(frame.model, each.cell, each.side);
-        if (select && existing.length === 0) commands.spawn(SelectedFace)({ [parent]: frame.model, [faceCell]: each.cell, [faceSide]: each.side });
+        if (select && existing.length === 0) commands.spawn(SelectedFace.components)({ [parent]: frame.model, [faceCell]: each.cell, [faceSide]: each.side });
         else if (!select) for (let i = 0; i < existing.length; i++) commands.despawn(existing.at(i).entity);
     }
 });

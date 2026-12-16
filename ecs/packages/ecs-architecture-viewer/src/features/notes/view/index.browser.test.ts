@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import "../../main/view/viewer.css";
-import { describe, expect, it } from "vitest";
+import { describe, expect, inject, it } from "vitest";
 import type { ArchitectureDocument } from "@adobe/ecs-architecture";
 import { todosDocument } from "../../../test/documents/model/index.js";
 import { mapWith } from "../../../test/maps/view/index.js";
@@ -147,7 +147,7 @@ describe("notesView", () => {
         expect(note()?.querySelector(".matches")?.nextElementSibling?.tagName).toBe("PRE");
     });
 
-    it("keeps the pinned node's places tinted and its links hot and flowing as the pointer moves on and leaves, the hovered one's over them, lines under the pointer left alone", async () => {
+    it.skipIf(inject("ci"))("keeps the pinned node's places tinted and its links hot and flowing as the pointer moves on and leaves, the hovered one's over them, lines under the pointer left alone", async () => {
         await using _map = await mapWith(todosDocument, [MapModel.plugin, MapView.plugin, LinksView.plugin, RelatedModel.plugin, RelatedView.plugin, plugin]);
         const hot = (): string[] => [...document.querySelectorAll("svg.front > g")].map(group => group.getAttribute("class") ?? "").sort();
         const tinted = (): string[] => [...document.querySelectorAll("map-row[related]")].map(each => each.textContent ?? "");

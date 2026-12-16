@@ -2,8 +2,9 @@
 import { Entity, type Plugin } from "@adobe/ecs";
 import { editModel } from "../../instances/model/index.js";
 import { libraryAccess } from "../../library/model/index.js";
+import { Model } from "../../voxels/model/index.js";
 import { paletteElements } from "../elements/index.js";
-import { modelOfName, paintWith, pickItem, setPaletteFilter, toggleFavorite, type PaletteFilter } from "../model/index.js";
+import { paintWith, pickItem, setPaletteFilter, toggleFavorite, type PaletteFilter } from "../model/index.js";
 import { all, define, on, root } from "../../../view/index.js";
 import { bindPalettePanel } from "./plugin/system.bind-palette-panel.js";
 import { findPalettePanel } from "./plugin/system.find-palette-panel.js";
@@ -27,7 +28,7 @@ export const plugin: Plugin<typeof root | typeof libraryAccess> = {
             }),
             on(page, "palette-favorite", event => void world.run(toggleFavorite, { key: event.detail.key })),
             on(page, "palette-edit", event => {
-                void world.run(modelOfName, { name: event.detail.key.slice("model:".length) }).then(model => model === Entity.none ? undefined : world.run(editModel, { model }));
+                void world.run(Model.find, { name: event.detail.key.slice("model:".length) }).then(model => model === Entity.none ? undefined : world.run(editModel, { model }));
             }),
             on(page, "palette-open", event => void access.open(event.detail.key.slice("file:".length))),
             on(page, "palette-filter", event => {

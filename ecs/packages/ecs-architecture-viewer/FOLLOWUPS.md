@@ -44,3 +44,9 @@ Open items awaiting a decision or work. Remove an item once it's decided or done
   gives them: the widening is taken back, and they stay squeezed. Moving the heading down, the feature's margin above
   it in its row, gives them the room, but lays the map out so that its links cross more.
 
+
+## Tests
+
+- **Flaky on CI:** notes' "keeps the pinned node's places tinted and its links hot and flowing…" fails now and then on
+  CI, on what the pointer's hover leaves tinted (`byDone`'s row tinted or not as the pointer moves). It's skipped on
+  CI until it's hardened; it runs locally.

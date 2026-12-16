@@ -1,6 +1,6 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { Entity, System } from "@adobe/ecs";
-import { Material } from "./archetype.material.js";
+import { Material } from "./material/material.js";
 import { baseColor } from "./component.base-color.js";
 import { isPaint } from "./component.is-paint.js";
 import { metallic } from "./component.metallic.js";
@@ -8,7 +8,7 @@ import { name } from "./component.name.js";
 import { roughness } from "./component.roughness.js";
 import { standardMaterials } from "./system.seed-materials/constant.standard-materials.js";
 import { standardPaints } from "./system.seed-materials/constant.standard-paints.js";
-import { materials } from "./index.materials.js";
+
 import { selectedMaterial } from "./resource.selected-material.js";
 import { selectedPaint } from "./resource.selected-paint.js";
 
@@ -17,13 +17,13 @@ import { selectedPaint } from "./resource.selected-paint.js";
  * and selects the first of each where none is.
  */
 export const seedMaterials: System = System.create({
-    lookup: { materials: { index: materials } },
+    lookup: { materials: { index: Material.all } },
 }, ({ lookup, commands, resources }) => {
     const known = new Map<string, Entity>();
     const all = lookup.materials();
     for (let i = 0; i < all.length; i++) known.set(all.at(i)[name], all.at(i).entity);
-    const spawn = commands.spawn(Material);
-    const spawnPaint = commands.spawn([...Material, isPaint]);
+    const spawn = commands.spawn(Material.components);
+    const spawnPaint = commands.spawn([...Material.components, isPaint]);
     const seed = (list: typeof standardMaterials, paint: boolean): Entity => {
         let first = Entity.none;
         for (const each of list) {

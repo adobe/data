@@ -73,10 +73,11 @@ of links to the source, `{file}` and `{line}` standing for a node's, every node 
 Its kinds are `folder`, `component` and `resource` (with its `type`, its `public` trait, and whether its module's public
 files export it, `exported`: one they don't is listed when a system, index or query uses it, in the module holding its
 file), `index` (with the components it's keyed by, in order, its `with` and `not`, whether it's
-`sorted` and `unique`, and whether it's `exported`), `archetype` (a list of components an `archetype.<name>.ts` file
-exports, `[todo, label, done, order] as const`: its `members`, the components in order, a spread or named list standing for
-its own; the systems spawning entities with it, `spawn(Todo)` or `spawn([...Todo, extra])`, its `spawnedBy`; and
-`exported`), `system` (with the
+`sorted` and `unique`, and whether it's `exported`), `archetype` (a TypeSpace's `components` member,
+`[todo, label, done, order] as const`, named for the TypeSpace, `Todo`: its `members`, the components in order, a spread
+or named list standing for its own; its `typeSpace`, the TypeSpace's folder, and its `operations`, the systems and
+indexes the TypeSpace declares; the systems spawning entities with it, `spawn(Todo.components)` or
+`spawn([...Todo.components, extra])`, its `spawnedBy`; and `exported`), `system` (with the
 indexes its `lookups` look up, each `changed` where it watches them, and, where the build compiles it, `compiled`:
 `{ runsOn, js?, wasm?, wgsl? }`, what runs it by default in the build's words, and its JS kernel, its WASM kernel as WAT
 and its WGSL compute shader, each `{ state: "compiled", code }`, `{ state: "eligible", code, reason }` for code it would
@@ -103,7 +104,7 @@ holds the standard's:
     "ecsArchitecture": {
         "source": "src",
         "layers": { "elements": ["elements"], "model": ["model"], "ports": ["model", "ports"], "view": ["model", "elements", "view"] },
-        "kinds": ["type", "constant", "component", "resource", "archetype", "index", "function", "system", "plugin", "element"]
+        "kinds": ["type", "constant", "component", "resource", "index", "query", "function", "system", "plugin", "element"]
     }
 }
 ```
@@ -111,6 +112,21 @@ holds the standard's:
 `kinds` sets what a public declaration's file may be named by, after any modifiers of the app's own; `headless` the
 layers that run headless, and `banned` the modules a layer may not import. `agents` is the folder the agent rules go in, for an app in
 a repository copied into another.
+
+## Upgrading to 0.8.0
+
+An archetype is a TypeSpace, and its operations are its members ([standard.md](standard.md#typespaces)). For each
+`archetype.<name>.ts`, say `archetype.todo.ts` exporting `Todo` in a `model`:
+
+1. Make `model/todo/`: `todo.ts` holding `export type Todo = Archetype.Row<typeof components>;` and
+   `export * as Todo from "./index.js";`, `components.ts` holding the list, `export const components = [...] as const
+   satisfies Archetype;`, and an `index.ts` re-exporting each member. In the layer's `index.ts`, replace the archetype's
+   re-export with `export * from "./todo/todo.js";`.
+2. Write `commands.spawn(Todo.components)` and `[...Todo.components]` where `Todo` was.
+3. Run `check`: it reports each system and index using only the archetype's components and its indexes,
+   `archetype-owns`; move each into the TypeSpace, named without the type's name, `addTodo` as `add`, and call it as
+   `Todo.add`. Its members use the layer's components by their paths, `../component.done.js`.
+4. Drop `archetype` from any `kinds` your `ecsArchitecture` configuration lists, and run `ecs-architecture agents`.
 
 ## Upgrading to 0.7.2
 

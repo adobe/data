@@ -86,7 +86,8 @@ feature, and of its sub-features, import them, and they add no systems to an app
 
 - **Public declarations live at a component's root, one per file, named `<kind>.<name>.ts`**, `<name>` kebab-case and
   the file named for its export: `component.todo-title.ts` exports `todoTitle`. Kinds: `type`, `constant`, `component`,
-  `resource`, `archetype`, `index`, `query`, `function`, `system`, `plugin`, `element`. (check)
+  `resource`, `index`, `query`, `function`, `system`, `plugin`, `element`; a TypeSpace's members may also be named
+  `<name>.ts`, below. (check)
 - **Modifiers may come before the kind,** the app's own, to group files as it sees them: `persistent.component.done.ts`
   and `persistent.resource.filter.ts` sort together. The kind and the name are checked; the modifiers aren't. (check)
 - **A root file's export is its first declaration and its only export.** After the imports come its doc comment and the
@@ -139,9 +140,10 @@ feature, and of its sub-features, import them, and they add no systems to an app
   there are no test helper files: what tests share, or a fixture that is an idea of its own, such as a reference
   implementation a test compares against, is a test feature, one declaration per file; a small helper one test uses is
   in that test. (check)
-- **`index.ts` re-exports and nothing else:** `export * from './<root file>.js'`, and named re-exports of parts a
-  parent passes on. Components import each other only through `index.ts`: never a deep path, never into a private
-  folder, and a part never imports its parent. (check)
+- **`index.ts` re-exports and nothing else:** `export * from './<root file>.js'`, named re-exports of parts a
+  parent passes on, and `export * from './todo/todo.js'` for a TypeSpace it holds. Components import each other only
+  through `index.ts`, or a TypeSpace's `<name>.ts`: never a deep path, never into a private folder, and a part never
+  imports its parent. (check)
 - **A public export nothing outside its component uses is a violation:** move it to a private folder, unless its file
   says `// component-check: unused-export-ok <reason>`, which also keeps a public system nothing runs yet, such as one
   for a feature still to come. What `src/index.ts` re-exports, the package's public API, and
@@ -154,6 +156,45 @@ feature, and of its sub-features, import them, and they add no systems to an app
 - **Each layer has a `README.md`:** `# <name>`, a concise summary paragraph, then only as much as understanding it
   needs. (check)
 
+## TypeSpaces
+
+A *TypeSpace* is a type and a namespace sharing one name, `Todo`: a part component, `todo/`, whose `todo.ts` declares
+both and nothing else, and whose `index.ts` re-exports its members:
+
+```ts
+// todo/todo.ts
+export type Todo = Archetype.Row<typeof components>;
+export * as Todo from "./index.js";
+```
+
+- **Its `<name>.ts` is its public surface.** Others import `Todo` from it, `import { Todo } from "./todo/todo.js"`,
+  never its `index.ts` or a member's file, and reach its members as `Todo.add`, `Todo.components`; the layer holding it
+  passes it on, `export * from "./todo/todo.js"` in its `index.ts`, so other features reach it through the layer. A
+  namespace written inline in `<name>.ts`, `export namespace Todo { ... }`, holds only types. (check)
+- **Each member is one declaration a file,** named `<kind>.<name>.ts` or `<name>.ts`, both allowed together:
+  `system.add.ts` and `add.ts` both export `add`. Members aren't named for the type, `add`, not `addTodo`. A member's
+  parts, `internal/` and tests are as in any component; members use the declarations of the component holding the
+  TypeSpace by their paths, as its root files do. (check)
+- **Members are reached through the namespace,** and stay tree-shakeable: the index only re-exports. A member nothing
+  outside the TypeSpace reaches as `Todo.<member>` is an unused export. (check)
+
+**An archetype is a TypeSpace** whose `components` member is the list of components its entities spawn with, `as const
+satisfies Archetype`, and whose type is its row, `Archetype.Row<typeof components>`; entities spawn with
+`commands.spawn(Todo.components)(...)`. An archetype extending another, `[...Todo.components, priority]`, is a
+TypeSpace of its own.
+
+**An archetype's components live where they're written.** A component only its TypeSpace's members write is a member
+too, reached as `Todo.done`, with its `public` trait saying what others may do: `"read"` where other modules read or
+match by it, `false` where only the TypeSpace uses it. One other modules write, or that several archetypes share, such
+as a `parent`, stays at the layer's root, which the TypeSpace's members import by its path. (check, the trait)
+
+**An archetype's TypeSpace holds its operations,** whichever feature first needed them; a later feature needing a
+general one writes it back there. A system or index whose queries, lookups and indexes use only the components of one
+archetype, and indexes its TypeSpace declares, is a member of that TypeSpace, the base's where one archetype extends
+another and only the base's components are used; one reading a resource, or a component the archetype lacks, keeps the
+lowest-common-feature placement. A TypeSpace owns what its layer holds and, where the layer passes it on, what the
+same layer of any feature holds. (check)
+
 ## Systems and plugins
 
 - **A layer whose systems an app adds together, or that connects to the outside, exports one plugin,**
@@ -164,7 +205,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
   same layer; never another feature's or another layer's, so a ports plugin often only connects, and whoever starts it
   starts its model's plugin beside it. (check)
 - **Another module imports a layer's plugin only through a namespace import of the layer's index,** named in
-  PascalCase for its feature and layer, as a typespace is: `import * as TodosView from "../../todos/view/index.js"`,
+  PascalCase for its feature and layer, as a TypeSpace is: `import * as TodosView from "../../todos/view/index.js"`,
   then `TodosView.plugin`; the root feature is `app`, so the root's layers are `AppView`, `AppModel` and so on. A named
   import of `plugin` from another layer is a violation, as is a namespace named otherwise for its plugin. (check)
 - **A layer offering systems for the app to choose among,** alternatives such as a CPU and a GPU move, or frames an
@@ -201,7 +242,7 @@ feature, and of its sub-features, import them, and they add no systems to an app
 ## Data
 
 - **Keys are top-level `Symbol()` constants** declared, by `declare module "@adobe/ecs"`, in the file that defines
-  them. Archetypes are PascalCase `as const` arrays. An entity reference is a component of its own (`type: Entity`),
+  them. Archetypes are TypeSpaces, their `components` an `as const` array. An entity reference is a component of its own (`type: Entity`),
   never a field of a struct.
 - **A release is listed beside what creates it:** an exited system (`System.exited`) runs only while added, so it goes
   in the same plugin as the system making what it releases, or as the entered system (`System.entered`) acquiring it.

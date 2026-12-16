@@ -1,4 +1,5 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
+export type { Archetype } from './archetype/archetype.js';
 export { Component } from './component/component.js';
 export { Entity } from './entity/entity.js';
 export { Gpu } from './gpu/gpu.js';

@@ -1,8 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { System } from "@adobe/ecs";
 import { data, defaultPosition, defaultVelocity, position, velocity } from "../../../model/index.js";
-import { Full } from "./internal/archetype.full.js";
-import { Minimal } from "./internal/archetype.minimal.js";
+import { Full } from "./internal/constant.full.js";
+import { Minimal } from "./internal/constant.minimal.js";
 import { defaultData } from "./internal/constant.default-data.js";
 
 /** `createEntitiesWithHalfComponents`: `create` for even `i`, `createMinimal` for odd. */

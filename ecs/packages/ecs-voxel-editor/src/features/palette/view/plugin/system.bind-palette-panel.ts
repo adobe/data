@@ -2,9 +2,9 @@
 import { Entity, System, type Vec3 } from "@adobe/ecs";
 import { paintModel } from "../../../edit/model/index.js";
 import { library } from "../../../library/model/index.js";
-import { baseColor, isPaint, layer, materials, materialsRevision, name, selectedMaterial, selectedPaint } from "../../../materials/model/index.js";
+import { baseColor, isPaint, layer, Material, materialsRevision, name, selectedMaterial, selectedPaint } from "../../../materials/model/index.js";
 import { drawThumbnail, modelLooks } from "../../../thumbnails/view/index.js";
-import { instanceOf, instancesIn, mainModel, material, modelName, models, paint, size, voxels } from "../../../voxels/model/index.js";
+import { Instance, instanceOf, mainModel, material, Model, modelName, paint, size, Voxel } from "../../../voxels/model/index.js";
 import type { PaletteItem, PaletteSection } from "../../elements/index.js";
 import { favorites, paletteFilter, type PaletteFilter } from "../../model/index.js";
 import { palettePanel } from "./resource.palette-panel.js";
@@ -17,7 +17,7 @@ import { palettePanel } from "./resource.palette-panel.js";
 export const bindPalettePanel: System = System.create({
     readonly: true,
     resources: { is: [palettePanel], changed: [palettePanel, paletteFilter, favorites, selectedMaterial, selectedPaint, layer, paintModel, library, modelLooks, mainModel, materialsRevision] },
-    lookup: { materials: { index: materials, changed: true }, paints: { with: [isPaint] }, models: { index: models, changed: true }, voxels: { index: voxels, changed: true }, placed: { index: instancesIn, changed: true } },
+    lookup: { materials: { index: Material.all, changed: true }, paints: { with: [isPaint] }, models: { index: Model.all, changed: true }, voxels: { index: Voxel.all, changed: true }, placed: { index: Instance.within, changed: true } },
 }, ({ resources, lookup }) => {
     const filter = resources[paletteFilter];
     const liked = resources[favorites] ?? new Set<string>();

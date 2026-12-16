@@ -101,13 +101,40 @@ export const analyze = (input: Readonly<Record<string, string>>, settings: Setti
     };
     /** The feature holding a component's layer: `features/todos`, or `.` for a layer of the source root. */
     const featureOf = (component: string): string => dirname(topOf(component));
+    const typeSpaceCache = new Map<string, TypeSpace | undefined>();
+    /**
+     * The TypeSpace a component is, if it is one: a folder `<name>/` holding `<name>.ts`, which exports a type and,
+     * `export * as <Name> from "./index.js"`, the folder's index as a namespace, under one PascalCase name.
+     */
+    const typeSpaceOf = (component: string): TypeSpace | undefined => {
+        if (typeSpaceCache.has(component)) return typeSpaceCache.get(component);
+        const file = `${component}/${basename(component)}.ts`;
+        let found: TypeSpace | undefined;
+        if (componentSet.has(component) && files.has(file)) {
+            for (const statement of moduleOf(file).program.body) {
+                if (statement.type !== 'ExportAllDeclaration' || statement.exported === null || statement.source.value !== './index.js') continue;
+                const name = statement.exported.type === 'Identifier' ? statement.exported.name : statement.exported.value;
+                if (/^[A-Z]/.test(name)) found = { component, file, name };
+            }
+        }
+        typeSpaceCache.set(component, found);
+        return found;
+    };
+    /** The TypeSpace whose `<name>.ts` a file is, if it's one. */
+    const typeSpaceFile = (file: string): TypeSpace | undefined => {
+        const found = typeSpaceOf(dirname(file));
+        return found?.file === file ? found : undefined;
+    };
     /** A component's public declarations: the files in its folder but its index and tests. */
     const rootFiles = (component: string): string[] =>
-        tsPaths.filter(path => dirname(path) === component && path !== `${component}/index.ts` && !isTest(path) && !isEntry(path));
+        tsPaths.filter(path => dirname(path) === component && path !== `${component}/index.ts` && !isTest(path) && !isEntry(path) && typeSpaceFile(path) === undefined);
     return {
         files, paths, tsPaths, dirs, components, componentSet, layers,
-        textOf, moduleOf, exportsOf: exportsIn, importsOf: importsIn, resolve, componentOf, topOf, layerOf, featureOf, rootFiles,
+        textOf, moduleOf, exportsOf: exportsIn, importsOf: importsIn, resolve, componentOf, topOf, layerOf, featureOf, rootFiles, typeSpaceOf, typeSpaceFile,
     };
 };
 
 export type Graph = ReturnType<typeof analyze>;
+
+/** A TypeSpace: its component folder, its `<name>.ts` and the name its type and namespace share. */
+export type TypeSpace = { readonly component: string; readonly file: string; readonly name: string };

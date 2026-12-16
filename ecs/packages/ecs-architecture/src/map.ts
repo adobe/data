@@ -66,10 +66,15 @@ export type IndexNode = Common & {
 };
 
 /**
- * An archetype a module exports: a list of components, in an `archetype.<name>.ts` file, that entities spawn with.
+ * An archetype: a TypeSpace whose `components` member lists the components its entities spawn with, named for the
+ * TypeSpace, `Todo`.
  */
 export type ArchetypeNode = Common & {
     readonly kind: 'archetype';
+    /** The TypeSpace's folder. */
+    readonly typeSpace: NodeId;
+    /** The systems and indexes the TypeSpace declares: its operations. */
+    readonly operations: readonly NodeId[];
     /** Its components, in order, a list spread into it standing for its own. */
     readonly members: readonly NodeId[];
     /** The systems spawning entities with it, or with a list it's spread into. */
@@ -365,9 +370,11 @@ const documentOf = (root: Folder, name: string, compiled: ReadonlyMap<string, Co
     const spawners = folders.flatMap(folder => [...folder.systems, ...folder.plugins.flatMap(plugin => plugin.systems)]);
     for (const folder of folders) {
         for (const archetype of folder.archetypes) {
-            const key = `${archetype.file}#${archetype.name}`;
+            const key = `${archetype.file}#${archetype.constant}`;
+            const typeSpace = `folder:${archetype.typeSpace}`;
+            const operations = Object.entries(nodes).filter(([, node]) => (node.kind === 'system' || node.kind === 'index') && node.parent === typeSpace).map(([id]) => id);
             nodes[`archetype:${key}`] = {
-                kind: 'archetype', name: archetype.name, parent: `folder:${folder.path}`, members: archetype.members.flatMap(referenceOf),
+                kind: 'archetype', name: archetype.name, parent: `folder:${folder.path}`, typeSpace, operations, members: archetype.members.flatMap(referenceOf),
                 spawnedBy: [...new Set(spawners.filter(system => system.spawns?.includes(key)).map(system => `system:${system.file}#${system.name}`))],
                 exported: true, doc: archetype.doc, source: archetype.source, file: archetype.file, line: archetype.line,
             };

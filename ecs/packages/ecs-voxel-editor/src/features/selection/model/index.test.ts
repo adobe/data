@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { Entity, System, workers, World } from "@adobe/ecs";
 import { frameWorld, viewCamera } from "../../camera/model/index.js";
 import { mainModel, newDocument, material, paint, paintedFaces, parent, position, voxel } from "../../voxels/model/index.js";
-import { clearSelection, dragSelect, faceCell, faces, faceSide, pressSelect, releaseSelect, selectConnected } from "./index.js";
+import { clearSelection, dragSelect, faceCell, faceSide, pressSelect, releaseSelect, selectConnected, SelectedFace } from "./index.js";
 
-const readFaces = System.create({ readonly: true, lookup: { faces: { index: faces } } }, ({ lookup }) => {
+const readFaces = System.create({ readonly: true, lookup: { faces: { index: SelectedFace.all } } }, ({ lookup }) => {
     const all = lookup.faces();
     const found: string[] = [];
     for (let i = 0; i < all.length; i++) found.push(`${[...all.at(i)[faceCell]].join(",")} ${all.at(i)[faceSide]}`);

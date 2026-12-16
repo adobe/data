@@ -147,9 +147,11 @@ const find = (node: Node, scope: Module, kernel: Module, link: Link | null, want
     if (binding === undefined) return { error: `${first} isn't bound at module scope` };
     if (members.length === 0) return follow(first, binding, scope, kernel, link, reference, wanted, new Set());
     const what = wanted === "list" ? "a list" : "a key or a list";
-    if (binding.kind !== "importNamespace") return { error: `${first} isn't a module namespace, so ${reference} isn't ${what} the compiler can read` };
+    if (binding.kind !== "importNamespace" && binding.kind !== "import") return { error: `${first} isn't a module namespace, so ${reference} isn't ${what} the compiler can read` };
     if (link === null) return wanted === "list" ? { error: `${reference} is imported, and this build doesn't link imports` } : { key: null };
+    // A namespace imported as one, or by name where a module re-exports one: `export * as Todo from "./index.js"`.
     let resolved = resolveBinding(link, scope, first, binding);
+    if (resolved.kind === "binding") return { error: `${first} isn't a module namespace, so ${reference} isn't ${what} the compiler can read` };
     for (const member of members) {
         if (resolved.kind === "error") return followResolved(resolved, kernel, link, reference, wanted, new Set());
         if (resolved.kind !== "namespace") return { error: `${reference} isn't ${what} the compiler can read` };
@@ -247,6 +249,14 @@ export const createLists = (kernel: Module, link: Link | null, nodes: readonly N
                 const spread = names(element.argument, scope);
                 if ("error" in spread) return spread;
                 result.push(...spread);
+                continue;
+            }
+            // A key named through a namespace, `Todo.done`, is the key it resolves to.
+            if (element?.type === "MemberExpression" && chain(element) !== null) {
+                const named = component(element, module);
+                if (named.kind === "error") return { error: named.error };
+                if (named.kind === "list") return { error: `${chain(element)?.join(".") ?? ""} is a list of components, not a key; spread it, [...${chain(element)?.join(".") ?? ""}]` };
+                result.push(named.name);
                 continue;
             }
             const binding = element?.type === "Identifier" ? module.bindings.get(element.name) : undefined;

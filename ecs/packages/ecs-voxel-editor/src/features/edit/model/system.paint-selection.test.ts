@@ -4,23 +4,23 @@ import { System, workers, World } from "@adobe/ecs";
 import { loadDocument, serializeDocument } from "../../document/model/index.js";
 import { recordHistory } from "../../history/model/plugin/system.record-history.js";
 import { undo } from "../../history/model/index.js";
-import { isPaint, materialNamed, name, seedMaterials, selectedPaint, setLayer } from "../../materials/model/index.js";
+import { isPaint, Material, name, seedMaterials, selectedPaint, setLayer } from "../../materials/model/index.js";
 import { faceCell, faceSide, SelectedFace } from "../../selection/model/index.js";
-import { mainModel, material, newDocument, paint, paintedFaces, parent, position, voxels } from "../../voxels/model/index.js";
+import { mainModel, material, newDocument, paint, paintedFaces, parent, position, Voxel } from "../../voxels/model/index.js";
 import { extrudeSelection, paintSelection } from "./index.js";
 
 /** Selects the top face of the voxel at `cell`. */
 const selectTop = System.create({}, ({ commands, resources }, input: { readonly cell: readonly [number, number, number] }) => {
-    commands.spawn(SelectedFace)({ [parent]: resources[mainModel], [faceCell]: input.cell, [faceSide]: 2 });
+    commands.spawn(SelectedFace.components)({ [parent]: resources[mainModel], [faceCell]: input.cell, [faceSide]: 2 });
 });
 
 /** Picks a paint by name. */
-const pickPaint = System.create({ lookup: { named: { index: materialNamed } } }, ({ lookup, resources }, input: { readonly name: string }) => {
+const pickPaint = System.create({ lookup: { named: { index: Material.named } } }, ({ lookup, resources }, input: { readonly name: string }) => {
     resources[selectedPaint] = lookup.named(input.name)?.entity ?? resources[selectedPaint];
 });
 
 /** Each voxel as `cell=material/paint:faces`, by name, its painted faces' bits. */
-const read = System.create({ lookup: { voxels: { index: voxels }, names: { with: [name] } } }, ({ lookup }) => {
+const read = System.create({ lookup: { voxels: { index: Voxel.all }, names: { with: [name] } } }, ({ lookup }) => {
     const all = lookup.voxels();
     const found: string[] = [];
     for (let i = 0; i < all.length; i++) {
@@ -30,7 +30,7 @@ const read = System.create({ lookup: { voxels: { index: voxels }, names: { with:
     return found.sort();
 });
 
-const isPaintNamed = System.create({ lookup: { named: { index: materialNamed }, paints: { with: [isPaint] } } }, ({ lookup }, input: { readonly name: string }) => {
+const isPaintNamed = System.create({ lookup: { named: { index: Material.named }, paints: { with: [isPaint] } } }, ({ lookup }, input: { readonly name: string }) => {
     const found = lookup.named(input.name);
     return found !== null && lookup.paints(found.entity) !== null;
 });

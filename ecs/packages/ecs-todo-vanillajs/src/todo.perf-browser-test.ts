@@ -1,10 +1,8 @@
 // © 2026 Adobe. MIT License. See /LICENSE for details.
 import { it } from "vitest";
 import { Entity, System, type World } from "@adobe/ecs";
-import { toggleAll } from "./features/todos/features/completion/model/index.js";
 import { filter, setFilter } from "./features/todos/features/filter/model/index.js";
-import { addGenerated } from "./features/todos/features/generate/model/index.js";
-import { addTodo, done, editTodo, moveTodo, toggleTodo } from "./features/todos/model/index.js";
+import { Todo } from "./features/todos/model/index.js";
 import { todosOf } from "./test/todos/model/index.js";
 import { nextTick, watchTicks } from "./test/ticks/model/index.js";
 import { createApp } from "./features/main/view/function.create-app.js";
@@ -96,8 +94,8 @@ const forceLayout = (): void => {
 };
 
 /** Marks every other todo done, for filters to hide half the rows. */
-const halfDone = System.create({ components: { with: [done] } }, item => {
-    item[done] = item.entity % 2 === 0;
+const halfDone = System.create({ components: { with: [Todo.done] } }, item => {
+    item[Todo.done] = item.entity % 2 === 0;
 });
 
 const alternateFilter = (world: World) => (repeat: number) => world.run(setFilter, { filter: repeat % 2 === 0 ? "active" : "all" });
@@ -108,7 +106,7 @@ const generated = async (n: number): Promise<{ readonly app: ReturnType<typeof c
     const app = createApp(document.body);
     await watchTicks(app.world);
     const start = performance.now();
-    await app.world.run(addGenerated, { count: n });
+    await app.world.run(Todo.generate, { count: n });
     const ms = performance.now() - start;
     return { app, ms };
 };
@@ -116,7 +114,7 @@ const generated = async (n: number): Promise<{ readonly app: ReturnType<typeof c
 const benchmarkApp = async (n: number): Promise<void> => {
     // The todos and the rows the list renders of them, in one run, its mutations counted on another app.
     const counted = await generated(0);
-    const generateMutations = await mutationsOf(() => counted.app.world.run(addGenerated, { count: n }));
+    const generateMutations = await mutationsOf(() => counted.app.world.run(Todo.generate, { count: n }));
     await counted.app.dispose();
     const { app, ms: generateMs } = await generated(n);
     const { world } = app;
@@ -125,15 +123,15 @@ const benchmarkApp = async (n: number): Promise<void> => {
     results.push({ operation: "generate N todos, with their rows", n, ms: generateMs, mutations: generateMutations, tick: null });
     results.push({ operation: "lay the rows out", n, ms: performance.now() - laying, mutations: null, tick: null });
     await nextTick();
-    await measure("add one", n, 11, repeat => world.run(addTodo, { label: `added ${repeat}` }));
+    await measure("add one", n, 11, repeat => world.run(Todo.add, { label: `added ${repeat}` }));
     const listed = (await todosOf(world)).map(item => item.entity);
     const at = (index: number): Entity => listed[(index + listed.length) % listed.length] ?? Entity.none;
     await measure("run that changes nothing", n, 21, () => world.run(nothing));
-    await measure("toggle one", n, 21, repeat => world.run(toggleTodo, { entity: at(repeat * 7) }));
-    await measure("edit one", n, 21, repeat => world.run(editTodo, { entity: at(repeat * 11), label: `edited ${repeat}` }));
+    await measure("toggle one", n, 21, repeat => world.run(Todo.toggle, { entity: at(repeat * 7) }));
+    await measure("edit one", n, 21, repeat => world.run(Todo.edit, { entity: at(repeat * 11), label: `edited ${repeat}` }));
     // Each move rotates the list by one: after r of them, the last is the one r + 1 from the end, the first r from it.
-    await measure("move last to first", n, 21, repeat => world.run(moveTodo, { entity: at(-1 - repeat), before: at(-repeat) }));
-    await measure("toggle all", n, 4, repeat => world.run(toggleAll, { done: repeat % 2 === 0 }));
+    await measure("move last to first", n, 21, repeat => world.run(Todo.move, { entity: at(-1 - repeat), before: at(-repeat) }));
+    await measure("toggle all", n, 4, repeat => world.run(Todo.toggleAll, { done: repeat % 2 === 0 }));
     await world.run(halfDone);
     await measure("filter half the todos", n, 20, alternateFilter(world));
     await measure("filter half the todos, laid out", n, 20, alternateFilter(world), forceLayout);

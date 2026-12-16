@@ -2,7 +2,7 @@
 
 The selection: faces of the root model's voxel space, each a cell's side, whether a voxel fills the cell or not.
 A face is a model's (its `parent`'s) cell `faceCell` and its side `faceSide`, `0` to `5` for `+x`, `-x`, `+y`, `-y`, `+z` and `-z`
-(`normalOf`); each selected face is an entity, listed by `faces`. Cells outside the model count as
+(`normalOf`); each selected face is an entity, listed by `SelectedFace.all` and found by cell and side by `SelectedFace.at`. Cells outside the model count as
 filled: the faces of its far walls, where a ray leaves it, are their sides facing in.
 
 Selecting is what a pointer does over the view, at a point `x`, `y` from -1 to 1 across it, of a given `aspect`:

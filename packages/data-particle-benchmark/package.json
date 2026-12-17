@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@adobe/data": "link:../data",
-    "@adobe/ecs": "link:../../ecs/packages/ecs",
+    "@adobe/ecs": "^0.9.7",
     "@reduxjs/toolkit": "^2.11.0",
     "mobx": "^7.1.8",
     "redux": "^5.0.1"

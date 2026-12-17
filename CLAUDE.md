@@ -70,12 +70,6 @@ A publishable package lists what it ships in `files` (e.g. `["dist",
 each entry its `package.json` names is in the packed tarball, and `exports` list
 `types` first. CI runs it, and `pnpm publish` runs it before publishing.
 
-`ecs/` is also a workspace of its own, with its own lockfile. Every package it
-lists is listed in this `pnpm-workspace.yaml` too, the tools both build with are
-pinned alike in both files' `overrides`, and both lockfiles must resolve them to
-the same versions; the convention check enforces all three, and CI's `ecs` job
-builds and tests `ecs/` with its own lockfile.
-
 To make a package publishable, set `private: false`; to hold it back, set
 `private: true`. That one field is the single source of truth — there is no list
 to update anywhere else.

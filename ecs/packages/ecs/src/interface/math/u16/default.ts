@@ -1,6 +1,0 @@
-// © 2026 Adobe. MIT License. See /LICENSE for details.
-import type { U16 } from "./index.js";
-
-/** What a value of this type starts at. */
-const start: U16 = 0;
-export { start as default };

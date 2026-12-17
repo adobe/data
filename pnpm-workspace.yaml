@@ -1,20 +1,6 @@
 packages:
   - 'packages/data'
   - 'packages/data-ai'
-  - 'ecs/packages/ecs'
-  - 'ecs/packages/ecs-gpu'
-  - 'ecs/packages/ecs-persistence'
-  - 'ecs/packages/ecs-architecture'
-  - 'ecs/packages/ecs-architecture-viewer'
-  - 'ecs/packages/ecs-gpu-views'
-  - 'ecs/packages/ecs-particles-webgpu'
-  - 'ecs/packages/ecs-todo-vanillajs'
-  - 'ecs/packages/ecs-voxel-editor'
-  - 'ecs/packages/ecs-transfers-canvas'
-  - 'ecs/packages/ecs-sample-browser'
-  - 'ecs/packages/ecs-guide'
-  - 'ecs/packages/ecs-guide-checks'
-  - 'ecs/packages/ecs-benchmark'
   - 'packages/data-testing'
   - 'packages/data-node-typecheck'
   - 'packages/data-persistence'
@@ -41,8 +27,7 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - minimatch@11.0.10
 overrides:
-  # The tools both this workspace and ecs/'s build with, pinned alike in both, so each builds and tests with what the
-  # other does; scripts/check-workspace-conventions.mjs checks they agree, and that both lockfiles resolve them alike.
+  # The tools every package builds and tests with.
   typescript: 5.9.3
   '@webgpu/types': 0.1.74
   '@types/node@^25': 25.9.9

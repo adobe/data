@@ -186,6 +186,8 @@ it("leaves the views sample for another tab once the sample says it shut down, t
             document.querySelector("iframe")?.addEventListener("load", () => heard.push("loaded"));
         });
         await page.click('nav a[href="#ecs-todo-vanillajs"]');
+        // The todo page's markup holds its input before the page finishes loading, so wait for the load itself.
+        await page.waitForFunction(() => { const heard: unknown = Reflect.get(globalThis, "heard"); return Array.isArray(heard) && heard.includes("loaded"); }, null, { timeout: 20000 });
         await page.frameLocator("iframe").locator("todo-entry input").waitFor({ timeout: 20000 });
         expect(await page.evaluate(() => Reflect.get(globalThis, "heard"))).toEqual(webgpu ? ["left", "loaded"] : ["loaded"]);
         expect(await page.evaluate(() => document.title)).toMatch(/^Todos/);

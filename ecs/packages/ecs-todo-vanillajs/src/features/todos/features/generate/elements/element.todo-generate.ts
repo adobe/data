@@ -3,14 +3,19 @@
 export class TodoGenerate extends HTMLElement {
     constructor() {
         super();
-        const root = this.attachShadow({ mode: "open" });
-        root.append(template.content.cloneNode(true));
+        const root = this.shadowRoot ?? attach(this);
         root.addEventListener("click", event => {
             const count = event.target instanceof HTMLButtonElement ? Number(event.target.dataset.count) : NaN;
             if (Number.isInteger(count)) this.dispatchEvent(new CustomEvent("todo-generate", { detail: { count }, bubbles: true, composed: true }));
         });
     }
 }
+
+const attach = (host: HTMLElement): ShadowRoot => {
+    const root = host.attachShadow({ mode: "open" });
+    root.append(template.content.cloneNode(true));
+    return root;
+};
 
 const counts = [10, 1000];
 

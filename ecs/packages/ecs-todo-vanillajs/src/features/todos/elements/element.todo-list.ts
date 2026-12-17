@@ -11,8 +11,10 @@ export class TodoList extends VirtualList<unknown, TodoRow> {
     constructor() {
         super();
         this.create = () => document.createElement("todo-row");
-        this.shadowRoot?.append(style.content.cloneNode(true));
-        this.shadowRoot?.querySelector("slot")?.append(empty.content.cloneNode(true));
+        if (this.shadowRoot?.querySelector(".empty") === null) {
+            this.shadowRoot.append(style.content.cloneNode(true));
+            this.shadowRoot.querySelector("slot")?.append(empty.content.cloneNode(true));
+        }
         listen(this);
     }
 }
@@ -20,7 +22,7 @@ export class TodoList extends VirtualList<unknown, TodoRow> {
 const style = document.createElement("template");
 style.innerHTML = `
 <style>
-    .empty { margin: 0; padding: 32px 12px; text-align: center; color: var(--todo-muted, #9ca3af); }
+    .empty { margin: 0; padding: 32px 12px; text-align: center; color: var(--todo-muted, #596270); }
 </style>`;
 
 const empty = document.createElement("template");

@@ -307,23 +307,23 @@ describe("WASM kernels", () => {
     });
 
 
-    it("are generated for every kernel here, with SIMD only where lanes line up", () => {
+    it("are generated for every kernel here, with SIMD only where lanes line up", async () => {
         const wasmOf = (system: typeof integrate | typeof bounce | typeof tally | typeof scale | typeof drift | typeof chase) => {
             const definition = definitionOf(system);
             if (definition === undefined || definition.kind === "composite") throw new Error("not a leaf");
             const description = kernelOf(system);
             if (description === undefined) throw new Error("not compiled");
-            return bindKernel(createState(), definition, description).wasm;
+            return bindKernel(createState(), definition, description).generateWasm();
         };
-        expect([integrate, bounce, tally, scale, drift].map(system => wasmOf(system)?.vectorized)).toEqual([false, false, false, true, true]);
-        expect(wasmOf(chase)).not.toBeNull();
+        expect((await Promise.all([integrate, bounce, tally, scale, drift].map(wasmOf))).map(wasm => wasm?.vectorized)).toEqual([false, false, false, true, true]);
+        expect(await wasmOf(chase)).not.toBeNull();
     });
 
     it("look up a component an entity may lack, reading it only where the entity holds it, as the JS kernels do", async () => {
         const definition = definitionOf(peek);
         const description = kernelOf(peek);
         if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
         const scores: (readonly unknown[])[] = [];
         for (const wasm of [false, true]) {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
@@ -353,7 +353,7 @@ describe("WASM kernels", () => {
         const definition = definitionOf(truthy);
         const description = kernelOf(truthy);
         if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
         const scores: (readonly unknown[])[] = [];
         for (const wasm of [false, true]) {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
@@ -370,7 +370,7 @@ describe("WASM kernels", () => {
         const definition = definitionOf(moving);
         const description = kernelOf(moving);
         if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
         const scores: (readonly unknown[])[] = [];
         for (const wasm of [false, true]) {
             await using ecs = createWorld({ [workers]: 0 }, { wasm });
@@ -386,7 +386,7 @@ describe("WASM kernels", () => {
         const definition = definitionOf(glide);
         const description = kernelOf(glide);
         if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
         const scores: (readonly unknown[])[] = [];
         for (const wasm of [false, true]) {
             await using ecs = createWorld({ [workers]: 0, [seconds]: 0.25 }, { wasm });

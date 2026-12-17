@@ -155,10 +155,13 @@ const own = fileURLToPath(new URL("../../..", import.meta.url));
 const copyEntries = ["index", "implementation/world/worker", "implementation/world/attach-kernel", "implementation/world/prepared-spawn", "implementation/world/prepared-lookup"];
 let builtDist: Promise<ReadonlyMap<string, string>> | null = null;
 
-/** Every relative module a module's code imports or re-exports from. */
-const relativeImports = (code: string): readonly string[] => parseAst(code).body.flatMap(statement =>
-    (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration" || statement.type === "ExportNamedDeclaration")
-        && typeof statement.source?.value === "string" && statement.source.value.startsWith(".") ? [statement.source.value] : []);
+/** Every relative module a module's code imports or re-exports from, statically or dynamically. */
+const relativeImports = (code: string): readonly string[] => [
+    ...parseAst(code).body.flatMap(statement =>
+        (statement.type === "ImportDeclaration" || statement.type === "ExportAllDeclaration" || statement.type === "ExportNamedDeclaration")
+            && typeof statement.source?.value === "string" && statement.source.value.startsWith(".") ? [statement.source.value] : []),
+    ...[...code.matchAll(/\bimport\(\s*["'](\.[^"']+)["']\s*\)/g)].map(match => match[1]),
+];
 
 /**
  * The package's `dist` code by path within it, built from the sources as `tsc` emits each module on its own: the

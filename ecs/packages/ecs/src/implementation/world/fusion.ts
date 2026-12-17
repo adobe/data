@@ -8,7 +8,7 @@ import type { Runner } from './runner.js';
 import { maximumScalars, type KernelSetup, type Source } from './protocol.js';
 import type { State } from './state.js';
 import { withoutIntrinsics } from './intrinsics.js';
-import { generateWasm, instantiateWasm, scalarValue, type WasmColumn, type WasmKernel, type WasmRun, type WasmScalar } from './wasm.js';
+import { instantiateWasm, scalarValue, type WasmColumn, type WasmKernel, type WasmRun, type WasmScalar } from './wasm-runtime.js';
 
 type Expression = Program.Expression;
 type Statement = Program.Statement;
@@ -331,6 +331,7 @@ const compileGroup = async (state: State, group: FusedGroup): Promise<void> => {
     if (parts.some(part => part === undefined || part.loaded === null) || kernels.some(kernel => kernel?.wasm === null || kernel?.description.program === null)) return;
     const fusion = parts.flatMap(part => part === undefined ? [] : [part]);
     const merged = fuseMembers(fusion, kernels.flatMap(kernel => kernel?.description.program ?? []), kernels.map(kernel => (kernel?.description.resources ?? []).flatMap(key => typeof key === "symbol" ? [key] : [])));
+    const { generateWasm } = await import('./wasm.js');
     const wasm = generateWasm(merged.program, merged.columns, merged.scalarType, state.simd, 0, [], [], [], [], [], true, merged.arrays);
     group.loadedFrom = fusion.map(part => part.loaded).join("|");
     if (wasm === null || (!wasm.vectorized && kernels.some(kernel => kernel?.wasm?.vectorized === true))) {

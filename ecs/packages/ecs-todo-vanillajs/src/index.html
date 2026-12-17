@@ -3,16 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A todo application built on @adobe/ecs with vanilla custom elements.">
     <title>Todos</title>
     <link rel="icon" href="data:,">
     <style>
         :root {
-            --todo-accent: #2563eb; --todo-danger: #dc2626; --todo-line: #e5e7eb; --todo-muted: #9ca3af;
+            --todo-accent: #2563eb; --todo-danger: #dc2626; --todo-line: #e5e7eb; --todo-muted: #596270;
             --todo-surface: #fff; --todo-hover: #f9fafb; --todo-page: #f3f4f6; --todo-text: #111827;
         }
         @media (prefers-color-scheme: dark) {
             :root {
-                --todo-accent: #60a5fa; --todo-danger: #f87171; --todo-line: #374151; --todo-muted: #6b7280;
+                --todo-accent: #60a5fa; --todo-danger: #f87171; --todo-line: #374151; --todo-muted: #9ca3af;
                 --todo-surface: #1f2937; --todo-hover: #273244; --todo-page: #111827; --todo-text: #f3f4f6;
             }
         }
@@ -33,18 +34,56 @@
 </head>
 <body>
     <h1>todos</h1>
-    <div class="app">
+    <main class="app">
         <header>
-            <todo-toggle-all empty></todo-toggle-all>
-            <todo-entry></todo-entry>
+            <todo-toggle-all empty>
+                <template shadowrootmode="open">
+                    <style>
+                        :host { display: flex; align-items: center; padding-left: 12px; }
+                        :host([empty]) { visibility: hidden; }
+                        input { width: 18px; height: 18px; margin: 0; accent-color: var(--todo-accent, #2563eb); }
+                    </style>
+                    <input type="checkbox" aria-label="Mark all as complete">
+                </template>
+            </todo-toggle-all>
+            <todo-entry>
+                <template shadowrootmode="open" shadowrootdelegatesfocus>
+                    <style>
+                        :host { display: block; flex: 1; }
+                        input { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; border: 0; background: none; outline: none; }
+                        input::placeholder { color: var(--todo-muted, #596270); font-style: italic; }
+                    </style>
+                    <input placeholder="What needs to be done?" aria-label="New todo">
+                </template>
+            </todo-entry>
         </header>
-        <todo-list></todo-list>
+        <todo-list>
+            <template shadowrootmode="open">
+                <style>
+                    :host { display: block; overflow-y: auto; }
+                    .spacer { position: relative; }
+                    ::slotted(*) { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; height: var(--item-height); }
+                    .empty { margin: 0; padding: 32px 12px; text-align: center; color: var(--todo-muted, #596270); }
+                </style>
+                <div class="spacer"><slot><p class="empty">Nothing to do.</p></slot></div>
+            </template>
+        </todo-list>
         <footer>
             <todo-summary empty></todo-summary>
             <todo-filters></todo-filters>
         </footer>
-    </div>
-    <todo-generate></todo-generate>
+    </main>
+    <todo-generate>
+        <template shadowrootmode="open">
+            <style>
+                :host { display: flex; gap: 6px; }
+                button { font: inherit; font-size: 12px; padding: 4px 10px; border: 1px solid var(--todo-line, #e5e7eb); border-radius: 4px;
+                    background: var(--todo-surface, #fff); color: inherit; cursor: pointer; }
+                button:hover { border-color: var(--todo-accent, #2563eb); }
+            </style>
+            <button data-count="10">Add 10</button><button data-count="1000">Add 1,000</button>
+        </template>
+    </todo-generate>
     <p class="hint">Double-click a todo to edit it. Drag it, or press Alt+↑ and Alt+↓, to move it.</p>
     <script type="module" src="./features/main/view/entry.page.ts"></script>
 </body>

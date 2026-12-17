@@ -144,12 +144,12 @@ describe("writable lookups", () => {
             expect([healthOf(0), healthOf(1), healthOf(3)]).toEqual([0, 12, 31]);
         });
     }
-    it("compile to WASM and to JS reading and writing the leaves of the rows they find", () => {
+    it("compile to WASM and to JS reading and writing the leaves of the rows they find", async () => {
         const definition = definitionOf(pushKernel);
         const description = kernelOf(pushKernel);
         if (definition?.kind !== "system" || description === undefined) throw new Error("not a compiled leaf");
         expect(description.program).not.toBeNull();
-        expect(bindKernel(createState(), definition, description).wasm).not.toBeNull();
+        expect(await bindKernel(createState(), definition, description).generateWasm()).not.toBeNull();
     });
     it("write from a system without rows of its own", async () => {
         await using world = createWorld({ [workers]: 0 });

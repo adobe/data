@@ -54,12 +54,12 @@ template.innerHTML = `
     /* The display above would otherwise show a hidden row. */
     :host([hidden]) { display: none; }
     :host(:hover) { background: var(--todo-hover, #f9fafb); }
-    :host([done]) .label { text-decoration: line-through; color: var(--todo-muted, #9ca3af); }
+    :host([done]) .label { text-decoration: line-through; color: var(--todo-muted, #596270); }
     .toggle { flex-shrink: 0; width: 18px; height: 18px; margin: 0; accent-color: var(--todo-accent, #2563eb); }
     /* A list's rows are all as tall: a long label is cut short. */
     .label { flex: 1; min-width: 0; padding: 10px 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
     .edit { flex: 1; font: inherit; padding: 6px 8px; border: 1px solid var(--todo-accent, #2563eb); border-radius: 4px; }
-    .delete { flex-shrink: 0; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--todo-muted, #9ca3af);
+    .delete { flex-shrink: 0; border: 0; background: none; font-size: 18px; line-height: 1; color: var(--todo-muted, #596270);
         cursor: pointer; opacity: 0; }
     :host(:hover) .delete, .delete:focus-visible { opacity: 1; }
     .delete:hover { color: var(--todo-danger, #dc2626); }

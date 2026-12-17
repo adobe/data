@@ -3,6 +3,7 @@ import { System } from "@adobe/ecs";
 import { components } from "./components.js";
 import { generatedLabel } from "./generate/function.generated-label.js";
 import { orderAfter } from "./internal/function.order-after.js";
+import { orderStep } from "./internal/constant.order-step.js";
 import { ordered } from "./ordered.js";
 import { done } from "./persistent.component.done.js";
 import { label } from "./persistent.component.label.js";
@@ -15,5 +16,5 @@ export const generate: System<{ readonly count: number }> = System.create({
     const all = lookup.ordered();
     const first = orderAfter(all);
     const spawn = commands.spawn(components);
-    for (let i = 0; i < input.count; i++) spawn({ [label]: generatedLabel(all.length + i), [done]: false, [order]: first + i });
+    for (let i = 0; i < input.count; i++) spawn({ [label]: generatedLabel(all.length + i), [done]: false, [order]: first + i * orderStep });
 });

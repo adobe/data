@@ -36,8 +36,7 @@ export class VirtualList<K = unknown, E extends HTMLElement = HTMLElement> exten
 
     constructor() {
         super();
-        const root = this.attachShadow({ mode: "open" });
-        root.append(template.content.cloneNode(true));
+        const root = this.shadowRoot ?? attach(this);
         const spacer = root.querySelector(".spacer");
         if (!(spacer instanceof HTMLElement)) throw new Error("virtual-list's template has no spacer.");
         this.#spacer = spacer;
@@ -211,6 +210,12 @@ export class VirtualList<K = unknown, E extends HTMLElement = HTMLElement> exten
 type Range = { readonly start: number; readonly end: number };
 
 type Item<K> = { readonly key: K; index: number };
+
+const attach = (host: HTMLElement): ShadowRoot => {
+    const root = host.attachShadow({ mode: "open" });
+    root.append(template.content.cloneNode(true));
+    return root;
+};
 
 const template = document.createElement("template");
 template.innerHTML = `

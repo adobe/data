@@ -62,7 +62,7 @@ it("runs large arms four rows at a time, skipped where no row of a group takes t
     const definition = definitionOf(steer);
     const description = kernelOf(steer);
     if (definition === undefined || definition.kind === "composite" || description === undefined) throw new Error("not a compiled leaf");
-    expect(bindKernel(createState(), definition, description).wasm?.lanes).toBe("interleaved");
+    expect((await bindKernel(createState(), definition, description).generateWasm())?.lanes).toBe("interleaved");
     for (const pattern of [0, 1, 2]) {
         const results = [];
         for (const simd of [false, true]) {

@@ -6,20 +6,25 @@
 export class TodoEntry extends HTMLElement {
     constructor() {
         super();
-        const root = this.attachShadow({ mode: "open", delegatesFocus: true });
-        root.append(template.content.cloneNode(true));
+        const root = this.shadowRoot ?? attach(this);
         const input = root.querySelector("input");
         if (input === null) throw new Error("todo-entry's template has no input.");
         listen(this, input);
     }
 }
 
+const attach = (host: HTMLElement): ShadowRoot => {
+    const root = host.attachShadow({ mode: "open", delegatesFocus: true });
+    root.append(template.content.cloneNode(true));
+    return root;
+};
+
 const template = document.createElement("template");
 template.innerHTML = `
 <style>
     :host { display: block; flex: 1; }
     input { box-sizing: border-box; width: 100%; font: inherit; padding: 12px; border: 0; background: none; outline: none; }
-    input::placeholder { color: var(--todo-muted, #9ca3af); font-style: italic; }
+    input::placeholder { color: var(--todo-muted, #596270); font-style: italic; }
 </style>
 <input placeholder="What needs to be done?" aria-label="New todo">`;
 

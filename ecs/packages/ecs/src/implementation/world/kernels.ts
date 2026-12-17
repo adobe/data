@@ -7,10 +7,11 @@ import type { LookupSetup, Source , KernelSetup } from './protocol.js';
 import { createArrayLookup } from './rows.js';
 import type { Since } from './index-lookups.js';
 import { commandIdOf, idOf, type Key, type State } from './state.js';
-import { generateWasm, instantiateWasm, type Type, type WasmArray, type WasmColumn, type WasmKernel, type WasmLookup, type WasmRun, type WasmScalar } from './wasm.js';
+import { instantiateWasm, type Type, type WasmColumn, type WasmKernel, type WasmLookup, type WasmRun, type WasmScalar } from './wasm-runtime.js';
+import type { WasmArray } from './wasm.js';
 import type { TypedArrays } from '../../interface/schema/schema.js';
 import { createDirectory, lookupParameters, type Directory } from './directories.js';
-import { generateWgsl, type ScalarKind, type WgslKernel } from './wgsl.js';
+import type { ScalarKind, WgslKernel } from './wgsl.js';
 import { declarationOf } from '../../interface/registry/index.js';
 import { integerRangeAt } from '../../interface/registry/schemas.js';
 import { labelOf } from '../../interface/registry/index.js';
@@ -78,8 +79,10 @@ export type BoundKernel = {
     readonly allPresent: (archetype: Archetype) => boolean;
     /** For a WASM kernel with lookups: the entity table and directories, passed ahead of the scalars. */
     readonly lookupParameters: () => readonly number[];
+    /** Generates the WASM version for the components observed now, loading the generator on first use. */
+    readonly generateWasm: () => Promise<WasmKernel | null>;
     /** The kernel as a compute shader for the components observed at the last load, or why it can't run on the GPU. */
-    readonly gpu: () => WgslKernel | string;
+    readonly gpu: () => Promise<WgslKernel | string>;
     /** An archetype's values of the shared components it reads, which each call over it takes: read-only, kept per archetype. */
     readonly sharedOf: (archetype: Archetype) => readonly unknown[];
     /**
@@ -338,11 +341,13 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
     });
     // An `up` kernel's runner passes only the rows that pass its filters.
     const filterCount = up !== undefined ? 0 : (query?.added?.length ?? 0) + (query?.changed?.length ?? 0);
-    const generate = (muted: readonly boolean[]): WasmKernel | null => useWasm && description.program !== null
-        ? generateWasm(description.program, wasmColumns.map((column, k) => muted[k] ? { ...column, muted: true } : column), scalarType, state.simd, filterCount, wasmLookups, upWasmColumns,
+    const generate = async (muted: readonly boolean[]): Promise<WasmKernel | null> => {
+        if (!useWasm || description.program === null) return null;
+        const { generateWasm } = await import('./wasm.js');
+        return generateWasm(description.program, wasmColumns.map((column, k) => muted[k] ? { ...column, muted: true } : column), scalarType, state.simd, filterCount, wasmLookups, upWasmColumns,
             description.reductions.map(reduction => reduction.operator), indexes.map(bound => bound?.wasm ?? null), (description.probes ?? []).map(probe => probe.lookup),
-            true, arrays)
-        : null;
+            true, arrays);
+    };
     let muted = mutedNow();
     let index = state.kernelIndexes.get(description.url);
     if (index === undefined) state.kernelIndexes.set(description.url, index = state.kernelIndexes.size);
@@ -363,7 +368,8 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
             return muted.some(Boolean) ? columns.map((column, k) => muted[k] ? mutedColumn : column) : columns;
         },
         upColumnsOf,
-        wasm: generate(muted),
+        wasm: null,
+        generateWasm: () => generate(muted),
         allPresent: archetype => {
             for (const id of setup.optional) if (archetype.storageById[id] === undefined) return false;
             return true;
@@ -383,7 +389,7 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
         unloadedOnWorkers: () => { workersFor = null; },
         load: async () => {
             muted = mutedNow();
-            bound.wasm = generate(muted);
+            bound.wasm = await generate(muted);
             bound.setup = { ...setup, muted, up: upSetup };
             loadedFor = muted.join();
             const module: KernelModule = await import(/* @vite-ignore */ description.url);
@@ -411,10 +417,12 @@ export const bindKernel = (state: State, leaf: Leaf, description: KernelDescript
                 parameters.push(lookupsSince());
                 return parameters;
             },
-        gpu: () => description.program === null
-            ? "it issues commands or uses values that aren't numbers"
-            : description.lookups.length > 0 ? "it uses lookups"
-            : generateWgsl(description.program, wasmColumns.map((column, k) => muted[k] ? { ...column, muted: true } : column), scalarType, upWasmColumns, scalarKind, arrays),
+        gpu: async () => {
+            if (description.program === null) return "it issues commands or uses values that aren't numbers";
+            if (description.lookups.length > 0) return "it uses lookups";
+            const { generateWgsl } = await import('./wgsl.js');
+            return generateWgsl(description.program, wasmColumns.map((column, k) => muted[k] ? { ...column, muted: true } : column), scalarType, upWasmColumns, scalarKind, arrays);
+        },
         sharedOf,
         scalarKind,
         fusion: () => ({ columns: wasmColumns.map((column, k) => muted[k] ? { ...column, muted: true } : column), sources, scalarType, arrays, loaded: loadedFor }),

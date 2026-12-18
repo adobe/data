@@ -4,15 +4,10 @@ Data-oriented, functional TypeScript libraries: immutable data and schemas, obse
 whose state changes through observable, undoable transactions (`@adobe/data`), with bindings for Lit, React and Solid,
 persistence, peer-to-peer sync, RPC across frames, and WebGPU. Each package is in `packages/`.
 
-The repository also hosts [`@adobe/ecs`](ecs/), a high-performance, multithreaded Entity Component System for web
-applications, simulations and games.
-
 ## Links
 
 - [API reference](https://opensource.adobe.com/data/api/) for `@adobe/data`
 - [Performance test](https://opensource.adobe.com/data/perftest.html) of `@adobe/data`'s ECS
-- `@adobe/ecs`: its [interactive guide](https://opensource.adobe.com/data/ecs/samples/#ecs-guide), its
-  [samples](https://opensource.adobe.com/data/ecs/samples/) and its [API reference](https://opensource.adobe.com/data/ecs/)
 
 ## Contributing
 

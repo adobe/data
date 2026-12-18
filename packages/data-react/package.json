@@ -1,6 +1,11 @@
 {
   "name": "@adobe/data-react",
   "version": "0.10.39",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "packages/data-react"
+  },
   "description": "Adobe data React bindings — hooks and context for ECS database",
   "type": "module",
   "private": false,

@@ -16,7 +16,10 @@
 //   3. Every publishable package (private: false) holds a LICENSE identical to
 //      the monorepo's, which npm always packs, so each published package carries
 //      the license its source headers point to.
-//   3. In a feature-layered package, no runtime file imports the test tier: a
+//   4. Every publishable package names this repository and its folder in
+//      `repository`, which npm's trusted publishing checks against the
+//      workflow publishing it, and which its provenance links to.
+//   5. In a feature-layered package, no runtime file imports the test tier: a
 //      feature's `spec/` or `ecs/conformance/`, `@adobe/data-testing`, or `vitest`.
 //      TS project references enforce this for data/services/ecs; this covers the
 //      ui/ and app/ files that share the non-composite test project.
@@ -51,6 +54,9 @@ for (const name of readdirSync(packagesDir)) {
     }
     if (own !== license) {
       errors.push(`${name}: publishable packages hold a LICENSE identical to the monorepo's (copy ../../LICENSE)`);
+    }
+    if (pkg.repository?.url !== "git+https://github.com/adobe/data.git" || pkg.repository?.directory !== `packages/${name}`) {
+      errors.push(`${name}: publishable packages set "repository": { "type": "git", "url": "git+https://github.com/adobe/data.git", "directory": "packages/${name}" }`);
     }
   }
   for (const problem of pagesProblems(pkg.pages)) errors.push(`${name}: ${problem}`);

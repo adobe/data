@@ -1,0 +1,45 @@
+name: Publish
+
+# Runs after CI passes on main and publishes every package whose version isn't on npm yet, by trusted publishing: npm
+# trusts this workflow, in the `npm` environment, through GitHub's OIDC token, so no npm token is stored anywhere.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: npm
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      # The version is package.json's packageManager.
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm -r run build
+
+      - name: Publish check (every publishable package packs its exports)
+        run: pnpm run check:publish
+
+      - name: Publish (every package with private false whose version isn't on npm)
+        run: pnpm -r publish --no-git-checks --access public

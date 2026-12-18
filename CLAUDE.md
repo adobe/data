@@ -70,6 +70,15 @@ A publishable package lists what it ships in `files` (e.g. `["dist",
 each entry its `package.json` names is in the packed tarball, and `exports` list
 `types` first. CI runs it, and `pnpm publish` runs it before publishing.
 
+A release is a version bump merged to `main` (`pnpm bump` raises every
+lockstep package's): once CI passes there, `.github/workflows/publish.yml`
+publishes every package whose version isn't on npm yet, through npm's trusted
+publishing, with no token. npm trusts it per package, so a new publishable
+package is published by hand once, then its settings on npmjs.com name
+`adobe/data`, `publish.yml` and the `npm` environment. Each publishable package
+names this repository and its folder in `repository`, which trusted publishing
+checks; the convention check enforces it.
+
 To make a package publishable, set `private: false`; to hold it back, set
 `private: true`. That one field is the single source of truth — there is no list
 to update anywhere else.

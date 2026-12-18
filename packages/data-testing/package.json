@@ -1,6 +1,11 @@
 {
   "name": "@adobe/data-testing",
   "version": "0.10.39",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "packages/data-testing"
+  },
   "description": "Conformance-testing utilities (Match + Conformance runners) for @adobe/data ECS features",
   "type": "module",
   "sideEffects": false,

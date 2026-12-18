@@ -1,6 +1,11 @@
 {
   "name": "@adobe/data-gpu",
   "version": "0.10.39",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "packages/data-gpu"
+  },
   "description": "Adobe data WebGPU plugins and types for graphics and compute",
   "type": "module",
   "private": false,

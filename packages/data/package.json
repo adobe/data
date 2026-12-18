@@ -1,6 +1,11 @@
 {
   "name": "@adobe/data",
   "version": "0.10.39",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adobe/data.git",
+    "directory": "packages/data"
+  },
   "description": "Adobe data oriented programming library",
   "type": "module",
   "sideEffects": false,

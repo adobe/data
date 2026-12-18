@@ -1,6 +1,11 @@
 {
     "name": "@adobe/data-persistence",
     "version": "0.10.39",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/adobe/data.git",
+        "directory": "packages/data-persistence"
+    },
     "description": "Worker-based incremental persistence layer for @adobe/data ECS over OPFS (browser) and node:fs (server).",
     "type": "module",
     "sideEffects": false,
